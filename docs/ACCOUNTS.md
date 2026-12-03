@@ -8,6 +8,24 @@ commit, a log line or the database. Callback URLs below are for local developmen
 Portal screens change. When a step here does not match what you see, the scope or product name is
 what matters.
 
+## GitHub sign in (module 25)
+
+1. In the settings of the organization (or your account), open **Developer settings**, **OAuth
+   Apps**, and register a new app with the callback
+   `https://<your-domain>/api/auth/github/callback`. For local development add
+   `http://localhost:3000/api/auth/github/callback` as a second redirect URI.
+2. Generate a client secret and put the pair in `.env`, with the GitHub logins allowed in:
+
+```bash
+GITHUB_OAUTH_CLIENT_ID=
+GITHUB_OAUTH_CLIENT_SECRET=
+GITHUB_ALLOWED_LOGINS=
+```
+
+LoopGTM asks only for `read:user`, to learn the login. An account outside the list is sent back to
+the login page. Without these variables the panel token in `LOOPGTM_PANEL_TOKEN` is the only way in,
+and it keeps working after GitHub is set up.
+
 ## Google Search Console, Analytics and PageSpeed (modules 8, 9, 20)
 
 1. In the [Google Cloud console](https://console.cloud.google.com/), create a project (or reuse

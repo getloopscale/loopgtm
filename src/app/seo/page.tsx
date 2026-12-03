@@ -4,7 +4,6 @@ import {
   ClipboardCopy,
   ExternalLink,
   Gauge,
-  GitPullRequest,
   LinkIcon,
   ListChecks,
   SearchCheck,

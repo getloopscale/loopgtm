@@ -69,9 +69,18 @@ export async function login(
     return { ok: false, status: 401, reason: 'wrong token' }
   }
   await recordAttempt(options, true)
+  return { ok: true, headers: (await ownerSessionHeaders(env))! }
+}
+
+/** The `Set-Cookie` that signs the owner in, or undefined while the panel has no secret. */
+export async function ownerSessionHeaders(
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<Headers | undefined> {
+  const c = config(env)
+  if (!c) return undefined
   const headers = new Headers()
   await createSessionManagerWeb<PanelSession>(c).createSession(headers, { owner: true })
-  return { ok: true, headers }
+  return headers
 }
 
 export function logoutHeaders(env: NodeJS.ProcessEnv = process.env): Headers {
