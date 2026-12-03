@@ -11,14 +11,37 @@ type Search = (query: string, maxResults: number) => Promise<SearchResult[]>
 /** Results per query; a few queries of this many cover the products a buyer compares. */
 const RESULTS_PER_QUERY = 8
 
-/** What a buyer types when they look for this product's alternatives. */
+/**
+ * What a buyer types when they look for this product's kind of tool. The queries describe what it
+ * does and leave the brand out: a bare name like "loopscale alternatives" returned a DeFi project of
+ * the same name on 2026-12-03.
+ */
 export function competitorQueries(siteUrl: string, pages: SourcePage[]): string[] {
   const home = pages.find((p) => p.url === siteUrl) ?? pages[0]
-  const brand = new URL(siteUrl).hostname.replace(/^www\./, '').split('.')[0]!
-  const headline = home?.headings.find((h) => h.level === 1)?.text ?? home?.title ?? ''
-  return [`${brand} alternatives`, `${brand} vs`, headline, home?.description ?? '']
-    .map((q) => q.trim())
-    .filter((q, i, all) => q.length > 0 && all.indexOf(q) === i)
+  const label = new URL(siteUrl).hostname.replace(/^www\./, '').split('.')[0]!
+  // The name as the site writes it: before the separator of the home title, or the domain without
+  // the prefixes products put in front of a taken name (getloopscale.com is LoopScale).
+  const brands = [
+    home?.title?.split(/\s[:|\-]\s|:\s/)[0]?.trim(),
+    label.replace(/^(?:get|try|use|join|go)(?=[a-z]{3})/, ''),
+    label,
+  ].filter((b): b is string => Boolean(b))
+  const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const leadingBrand = new RegExp(
+    `^\\s*(?:${brands.map(escape).join('|')})\\s*(?::|\\||-|\\bis\\b|\\bare\\b)?\\s*`,
+    'i',
+  )
+  const withoutBrand = (text: string) =>
+    text
+      .replace(leadingBrand, '')
+      .replace(/[.!?]+$/, '')
+      .trim()
+  const headline = withoutBrand(home?.headings.find((h) => h.level === 1)?.text ?? '')
+  const title = withoutBrand(home?.title ?? '')
+  const firstSentence = withoutBrand((home?.description ?? '').split(/(?<=[.!?])\s/)[0] ?? '')
+  return [headline, headline && `${headline} alternatives`, title, firstSentence].filter(
+    (q, i, all) => q.length > 0 && all.indexOf(q) === i,
+  )
 }
 
 async function searchResults(search: Search, queries: string[]): Promise<SearchResult[]> {

@@ -1,0 +1,12 @@
+# SearXNG for LoopGTM's web search (competitors, and later GEO). It runs as a separate service and
+# LoopGTM only calls it over HTTP. JSON output is what LoopZero's searxng adapter reads. The secret key
+# comes from SEARXNG_SECRET in .env, never from this file.
+use_default_settings: true
+server:
+  limiter: false
+  image_proxy: false
+  public_instance: false
+search:
+  formats:
+    - html
+    - json

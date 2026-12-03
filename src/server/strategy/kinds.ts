@@ -19,7 +19,7 @@ export const DOCUMENT_KINDS = [
     title: 'Competitors',
     needs: ['search'],
     brief:
-      'The products a buyer compares this one with, found in the search results: what each offers, how it is priced and where this product is stronger or weaker. Every competitor fact cites a search result.',
+      'The products a buyer compares this one with, found in the search results: what each offers, how it is priced and where this product is stronger or weaker. Every competitor fact cites a search result or a page of the site. Leave out results about unrelated products that only share the name.',
   },
   {
     kind: 'brand-voice',
