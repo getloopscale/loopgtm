@@ -8,7 +8,23 @@ import { Provider } from 'loopzero-sdk'
 import { resolveProvider } from 'loopzero/server/agent'
 import { z } from 'zod'
 
+import { getDb } from '../db'
+import { recordUsage, usageOfRun } from '../usage/ledger'
 import { agentModel } from './model'
+
+/** Who a model call is for, so the usage ledger can add it up per agent and project. */
+export type Ledger = { agent: string; projectId: string | null }
+
+async function record(ledger: Ledger, model: string, run: Parameters<typeof usageOfRun>[0]) {
+  const [provider = model, ...rest] = model.split('/')
+  await recordUsage(getDb(), {
+    ...ledger,
+    kind: 'model',
+    provider,
+    model: rest.join('/') || model,
+    ...usageOfRun(run),
+  })
+}
 
 /**
  * Runs one agent turn that must end with a structured result, and returns that result. The model
@@ -20,6 +36,7 @@ export async function runForResult<T>(input: {
   system: string
   message: string
   schema: z.ZodType<T>
+  ledger: Ledger
   /** USD ceiling for the run. On the subscription the SDK may report no price; see `costUnknown`. */
   budgetUsd?: number
   maxIterations?: number
@@ -48,6 +65,7 @@ export async function runForResult<T>(input: {
     signal: input.signal,
     sdkTools: [capture.tool],
   })
+  await record(input.ledger, model, run)
   return {
     result: capture.result(),
     model,
@@ -63,6 +81,7 @@ export async function runForResult<T>(input: {
 export async function runChatTurn(input: {
   message: string
   sessionId: string
+  ledger: Ledger
   signal?: AbortSignal
 }): Promise<string> {
   const { default: chatAgent } = await import('../agents/chat')
@@ -75,5 +94,6 @@ export async function runChatTurn(input: {
     sessionId: input.sessionId,
     signal: input.signal,
   })
+  await record(input.ledger, compiled.model ?? agentModel(), run)
   return run.response
 }

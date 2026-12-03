@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 
 import * as schema from '../db/schema'
 import { checkCitations } from './citations'
-import { modelGenerate } from './generate'
+import { generateMarkdown } from './generate'
 import { sourcePack } from './sources'
 import { writeDocument } from './writer'
 
@@ -31,7 +31,11 @@ describe.skipIf(!live)('the strategy writer on the real site and model', () => {
       .from(schema.pages)
       .where(eq(schema.pages.projectId, project!.id))
     const pack = sourcePack({ pages })
-    const doc = await writeDocument({ kind: 'product', pack, generate: modelGenerate })
+    const doc = await writeDocument({
+      kind: 'product',
+      pack,
+      generate: (prompt) => generateMarkdown(prompt, project!.id),
+    })
 
     const raw = doc.content.replace(/\[\[([PSD]\d+)\]\]\([^)]*\)/g, '[$1]')
     expect(checkCitations(raw, new Set(pack.sources.map((s) => s.ref)))).toEqual([])

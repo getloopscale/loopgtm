@@ -11,6 +11,8 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 - Rank tracking: each tracked keyword's Google position, clicks and impressions per day from Search
   Console, read daily and on demand, shown on the SEO page and readable from the CMO chat (!34)
+- A usage ledger: every model call and paid API call is recorded with its agent, project, tokens
+  and cost, unknown prices kept apart, and the Setup page shows the month per agent (!36)
 
 ### Fixed
 
