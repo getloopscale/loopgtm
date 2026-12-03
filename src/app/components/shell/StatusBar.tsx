@@ -11,7 +11,7 @@ function Dot({ tone }: { tone: string }) {
 }
 
 /**
- * The strip under every page: what waits for the owner and how many projects LoopGTM works on, each a way to
+ * The strip under every page: the cards that wait for the owner's decision and how many projects LoopGTM works on, each a way to
  * the page that says more. It repeats nothing the page shows; it is what stays in sight on any page.
  */
 export function StatusBar({ waiting, projects }: { waiting: number; projects?: number }) {
@@ -21,7 +21,7 @@ export function StatusBar({ waiting, projects }: { waiting: number; projects?: n
       aria-label={t.statusBar.label}
       className="flex h-7 shrink-0 items-stretch border-t border-border bg-card font-mono text-[11px] tabular-nums text-muted-foreground"
     >
-      <Link to="/setup" className={cell}>
+      <Link to="/queue" className={cell}>
         <Dot tone={waiting > 0 ? 'bg-warning' : 'bg-muted-foreground/50'} />
         {t.statusBar.waiting(waiting)}
       </Link>

@@ -51,6 +51,8 @@ describe('the folded menu', () => {
     const places: [string, string][] = [
       [t.places.projects, '/projects'],
       [t.places.strategy, '/strategy'],
+      [t.places.queue, '/queue'],
+      [t.places.calendar, '/calendar'],
       [t.places.setup, '/setup'],
     ]
     const links = within(screen.getByRole('navigation')).getAllByRole('link')

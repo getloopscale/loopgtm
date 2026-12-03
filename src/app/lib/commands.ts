@@ -5,6 +5,8 @@ import type { Copy } from './copy/en'
 export const GO_KEYS: Record<string, string> = {
   p: '/projects',
   d: '/strategy',
+  q: '/queue',
+  a: '/calendar',
   s: '/setup',
   c: '/',
 }
@@ -55,6 +57,8 @@ export function commands(a: { t: Copy; dark: boolean; chats?: ChatEntry[] }): Co
   return [
     place('/projects', t.places.projects),
     place('/strategy', t.places.strategy),
+    place('/queue', t.places.queue),
+    place('/calendar', t.places.calendar),
     place('/setup', t.places.setup),
     place('/', t.places.chat),
     {

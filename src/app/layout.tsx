@@ -19,7 +19,9 @@ import { CopyProvider, useCopy } from './lib/copy'
 import { useEscape, useShortcuts } from './lib/keys'
 import { useResource } from './lib/live'
 import { useWidthClass, WidthContext, type WidthClass } from './lib/media'
+import { QUEUE_CHANGED, waitingCards } from './lib/queue'
 import { useSetup } from './lib/setup'
+import type { QueueEntry } from '../shared/panel'
 import { loopscale, THEMES } from './theme'
 
 /** The title and the favicon say how many items wait, for a tab the owner is not looking at. */
@@ -122,6 +124,14 @@ function Shell() {
   const onLogin = location.pathname === '/login'
   const me = useResource<{ owner: boolean }>('/api/panel/me', { everyMs: 60_000 })
   const setupNow = useSetup()
+  // The cards that wait for the owner's decision, which is what the status bar and the tab title count.
+  const queue = useResource<QueueEntry[]>('/api/queue', { everyMs: 30_000 })
+  const reloadQueue = queue.reload
+  useEffect(() => {
+    const again = () => void reloadQueue()
+    window.addEventListener(QUEUE_CHANGED, again)
+    return () => window.removeEventListener(QUEUE_CHANGED, again)
+  }, [reloadQueue])
   const setup = setupNow.error || setupNow.signedOut ? undefined : setupAttention(setupNow.report)
   const [menuHidden, setMenuHidden] = useMenuHidden()
   const [searchOnOpen, setSearchOnOpen] = useState(false)
@@ -151,7 +161,7 @@ function Shell() {
     onGo: goTo,
   })
 
-  const waiting = signedIn ? (setup?.count ?? 0) : 0
+  const waiting = signedIn ? waitingCards(queue.data) : 0
   useTabSigns(waiting)
   const name = t.layout.ownerName
   const signOut = () =>

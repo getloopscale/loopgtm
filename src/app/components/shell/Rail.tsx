@@ -1,6 +1,15 @@
 // Adapted from getloopscale/aifactory (Apache-2.0), src/app/components/shell/Rail.tsx. See NOTICE.
 import { Avatar, DropdownMenu, Tooltip } from '@getloopscale/ui'
-import { BookOpenText, FolderKanban, PanelLeft, Search, Settings2, SquarePen } from 'lucide-react'
+import {
+  BookOpenText,
+  CalendarDays,
+  FolderKanban,
+  Inbox,
+  PanelLeft,
+  Search,
+  Settings2,
+  SquarePen,
+} from 'lucide-react'
 import type { ComponentType, ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 
@@ -124,6 +133,8 @@ export function Rail({
       <nav aria-label={t.menu.main} className="flex flex-col items-center gap-1 pt-3">
         <Place id="projects" to="/projects" icon={FolderKanban} label={t.places.projects} />
         <Place id="strategy" to="/strategy" icon={BookOpenText} label={t.places.strategy} />
+        <Place id="queue" to="/queue" icon={Inbox} label={t.places.queue} />
+        <Place id="calendar" to="/calendar" icon={CalendarDays} label={t.places.calendar} />
         <Place id="setup" to="/setup" icon={Settings2} label={t.places.setup} attention={setup} />
       </nav>
 

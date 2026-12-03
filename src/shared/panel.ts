@@ -105,3 +105,67 @@ export type DocumentView = {
   /** Cited page addresses whose content changed, or that the last crawl no longer found, since it was written. */
   changedSources: string[]
 }
+
+/**
+ * Where a card of the approval queue is. `needs_check` means a publish may or may not have reached the
+ * platform, so the owner looks at the channel before anything else happens to it.
+ */
+export type DraftStatus =
+  | 'draft'
+  | 'approved'
+  | 'scheduled'
+  | 'publishing'
+  | 'published'
+  | 'skipped'
+  | 'failed'
+  | 'needs_check'
+
+/** One card an agent wrote: a row of the `drafts` table as the server sends it. */
+export type DraftView = {
+  id: string
+  projectId: string
+  /** The agent that wrote it, for example `x` or `writer`. */
+  agent: string
+  /** Where it goes: `x`, `linkedin`, `blog`, `reddit`, ... */
+  channel: string
+  title: string | null
+  body: string
+  media: { url: string; alt: string }[]
+  /** Why the agent wrote it. */
+  rationale: string | null
+  status: DraftStatus
+  version: number
+  scheduledFor: string | null
+  /** `owner`, or `automation:<rule id>` when a rule approved it without a person. */
+  approvedBy: string | null
+  skipReason: string | null
+  publishAttempts: number
+  externalUrl: string | null
+  error: string | null
+  createdAt: string
+  decidedAt: string | null
+  publishedAt: string | null
+}
+
+/** One row of `GET /api/queue`. */
+export type QueueEntry = { draft: DraftView; projectName: string }
+
+/** What the owner can do to a waiting card, as `POST /api/queue/:id` takes it. */
+export type QueueDecision =
+  { action: 'approve' } | { action: 'edit'; body: string } | { action: 'skip'; reason: string }
+
+/** The statuses a card can be moved from, as `POST /api/queue/:id/reschedule` accepts. */
+export const MOVABLE: readonly DraftStatus[] = ['draft', 'approved', 'scheduled']
+
+/** One row of `GET /api/calendar`: a card at its publish time, or its scheduled time. */
+export type CalendarItem = {
+  id: string
+  projectId: string
+  agent: string
+  channel: string
+  title: string | null
+  body: string
+  status: DraftStatus
+  externalUrl: string | null
+  at: string
+}

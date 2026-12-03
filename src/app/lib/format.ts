@@ -16,3 +16,8 @@ export function pathOf(url: string): string {
     return url
   }
 }
+
+/** The time of day of a moment, as a calendar cell shows it. */
+export function timeOfDay(date: Date, language: Language): string {
+  return new Intl.DateTimeFormat(language, { hour: '2-digit', minute: '2-digit' }).format(date)
+}
