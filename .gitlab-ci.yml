@@ -1,0 +1,30 @@
+# One pipeline for every push and merge request: the same checks AGENTS.md asks for before a
+# change is finished. The npm cache is keyed on the lockfile so an unchanged lockfile skips the
+# download, and Node is pinned to the version create-loopzero requires.
+default:
+  image: node:22.12-bookworm
+  interruptible: true
+  cache:
+    key:
+      files: [package-lock.json]
+    paths: [.npm/]
+  before_script:
+    - npm ci --cache .npm --prefer-offline --no-audit --no-fund
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+
+stages: [check]
+
+check:
+  stage: check
+  timeout: 15 minutes
+  script:
+    - npm run typecheck
+    - npm run lint
+    - npm run format:check
+    - npm test
