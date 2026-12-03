@@ -15,6 +15,13 @@
       "when": 1796274193049,
       "tag": "0001_documents",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796295130691,
+      "tag": "0002_approval_queue",
+      "breakpoints": true
     }
   ]
 }

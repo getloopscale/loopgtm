@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
 import {
+  boolean,
   index,
   integer,
   jsonb,
@@ -107,4 +108,62 @@ export const documents = pgTable(
     editedAt: timestamp('edited_at', { withTimezone: true }),
   },
   (t) => [uniqueIndex('documents_project_kind_idx').on(t.projectId, t.kind)],
+)
+
+/**
+ * A card in the approval queue: one draft from one agent for one channel. Nothing leaves LoopGTM
+ * without a card that was approved or an automation rule that covers it (`queue/rules.ts`).
+ */
+export const drafts = pgTable(
+  'drafts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    /** The agent that wrote it, for example `x` or `writer`. */
+    agent: text('agent').notNull(),
+    /** Where it goes: `x`, `linkedin`, `blog`, `reddit`, ... */
+    channel: text('channel').notNull(),
+    title: text('title'),
+    body: text('body').notNull(),
+    media: jsonb('media')
+      .$type<{ url: string; alt: string }[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    /** Why the agent wrote it, shown on the card. */
+    rationale: text('rationale'),
+    status: text('status').notNull().default('draft'),
+    version: integer('version').notNull().default(1),
+    scheduledFor: timestamp('scheduled_for', { withTimezone: true }),
+    approvedBy: text('approved_by'),
+    skipReason: text('skip_reason'),
+    publishAttempts: integer('publish_attempts').notNull().default(0),
+    externalUrl: text('external_url'),
+    error: text('error'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('drafts_status_idx').on(t.status, t.createdAt),
+    index('drafts_project_idx').on(t.projectId),
+  ],
+)
+
+/** Per agent and channel, whether its drafts publish without a person approving each one. */
+export const automationRules = pgTable(
+  'automation_rules',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    agent: text('agent').notNull(),
+    channel: text('channel').notNull(),
+    publishWithoutApproval: boolean('publish_without_approval').notNull().default(false),
+    enabled: boolean('enabled').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('automation_rules_scope_idx').on(t.projectId, t.agent, t.channel)],
 )
