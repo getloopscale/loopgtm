@@ -9,8 +9,12 @@ import {
 } from 'loopzero/server/auth'
 import { InMemoryStore } from 'loopzero/server/rate-limit'
 
-/** Who the panel lets in: its one owner, who proves it with the token in `LOOPGTM_PANEL_TOKEN`. */
-export type PanelSession = { owner: true }
+/**
+ * Who the panel lets in: its one owner, who proves it with the token in `LOOPGTM_PANEL_TOKEN` or a
+ * GitHub login on the allow list, and the team members the owner invited to a project (module 22),
+ * each by GitHub login.
+ */
+export type PanelSession = { owner: true } | { member: string }
 
 export const COOKIE = 'loopgtm_panel'
 /** LoopZero reads `maxAge` in seconds, for the expiry it seals and for the cookie's `Max-Age`. */
@@ -30,7 +34,21 @@ export async function ownerFromNodeRequest(
 ): Promise<boolean> {
   const c = config(env)
   if (!c) return false
-  return (await createSessionManager<PanelSession>(c).getSession(request))?.owner === true
+  const session = await createSessionManager<PanelSession>(c).getSession(request)
+  return !!session && 'owner' in session && session.owner === true
+}
+
+/** The GitHub login of the team member a Node request is signed in as, or null. */
+export async function memberFromNodeRequest(
+  request: Parameters<ReturnType<typeof createSessionManager<PanelSession>>['getSession']>[0],
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<string | null> {
+  const c = config(env)
+  if (!c) return null
+  const session = await createSessionManager<PanelSession>(c).getSession(request)
+  return session && 'member' in session && typeof session.member === 'string'
+    ? session.member
+    : null
 }
 
 /** Compares in constant time, over hashes, so neither the length nor the content leaks. */
@@ -80,6 +98,20 @@ export async function ownerSessionHeaders(
   if (!c) return undefined
   const headers = new Headers()
   await createSessionManagerWeb<PanelSession>(c).createSession(headers, { owner: true })
+  return headers
+}
+
+/** The `Set-Cookie` that signs a team member in by GitHub login, or undefined without a secret. */
+export async function memberSessionHeaders(
+  login: string,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<Headers | undefined> {
+  const c = config(env)
+  if (!c) return undefined
+  const headers = new Headers()
+  await createSessionManagerWeb<PanelSession>(c).createSession(headers, {
+    member: login.toLowerCase(),
+  })
   return headers
 }
 

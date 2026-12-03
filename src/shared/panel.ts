@@ -9,7 +9,19 @@ export type ProjectView = {
   name: string
   /** The site's origin with a trailing slash. */
   siteUrl: string
+  /** The language of the interface, the agents' messages and new content. */
+  language: 'en' | 'pt-BR'
+  /** What the signed-in person may do on it. */
+  role: 'owner' | 'editor' | 'viewer'
   createdAt: string
+}
+
+/** A GitHub login invited to a project. */
+export type MemberView = {
+  projectId: string
+  login: string
+  role: 'viewer' | 'editor'
+  invitedAt: string
 }
 
 /** One page of a project's sitemap, as the last crawl that reached it saw it. */

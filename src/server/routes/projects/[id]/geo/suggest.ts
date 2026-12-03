@@ -3,11 +3,11 @@ import { z } from 'zod'
 
 import { getDb } from '../../../../db'
 import { suggestPrompts } from '../../../../geo/store'
-import { ownerOnly } from '../../../../panel/policy'
+import { editProject } from '../../../../panel/policy'
 
 /** Ten prompts a buyer might ask, written from the strategy documents. Nothing is saved. */
 export const POST = route()
-  .policy(ownerOnly)
+  .policy(editProject)
   .params(z.object({ id: z.uuid() }))
   .handler(async ({ params, request }) => {
     try {

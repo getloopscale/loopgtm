@@ -2,14 +2,14 @@ import { route } from 'loopzero/server/define'
 import { z } from 'zod'
 
 import { getDb } from '../../../db'
-import { ownerOnly } from '../../../panel/policy'
+import { editProject, viewProject } from '../../../panel/policy'
 import { articleIdeas, listArticles, queueArticle } from '../../../writer/run'
 
 const params = z.object({ id: z.uuid() })
 
 /** The content strategy's ideas and the articles written so far. */
 export const GET = route()
-  .policy(ownerOnly)
+  .policy(viewProject)
   .params(params)
   .handler(async ({ params }) => ({
     ideas: await articleIdeas(getDb(), params.id),
@@ -19,7 +19,7 @@ export const GET = route()
 
 /** Writes an article on a topic, usually an idea of the content strategy. */
 export const POST = route()
-  .policy(ownerOnly)
+  .policy(editProject)
   .params(params)
   .body(
     z.object({

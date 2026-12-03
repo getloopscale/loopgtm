@@ -1,6 +1,7 @@
 import { DOCUMENT_KINDS, type DocumentKind } from './kinds'
 import { sourcePack, type SearchResult, type SourcePage, type Stylesheet } from './sources'
 import { writeDocument, type Generate, type WrittenDocument } from './writer'
+import type { ProjectLanguage } from '../team/store'
 
 export type DocumentOutcome =
   | ({ state: 'ready'; error?: undefined } & WrittenDocument)
@@ -69,6 +70,8 @@ export async function writeDocuments(input: {
   search: { adapter?: Search; offReason?: string }
   styles: () => Promise<Stylesheet[]>
   generate: Generate
+  /** The project's language; the documents are written in it. */
+  language?: ProjectLanguage
   save: (outcome: DocumentOutcome) => Promise<void>
   /** Called before each document, so a long job keeps its lease. */
   beforeEach?: (kind: DocumentKind) => Promise<void>
@@ -96,7 +99,12 @@ export async function writeDocuments(input: {
       }
       const styles = needs.includes('styles') ? await input.styles() : undefined
       const pack = sourcePack({ pages: input.pages, search, styles })
-      const doc = await writeDocument({ kind, pack, generate: input.generate })
+      const doc = await writeDocument({
+        kind,
+        pack,
+        generate: input.generate,
+        language: input.language,
+      })
       await input.save({ ...doc, state: 'ready' })
     } catch (err) {
       await input.save({

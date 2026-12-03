@@ -20,9 +20,11 @@ function deps(
 ) {
   const outcomes: DocumentOutcome[] = []
   const prompts: string[] = []
+  const systems: string[] = []
   return {
     outcomes,
     prompts,
+    systems,
     input: {
       siteUrl: 'https://example.com/',
       pages,
@@ -30,8 +32,9 @@ function deps(
       styles: async () => [
         { url: 'https://example.com/a.css', summary: 'Colours by use: #111415 (3)' },
       ],
-      generate: async ({ message }: { message: string }) => {
+      generate: async ({ message, system }: { message: string; system: string }) => {
         prompts.push(message)
+        systems.push(system)
         const ref = message.includes('[S1]') ? 'S1' : message.includes('[D1]') ? 'D1' : 'P1'
         return { markdown: `# Doc\n\nA fact [${ref}].`, model: 'm', cost: 0 }
       },
@@ -43,6 +46,18 @@ function deps(
 }
 
 describe('writeDocuments', () => {
+  it('writes in the project language: English by default, Brazilian Portuguese when set', async () => {
+    const english = deps()
+    await writeDocuments({ ...english.input, kinds: ['product'] })
+    expect(english.systems[0]).toContain('in English')
+    const brazil = deps()
+    await writeDocuments({ ...brazil.input, kinds: ['product'], language: 'pt-BR' })
+    expect(brazil.systems[0]).toContain(
+      'in Brazilian Portuguese (pt-BR, never European Portuguese)',
+    )
+    expect(brazil.systems[0]).not.toContain('in English')
+  })
+
   it('writes every kind asked for, and blocks competitors when no search provider is set', async () => {
     const d = deps()
     await writeDocuments({ ...d.input, kinds: ['product', 'competitors', 'design-guide'] })
@@ -70,7 +85,7 @@ describe('writeDocuments', () => {
   it('records a failure and goes on to the next document', async () => {
     const d = deps()
     let first = true
-    const generate = async (p: { message: string }) => {
+    const generate = async (p: { message: string; system: string }) => {
       if (first) {
         first = false
         throw new Error('model refused')

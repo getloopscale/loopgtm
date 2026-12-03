@@ -1,5 +1,5 @@
 import { Alert } from '@getloopscale/ui'
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 
 import type { ProjectView } from '../../shared/panel'
@@ -41,7 +41,8 @@ export function ProjectChoice({
 
 /**
  * The project a page is about: the one named by `?project=` in the address, else the first. The page
- * renders `children` with it once the projects are read, and says so when there is none.
+ * renders `children` with it once the projects are read, and says so when there is none. The
+ * interface switches to the project's language.
  */
 export function ProjectScope({
   label,
@@ -54,11 +55,16 @@ export function ProjectScope({
   empty: string
   children: (scope: { project: ProjectView; choice: ReactNode }) => ReactNode
 }) {
-  const { t } = useCopy()
+  const { t, language, setLanguage } = useCopy()
   const projects = useResource<ProjectView[]>('/api/projects', { everyMs: 60_000 })
   const [params, setParams] = useSearchParams()
   const list = projects.data ?? []
   const selected = list.find((p) => p.id === params.get('project')) ?? list[0]
+  // The interface speaks the project's language (module 22), like its agents and its content.
+  const projectLanguage = selected?.language
+  useEffect(() => {
+    if (projectLanguage && projectLanguage !== language) setLanguage(projectLanguage)
+  }, [projectLanguage, language, setLanguage])
 
   if (projects.error && !projects.data) {
     return <Alert intent="destructive" title={t.projects.loadError} description={projects.error} />

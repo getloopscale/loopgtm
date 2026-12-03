@@ -1,14 +1,17 @@
 /**
  * Sign in to the panel with GitHub (module 25). Plain OAuth: GitHub publishes no OIDC discovery for
- * user login. Only the accounts in `GITHUB_ALLOWED_LOGINS` get in, and they all get in as the one
- * owner the panel has. The token in `LOOPGTM_PANEL_TOKEN` keeps working as a way in when GitHub is
+ * user login. The accounts in `GITHUB_ALLOWED_LOGINS` get in as the one owner the panel has, and the
+ * accounts the owner invited to a project (module 22) get in as members of those projects. The token in `LOOPGTM_PANEL_TOKEN` keeps working as a way in when GitHub is
  * down or not configured.
  */
 import { generateOAuthState, verifyOAuthState } from 'loopzero/server/auth'
 
 import { cookieValue, publicOrigin, redirect, stateCookie as cookie } from '../oauth-state'
 
-import { ownerSessionHeaders } from './session'
+import { getDb } from '../db'
+import { memberProjects } from '../team/store'
+
+import { memberSessionHeaders, ownerSessionHeaders } from './session'
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>
 
@@ -115,10 +118,17 @@ async function githubLoginFor(code: string, config: GithubConfig, fetch: Fetch):
  */
 export async function finishGithubLogin(
   request: Request,
-  deps: { env?: NodeJS.ProcessEnv; fetch?: Fetch } = {},
+  deps: {
+    env?: NodeJS.ProcessEnv
+    fetch?: Fetch
+    /** Whether a lower case login was invited to any project. */
+    isMember?: (login: string) => Promise<boolean>
+  } = {},
 ): Promise<Response> {
   const env = deps.env ?? process.env
   const fetch = deps.fetch ?? globalThis.fetch
+  const isMember =
+    deps.isMember ?? (async (login: string) => (await memberProjects(getDb(), login)).length > 0)
   const found = githubConfig(env)
   if ('missing' in found) return redirect('/login?error=github_not_configured')
   const { config } = found
@@ -141,11 +151,13 @@ export async function finishGithubLogin(
     )
     return redirect('/login?error=github_failed', headers)
   }
-  if (!config.allowed.includes(login.toLowerCase())) {
+  const normal = login.toLowerCase()
+  const owner = config.allowed.includes(normal)
+  if (!owner && !(await isMember(normal))) {
     console.error(JSON.stringify({ event: 'github_login_refused', login }))
     return redirect('/login?error=github_not_allowed', headers)
   }
-  const session = await ownerSessionHeaders(env)
+  const session = owner ? await ownerSessionHeaders(env) : await memberSessionHeaders(normal, env)
   if (!session) return redirect('/login?error=github_not_configured', headers)
   for (const cookie of session.getSetCookie()) headers.append('set-cookie', cookie)
   return redirect('/', headers)

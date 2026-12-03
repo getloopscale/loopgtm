@@ -4,7 +4,7 @@ import { z } from 'zod'
 
 import { getDb } from '../../../db'
 import { projects } from '../../../db/schema'
-import { ownerOnly } from '../../../panel/policy'
+import { editProject, viewProject } from '../../../panel/policy'
 import { DOCUMENT_KINDS, type DocumentKind } from '../../../strategy/kinds'
 import { listDocuments } from '../../../strategy/pg-documents'
 
@@ -12,14 +12,14 @@ const KINDS = DOCUMENT_KINDS.map((k) => k.kind) as [DocumentKind, ...DocumentKin
 
 /** The project's strategy documents, each with the cited pages that changed since it was written. */
 export const GET = route()
-  .policy(ownerOnly)
+  .policy(viewProject)
   .params(z.object({ id: z.uuid() }))
   .handler(async ({ params }) => listDocuments(getDb(), params.id))
   .build()
 
 /** Writes (or rewrites) the documents named, or all six. The response does not wait for them. */
 export const POST = route()
-  .policy(ownerOnly)
+  .policy(editProject)
   .params(z.object({ id: z.uuid() }))
   .body(z.object({ kinds: z.array(z.enum(KINDS)).min(1).optional() }))
   .handler(async ({ params, body, ctx }) => {

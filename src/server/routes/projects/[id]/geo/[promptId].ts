@@ -3,11 +3,11 @@ import { z } from 'zod'
 
 import { getDb } from '../../../../db'
 import { updatePrompt } from '../../../../geo/store'
-import { ownerOnly } from '../../../../panel/policy'
+import { editProject } from '../../../../panel/policy'
 
 /** Turns a prompt on or off, or deletes it with its history. */
 export const PATCH = route()
-  .policy(ownerOnly)
+  .policy(editProject)
   .params(z.object({ id: z.uuid(), promptId: z.uuid() }))
   .body(z.union([z.object({ enabled: z.boolean() }), z.object({ delete: z.literal(true) })]))
   .handler(async ({ params, body }) => {

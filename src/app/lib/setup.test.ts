@@ -8,6 +8,8 @@ const project: ProjectView = {
   id: 'p',
   name: 'LoopScale',
   siteUrl: 'https://www.getloopscale.com/',
+  language: 'en',
+  role: 'owner',
   createdAt: '2026-12-02T00:00:00Z',
 }
 const connected = { connected: true, login: { status: 'idle' as const } }

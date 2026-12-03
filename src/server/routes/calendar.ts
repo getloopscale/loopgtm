@@ -2,7 +2,7 @@ import { route } from 'loopzero/server/define'
 import { z } from 'zod'
 
 import { getDb } from '../db'
-import { ownerOnly } from '../panel/policy'
+import { signedIn, visibleProjects } from '../panel/policy'
 import { calendarItems } from '../queue/store'
 
 /** A calendar view spans at most this long, so one request never reads the whole history. */
@@ -10,7 +10,7 @@ const MAX_SPAN_DAYS = 62
 
 /** Every scheduled and published card between `from` and `to`, for the calendar. */
 export const GET = route()
-  .policy(ownerOnly)
+  .policy(signedIn)
   .query(
     z
       .object({ from: z.coerce.date(), to: z.coerce.date() })
@@ -20,5 +20,9 @@ export const GET = route()
         `a calendar view spans at most ${MAX_SPAN_DAYS} days`,
       ),
   )
-  .handler(async ({ query }) => calendarItems(getDb(), query.from, query.to))
+  .handler(async ({ query, ctx }) => {
+    const items = await calendarItems(getDb(), query.from, query.to)
+    const visible = await visibleProjects(ctx.subject)
+    return visible ? items.filter((i) => visible.includes(i.projectId)) : items
+  })
   .build()

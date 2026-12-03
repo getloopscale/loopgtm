@@ -23,9 +23,29 @@ export const projects = pgTable(
     name: text('name').notNull(),
     /** The site's origin with a trailing slash, for example `https://www.getloopscale.com/`. */
     siteUrl: text('site_url').notNull(),
+    /** The language of the interface, the agents' messages and new content: `en` or `pt-BR`. */
+    language: text('language').notNull().default('en'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('projects_site_url_idx').on(t.siteUrl)],
+)
+
+/** A GitHub account the owner invited to one project, as a viewer or an editor (module 22). */
+export const projectMembers = pgTable(
+  'project_members',
+  {
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    /** The GitHub login, lower case. */
+    login: text('login').notNull(),
+    role: text('role').$type<'viewer' | 'editor'>().notNull(),
+    invitedAt: timestamp('invited_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.projectId, t.login] }),
+    index('project_members_login_idx').on(t.login),
+  ],
 )
 
 export type Heading = { level: number; text: string }

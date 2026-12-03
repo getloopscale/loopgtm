@@ -108,5 +108,6 @@ describe('pageName', () => {
     const { pageName } = await import('./store')
     expect(pageName('https://site.example/')).toBe('the home page')
     expect(pageName('https://site.example/pt-br/precos/')).toBe('/pt-br/precos/')
-  })
+    // The first import of the store loads the database layer, which takes seconds under a full run.
+  }, 30_000)
 })

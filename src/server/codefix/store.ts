@@ -60,11 +60,18 @@ export class CodeFixError extends Error {}
 
 export async function queueCodeFix(
   db: Database,
-  input: { source: FixSource; sourceId: string },
+  input: {
+    source: FixSource
+    sourceId: string
+    /** When asked from a project's page: the item must be that project's, or nothing is queued. */
+    projectId?: string
+  },
   enqueueJob: (fixId: string) => Promise<void> | void,
 ) {
   const found = await fixTask(db, input.source, input.sourceId)
-  if (!found) throw new CodeFixError(`No ${input.source} item ${input.sourceId} with a fix to make`)
+  if (!found || (input.projectId && found.projectId !== input.projectId)) {
+    throw new CodeFixError(`No ${input.source} item ${input.sourceId} with a fix to make`)
+  }
   const [row] = await db
     .insert(codeFixes)
     .values({ projectId: found.projectId, source: input.source, sourceId: input.sourceId })

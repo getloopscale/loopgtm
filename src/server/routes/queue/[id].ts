@@ -2,7 +2,7 @@ import { route } from 'loopzero/server/define'
 import { z } from 'zod'
 
 import { getDb } from '../../db'
-import { ownerOnly } from '../../panel/policy'
+import { editCard } from '../../panel/policy'
 import { decideDraft, DecisionError, delayUntil, publishKey } from '../../queue/store'
 
 const decision = z.discriminatedUnion('action', [
@@ -13,7 +13,7 @@ const decision = z.discriminatedUnion('action', [
 
 /** The owner approves, edits or skips one card. Approving queues its publish for now or its time. */
 export const POST = route()
-  .policy(ownerOnly)
+  .policy(editCard)
   .params(z.object({ id: z.uuid() }))
   .body(decision)
   .handler(async ({ params, body, ctx }) => {

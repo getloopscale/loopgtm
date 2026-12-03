@@ -4,7 +4,8 @@ import { z } from 'zod'
 
 import { getDb } from '../db'
 import { projects } from '../db/schema'
-import { ownerOnly } from '../panel/policy'
+import { memberLogin, ownerOnly, signedIn } from '../panel/policy'
+import { memberRoles } from '../team/store'
 
 /** The site's origin with a trailing slash: one project per site, whatever path the owner typed. */
 export function siteOrigin(url: string): string {
@@ -15,9 +16,16 @@ export function siteOrigin(url: string): string {
   return `${parsed.origin}/`
 }
 
+/** The projects this person may open, each with their role on it: all of them for the owner. */
 export const GET = route()
-  .policy(ownerOnly)
-  .handler(async () => getDb().select().from(projects).orderBy(desc(projects.createdAt)))
+  .policy(signedIn)
+  .handler(async ({ ctx }) => {
+    const all = await getDb().select().from(projects).orderBy(desc(projects.createdAt))
+    const login = memberLogin(ctx.subject)
+    if (!login) return all.map((p) => ({ ...p, role: 'owner' as const }))
+    const roles = new Map((await memberRoles(getDb(), login)).map((r) => [r.projectId, r.role]))
+    return all.filter((p) => roles.has(p.id)).map((p) => ({ ...p, role: roles.get(p.id)! }))
+  })
   .build()
 
 /** Creates a project and queues its first crawl, which the response does not wait for. */

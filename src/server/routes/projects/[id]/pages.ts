@@ -5,7 +5,7 @@ import { z } from 'zod'
 import type { CrawlState, ProjectPagesView } from '../../../../shared/panel'
 import { getDb, type Database } from '../../../db'
 import { crawlRuns, pages, projects } from '../../../db/schema'
-import { ownerOnly } from '../../../panel/policy'
+import { viewProject } from '../../../panel/policy'
 
 export const PARAMS = z.object({ id: z.uuid() })
 
@@ -65,7 +65,7 @@ export async function projectPages(
 }
 
 export const GET = route()
-  .policy(ownerOnly)
+  .policy(viewProject)
   .params(PARAMS)
   .handler(async ({ params }) => {
     const view = await projectPages(getDb(), params.id)
