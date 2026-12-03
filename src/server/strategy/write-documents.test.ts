@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { SourcePage } from './sources'
-import { writeDocuments, type DocumentOutcome } from './write-documents'
+import { competitorQueries, writeDocuments, type DocumentOutcome } from './write-documents'
 
 const pages: SourcePage[] = [
   {
@@ -82,5 +82,25 @@ describe('writeDocuments', () => {
       ['product', 'failed', 'model refused'],
       ['brand-voice', 'ready', null],
     ])
+  })
+})
+
+describe('competitorQueries', () => {
+  it('searches by what the product does, never by its bare name, which other products may share', () => {
+    const home: SourcePage = {
+      ...pages[0]!,
+      url: 'https://www.getloopscale.com/',
+      title: 'LoopScale: everything your AI agent needs to go online',
+      description: 'LoopScale is a platform for AI agents. It puts your agent online.',
+      headings: [{ level: 1, text: 'Put your AI agent online.' }],
+    }
+    const queries = competitorQueries('https://www.getloopscale.com/', [home])
+    expect(queries).toEqual([
+      'Put your AI agent online',
+      'Put your AI agent online alternatives',
+      'everything your AI agent needs to go online',
+      'a platform for AI agents',
+    ])
+    expect(queries.some((q) => /^loopscale\b/i.test(q))).toBe(false)
   })
 })

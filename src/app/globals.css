@@ -1,1 +1,63 @@
+/* Adapted from getloopscale/aifactory (Apache-2.0), src/app/globals.css. See NOTICE. */
 @import 'tailwindcss';
+@import 'loopzero-ui/preset.css';
+
+/*
+ * A border with no colour of its own is the theme's border. Tailwind's preflight makes it the colour of the text,
+ * which draws a menu or a popover with a bright outline in the dark theme.
+ */
+@layer base {
+  *,
+  ::before,
+  ::after,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-border);
+  }
+}
+
+/* The brand's two typefaces (SIL Open Font License), served by LoopGTM so no page asks another host. */
+@font-face {
+  font-family: 'Hanken Grotesk';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/hanken-grotesk-latin.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url('/fonts/jetbrains-mono-latin.woff2') format('woff2');
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-foreground);
+}
+
+/* On a phone every control a finger uses is at least 40 pixels high, and nothing makes a page scroll sideways. */
+[data-width='compact']
+  :is(button, [role='tab'], [role='button'], select, input:not([type='checkbox'], [type='radio'])),
+[data-width='compact'] a[class*='rounded'] {
+  min-height: 40px;
+}
+[data-width='compact'] main {
+  overflow-x: hidden;
+}
+[data-width='compact'] main :is(table) {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+/*
+ * Code blocks in the dark mode. The highlighter writes two colors on every token: the light one as the
+ * color itself and the dark one in `--shiki-dark`. Nothing selects the second, so a dark page showed
+ * light-theme colors, some of them close to black. This picks the dark set when the page is dark.
+ */
+.dark .shiki,
+.dark .shiki span {
+  color: var(--shiki-dark) !important;
+}

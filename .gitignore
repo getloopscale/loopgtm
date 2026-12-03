@@ -50,3 +50,6 @@ pnpm-debug.log*
 # personal tooling, never versioned
 .claude/
 BACKLOG.md
+
+# LoopZero writes its record of agent runs here at run time, with local paths and prompts.
+.loopzero/agents/registry.json

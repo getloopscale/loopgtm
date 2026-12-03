@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { AgentErrorCard } from 'loopzero-ui'
-import { Metadata, type UIMessage } from 'loopzero/client'
+import { type UIMessage } from 'loopzero/client'
 
 import { ApprovalRequest } from './components/ApprovalRequest'
 import { ChatPanel } from './components/ChatPanel'
@@ -12,23 +12,17 @@ import { useConversations } from './hooks/use-conversations'
 import { useChatTranscript } from './hooks/use-transcript'
 
 /**
- * The chat. This route is the composition root: it picks the conversation on screen and hands it
- * to `Chat`, which owns the message box and lays out the pieces.
+ * The chat, the Chat section of the shell. This route is the composition root: it picks the
+ * conversation on screen and hands it to `Chat`, which owns the message box and lays out the pieces.
  *
- * Everything here works: replies stream, Stop stops, conversations are kept and reopened, and the
- * suggestions send real messages. Edit `agents/chat.ts` to pick your model and add tools; grow the
- * UI by adding components under `app/components/`.
- *
- * Add a SCREEN: routing is file-based, so a screen is a folder under `app/` with a `page.tsx`
- * (`app/settings/page.tsx` is `/settings`; `app/users/[id]/page.tsx` is `/users/:id`). Run
- * `loopzero generate page <name>`, then link to it from `app/components/Sidebar.tsx`. This route is
- * `/` (see the example `app/about/page.tsx`).
+ * Everything here works: replies stream, Stop stops, conversations are kept and reopened from the
+ * menu, and the suggestions send real messages. The agent is `server/agents/chat.ts`, reached at
+ * `/api/agents/chat` by the signed-in owner only. The layout owns the tab title, so this page sets none.
  */
 export default function Page() {
   const { activeId, activeThread, saveActiveThread } = useConversations()
   return (
     <>
-      <Metadata title="LoopZero agent" description="Chat with your LoopZero agent." />
       {/*
         The `key` is what opens a conversation: a new id remounts `Chat`, which then starts from
         that conversation's saved messages and continues it on the server under the same id.

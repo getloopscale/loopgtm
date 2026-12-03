@@ -1,10 +1,11 @@
+// Adapted from getloopscale/aifactory (Apache-2.0), src/app/loading.tsx. See NOTICE.
+import { useCopy } from './lib/copy'
+
 export default function Loading() {
+  const { t } = useCopy()
   return (
-    <div
-      className="container"
-      style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh' }}
-    >
-      <div className="loading-spinner" />
-    </div>
+    <p role="status" className="p-6 text-sm text-muted-foreground">
+      {t.layout.loading}
+    </p>
   )
 }
