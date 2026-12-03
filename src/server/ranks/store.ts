@@ -96,7 +96,8 @@ export async function trackRanks(
   let withData = 0
   let recorded = 0
   for (const k of keywords) {
-    const days = await positions(k.keyword)
+    // A day without impressions has no position; Search Console still answers it, with a 0.
+    const days = (await positions(k.keyword)).filter((d) => d.impressions > 0)
     if (days.length > 0) withData += 1
     for (const d of days) {
       await db
