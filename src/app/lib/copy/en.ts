@@ -76,6 +76,15 @@ export const en = {
     title: 'Sign in',
     token: 'Panel token',
     submit: 'Sign in',
+    github: 'Sign in with GitHub',
+    or: 'Or use the panel token',
+    githubErrors: {
+      github_not_allowed: 'This GitHub account is not on the list of accounts allowed in.',
+      github_denied: 'GitHub did not authorize the sign in.',
+      github_state: 'The sign in expired or came from another browser. Try again.',
+      github_failed: 'GitHub did not answer the sign in. Try again.',
+      github_not_configured: 'GitHub sign in is not set up on this server.',
+    },
   },
   errorPage: {
     title: 'Something went wrong',

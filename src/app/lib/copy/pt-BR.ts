@@ -79,6 +79,15 @@ export const ptBR: Copy = {
     title: 'Entrar',
     token: 'Token do painel',
     submit: 'Entrar',
+    github: 'Entrar com o GitHub',
+    or: 'Ou use o token do painel',
+    githubErrors: {
+      github_not_allowed: 'Esta conta do GitHub não está na lista de contas que podem entrar.',
+      github_denied: 'O GitHub não autorizou a entrada.',
+      github_state: 'A entrada expirou ou veio de outro navegador. Tente de novo.',
+      github_failed: 'O GitHub não respondeu à entrada. Tente de novo.',
+      github_not_configured: 'A entrada pelo GitHub não está configurada neste servidor.',
+    },
   },
   errorPage: {
     title: 'Algo deu errado',

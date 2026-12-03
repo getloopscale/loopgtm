@@ -71,3 +71,29 @@ describe('signing in', () => {
     expect(screen.getByRole('button', { name: en.login.submit })).toBeDefined()
   })
 })
+
+describe('signing in with GitHub', () => {
+  it('offers GitHub first, through the server route that starts it', () => {
+    window.localStorage.setItem(LANGUAGE_KEY, 'en')
+    mount()
+    expect(screen.getByRole('link', { name: en.login.github }).getAttribute('href')).toBe(
+      '/api/auth/github',
+    )
+  })
+
+  it('says why GitHub did not sign the owner in', () => {
+    window.localStorage.setItem(LANGUAGE_KEY, 'en')
+    window.history.replaceState(null, '', '/login?error=github_not_allowed')
+    mount()
+    expect(screen.getByRole('alert').textContent).toBe(en.login.githubErrors.github_not_allowed)
+    window.history.replaceState(null, '', '/login')
+  })
+
+  it('shows nothing for an error code it does not know', () => {
+    window.localStorage.setItem(LANGUAGE_KEY, 'en')
+    window.history.replaceState(null, '', '/login?error=<b>made-up</b>')
+    mount()
+    expect(screen.queryByRole('alert')).toBeNull()
+    window.history.replaceState(null, '', '/login')
+  })
+})
