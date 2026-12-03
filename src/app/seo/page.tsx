@@ -20,6 +20,7 @@ import {
   type PageSpeedView,
   type ProjectView,
 } from '../../shared/panel'
+import { FixPullRequest } from '../components/FixPullRequest'
 import { ProjectScope } from '../components/ProjectScope'
 import { PageHeader, Quiet, READABLE, STACK, Stats, Surface, TABLE } from '../components/ui/Surface'
 import { post } from '../lib/api'
@@ -83,7 +84,15 @@ function CopyButton({ text }: { text: string }) {
   )
 }
 
-function Finding({ finding, by }: { finding: AuditFindingView; by: Grouping }) {
+function Finding({
+  finding,
+  by,
+  projectId,
+}: {
+  finding: AuditFindingView
+  by: Grouping
+  projectId: string
+}) {
   const { t } = useCopy()
   return (
     <li className="space-y-2 px-4 py-3 text-sm">
@@ -100,22 +109,17 @@ function Finding({ finding, by }: { finding: AuditFindingView; by: Grouping }) {
         </div>
         <p className="whitespace-pre-wrap break-words">{finding.fix}</p>
       </div>
-      {finding.pullRequestUrl ? (
-        <a
-          href={finding.pullRequestUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1 underline underline-offset-2"
-        >
-          <GitPullRequest aria-hidden className="size-3.5" />
-          {t.seo.pullRequest}
-        </a>
-      ) : null}
+      <FixPullRequest
+        projectId={projectId}
+        source="audit"
+        sourceId={finding.id}
+        pullRequestUrl={finding.pullRequestUrl}
+      />
     </li>
   )
 }
 
-function Findings({ findings }: { findings: AuditFindingView[] }) {
+function Findings({ findings, projectId }: { findings: AuditFindingView[]; projectId: string }) {
   const { t } = useCopy()
   const [by, setBy] = useState<Grouping>('page')
   return (
@@ -152,7 +156,7 @@ function Findings({ findings }: { findings: AuditFindingView[] }) {
             </h3>
             <ul className="divide-y divide-border">
               {group.items.map((finding) => (
-                <Finding key={finding.id} finding={finding} by={by} />
+                <Finding key={finding.id} finding={finding} by={by} projectId={projectId} />
               ))}
             </ul>
           </section>
@@ -365,7 +369,7 @@ function ProjectAudit({ project, choice }: { project: ProjectView; choice: React
           {run.state === 'done' && findings.length === 0 ? (
             <Clean pages={run.pages ?? 0} links={run.linksChecked ?? 0} />
           ) : findings.length > 0 ? (
-            <Findings findings={findings} />
+            <Findings findings={findings} projectId={project.id} />
           ) : null}
           {unverified.length > 0 ? (
             <Surface title={t.seo.unverified} icon={ShieldQuestion} count={unverified.length}>

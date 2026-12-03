@@ -156,6 +156,6 @@ Merging it is the owner's step.
 
 ```bash
 GITHUB_TOKEN=
-BLOG_GITHUB_REPO=getloopscale/website
-BLOG_GITHUB_BASE=workspace
+SITE_GITHUB_REPO=getloopscale/website
+SITE_GITHUB_BASE=workspace
 ```

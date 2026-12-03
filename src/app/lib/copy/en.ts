@@ -374,11 +374,19 @@ export const en = {
     scheduledFor: 'Due',
     took: (seconds: number) => (seconds < 60 ? `${seconds}s` : `${Math.round(seconds / 60)} min`),
   },
+  codeFix: {
+    open: 'Fix it with a pull request',
+    asked:
+      'The coding agent is on it. The pull request link shows up here when it is open, in a few minutes.',
+    view: 'Open the pull request',
+  },
   findingKinds: {
     bad_status: 'Page does not answer 200',
     missing_title: 'Missing title',
     duplicate_title: 'Duplicate title',
     missing_description: 'Missing description',
+    long_description: 'Description too long',
+    long_title: 'Title too long',
     duplicate_description: 'Duplicate description',
     missing_h1: 'Missing H1',
     multiple_h1: 'More than one H1',

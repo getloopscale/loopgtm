@@ -36,6 +36,7 @@ const answer = (id: string, over: Partial<GeoAnswerView> = {}): GeoAnswerView =>
   competitorsMentioned: [],
   otherDomains: ['render.com', 'fly.io'],
   fix: 'Publish a guide at /docs/deploy-python-agent.',
+  pullRequestUrl: null,
   error: null,
   ...over,
 })
