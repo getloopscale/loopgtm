@@ -20,6 +20,8 @@ export type Publisher = (card: {
   title: string | null
   body: string
   media: { url: string; alt: string }[]
+  /** What the channel needs besides the text, such as the article of a blog card. */
+  payload?: Record<string, unknown>
 }) => Promise<{ externalUrl: string }>
 
 /** Publishing again is allowed once, and only when the platform proved nothing was created. */

@@ -20,6 +20,7 @@ import type {
   GeoView,
   ProjectView,
 } from '../../shared/panel'
+import { FixPullRequest } from '../components/FixPullRequest'
 import { ProjectScope } from '../components/ProjectScope'
 import { PageHeader, Quiet, READABLE, STACK, Stats, Surface } from '../components/ui/Surface'
 import { patch, post, put } from '../lib/api'
@@ -101,9 +102,11 @@ function Seal({ ok, yes, no }: { ok: boolean; yes: string; no: string }) {
 function EngineAnswer({
   engine,
   answer,
+  projectId,
 }: {
   engine: EngineView
   answer: GeoAnswerView | undefined
+  projectId: string
 }) {
   const { t, language } = useCopy()
   const g = t.geo
@@ -166,6 +169,14 @@ function EngineAnswer({
                 {g.fixTitle}
               </p>
               <p className="whitespace-pre-wrap break-words">{answer.fix}</p>
+              <div className="mt-2">
+                <FixPullRequest
+                  projectId={projectId}
+                  source="geo"
+                  sourceId={answer.id}
+                  pullRequestUrl={answer.pullRequestUrl}
+                />
+              </div>
             </div>
           ) : null}
           <details className="group rounded-md border border-border">
@@ -243,9 +254,11 @@ function PromptCard({
   prompt,
   engines,
   onChange,
+  projectId,
 }: {
   prompt: GeoPromptView
   engines: EngineView[]
+  projectId: string
   onChange: (id: string, change: { enabled: boolean } | { delete: true }) => Promise<void>
 }) {
   const { t } = useCopy()
@@ -286,7 +299,11 @@ function PromptCard({
       {error ? <Alert intent="destructive" title={g.changeError} description={error} /> : null}
       {engines.map((engine) => (
         <div key={engine.name} className="space-y-2">
-          <EngineAnswer engine={engine} answer={latestAnswer(prompt, engine.name)} />
+          <EngineAnswer
+            engine={engine}
+            answer={latestAnswer(prompt, engine.name)}
+            projectId={projectId}
+          />
           <Timeline engine={engine} answers={prompt.answers} />
         </div>
       ))}
@@ -697,6 +714,7 @@ function ProjectGeo({ project, choice }: { project: ProjectView; choice: ReactNo
                     prompt={prompt}
                     engines={data.engines}
                     onChange={changePrompt}
+                    projectId={project.id}
                   />
                 ))}
               </ul>

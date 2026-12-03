@@ -6,7 +6,9 @@ export type FindingKind =
   | 'bad_status'
   | 'missing_title'
   | 'duplicate_title'
+  | 'long_title'
   | 'missing_description'
+  | 'long_description'
   | 'duplicate_description'
   | 'missing_h1'
   | 'multiple_h1'
@@ -15,6 +17,13 @@ export type FindingKind =
   | 'image_missing_alt'
   | 'broken_link'
   | 'outside_sitemap'
+
+/**
+ * Lengths past which search results usually cut the text. Google cuts by pixel width, not by
+ * characters, so these are the usual rule of thumb, not an exact limit.
+ */
+const MAX_TITLE = 60
+const MAX_DESCRIPTION = 160
 
 export type AuditFinding = {
   pageUrl: string
@@ -193,6 +202,22 @@ export async function auditSite(args: { siteUrl: string; fetch: FetchPage }) {
         kind: 'missing_title',
         detail: 'The page has no <title>.',
         fix: 'Add a <title> of about 50 to 60 characters that names what the page offers.',
+      })
+    }
+    if (facts.title && facts.title.length > MAX_TITLE) {
+      findings.push({
+        pageUrl: url,
+        kind: 'long_title',
+        detail: `The title has ${facts.title.length} characters: "${facts.title}".`,
+        fix: `Shorten the <title> to about ${MAX_TITLE} characters, keeping what the page offers first; search results usually cut a longer one.`,
+      })
+    }
+    if (facts.description && facts.description.length > MAX_DESCRIPTION) {
+      findings.push({
+        pageUrl: url,
+        kind: 'long_description',
+        detail: `The meta description has ${facts.description.length} characters: "${facts.description}".`,
+        fix: `Shorten the meta description to about 150 characters, under ${MAX_DESCRIPTION}; search results usually cut a longer one.`,
       })
     }
     if (!facts.description) {

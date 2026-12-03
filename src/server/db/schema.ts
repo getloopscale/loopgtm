@@ -324,6 +324,8 @@ export const geoAnswers = pgTable(
       .default(sql`'[]'::jsonb`),
     /** What to change on the site so the next answer cites it; set when the site was not cited. */
     fix: text('fix'),
+    /** The pull request the coding agent opened for the fix. */
+    pullRequestUrl: text('pull_request_url'),
     error: text('error'),
   },
   (t) => [index('geo_answers_prompt_idx').on(t.promptId, t.askedAt)],
@@ -381,4 +383,26 @@ export const articles = pgTable(
     finishedAt: timestamp('finished_at', { withTimezone: true }),
   },
   (t) => [index('articles_project_idx').on(t.projectId, t.createdAt)],
+)
+
+/** A fix the coding agent made on the site's repository for an audit finding or a GEO gap. */
+export const codeFixes = pgTable(
+  'code_fixes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    /** audit (an audit finding) or geo (a GEO answer that did not cite the site). */
+    source: text('source').notNull(),
+    sourceId: uuid('source_id').notNull(),
+    /** working, opened, no_change or failed. */
+    state: text('state').notNull().default('working'),
+    summary: text('summary'),
+    pullRequestUrl: text('pull_request_url'),
+    error: text('error'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [index('code_fixes_source_idx').on(t.source, t.sourceId)],
 )

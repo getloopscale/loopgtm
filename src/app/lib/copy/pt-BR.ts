@@ -381,11 +381,19 @@ export const ptBR: Copy = {
     scheduledFor: 'Prevista',
     took: (seconds: number) => (seconds < 60 ? `${seconds}s` : `${Math.round(seconds / 60)} min`),
   },
+  codeFix: {
+    open: 'Corrigir com um pull request',
+    asked:
+      'O agente de código está trabalhando. O link do pull request aparece aqui quando ele abrir, em alguns minutos.',
+    view: 'Abrir o pull request',
+  },
   findingKinds: {
     bad_status: 'Página não responde 200',
     missing_title: 'Sem título',
     duplicate_title: 'Título repetido',
     missing_description: 'Sem descrição',
+    long_description: 'Descrição longa demais',
+    long_title: 'Título longo demais',
     duplicate_description: 'Descrição repetida',
     missing_h1: 'Sem H1',
     multiple_h1: 'Mais de um H1',

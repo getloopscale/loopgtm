@@ -226,8 +226,10 @@ export type AutomationInput = {
 export const FINDING_KINDS = [
   'bad_status',
   'missing_title',
+  'long_title',
   'duplicate_title',
   'missing_description',
+  'long_description',
   'duplicate_description',
   'missing_h1',
   'multiple_h1',
@@ -313,6 +315,8 @@ export type GeoAnswerView = {
   otherDomains: string[]
   /** What to change on the site so the next answer cites it; set when the site was not cited. */
   fix: string | null
+  /** The pull request the coding agent opened for the fix. */
+  pullRequestUrl: string | null
   error: string | null
 }
 
