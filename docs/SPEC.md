@@ -90,21 +90,21 @@ These change cost or scope and need the owner's answer before the module that de
 
 Keys live in `.env`, which git ignores, and never in the database or in a log line.
 
-| Modules      | Needs                                                                                                                                                                                                                         |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2, 4, 10, 11 | A model key (`OPENROUTER_API_KEY`). A web search provider for competitors and GEO. An image model for covers and the library.                                                                                                 |
-| 4            | A Telegram bot token. A WhatsApp Business account on the Meta Cloud API, which Meta has to approve.                                                                                                                           |
-| 7, 17        | A Google Ads developer token, which Google has to approve; the Keyword Planner uses the same token.                                                                                                                           |
-| 8, 9, 20     | Google Search Console and Google Analytics through OAuth. A PageSpeed Insights API key.                                                                                                                                       |
-| 11           | Credentials for each connected CMS.                                                                                                                                                                                           |
-| 12           | A GitHub token with access to the site's repository.                                                                                                                                                                          |
-| 13, 14, 15   | An X developer app with write access, a LinkedIn app with the "Share on LinkedIn" product, and a Meta app for Facebook and Instagram, plus a TikTok app with the Content Posting API. Each one needs the platform's approval. |
-| 16           | A Reddit app.                                                                                                                                                                                                                 |
-| 17           | A Meta app with ads access.                                                                                                                                                                                                   |
-| 18           | A video generation API key.                                                                                                                                                                                                   |
-| 19           | The Firecrawl key, under the rules in getloopscale/aigtm.                                                                                                                                                                     |
-| 20           | A Cloudflare API token with read access to Web Analytics and the D1 database.                                                                                                                                                 |
-| 25           | A GitHub OAuth app for the login.                                                                                                                                                                                             |
+| Modules      | Needs                                                                                                                                                                                                                                                                                                 |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2, 4, 10, 11 | The owner's ChatGPT subscription through LoopZero's Codex device login (`loopzero-agents/auth`, provider `openai-chatgpt`), with its own login separate from aifactory's because the refresh token rotates. A web search provider for competitors and GEO. An image model for covers and the library. |
+| 4            | A Telegram bot token. A WhatsApp Business account on the Meta Cloud API, which Meta has to approve.                                                                                                                                                                                                   |
+| 7, 17        | A Google Ads developer token, which Google has to approve; the Keyword Planner uses the same token.                                                                                                                                                                                                   |
+| 8, 9, 20     | Google Search Console and Google Analytics through OAuth. A PageSpeed Insights API key.                                                                                                                                                                                                               |
+| 11           | Credentials for each connected CMS.                                                                                                                                                                                                                                                                   |
+| 12           | A GitHub token with access to the site's repository.                                                                                                                                                                                                                                                  |
+| 13, 14, 15   | An X developer app with write access, a LinkedIn app with the "Share on LinkedIn" product, and a Meta app for Facebook and Instagram, plus a TikTok app with the Content Posting API. Each one needs the platform's approval.                                                                         |
+| 16           | A Reddit app.                                                                                                                                                                                                                                                                                         |
+| 17           | A Meta app with ads access.                                                                                                                                                                                                                                                                           |
+| 18           | A video generation API key.                                                                                                                                                                                                                                                                           |
+| 19           | The Firecrawl key, under the rules in getloopscale/aigtm.                                                                                                                                                                                                                                             |
+| 20           | A Cloudflare API token with read access to Web Analytics and the D1 database.                                                                                                                                                                                                                         |
+| 25           | A GitHub OAuth app for the login.                                                                                                                                                                                                                                                                     |
 
 ## Design
 
@@ -153,3 +153,16 @@ notice in every file it copies:
   scheduled, published, measured), next to "today", the team of models and the latest decisions.
 - "Help me say it" on every text box, a Setup page that names what is missing and links to the fix,
   and the tab title, favicon and system notification that announce a new item.
+
+### Models
+
+Decided by the owner on 2026-12-03: agents run on the owner's ChatGPT subscription through the Codex
+device login that LoopZero already ships, as aifactory does (`src/server/factory/chatgpt-login.ts`
+and the `ChatgptConnect` screen, copied with the Apache notice). Three limits follow:
+
+- GEO (module 10) still needs API keys for the other assistants with web search; whether the
+  subscription reaches ChatGPT's web search is tested in module 10.
+- LoopGTM keeps its own login. Sharing one with aifactory would make each refresh invalidate the
+  other.
+- The credential is a file in the server's home directory, so the deploy (module 25) needs a
+  persistent volume for it.
