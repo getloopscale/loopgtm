@@ -2,6 +2,7 @@ import { tool } from 'loopzero/server/define'
 import { z } from 'zod'
 
 import { latestAudit } from '../../audit/run'
+import { geoHistory } from '../../geo/store'
 import { listProjects, pendingCards, readDocument, searchPages } from '../../cmo/knowledge'
 import { getDb } from '../../db'
 import { jobBackend } from '../../db/job-backend'
@@ -55,6 +56,37 @@ export const latestAuditTool = tool('latest_audit')
   })
   .build()
 
+export const geoTool = tool('geo_visibility')
+  .describe(
+    'Read GEO tracking: for each prompt, the latest answer of each AI assistant, whether it cited the site or named the brand, the competitors it cited, and the suggested fix.',
+  )
+  .input(z.object({ projectId }))
+  .execute(async ({ projectId }) => {
+    const history = await geoHistory(getDb(), projectId)
+    if (history.length === 0) return 'No GEO prompts yet. The owner adds them on the GEO screen.'
+    return JSON.stringify(
+      history.map((p) => {
+        const latest = new Map<string, (typeof p.answers)[number]>()
+        for (const a of p.answers) if (!latest.has(a.engine)) latest.set(a.engine, a)
+        return {
+          prompt: p.prompt,
+          answers: [...latest.values()].map(
+            ({ engine, askedAt, domainCited, brandMentioned, competitorsCited, fix, error }) => ({
+              engine,
+              askedAt,
+              domainCited,
+              brandMentioned,
+              competitorsCited,
+              fix,
+              error,
+            }),
+          ),
+        }
+      }),
+    )
+  })
+  .build()
+
 export const pendingCardsTool = tool('pending_cards')
   .describe('List the cards in the approval queue that wait for the owner.')
   .input(z.object({}))
@@ -64,12 +96,12 @@ export const pendingCardsTool = tool('pending_cards')
 /** The tasks the chat can start. Each one is a job, so it runs after the answer and survives a restart. */
 export const startTaskTool = tool('start_task')
   .describe(
-    "Start an agent's task: crawl a project's site again, audit its SEO and speed, or write its strategy documents (all six, or the kinds named).",
+    "Start an agent's task: crawl a project's site again, audit its SEO and speed, ask the AI assistants its GEO prompts, or write its strategy documents (all six, or the kinds named).",
   )
   .input(
     z.object({
       projectId,
-      task: z.enum(['crawl', 'write-documents', 'seo-audit']),
+      task: z.enum(['crawl', 'write-documents', 'seo-audit', 'geo']),
       kinds: z.array(z.enum(KINDS)).min(1).optional(),
     }),
   )
@@ -79,7 +111,9 @@ export const startTaskTool = tool('start_task')
         ? await jobBackend().enqueue({ name: 'crawl-site', input: { projectId } })
         : task === 'seo-audit'
           ? await jobBackend().enqueue({ name: 'audit-site', input: { projectId } })
-          : await jobBackend().enqueue({ name: 'write-documents', input: { projectId, kinds } })
+          : task === 'geo'
+            ? await jobBackend().enqueue({ name: 'geo-run', input: { projectId } })
+            : await jobBackend().enqueue({ name: 'write-documents', input: { projectId, kinds } })
     return `Started ${task} (job ${jobId}). It runs in the background; the result shows in the panel.`
   })
   .build()
@@ -89,6 +123,7 @@ export const CMO_TOOLS = [
   readDocumentTool,
   searchPagesTool,
   latestAuditTool,
+  geoTool,
   pendingCardsTool,
   startTaskTool,
 ]

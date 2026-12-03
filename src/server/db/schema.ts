@@ -262,3 +262,64 @@ export const pageSpeedResults = pgTable(
   },
   (t) => [index('page_speed_run_idx').on(t.runId)],
 )
+
+/** A question a buyer asks an AI assistant, tracked for whether the answer cites the site. */
+export const geoPrompts = pgTable(
+  'geo_prompts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    prompt: text('prompt').notNull(),
+    enabled: boolean('enabled').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('geo_prompts_project_prompt_idx').on(t.projectId, t.prompt)],
+)
+
+/** How GEO tracking recognises the brand and its competitors in an answer. */
+export const geoProfiles = pgTable('geo_profiles', {
+  projectId: uuid('project_id')
+    .primaryKey()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  brandTerms: jsonb('brand_terms').$type<string[]>().notNull(),
+  competitors: jsonb('competitors').$type<{ name: string; domain: string }[]>().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+/** One assistant's answer to one prompt at one time, and what it says about the site. */
+export const geoAnswers = pgTable(
+  'geo_answers',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    promptId: uuid('prompt_id')
+      .notNull()
+      .references(() => geoPrompts.id, { onDelete: 'cascade' }),
+    engine: text('engine').notNull(),
+    askedAt: timestamp('asked_at', { withTimezone: true }).notNull().defaultNow(),
+    answer: text('answer'),
+    citations: jsonb('citations')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    domainCited: boolean('domain_cited'),
+    brandMentioned: boolean('brand_mentioned'),
+    competitorsCited: jsonb('competitors_cited')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    competitorsMentioned: jsonb('competitors_mentioned')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    otherDomains: jsonb('other_domains')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    /** What to change on the site so the next answer cites it; set when the site was not cited. */
+    fix: text('fix'),
+    error: text('error'),
+  },
+  (t) => [index('geo_answers_prompt_idx').on(t.promptId, t.askedAt)],
+)

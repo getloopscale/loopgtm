@@ -119,6 +119,26 @@ REDDIT_CLIENT_ID=
 REDDIT_CLIENT_SECRET=
 ```
 
+## AI assistants for GEO tracking (module 10)
+
+GEO tracking always asks ChatGPT through the subscription. Each key adds another assistant:
+
+- **Gemini**, grounded on Google Search: create a key in [Google AI Studio](https://aistudio.google.com/apikey).
+  The model defaults to `gemini-2.5-flash`; set `GEO_GEMINI_MODEL` to change it.
+- **Perplexity**: create a key under **API** in the [Perplexity settings](https://www.perplexity.ai/settings/api)
+  and add credit. The model defaults to `sonar`.
+- **Any other assistant** through [OpenRouter](https://openrouter.ai/keys): list model ids in
+  `GEO_OPENROUTER_MODELS`; each one is asked with OpenRouter's web search.
+
+Each answer costs money on these three; check the current prices before turning one on.
+
+```bash
+GEMINI_API_KEY=
+PERPLEXITY_API_KEY=
+OPENROUTER_API_KEY=
+GEO_OPENROUTER_MODELS=
+```
+
 ## Web search
 
 SearXNG runs in `compose.yaml` and needs no account; see `docs/ENVIRONMENT.md`.
