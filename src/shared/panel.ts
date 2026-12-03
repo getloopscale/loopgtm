@@ -336,3 +336,27 @@ export type GeoView = {
   profile: GeoProfileView | null
   prompts: GeoPromptView[]
 }
+
+/** One week of the site's traffic and sign ups (module 20). `week` is the Monday it starts on. */
+export type AnalyticsWeekView = {
+  week: string
+  visits: number
+  pageViews: number
+  signups: number
+  bySource: Record<string, number>
+  /** Sign ups divided by visits; null in a week without visits. */
+  conversion: number | null
+}
+
+/** How many items an agent published on a channel in a week. */
+export type PublishedWeekView = { week: string; agent: string; channel: string; published: number }
+
+/** `GET /api/projects/:id/analytics`. */
+export type AnalyticsView = {
+  from: string
+  cloudflare:
+    | { state: 'ok'; weeks: AnalyticsWeekView[] }
+    | { state: 'not_configured'; missing: string[] }
+    | { state: 'failed'; error: string }
+  published: PublishedWeekView[]
+}
