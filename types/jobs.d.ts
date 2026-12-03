@@ -20,6 +20,10 @@
 declare module 'loopzero/server/jobs' {
   interface JobRegistry {
     'crawl-site': { projectId: string }
+    'write-documents': {
+      projectId: string
+      kinds?: import('../src/server/strategy/kinds').DocumentKind[]
+    }
   }
 }
 

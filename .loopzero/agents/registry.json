@@ -46,6 +46,25 @@
       },
       "cwd": "/home/paulo/Projetos/loopscale/company/loopgtm",
       "status": "finished"
+    },
+    "runner-6e4dc569-343d-449f-adf2-4be0f4b435b3": {
+      "agentId": "runner-6e4dc569-343d-449f-adf2-4be0f4b435b3",
+      "runtime": "local",
+      "createdAt": 1796274052009,
+      "lastModified": 1796274052010,
+      "archived": false,
+      "options": {
+        "model": {
+          "id": "openai-chatgpt/gpt-6.2-sol"
+        },
+        "systemPrompt": "You are the strategy writer of LoopGTM, an AI marketing team for one company.\nYou write one document at a time in Markdown, in English, for the company's owner.\n\nRules:\n- Use only the numbered sources you are given. Never state a fact that no source supports.\n- End every line that states a fact with the reference of its source, like [P3] or [S1]. A line can cite several.\n- A recommendation is a line starting with \"Plan:\". What the sources do not say is a line starting with \"Gap:\". These two need no reference.\n- Headings and table header rows need no reference; every other table row does.\n- Be concrete and short. No filler, no marketing adjectives the sources do not use.\n- Finish by calling submit_result with the whole document in \"markdown\"."
+      },
+      "summary": "Local agent",
+      "model": {
+        "id": "openai-chatgpt/gpt-6.2-sol"
+      },
+      "cwd": "/home/paulo/Projetos/loopscale/company/loopgtm",
+      "status": "finished"
     }
   }
 }
