@@ -27,7 +27,29 @@ vi.mock('../../ranks/store', () => ({
   ]),
 }))
 
-const { analyticsTool, CMO_TOOLS, rankingsTool, startTaskTool } = await import('./cmo')
+vi.mock('../../codefix/store', () => ({
+  CodeFixError: class extends Error {},
+  queueCodeFix: vi.fn(
+    async (
+      _db: unknown,
+      input: { source: string; sourceId: string },
+      job: (id: string) => unknown,
+    ) => {
+      await job('fix-1')
+      return { id: 'fix-1', ...input }
+    },
+  ),
+}))
+vi.mock('../../writer/run', () => ({
+  queueArticle: vi.fn(async (_db: unknown, _input: unknown, job: (id: string) => unknown) => {
+    await job('article-1')
+    return { id: 'article-1' }
+  }),
+}))
+
+const { analyticsTool, CMO_TOOLS, fixTool, rankingsTool, startTaskTool, writeArticleTool } =
+  await import('./cmo')
+const { readdirSync } = await import('node:fs')
 
 const PROJECT = '69144fc7-e7e5-4844-8263-46a63c682e58'
 
@@ -67,5 +89,38 @@ describe('the analytics tool of the CMO', () => {
       await analyticsTool.handler({ projectId: '69144fc7-e7e5-4844-8263-46a63c682e58', weeks: 12 }),
     )
     expect(longer.asked).toEqual({ projectId: '69144fc7-e7e5-4844-8263-46a63c682e58', weeks: 12 })
+  })
+})
+
+describe('every agent task over MCP', () => {
+  // Jobs that are not an agent's task: they publish an approved card, run what an automation
+  // already chose, or answer a chat message.
+  const NOT_AGENT_TASKS = ['publish-draft', 'run-automation', 'telegram-reply']
+
+  it('can start each agent job from a chat tool, so Claude Code reaches all of them', async () => {
+    enqueue.mockClear()
+    for (const task of ['crawl', 'write-documents', 'seo-audit', 'geo', 'track-ranks'] as const) {
+      await startTaskTool.handler({ projectId: PROJECT, task })
+    }
+    await writeArticleTool.handler({ projectId: PROJECT, topic: 'how to deploy an agent' })
+    await fixTool.handler({ source: 'audit', sourceId: PROJECT })
+    const started = new Set(
+      enqueue.mock.calls
+        .map((call) => (call as unknown[])[0])
+        .map((j) => (j as { name: string }).name),
+    )
+    const jobs = readdirSync(new URL('../../jobs', import.meta.url))
+      .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))
+      .map((f) => f.replace(/\.ts$/, ''))
+      .filter((name) => !NOT_AGENT_TASKS.includes(name))
+    expect([...started].sort()).toEqual(jobs.sort())
+    expect(CMO_TOOLS.map((t) => t.name)).toContain('fix_with_pull_request')
+  })
+
+  it('asks the coding agent for a pull request on an audit finding or a GEO gap', async () => {
+    enqueue.mockClear()
+    const answer = await fixTool.handler({ source: 'geo', sourceId: PROJECT })
+    expect(enqueue).toHaveBeenCalledWith({ name: 'code-fix', input: { fixId: 'fix-1' } })
+    expect(answer).toContain('fix-1')
   })
 })
