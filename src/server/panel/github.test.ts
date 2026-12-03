@@ -102,10 +102,33 @@ describe('the GitHub login', () => {
       {
         env,
         fetch: github('stranger'),
+        isMember: async () => false,
       },
     )
     expect(location(res)).toBe('/login?error=github_not_allowed')
     expect(cookies(res).some((c) => c.startsWith(`${COOKIE}=`))).toBe(false)
+  })
+
+  it('signs in an account the owner invited to a project, as that member', async () => {
+    const asked: string[] = []
+    const res = await finishGithubLogin(
+      callback('code=the-code&state=abc', `${STATE_COOKIE}=abc`),
+      {
+        env,
+        fetch: github('Invited-One'),
+        isMember: async (login) => {
+          asked.push(login)
+          return login === 'invited-one'
+        },
+      },
+    )
+    expect(asked).toEqual(['invited-one'])
+    expect(location(res)).toBe('/')
+    const session = cookies(res).find((c) => c.startsWith(`${COOKIE}=`))!
+    const { memberFromNodeRequest, ownerFromNodeRequest } = await import('./session')
+    const request = { headers: { cookie: session.split(';')[0] } } as never
+    expect(await memberFromNodeRequest(request, env)).toBe('invited-one')
+    expect(await ownerFromNodeRequest(request, env)).toBe(false)
   })
 
   it('refuses a state that does not match the cookie, before calling GitHub', async () => {

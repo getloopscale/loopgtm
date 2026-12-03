@@ -15,6 +15,11 @@ All notable changes to LoopGTM are recorded here. The format follows
   and cost, unknown prices kept apart, and the Setup page shows the month per agent (!36)
 - The CMO chat, and so Claude Code over MCP, can ask the coding agent for a pull request that fixes
   an audit finding or a GEO gap; the audit and GEO reads now carry the ids it needs (!38)
+- Team and language: the owner invites GitHub logins to a project as viewers or editors from the
+  Setup page. A viewer reads every screen of the project and is refused every change; an editor also
+  runs its agents and decides its cards; settings, connections, spending and automations that
+  publish on their own stay with the owner. Each project has a language, English or Brazilian
+  Portuguese, which the interface, the strategy documents, the GEO fixes and the CMO chat follow (!39)
 
 ### Fixed
 

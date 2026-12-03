@@ -76,6 +76,7 @@ export async function runWriteDocuments(
     search: { adapter: search.adapter, offReason: search.offReason },
     styles: () => collectStyles(project.siteUrl, (url) => screenedFetch(url, { signal })),
     generate: (prompt) => generateMarkdown(prompt, project.id, signal),
+    language: project.language === 'pt-BR' ? 'pt-BR' : 'en',
     save: async (outcome) => {
       states.push(`${outcome.kind} ${outcome.state}`)
       await saveOutcome(db, project.id, outcome)

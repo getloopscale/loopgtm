@@ -8,6 +8,8 @@ import { runForResult } from '../models/run'
 import { analyzeAnswer, competitorNames, domainOf, type BrandProfile } from './analyze'
 import { recordUsage } from '../usage/ledger'
 import { configuredEngines, type AnswerEngine } from './engines'
+import type { ProjectLanguage } from '../team/store'
+import { geoFixSystem } from './fix-prompt'
 
 /** Answers kept per prompt in the history the interface shows. */
 const HISTORY_PER_PROMPT = 60
@@ -120,7 +122,7 @@ export async function modelProfile(
 }
 
 /** What to change on the site so an assistant cites it for this prompt. */
-function modelFix(db: Database, projectId: string) {
+function modelFix(db: Database, projectId: string, language: ProjectLanguage) {
   return async (gap: { prompt: string; answer: string; cited: string[]; signal: AbortSignal }) => {
     const list = await db
       .select({ url: pages.url, title: pages.title })
@@ -130,8 +132,7 @@ function modelFix(db: Database, projectId: string) {
     const { result } = await runForResult({
       name: 'geo-fix',
       ledger: { agent: 'geo', projectId },
-      system:
-        'You are an SEO and GEO editor. Suggest one concrete change to the site so AI assistants cite it for this question. Name the page to change, or the page to create and where it lives, and what it must say. Do not invent facts about the product; say what the page must cover.',
+      system: geoFixSystem(language),
       message: `Question: ${gap.prompt}\n\nThe assistant answered:\n${gap.answer.slice(0, 3000)}\n\nIt cited: ${gap.cited.join(', ') || 'nothing'}\n\nThe site's pages:\n${list.map((p) => `${p.url} ${p.title ?? ''}`).join('\n')}`,
       schema: z.object({ fix: z.string().min(20).max(1200) }),
       signal: gap.signal,
@@ -163,7 +164,8 @@ export async function runGeo(projectId: string, ctx: TaskContext, deps: GeoDeps 
     competitors: profile!.competitors,
   }
   const engines = deps.engines ?? configuredEngines()
-  const suggestFix = deps.suggestFix ?? modelFix(db, projectId)
+  const suggestFix =
+    deps.suggestFix ?? modelFix(db, projectId, project.language === 'pt-BR' ? 'pt-BR' : 'en')
   const prompts = await db
     .select()
     .from(geoPrompts)

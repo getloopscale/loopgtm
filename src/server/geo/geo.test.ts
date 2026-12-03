@@ -8,6 +8,7 @@ import {
   openrouterEngine,
   perplexityEngine,
 } from './engines'
+import { geoFixSystem } from './fix-prompt'
 
 const sse = (events: object[]) =>
   new Response(events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(''), {
@@ -227,5 +228,14 @@ describe('competitorNames', () => {
       'Gap: the site does not say X.',
     ].join('\n')
     expect(competitorNames(doc)).toEqual(['Render', 'Vercel', 'AI Agent'])
+  })
+})
+
+describe('the GEO fix', () => {
+  it('is written in the project language', () => {
+    expect(geoFixSystem('en')).toContain('Write the suggestion in English.')
+    expect(geoFixSystem('pt-BR')).toContain(
+      'Write the suggestion in Brazilian Portuguese (pt-BR, never European Portuguese).',
+    )
   })
 })

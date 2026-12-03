@@ -2,12 +2,12 @@ import { route } from 'loopzero/server/define'
 import { z } from 'zod'
 
 import { getDb } from '../../../db'
-import { ownerOnly } from '../../../panel/policy'
+import { editCard } from '../../../panel/policy'
 import { DecisionError, delayUntil, publishKey, rescheduleDraft } from '../../../queue/store'
 
 /** Moves a card to another time, as dragging it on the calendar does. */
 export const POST = route()
-  .policy(ownerOnly)
+  .policy(editCard)
   .params(z.object({ id: z.uuid() }))
   .body(z.object({ at: z.coerce.date() }))
   .handler(async ({ params, body, ctx }) => {

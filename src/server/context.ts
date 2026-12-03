@@ -1,15 +1,19 @@
 // Adapted from getloopscale/aifactory (Apache-2.0), src/server/context.ts. See NOTICE.
 import { ownerFromMcpToken } from './panel/mcp-token'
-import { ownerFromNodeRequest } from './panel/session'
+import { memberSubject } from './panel/policy'
+import { memberFromNodeRequest, ownerFromNodeRequest } from './panel/session'
 
 /**
- * Who is asking, for every route. LoopGTM has one owner, signed in by a cookie; everyone else is
- * anonymous, and the routes that matter refuse an anonymous caller (`panel/policy.ts`). An MCP
- * client proves it is the owner with `LOOPGTM_MCP_TOKEN` instead (`panel/mcp-token.ts`).
+ * Who is asking, for every route. LoopGTM has one owner, signed in by a cookie, and the team members
+ * the owner invited, signed in by GitHub; everyone else is anonymous, and the routes that matter
+ * refuse an anonymous caller (`panel/policy.ts`). An MCP client proves it is the owner with
+ * `LOOPGTM_MCP_TOKEN` instead (`panel/mcp-token.ts`).
  */
 export async function createContext({ request }: { request: never }) {
   const owner =
     (await ownerFromNodeRequest(request)) ||
     ownerFromMcpToken(request as unknown as Parameters<typeof ownerFromMcpToken>[0])
-  return owner ? { subject: { id: 'owner' } } : {}
+  if (owner) return { subject: { id: 'owner' } }
+  const member = await memberFromNodeRequest(request)
+  return member ? { subject: memberSubject(member) } : {}
 }

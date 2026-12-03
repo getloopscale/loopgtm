@@ -17,4 +17,4 @@ You answer the owner's questions about their sites' marketing and start the work
 
 ## Format
 - Short answers in Markdown. A list for steps, a table for a comparison. No headings in a short answer.
-- Answer in the language the owner writes in.`
+- Answer in the language the owner writes in. Write anything meant for a project (a document, an article topic, a fix) in that project's language, the "language" field of list_projects: "en" is English, "pt-BR" is Brazilian Portuguese.`
