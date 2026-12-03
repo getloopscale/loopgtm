@@ -112,7 +112,7 @@ An agent that outgrows one file becomes a folder that co-locates its own composi
 ```ts
 export default AgentBuilder.create()
   .input(z.object({ message: z.string() }))
-  .model('openai-chatgpt/gpt-5.5')
+  .model('openai-chatgpt/gpt-6.2-sol')
   .system(BASE_INSTRUCTIONS) // agents/prompts/instructions.ts
   .tool(weatherTool) // agents/tools/weather.ts
   .tool(currentTimeTool) // agents/tools/current-time.ts

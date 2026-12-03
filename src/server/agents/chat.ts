@@ -1,4 +1,5 @@
 import { AgentBuilder } from 'loopzero-agents'
+import { Provider } from 'loopzero-sdk'
 import { z } from 'zod'
 
 import { ownerOnly } from '../panel/policy'
@@ -36,7 +37,9 @@ export default AgentBuilder.create()
   // so setting it changed the model to exactly what it already was (#398, #408). One expression is
   // cheaper than an override path through the framework, and it keeps the value visible in the file
   // that decides it. The literal stays as the fallback: a scaffold has to run with no environment.
-  .model(process.env.LLM_MODEL ?? 'openai-chatgpt/gpt-5.5')
+  .model(process.env.LLM_MODEL ?? 'openai-chatgpt/gpt-6.2-sol')
+  // The server's registry has no `openai-chatgpt`; it reads the providers the agent declares.
+  .plugins(Provider.builtins())
   .system(BASE_INSTRUCTIONS)
   .tool(weatherTool)
   .tool(currentTimeTool)

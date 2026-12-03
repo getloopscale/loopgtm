@@ -9,7 +9,7 @@ goes into a commit.
 | `LOOPGTM_PANEL_TOKEN`  | yes      | What the owner types to sign in. At least 32 characters.                                       |
 | `LOOPGTM_PANEL_SECRET` | yes      | Encrypts the session cookie. At least 32 characters.                                           |
 | `LOOPZERO_AUTH_HOME`   | no       | Directory of the ChatGPT credential. Defaults to `~/.loopgtm`; a deploy points it at a volume. |
-| `LLM_MODEL`            | no       | Model id for the agents. Defaults to `openai-chatgpt/gpt-5.5`.                                 |
+| `LLM_MODEL`            | no       | Model id for the agents. Defaults to `openai-chatgpt/gpt-6.2-sol`.                             |
 
 ## Models
 

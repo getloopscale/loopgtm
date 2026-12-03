@@ -78,7 +78,7 @@ your project wants and update that file; nothing else needs to know.
   ```ts
   export default AgentBuilder.create()
     .input(z.object({ message: z.string() }))
-    .model('openai-chatgpt/gpt-5.5')
+    .model('openai-chatgpt/gpt-6.2-sol')
     .system(BASE_INSTRUCTIONS)
     .tool(weatherTool)
     .approval('send_notification', { question: 'Send this notification?' })
