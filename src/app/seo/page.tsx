@@ -21,6 +21,7 @@ import {
 } from '../../shared/panel'
 import { FixPullRequest } from '../components/FixPullRequest'
 import { ProjectScope } from '../components/ProjectScope'
+import { Rankings } from './Rankings'
 import { PageHeader, Quiet, READABLE, STACK, Stats, Surface, TABLE } from '../components/ui/Surface'
 import { post } from '../lib/api'
 import { useCopy } from '../lib/copy'
@@ -404,6 +405,7 @@ function ProjectAudit({ project, choice }: { project: ProjectView; choice: React
           <Speed note={run.speedNote} speed={audit.speed} />
         </>
       )}
+      <Rankings projectId={project.id} />
     </>
   )
 }
