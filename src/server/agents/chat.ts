@@ -29,6 +29,13 @@ import { currentTimeTool } from './tools/current-time.js'
  */
 export const policy = ownerOnly
 
+/**
+ * Served over MCP at `POST /api/agents/chat/mcp` for Claude Code and other clients, with the same
+ * policy. The chat starts any agent's task through `start_task`, so this one endpoint reaches them
+ * all. None of its tools publishes; a draft it writes waits in the approval queue.
+ */
+export const mcp = true
+
 export default AgentBuilder.create()
   .input(z.object({ message: z.string() }))
   // `LLM_MODEL` is honoured HERE, not by the framework, because this is where the model is

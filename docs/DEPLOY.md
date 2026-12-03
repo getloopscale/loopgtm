@@ -49,3 +49,29 @@ The volumes are the state. A daily dump of the database is enough to rebuild it:
 ```bash
 docker compose exec -T postgres pg_dump -U loopgtm loopgtm | gzip > loopgtm-$(date +%F).sql.gz
 ```
+
+## Use it from Claude Code
+
+The CMO chat answers over MCP at `/api/agents/chat/mcp`, with its tools: read the documents, the
+crawl, the audit and GEO, list the approval queue, and start any agent's task. None of them
+publishes: a draft written from there waits in the approval queue like any other.
+
+Set `LOOPGTM_MCP_TOKEN` (at least 32 characters, `openssl rand -hex 32`) in the server's `.env` and
+in the shell that starts Claude Code, then add the server with the token left as a variable:
+
+```json
+{
+  "mcpServers": {
+    "loopgtm": {
+      "type": "http",
+      "url": "https://gtm.example.com/api/agents/chat/mcp",
+      "headers": {
+        "Authorization": "Bearer ${LOOPGTM_MCP_TOKEN}",
+        "X-LoopZero-Action": "1"
+      }
+    }
+  }
+}
+```
+
+The token opens the MCP endpoints only; the panel still asks for its own.
