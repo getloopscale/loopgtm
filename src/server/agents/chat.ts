@@ -1,6 +1,8 @@
 import { AgentBuilder } from 'loopzero-agents'
 import { z } from 'zod'
 
+import { ownerOnly } from '../panel/policy'
+
 import { BASE_INSTRUCTIONS } from './prompts/instructions.js'
 import { toolAuditHooks } from './hooks/tool-audit.js'
 import { dailyBriefingSkill } from './skills/daily-briefing.js'
@@ -17,38 +19,15 @@ import { weatherTool } from './tools/weather.js'
  *
  * `loopzero-sdk` runs the agent; conversation turns auto-persist per session.
  *
- * The FIRST segment of the model id picks the provider, and the key it needs follows from that:
- * `openrouter/…` needs `OPENROUTER_API_KEY`, `anthropic/…` needs `ANTHROPIC_API_KEY`, `openai/…`
- * needs `OPENAI_API_KEY`. There is no magic routing — a bare `openai/gpt-4o-mini` goes to OpenAI,
- * not through a gateway, even with an OpenRouter key present. Reaching OpenAI's catalog THROUGH
- * OpenRouter means naming the gateway: `openrouter/openai/gpt-4o-mini`, which is what this file
- * declares, because `.env.example` asks for `OPENROUTER_API_KEY` (one key, many models —
- * https://openrouter.ai/models).
- *
- * Change the id and the key changes with it. Both live in `.env` and here; nothing else to wire.
+ * The model runs on the owner's ChatGPT subscription: `openai-chatgpt/…` is LoopZero's provider for it,
+ * and its credential comes from the device login (`models/chatgpt-login.ts`), kept in LoopGTM's own
+ * directory (`models/credential-home.ts`). No API key is involved. `LLM_MODEL` overrides the id.
  */
 /**
- * Who may run this agent, and against which conversation (ADR 0001).
- *
- * Every agent declares this; `'public'` is the decision, not the absence of one — and it is the
- * honest one for a scaffold with no login. It means: the endpoint resumes whatever conversation the
- * caller names, so anyone holding a session id may read and continue it. That is a capability
- * model, and it is fine while the ids are the random UUIDs the client mints.
- *
- * The moment this app has users, replace it with the owner check:
- *
- * ```ts
- * import { requireOwner } from 'loopzero/server/define'
- *
- * export const policy = ({ subject, params }) =>
- *   requireOwner(subject, ownerOfConversation(params.sessionId))
- * ```
- *
- * `subject` is whatever `server/context.ts` put on `ctx.subject`; `params` carries
- * `{ agent, endpoint, sessionId?, approvalId? }`. One declaration covers the run, the thread
- * routes, the approval surface and MCP.
+ * Who may run this agent: the signed-in owner only (`server/context.ts` sets the subject). One
+ * declaration covers the run, the thread routes, the approval surface and MCP.
  */
-export const policy = 'public'
+export const policy = ownerOnly
 
 export default AgentBuilder.create()
   .input(z.object({ message: z.string() }))
@@ -57,7 +36,7 @@ export default AgentBuilder.create()
   // so setting it changed the model to exactly what it already was (#398, #408). One expression is
   // cheaper than an override path through the framework, and it keeps the value visible in the file
   // that decides it. The literal stays as the fallback: a scaffold has to run with no environment.
-  .model(process.env.LLM_MODEL ?? 'openrouter/openai/gpt-4o-mini')
+  .model(process.env.LLM_MODEL ?? 'openai-chatgpt/gpt-5.5')
   .system(BASE_INSTRUCTIONS)
   .tool(weatherTool)
   .tool(currentTimeTool)
