@@ -68,12 +68,20 @@ proves the code, not the module.
 | 17  | Ads                   | The ads agent writes Google Ads search campaigns and Meta image ads (audience, keywords, copy, creative, budget) and creates them paused in the connected account. Nothing spends money until a person turns a campaign on. Performance is read back into the chat.                                                                                                                           |
 | 18  | Short video           | The video agent writes a brief, a script and visuals for TikTok and Instagram Reels, renders each one through a video generation API in several aspect ratios, and offers the file for download or publishing through module 13.                                                                                                                                                              |
 | 19  | Influencers           | The outreach agent builds a list of creators on X and LinkedIn that fit the personas, with the source of each row, and tracks each campaign from brief to published post to paid. Contact details are looked up only for this list. A person sends every message and every payment.                                                                                                           |
-| 20  | Analytics             | One page per project shows site health (module 9), AI visibility (module 10), traffic from Google Analytics, Search Console and Cloudflare Web Analytics, social account metrics, and sign ups by source from the waiting list, per week, next to what each agent published.                                                                                                                  |
+| 20  | Analytics             | One page per project shows site health (module 9), AI visibility (module 10), traffic from Search Console and Cloudflare Web Analytics, social account metrics, and sign ups by source from the waiting list, per week, next to what each agent published.                                                                                                                                    |
 | 21  | Image library         | Images generated or uploaded in the chat or by the writer are kept in a library per project and can be reused in posts and articles.                                                                                                                                                                                                                                                          |
 | 22  | Team and language     | The owner can invite people to a project as viewers or editors, and the interface, the agents' messages and new content follow the project's language (English or Brazilian Portuguese).                                                                                                                                                                                                      |
 | 23  | Usage ledger          | Every model call and paid API call is recorded with the agent, the project and its cost, and the interface shows the month's total per agent.                                                                                                                                                                                                                                                 |
 | 24  | MCP                   | Every agent is reachable through LoopZero's MCP endpoint from Claude Code, Claude or Cursor.                                                                                                                                                                                                                                                                                                  |
-| 25  | Deploy                | The app runs on LoopScale behind a GitHub login that admits only the accounts the owner added.                                                                                                                                                                                                                                                                                                |
+| 25  | Deploy                | The app runs on a LoopScale server behind a GitHub login that admits only the accounts the owner added.                                                                                                                                                                                                                                                                                       |
+
+## Decisions
+
+- **No Google Analytics (2026-12-03).** getloopscale.com carries no Google Analytics tag, and the
+  owner chose not to add one: it would set Google cookies on every visitor and need a consent
+  banner. Module 20 reads traffic from Cloudflare Web Analytics and Search Console.
+- **Where it runs (2026-12-03).** LoopGTM runs on a dedicated server of LoopScale's
+  (https://gtm.getloopscale.com, `docs/DEPLOY.md`), not on the LoopScale platform.
 
 ## Open questions
 
@@ -81,7 +89,8 @@ These change cost or scope and need the owner's answer before the module that de
 
 - **Search results API for module 8.** Positions for keywords where the site has no impressions
   need a paid provider (for example DataForSEO or SerpApi). Without one, module 8 tracks only
-  keywords Search Console already reports.
+  keywords Search Console already reports. Answered on 2026-12-03: Search Console only for now, and
+  public copy that compares LoopGTM with Ahrefs states this limit.
 - **Backlinks.** Ahrefs also sells backlink data. Search Console has no API for links and no free
   source covers the whole web, so backlinks are outside the Ahrefs promise until a source is
   chosen.
