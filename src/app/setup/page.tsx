@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 
 import type { SetupItem } from '../../shared/panel'
 import { ChatgptConnect } from '../components/ChatgptConnect'
+import { UsageMonth } from './UsageMonth'
 import { PageHeader, Pane, Quiet, Row, Rows, Surface, Workbench } from '../components/ui/Surface'
 import { useCopy } from '../lib/copy'
 import { useSetup } from '../lib/setup'
@@ -81,6 +82,7 @@ export default function SetupPage() {
                 ))}
               </Rows>
             </Surface>
+            <UsageMonth month={new Date().toISOString().slice(0, 7)} />
           </>
         ) : (
           <Surface label={t.setup.title}>

@@ -21,7 +21,13 @@ export default defineJob('telegram-reply', {
     if (!token) throw new Error('TELEGRAM_BOT_TOKEN is not set')
     await answerTelegram(input, {
       ownerId: ownerIdFrom(),
-      ask: (message, sessionId) => runChatTurn({ message, sessionId, signal }),
+      ask: (message, sessionId) =>
+        runChatTurn({
+          message,
+          sessionId,
+          signal,
+          ledger: { agent: 'chat', projectId: null },
+        }),
       send: (chatId, text) => sendTelegram({ token, chatId, text }),
     })
   },

@@ -12,6 +12,7 @@ import { runForResult } from '../models/run'
 import { backendEnqueuePublish } from '../queue/enqueue'
 import { addDraft, type EnqueuePublish } from '../queue/store'
 import { checkCitations } from '../strategy/citations'
+import { recordUsage } from '../usage/ledger'
 import { contentIdeas } from './ideas'
 import { readPageText } from './read-page'
 import { writeArticle, type ArticleDraft } from './write-article'
@@ -70,6 +71,7 @@ export async function runWriteArticle(
           })
         const run = await runForResult({
           name: 'writer',
+          ledger: { agent: 'writer', projectId: article.projectId },
           system,
           message,
           schema,
@@ -99,6 +101,7 @@ export async function runWriteArticle(
           })
         const run = await runForResult({
           name: 'translator',
+          ledger: { agent: 'writer', projectId: article.projectId },
           system:
             'You translate a blog article from English to Brazilian Portuguese (pt-BR, never European Portuguese). Keep the Markdown, every link and every [[n]] mark exactly as they are. Plain, natural words; no em dashes. Finish by calling submit_result with title, description, body and coverAlt translated.',
           message: JSON.stringify(draft satisfies ArticleDraft),
@@ -115,6 +118,16 @@ export async function runWriteArticle(
           model: agentModel().split('/').pop(),
           prompt: `${prompt}. Flat illustration, wide 16:9 composition, no text or letters.`,
           signal,
+        })
+        await recordUsage(db, {
+          projectId: article.projectId,
+          agent: 'writer',
+          kind: 'model',
+          provider: 'openai-chatgpt',
+          model: 'image_generation',
+          inputTokens: 0,
+          outputTokens: 0,
+          costUsd: null,
         })
         return { bytes: image.image, mimeType: image.mimeType }
       },

@@ -6,6 +6,7 @@ import type { Database } from '../db'
 import { documents, geoAnswers, geoProfiles, geoPrompts, pages, projects } from '../db/schema'
 import { runForResult } from '../models/run'
 import { analyzeAnswer, competitorNames, domainOf, type BrandProfile } from './analyze'
+import { recordUsage } from '../usage/ledger'
 import { configuredEngines, type AnswerEngine } from './engines'
 
 /** Answers kept per prompt in the history the interface shows. */
@@ -103,6 +104,7 @@ export async function modelProfile(
   if (names.length === 0) return { brandTerms, competitors: [] }
   const { result } = await runForResult({
     name: 'geo-profile',
+    ledger: { agent: 'geo', projectId },
     system:
       'You know the websites of software companies. Answer only with domains you are sure of.',
     message: `Give the domain of each company's own website, for example render.com for Render. When its line links the company's own site, use that domain; a link to ${domainOf(project!.siteUrl)} is a comparison page, not the company's site. Leave out a company whose domain you are not sure of.\n\n${names.map((n) => `${n}: ${doc.content.split('\n').find((l) => l.includes(`**${n}`)) ?? ''}`).join('\n')}`,
@@ -127,6 +129,7 @@ function modelFix(db: Database, projectId: string) {
       .limit(PAGES_FOR_FIX)
     const { result } = await runForResult({
       name: 'geo-fix',
+      ledger: { agent: 'geo', projectId },
       system:
         'You are an SEO and GEO editor. Suggest one concrete change to the site so AI assistants cite it for this question. Name the page to change, or the page to create and where it lives, and what it must say. Do not invent facts about the product; say what the page must cover.',
       message: `Question: ${gap.prompt}\n\nThe assistant answered:\n${gap.answer.slice(0, 3000)}\n\nIt cited: ${gap.cited.join(', ') || 'nothing'}\n\nThe site's pages:\n${list.map((p) => `${p.url} ${p.title ?? ''}`).join('\n')}`,
@@ -188,6 +191,18 @@ export async function runGeo(projectId: string, ctx: TaskContext, deps: GeoDeps 
           engine: engine.name,
           error: error instanceof Error ? error.message : String(error),
         })
+      } finally {
+        // The engines report no price, so the ledger counts the call with an unknown cost.
+        await recordUsage(db, {
+          projectId,
+          agent: 'geo',
+          kind: engine.name === 'chatgpt' ? 'model' : 'api',
+          provider: engine.name,
+          model: engine.label,
+          inputTokens: 0,
+          outputTokens: 0,
+          costUsd: null,
+        })
       }
     }
     if (gaps.length > 0) {
@@ -241,6 +256,7 @@ export async function suggestPrompts(db: Database, projectId: string, signal?: A
   }
   const { result } = await runForResult({
     name: 'geo-prompts',
+    ledger: { agent: 'geo', projectId },
     system:
       'You write the questions buyers type into ChatGPT, Gemini or Perplexity. Each question is how a person would ask before they know the product: a need, a comparison or a "best tool for" question. Never name the product itself.',
     message: `Write 10 such questions for the product these documents describe, in the language of its site.\n\n${ready

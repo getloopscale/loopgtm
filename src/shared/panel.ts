@@ -381,3 +381,16 @@ export type KeywordRankView = {
   keyword: string
   days: { day: string; clicks: number; impressions: number; position: number }[]
 }
+
+/** Each agent's calls in a month; `costUsd` adds up the priced calls, `unpriced` counts the rest. */
+export type UsageMonthView = {
+  month: string
+  agents: {
+    agent: string
+    calls: number
+    inputTokens: number
+    outputTokens: number
+    costUsd: number
+    unpriced: number
+  }[]
+}

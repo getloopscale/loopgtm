@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm'
 import {
   boolean,
   date,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -439,4 +440,30 @@ export const keywordPositions = pgTable(
     recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.keywordId, t.day] })],
+)
+
+/**
+ * One model call or paid API call: which agent made it, for which project, and what it cost.
+ * `costUsd` is null when the price is unknown, as on the ChatGPT subscription, so an unpriced call is
+ * never added up as free.
+ */
+export const usageEvents = pgTable(
+  'usage_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id').references(() => projects.id, { onDelete: 'cascade' }),
+    agent: text('agent').notNull(),
+    /** `model` for a language model run, `api` for a paid API call such as a grounded search. */
+    kind: text('kind').notNull(),
+    provider: text('provider').notNull(),
+    model: text('model').notNull(),
+    inputTokens: integer('input_tokens').notNull().default(0),
+    outputTokens: integer('output_tokens').notNull().default(0),
+    costUsd: doublePrecision('cost_usd'),
+    at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('usage_events_at_idx').on(t.at),
+    index('usage_events_project_idx').on(t.projectId, t.at),
+  ],
 )

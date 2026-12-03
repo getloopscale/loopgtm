@@ -92,6 +92,7 @@ export async function runCodeFixJob(
     if ('missing' in repo) throw new Error(repo.missing)
     const found = await fixTask(db, fix.source as FixSource, fix.sourceId)
     if (!found) throw new Error('The finding or answer is gone')
+    const ledger = { agent: 'coder', projectId: fix.projectId }
     const outcome = await runCodeFix({
       task: found.task,
       listFiles: () => listFiles(repo),
@@ -104,7 +105,8 @@ export async function runCodeFixJob(
               ctx.addIssue({ code: 'custom', message: `${p} is not in the list` })
           }
         })
-        return (await runForResult({ name: 'coder', system, message, schema, signal })).result.paths
+        return (await runForResult({ name: 'coder', system, message, schema, signal, ledger }))
+          .result.paths
       },
       writeEdits: async ({ system, message, check }) => {
         await extendLease(900)
@@ -115,6 +117,7 @@ export async function runCodeFixJob(
           })
         const run = await runForResult({
           name: 'coder',
+          ledger,
           system,
           message,
           schema,
