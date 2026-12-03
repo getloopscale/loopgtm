@@ -7,6 +7,11 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The writer reads only HTML pages up to 2 MB from its search results, so a huge PDF or text file in
+  the results no longer runs the server out of memory (!33)
+
 ## [0.1.0] - 2026-12-03
 
 ### Added
