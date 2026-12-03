@@ -58,10 +58,11 @@ describe('the analytics page', () => {
           },
         ],
       },
+      searchConsole: { state: 'not_connected' },
       published: [{ week: '2026-11-30', agent: 'writer', channel: 'blog', published: 2 }],
     })
     mount()
-    const table = await screen.findByRole('table')
+    const table = await screen.findByRole('table', { name: t.traffic })
     const rows = within(table).getAllByRole('row').slice(1)
     expect(
       rows.map((r) =>
@@ -81,6 +82,7 @@ describe('the analytics page', () => {
     serve({
       from: '2026-11-23',
       cloudflare: { state: 'not_configured', missing: ['CLOUDFLARE_WEB_ANALYTICS_SITE_TAG'] },
+      searchConsole: { state: 'not_connected' },
       published: [],
     })
     mount()
@@ -98,10 +100,71 @@ describe('the analytics page', () => {
         state: 'failed',
         error: 'Cloudflare Web Analytics query failed: not authorized',
       },
+      searchConsole: { state: 'not_connected' },
       published: [],
     })
     mount()
     expect(await screen.findByText(t.failed)).toBeDefined()
     expect(screen.getByText('Cloudflare Web Analytics query failed: not authorized')).toBeDefined()
+  })
+})
+
+describe('Google search on the analytics page', () => {
+  const base = {
+    from: '2026-11-23',
+    cloudflare: { state: 'ok' as const, weeks: [] },
+    published: [],
+  }
+
+  it('offers to connect Google when it is not connected', async () => {
+    serve({ ...base, searchConsole: { state: 'not_connected' } })
+    mount()
+    expect(await screen.findByText(t.google.notConnected)).toBeDefined()
+    expect(screen.getByRole('link', { name: t.google.connect }).getAttribute('href')).toBe(
+      '/api/connect/google',
+    )
+  })
+
+  it('shows clicks, impressions and position per week, newest first, with the property read', async () => {
+    serve({
+      ...base,
+      searchConsole: {
+        state: 'ok',
+        site: 'sc-domain:getloopscale.com',
+        weeks: [
+          { week: '2026-11-23', clicks: 1, impressions: 40, position: 5 },
+          { week: '2026-11-30', clicks: 2, impressions: 20, position: null },
+        ],
+      },
+    })
+    mount()
+    const table = await screen.findByRole('table', { name: t.google.heading })
+    const rows = within(table).getAllByRole('row').slice(1)
+    expect(
+      rows.map((r) =>
+        within(r)
+          .getAllByRole('cell')
+          .map((c) => c.textContent),
+      ),
+    ).toEqual([
+      ['2026-11-30', '2', '20', ''],
+      ['2026-11-23', '1', '40', '5'],
+    ])
+    expect(screen.getByText(t.google.property('sc-domain:getloopscale.com'))).toBeDefined()
+  })
+
+  it('says when no verified property covers the site', async () => {
+    serve({ ...base, searchConsole: { state: 'no_property' } })
+    mount()
+    expect(await screen.findByText(t.google.noProperty)).toBeDefined()
+  })
+
+  it('shows what Google answered when the read failed', async () => {
+    serve({
+      ...base,
+      searchConsole: { state: 'failed', error: 'Search Console query failed (403): no' },
+    })
+    mount()
+    expect(await screen.findByText('Search Console query failed (403): no')).toBeDefined()
   })
 })

@@ -474,7 +474,20 @@ export const en = {
     missing: (names: string) => `Set ${names} in .env and restart the app.`,
     failed: 'Cloudflare could not be read',
     howTo: 'How to connect Cloudflare',
-    notYet: 'Google Analytics, Search Console and the social accounts are not on this page yet.',
+    notYet: 'Google Analytics and the social accounts are not on this page yet.',
+    google: {
+      heading: 'Google search',
+      clicks: 'Clicks',
+      impressions: 'Impressions',
+      position: 'Average position',
+      property: (site: string) => `From the Search Console property ${site}.`,
+      notConnected: 'Google is not connected, so Search Console cannot be read.',
+      connect: 'Connect Google',
+      notConfigured: 'The Google OAuth client is not set up on this server.',
+      noProperty:
+        'The connected Google account has no verified Search Console property for this site.',
+      failed: 'Search Console could not be read',
+    },
   },
   geo: {
     heading: 'GEO',

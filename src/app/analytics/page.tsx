@@ -1,5 +1,5 @@
 import { Alert } from '@getloopscale/ui'
-import { ChartLine, ExternalLink } from 'lucide-react'
+import { ChartLine, ExternalLink, Search } from 'lucide-react'
 
 import type { AnalyticsView, AnalyticsWeekView, PublishedWeekView } from '../../shared/panel'
 import { ProjectScope } from '../components/ProjectScope'
@@ -78,7 +78,7 @@ function Traffic({ view }: { view: AnalyticsView }) {
       ) : (
         <div className="overflow-x-auto">
           <Quiet>{t.analytics.sampled}</Quiet>
-          <table className={TABLE.table}>
+          <table className={TABLE.table} aria-label={t.analytics.traffic}>
             <thead className={TABLE.head}>
               <tr>
                 <th className={TABLE.th}>{t.analytics.week}</th>
@@ -93,6 +93,69 @@ function Traffic({ view }: { view: AnalyticsView }) {
             <tbody>
               {weeks.map((week) => (
                 <WeekRow key={week.week} week={week} published={view.published} />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Surface>
+  )
+}
+
+function GoogleSearch({ state }: { state: AnalyticsView['searchConsole'] }) {
+  const { t } = useCopy()
+  const g = t.analytics.google
+  if (state.state === 'not_configured') {
+    return (
+      <Alert
+        intent="info"
+        title={g.notConfigured}
+        description={t.analytics.missing(state.missing.join(', '))}
+      />
+    )
+  }
+  if (state.state === 'not_connected') {
+    return (
+      <Alert
+        intent="info"
+        title={g.notConnected}
+        description={
+          <a href="/api/connect/google" className="underline underline-offset-2">
+            {g.connect}
+          </a>
+        }
+      />
+    )
+  }
+  if (state.state === 'no_property') return <Alert intent="info" title={g.noProperty} />
+  if (state.state === 'failed') {
+    return <Alert intent="destructive" title={g.failed} description={state.error} />
+  }
+  const weeks = [...state.weeks].reverse()
+  return (
+    <Surface title={g.heading} icon={Search} count={weeks.length}>
+      <Quiet>{g.property(state.site)}</Quiet>
+      {weeks.length === 0 ? (
+        <Quiet>{t.analytics.noWeeks}</Quiet>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className={TABLE.table} aria-label={g.heading}>
+            <thead className={TABLE.head}>
+              <tr>
+                <th className={TABLE.th}>{t.analytics.week}</th>
+                <th className={`${TABLE.th} text-right`}>{g.clicks}</th>
+                <th className={`${TABLE.th} text-right`}>{g.impressions}</th>
+                <th className={`${TABLE.th} text-right`}>{g.position}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {weeks.map((w) => (
+                <tr key={w.week} className={TABLE.row}>
+                  <td className={`${TABLE.td} font-mono`}>{w.week}</td>
+                  <td className={TABLE.number}>{w.clicks}</td>
+                  <td className={TABLE.number}>{w.impressions}</td>
+                  <td className={TABLE.number}>{w.position ?? ''}</td>
+                </tr>
               ))}
             </tbody>
           </table>
@@ -117,6 +180,7 @@ function ProjectAnalytics({ projectId }: { projectId: string }) {
   return (
     <div className={STACK}>
       <Traffic view={analytics.data} />
+      <GoogleSearch state={analytics.data.searchConsole} />
       <Quiet>{t.analytics.notYet}</Quiet>
     </div>
   )

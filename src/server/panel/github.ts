@@ -6,6 +6,8 @@
  */
 import { generateOAuthState, verifyOAuthState } from 'loopzero/server/auth'
 
+import { cookieValue, publicOrigin, redirect, stateCookie as cookie } from '../oauth-state'
+
 import { ownerSessionHeaders } from './session'
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>
@@ -13,6 +15,9 @@ type Fetch = (input: string, init?: RequestInit) => Promise<Response>
 export const STATE_COOKIE = 'loopgtm_github_state'
 const CALLBACK = '/api/auth/github/callback'
 const STATE_SECONDS = 600
+
+const stateCookie = (value: string, maxAge: number, secure: boolean) =>
+  cookie(STATE_COOKIE, value, { path: CALLBACK, maxAge, secure })
 
 export type GithubConfig = {
   clientId: string
@@ -35,9 +40,7 @@ export function githubConfig(
     allowed.length ? null : 'GITHUB_ALLOWED_LOGINS',
   ].filter((name): name is string => name !== null)
   if (missing.length) return { missing }
-  const origin = env.LOOPGTM_DOMAIN
-    ? `https://${env.LOOPGTM_DOMAIN}`
-    : `http://localhost:${env.PORT ?? '3000'}`
+  const origin = publicOrigin(env)
   return {
     config: {
       clientId: env.GITHUB_OAUTH_CLIENT_ID!,
@@ -46,22 +49,6 @@ export function githubConfig(
       redirectUri: `${origin}${CALLBACK}`,
     },
   }
-}
-
-function stateCookie(value: string, maxAge: number, secure: boolean): string {
-  return [
-    `${STATE_COOKIE}=${value}`,
-    `Path=${CALLBACK}`,
-    `Max-Age=${maxAge}`,
-    'HttpOnly',
-    'SameSite=Lax',
-    ...(secure ? ['Secure'] : []),
-  ].join('; ')
-}
-
-const redirect = (to: string, headers = new Headers()) => {
-  headers.set('location', to)
-  return new Response(null, { status: 302, headers })
 }
 
 /** `GET /api/auth/github`: off to GitHub, with a state kept in a cookie for ten minutes. */
@@ -86,14 +73,6 @@ export function startGithubLogin(env: NodeJS.ProcessEnv = process.env): Response
     url.toString(),
     new Headers({ 'set-cookie': stateCookie(state, STATE_SECONDS, secure) }),
   )
-}
-
-function cookieValue(request: Request, name: string): string {
-  for (const part of (request.headers.get('cookie') ?? '').split(';')) {
-    const [key, ...rest] = part.trim().split('=')
-    if (key === name) return rest.join('=')
-  }
-  return ''
 }
 
 /** The login of the GitHub account that approved `code`. Throws with GitHub's reason. */

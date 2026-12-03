@@ -481,7 +481,20 @@ export const ptBR: Copy = {
     missing: (names: string) => `Defina ${names} no .env e reinicie o app.`,
     failed: 'Não foi possível ler o Cloudflare',
     howTo: 'Como conectar o Cloudflare',
-    notYet: 'Google Analytics, Search Console e as contas sociais ainda não aparecem nesta página.',
+    notYet: 'O Google Analytics e as contas sociais ainda não aparecem nesta página.',
+    google: {
+      heading: 'Busca no Google',
+      clicks: 'Cliques',
+      impressions: 'Impressões',
+      position: 'Posição média',
+      property: (site: string) => `Da propriedade ${site} do Search Console.`,
+      notConnected: 'O Google não está conectado, então o Search Console não pode ser lido.',
+      connect: 'Conectar o Google',
+      notConfigured: 'O cliente OAuth do Google não está configurado neste servidor.',
+      noProperty:
+        'A conta Google conectada não tem uma propriedade verificada do Search Console para este site.',
+      failed: 'Não foi possível ler o Search Console',
+    },
   },
   geo: {
     heading: 'GEO',
