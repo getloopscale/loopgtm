@@ -8,58 +8,110 @@ Decided by the owner on 2026-12-03:
 
 - It runs LoopScale's own go-to-market first and is published as an open source example of what
   LoopZero builds. It is not sold.
-- Every module below is in scope now, built in the order of the table.
+- Full parity with the reference product: every module below is in scope now, built in the order
+  of the table.
 - Social posts are published automatically on schedule. Two limits stay from earlier decisions:
-  nothing is posted on Hacker News, whose rules forbid generated text, and no detail of a person
-  who signed up or uses LoopScale is sent to a data provider.
+  nothing is drafted for or posted on Hacker News, whose rules forbid generated text, and no
+  detail of a person who signed up or uses LoopScale is sent to a data provider.
 
-The reference product is Okara (okara.ai, read on 2026-12-03). LoopGTM matches its functions with
-its own name, text and interface.
+The reference product is Okara (okara.ai, used on its free plan on 2026-12-03). LoopGTM matches its
+functions with its own name, text and interface. Okara's Hacker News agent is the one function
+left out, for the reason above.
+
+## What LoopGTM replaces
+
+The owner set these twelve promises on 2026-12-03. Each one is a contract: it holds when the listed
+modules pass. A promise goes into public copy only after it holds against LoopScale's own site and
+accounts, because every tool named here is a real product and the comparison has to be true.
+
+| Instead of paying for | LoopGTM                          | Modules     |
+| --------------------- | -------------------------------- | ----------- |
+| Ahrefs                | ranks the site on Google         | 8, 9, 11    |
+| Semrush               | finds keywords                   | 7           |
+| Ploy                  | optimizes the site's pages       | 9, 12       |
+| Jasper                | writes articles                  | 11          |
+| Profound              | gets the site cited by ChatGPT   | 10          |
+| An SEO agency         | grows organic traffic            | 7 to 12, 20 |
+| Buffer                | schedules social posts           | 5, 13       |
+| Typefully             | grows the account on X           | 14          |
+| Stan                  | grows the account on LinkedIn    | 15          |
+| Sideshift             | works with influencers           | 19          |
+| A Reddit agency       | gets the product named on Reddit | 16          |
+| An ads agency         | runs Google and Meta Ads         | 17          |
+
+"Grows organic traffic" and "grows the account" are outcomes, not features. The modules make the
+work happen and module 20 measures it; the outcome is claimed only with the measured numbers.
 
 ## Modules
 
 Each module is done when every criterion passes against a real site and real accounts. A mock
 proves the code, not the module.
 
-| #   | Module                   | Done when                                                                                                                                                                                                                                                   |
-| --- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Workspace and site crawl | Adding `https://www.getloopscale.com` stores every page in its sitemap with status, title, description, headings and text, and a second crawl updates the changed pages only.                                                                               |
-| 2   | Strategy                 | From the crawl, the strategy agent writes five documents (product, personas, competitors, voice, content calendar), each one editable in the interface, and each claim in them links the page or search result it came from.                                |
-| 3   | SEO audit                | The audit lists, per page, a missing or duplicate title, description or H1, a broken link, a missing canonical, a page outside the sitemap and a non-200 status. With Search Console connected it shows queries, clicks and positions for the last 28 days. |
-| 4   | GEO tracking             | For each prompt in the list, the GEO agent asks at least two AI assistants with web search and records whether the site's domain is cited or the brand is mentioned. The run repeats on a schedule and the interface shows the history per prompt.          |
-| 5   | Writer                   | The writer turns an item of the calendar into an article in the voice document, with sources, and exports it as Markdown.                                                                                                                                   |
-| 6   | Code fixes               | Given an audit finding or an article, the coding agent opens a pull request on the site's GitHub repository, and the pull request URL is stored with the finding.                                                                                           |
-| 7   | X and LinkedIn           | The social agent drafts posts from the calendar, and the scheduler publishes each one at its time through the X API and the LinkedIn API, storing the post URL. A failed post is retried once and then shown as failed.                                     |
-| 8   | Reddit                   | The community agent finds threads that match the strategy's topics through the Reddit API and drafts a reply for each. Publishing a reply follows each subreddit's rules on self promotion.                                                                 |
-| 9   | Ads                      | The ads agent writes Google Ads and Meta Ads campaigns (audience, keywords, copy, budget) and creates them paused in the connected account. Nothing spends money until a person turns a campaign on.                                                        |
-| 10  | Short video              | The video agent writes scripts for TikTok and Instagram Reels and renders each one through a video generation API.                                                                                                                                          |
-| 11  | Influencers              | The outreach agent builds a list of creators and newsletters that fit the personas, with the source of each row. Contact details are looked up only for this list.                                                                                          |
-| 12  | Analytics                | One page shows, per week, visits and sign ups by source (Cloudflare Web Analytics and the site's waiting list) next to what each agent published.                                                                                                           |
-| 13  | MCP                      | Every agent is reachable through LoopZero's MCP endpoint from Claude Code, Claude or Cursor.                                                                                                                                                                |
-| 14  | Deploy                   | The app runs on LoopScale behind a login that admits only the owner's GitHub account.                                                                                                                                                                       |
+| #   | Module                | Done when                                                                                                                                                                                                                                                                                                                                                                          |
+| --- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Projects and crawl    | A workspace holds several projects, one per site. Adding `https://www.getloopscale.com` stores every page in its sitemap with status, title, description, headings and text, and a second crawl updates the changed pages only.                                                                                                                                                    |
+| 2   | Strategy documents    | From the crawl, the strategy agent writes six documents (product, marketing strategy with personas and a 30 day plan, competitors, brand voice, content strategy, design guide), each editable in the interface, and each claim links the page or search result it came from. When a crawl finds changed pages, the interface offers to regenerate the documents those pages feed. |
+| 3   | Approval queue        | Every draft from every agent lands in one daily queue as a card the owner can approve, edit or skip. An approved card publishes or schedules; a skipped card is kept with the reason. Nothing reaches an external service without an approved card or an automation rule that covers it.                                                                                           |
+| 4   | Chat with the CMO     | A chat inside the app answers from the project's documents, crawl and analytics, and can start any agent's task. The same chat works from Telegram and from WhatsApp, where it answers only the owner's account.                                                                                                                                                                   |
+| 5   | Calendar              | A calendar shows every scheduled and published item by day and channel, and moving an item reschedules it.                                                                                                                                                                                                                                                                         |
+| 6   | Automations           | Per agent, the owner sets a schedule and whether its drafts publish without approval. Each automation's runs are listed with their result.                                                                                                                                                                                                                                         |
+| 7   | Keyword research      | For a topic or a competitor URL, the keyword agent lists keywords with monthly volume from the Google Ads Keyword Planner and the site's current queries from Search Console, and marks the gaps: keywords with volume and no page on the site.                                                                                                                                    |
+| 8   | Rank tracking         | For each tracked keyword, a daily run records the site's Google position: from Search Console when the site has impressions, from a search results API otherwise. The interface shows the history per keyword.                                                                                                                                                                     |
+| 9   | SEO audit and speed   | The audit lists, per page, a missing or duplicate title, description or H1, a broken link, a missing canonical, missing image alt text, a page outside the sitemap and a non-200 status, plus the PageSpeed Insights scores. Each finding carries a suggested fix that can be applied through module 12 or the CMS.                                                                |
+| 10  | GEO tracking          | For each prompt in the list, the GEO agent asks at least two AI assistants with web search and records whether the site's domain is cited, whether the brand is mentioned, and which competitors are cited instead. The run repeats on a schedule, the interface shows the history per prompt, and each gap gets a suggested fix.                                                  |
+| 11  | Writer and publishing | The writer turns an item of the content strategy into an article in the brand voice, with sources and a generated cover image, and publishes it to the connected CMS (WordPress, Webflow, Framer, Wix, HubSpot, Sanity) or as Markdown through a pull request.                                                                                                                     |
+| 12  | Code fixes            | Given an audit finding, a GEO gap or an article, the coding agent opens a pull request on the site's GitHub repository, and the pull request URL is stored with the finding.                                                                                                                                                                                                       |
+| 13  | Social publishing     | The scheduler publishes approved posts at their time to X, LinkedIn, a Facebook Page, Instagram and TikTok through each platform's API, storing the post URL. A failed post is retried once and then shown as failed.                                                                                                                                                              |
+| 14  | X agent               | The X agent drafts daily posts and threads from the content strategy, in the brand voice, and reads the account's own posts and their metrics to choose what to write next.                                                                                                                                                                                                        |
+| 15  | LinkedIn agent        | The LinkedIn agent drafts founder-voice posts from the content strategy and reads the metrics of the posts it published.                                                                                                                                                                                                                                                           |
+| 16  | Reddit                | The community agent finds threads that match the strategy's topics through the Reddit API and drafts a reply for each. Publishing a reply follows each subreddit's rules on self promotion and discloses the author's tie to the product.                                                                                                                                          |
+| 17  | Ads                   | The ads agent writes Google Ads search campaigns and Meta image ads (audience, keywords, copy, creative, budget) and creates them paused in the connected account. Nothing spends money until a person turns a campaign on. Performance is read back into the chat.                                                                                                                |
+| 18  | Short video           | The video agent writes a brief, a script and visuals for TikTok and Instagram Reels, renders each one through a video generation API in several aspect ratios, and offers the file for download or publishing through module 13.                                                                                                                                                   |
+| 19  | Influencers           | The outreach agent builds a list of creators on X and LinkedIn that fit the personas, with the source of each row, and tracks each campaign from brief to published post to paid. Contact details are looked up only for this list. A person sends every message and every payment.                                                                                                |
+| 20  | Analytics             | One page per project shows site health (module 9), AI visibility (module 10), traffic from Google Analytics, Search Console and Cloudflare Web Analytics, social account metrics, and sign ups by source from the waiting list, per week, next to what each agent published.                                                                                                       |
+| 21  | Image library         | Images generated or uploaded in the chat or by the writer are kept in a library per project and can be reused in posts and articles.                                                                                                                                                                                                                                               |
+| 22  | Team and language     | The owner can invite people to a project as viewers or editors, and the interface, the agents' messages and new content follow the project's language (English or Brazilian Portuguese).                                                                                                                                                                                           |
+| 23  | Usage ledger          | Every model call and paid API call is recorded with the agent, the project and its cost, and the interface shows the month's total per agent.                                                                                                                                                                                                                                      |
+| 24  | MCP                   | Every agent is reachable through LoopZero's MCP endpoint from Claude Code, Claude or Cursor.                                                                                                                                                                                                                                                                                       |
+| 25  | Deploy                | The app runs on LoopScale behind a GitHub login that admits only the accounts the owner added.                                                                                                                                                                                                                                                                                     |
+
+## Open questions
+
+These change cost or scope and need the owner's answer before the module that depends on them.
+
+- **Search results API for module 8.** Positions for keywords where the site has no impressions
+  need a paid provider (for example DataForSEO or SerpApi). Without one, module 8 tracks only
+  keywords Search Console already reports.
+- **Backlinks.** Ahrefs also sells backlink data. Search Console has no API for links and no free
+  source covers the whole web, so backlinks are outside the Ahrefs promise until a source is
+  chosen.
 
 ## Accounts and keys
 
 Keys live in `.env`, which git ignores, and never in the database or in a log line.
 
-| Module | Needs                                                                                                                 |
-| ------ | --------------------------------------------------------------------------------------------------------------------- |
-| 1 to 5 | A model key (`OPENROUTER_API_KEY`). A web search provider for competitors and GEO.                                    |
-| 3, 12  | Google Search Console and Google Analytics, through OAuth.                                                            |
-| 6      | A GitHub token with access to the site's repository.                                                                  |
-| 7      | An X developer app with write access, and a LinkedIn app with the "Share on LinkedIn" product.                        |
-| 8      | A Reddit app.                                                                                                         |
-| 9      | A Google Ads developer token and a Meta app with ads access. Both need approval by the platform, which can take days. |
-| 10     | A video generation API key.                                                                                           |
-| 11     | The Firecrawl key, under the rules in getloopscale/aigtm.                                                             |
-| 12     | A Cloudflare API token with read access to Web Analytics and the D1 database.                                         |
-| 14     | A GitHub OAuth app for the login.                                                                                     |
+| Modules      | Needs                                                                                                                                                                                                                         |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2, 4, 10, 11 | A model key (`OPENROUTER_API_KEY`). A web search provider for competitors and GEO. An image model for covers and the library.                                                                                                 |
+| 4            | A Telegram bot token. A WhatsApp Business account on the Meta Cloud API, which Meta has to approve.                                                                                                                           |
+| 7, 17        | A Google Ads developer token, which Google has to approve; the Keyword Planner uses the same token.                                                                                                                           |
+| 8, 9, 20     | Google Search Console and Google Analytics through OAuth. A PageSpeed Insights API key.                                                                                                                                       |
+| 11           | Credentials for each connected CMS.                                                                                                                                                                                           |
+| 12           | A GitHub token with access to the site's repository.                                                                                                                                                                          |
+| 13, 14, 15   | An X developer app with write access, a LinkedIn app with the "Share on LinkedIn" product, and a Meta app for Facebook and Instagram, plus a TikTok app with the Content Posting API. Each one needs the platform's approval. |
+| 16           | A Reddit app.                                                                                                                                                                                                                 |
+| 17           | A Meta app with ads access.                                                                                                                                                                                                   |
+| 18           | A video generation API key.                                                                                                                                                                                                   |
+| 19           | The Firecrawl key, under the rules in getloopscale/aigtm.                                                                                                                                                                     |
+| 20           | A Cloudflare API token with read access to Web Analytics and the D1 database.                                                                                                                                                 |
+| 25           | A GitHub OAuth app for the login.                                                                                                                                                                                             |
 
 ## Design
 
 - One LoopZero app. Each agent is a file in `src/server/agents/`, and each external service is a
   tool in `src/server/agents/tools/`.
 - Data in SQLite during development and PostgreSQL on LoopScale, through Drizzle.
-- Scheduled work (crawls, GEO runs, posts) runs as LoopZero jobs.
-- A tool that publishes, spends or opens a pull request records what it did in an activity table,
-  with the time, the agent, the input and the result.
+- Scheduled work (crawls, rank and GEO runs, posts, automations) runs as LoopZero jobs.
+- Every draft goes through the approval queue (module 3). A tool that publishes, spends or opens a
+  pull request records what it did in an activity table, with the time, the agent, the input and
+  the result.
