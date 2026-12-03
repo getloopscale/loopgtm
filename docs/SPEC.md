@@ -108,10 +108,48 @@ Keys live in `.env`, which git ignores, and never in the database or in a log li
 
 ## Design
 
-- One LoopZero app. Each agent is a file in `src/server/agents/`, and each external service is a
-  tool in `src/server/agents/tools/`.
-- Data in SQLite during development and PostgreSQL on LoopScale, through Drizzle.
-- Scheduled work (crawls, rank and GEO runs, posts, automations) runs as LoopZero jobs.
-- Every draft goes through the approval queue (module 3). A tool that publishes, spends or opens a
-  pull request records what it did in an activity table, with the time, the agent, the input and
-  the result.
+Decided by the owner on 2026-12-03: LoopGTM uses the most of LoopZero, and its interface looks and
+behaves like the aifactory panel.
+
+### LoopZero first
+
+A module is written as custom code only where LoopZero has nothing for it. Before building a piece,
+check [the LoopZero map](loopzero-map.md), which names the framework feature for each module and
+lists what the framework does not provide. In short:
+
+- Each agent is a file in `src/server/agents/`, composed from the folders the scanner knows
+  (`tools/`, `skills/`, `prompts/`, `hooks/`, `subagents/`, `workflows/`, `evals/`, `memory/`),
+  and served over MCP with `export const mcp = true`. Every agent and route declares a `policy`;
+  none is `'public'`.
+- PostgreSQL in development and on LoopScale, through Drizzle on LoopZero's storage pool, with a
+  local Postgres from Docker Compose as in aifactory. SQLite is not used: durable jobs, rescheduling,
+  the cron lock and the approval store exist only on Postgres.
+- One-off and per-item work (a crawl, a render, publishing one post) is a `defineJob` with an
+  `idempotencyKey`. Recurring work (re-crawls, rank and GEO runs, daily drafts) is a `defineCron`.
+  Schedules the owner sets at run time use `createScheduler` with the Postgres job store.
+- The approval queue (module 3) is a table of drafts, because a scheduled agent run cannot wait for
+  a person. Approving a card enqueues its job. Inside the chat, a tool that publishes, spends or
+  opens a pull request is gated with `.approval()` and LoopZero's durable approval registry, and
+  both paths render with `ApprovalCard`.
+- Activity is recorded by a `post_tool_call` hook and LoopZero's audit logger, not by each tool.
+  Model cost goes through `loopzero/server/cost`.
+- Interface strings go through `defineI18n` in English and Brazilian Portuguese.
+
+Every external service (Google, X, LinkedIn, Meta, TikTok, Reddit, the CMSs, the AI assistants)
+needs a client written here: LoopZero ships none. Each client is a tool in `src/server/agents/tools/`.
+
+### The aifactory interface
+
+LoopGTM copies aifactory's interface (getloopscale/aifactory, Apache-2.0) and keeps the Apache
+notice in every file it copies:
+
+- The `loopscale` theme from aifactory's `src/app/theme.ts` (ink, paper and one lime), with Hanken
+  Grotesk and JetBrains Mono served by the app, in dark and light modes.
+- The shell: a left rail with sections and counters, a top bar with Chat and Work, breadcrumbs,
+  search on `Ctrl K`, the live pulse ("working, in queue"), the guide, language and theme, and a
+  status bar that counts what waits for the owner.
+- The inbox as a list with a detail pane in tabs, where a draft is approved, edited or skipped.
+- A floor that shows one row per piece of content across its stages (draft, review, approved,
+  scheduled, published, measured), next to "today", the team of models and the latest decisions.
+- "Help me say it" on every text box, a Setup page that names what is missing and links to the fix,
+  and the tab title, favicon and system notification that announce a new item.
