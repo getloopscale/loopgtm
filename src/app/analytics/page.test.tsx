@@ -74,6 +74,7 @@ describe('the analytics page', () => {
       ['2026-11-23', '8', '10', '0', '0.00%', '', t.nothing],
     ])
     expect(screen.getByText(t.notYet)).toBeDefined()
+    expect(screen.getByText(t.sampled)).toBeDefined()
   })
 
   it('names the missing variables and links the setup steps when Cloudflare is not connected', async () => {

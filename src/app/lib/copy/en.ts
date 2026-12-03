@@ -459,6 +459,8 @@ export const en = {
     published: 'Published',
     nothing: 'Nothing',
     noWeeks: 'No visits or sign ups in these weeks.',
+    sampled:
+      'Cloudflare samples visits, so they are estimates and can change a little from one read to the next. Sign ups are exact.',
     notConfigured: 'Cloudflare is not connected',
     missing: (names: string) => `Set ${names} in .env and restart the app.`,
     failed: 'Cloudflare could not be read',

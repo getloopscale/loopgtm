@@ -77,6 +77,7 @@ function Traffic({ view }: { view: AnalyticsView }) {
         <Quiet>{t.analytics.noWeeks}</Quiet>
       ) : (
         <div className="overflow-x-auto">
+          <Quiet>{t.analytics.sampled}</Quiet>
           <table className={TABLE.table}>
             <thead className={TABLE.head}>
               <tr>

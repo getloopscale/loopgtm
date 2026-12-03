@@ -466,6 +466,8 @@ export const ptBR: Copy = {
     published: 'Publicado',
     nothing: 'Nada',
     noWeeks: 'Nenhuma visita ou inscrição nessas semanas.',
+    sampled:
+      'O Cloudflare usa amostragem nas visitas, então elas são estimativas e podem mudar um pouco a cada leitura. As inscrições são exatas.',
     notConfigured: 'O Cloudflare não está conectado',
     missing: (names: string) => `Defina ${names} no .env e reinicie o app.`,
     failed: 'Não foi possível ler o Cloudflare',
