@@ -7,10 +7,8 @@ import { ownerOnly } from '../panel/policy'
 
 import { BASE_INSTRUCTIONS } from './prompts/instructions.js'
 import { toolAuditHooks } from './hooks/tool-audit.js'
-import { dailyBriefingSkill } from './skills/daily-briefing.js'
+import { CMO_TOOLS } from './tools/cmo.js'
 import { currentTimeTool } from './tools/current-time.js'
-import { sendNotificationTool } from './tools/send-notification.js'
-import { weatherTool } from './tools/weather.js'
 
 /**
  * The `chat` agent — served at `POST /api/agents/chat` and bound by `useAgent('chat')`. This file IS the
@@ -42,15 +40,8 @@ export default AgentBuilder.create()
   // The server's registry has no `openai-chatgpt`; it reads the providers the agent declares.
   .plugins(Provider.builtins())
   .system(BASE_INSTRUCTIONS)
-  .tool(weatherTool)
+  .tools(CMO_TOOLS)
   .tool(currentTimeTool)
-  .tool(sendNotificationTool)
-  // Human-in-the-loop: gate the side-effecting tool behind an approval. Before the agent runs
-  // `send_notification`, the run pauses and the surface shows an approval prompt — allow once/always or
-  // reject. Ask the agent to "notify me that …" to see it. Gate any real-world action the same way.
-  .approval('send_notification', { question: 'Send this notification?' })
-  // Skills the agent can consult on demand (hover `.skills` for how it works).
-  .skills([dailyBriefingSkill])
   // Lifecycle hooks — one structured log line per tool call, with its duration. This is the
   // observability half of the wiring: without it, a slow or looping agent is something you infer
   // from a complaint instead of something you read in a log. `hooks/tool-audit.ts` explains the

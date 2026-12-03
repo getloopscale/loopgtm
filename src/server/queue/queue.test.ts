@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest'
+
+import { coveringRule, decide, publishGate, type AutomationRule, type DraftState } from './rules'
+import { classifyPublishError, PublishError } from './publish'
+
+const now = new Date('2026-12-03T12:00:00Z')
+const draft = (over: Partial<DraftState> = {}): DraftState => ({
+  status: 'draft',
+  agent: 'x',
+  channel: 'x',
+  scheduledFor: null,
+  approvedBy: null,
+  version: 1,
+  ...over,
+})
+const rule = (over: Partial<AutomationRule> = {}): AutomationRule => ({
+  id: 'r1',
+  agent: 'x',
+  channel: 'x',
+  publishWithoutApproval: true,
+  enabled: true,
+  ...over,
+})
+
+describe('decide', () => {
+  it('approving a draft publishes it now, or schedules it when its time is in the future', () => {
+    expect(decide(draft(), { action: 'approve' }, now)).toEqual({
+      status: 'approved',
+      approvedBy: 'owner',
+      publishAt: now,
+    })
+    const later = new Date('2026-12-04T09:00:00Z')
+    expect(decide(draft({ scheduledFor: later }), { action: 'approve' }, now)).toEqual({
+      status: 'scheduled',
+      approvedBy: 'owner',
+      publishAt: later,
+    })
+  })
+
+  it('an edit keeps the card in the queue with a new version; skipping needs a reason and keeps it', () => {
+    expect(decide(draft(), { action: 'edit', body: 'New text' }, now)).toEqual({
+      status: 'draft',
+      body: 'New text',
+      version: 2,
+    })
+    expect(() => decide(draft(), { action: 'skip', reason: ' ' }, now)).toThrow(/reason/)
+    expect(decide(draft(), { action: 'skip', reason: 'Off brand' }, now)).toEqual({
+      status: 'skipped',
+      skipReason: 'Off brand',
+    })
+  })
+
+  it('refuses to decide a card that is no longer waiting', () => {
+    for (const status of ['skipped', 'published', 'approved'] as const) {
+      expect(() => decide(draft({ status }), { action: 'approve' }, now)).toThrow(/not waiting/)
+    }
+  })
+})
+
+describe('the publish gate', () => {
+  it('lets an approved card through and records who approved it', () => {
+    expect(publishGate(draft({ status: 'approved', approvedBy: 'owner' }), [])).toEqual({
+      allowed: true,
+      by: 'owner',
+    })
+  })
+
+  it('lets a draft through only when an enabled rule for its agent and channel covers it', () => {
+    expect(publishGate(draft(), [rule()])).toEqual({ allowed: true, by: 'automation:r1' })
+    expect(publishGate(draft(), [rule({ enabled: false })]).allowed).toBe(false)
+    expect(publishGate(draft(), [rule({ publishWithoutApproval: false })]).allowed).toBe(false)
+    expect(publishGate(draft(), [rule({ channel: 'linkedin' })]).allowed).toBe(false)
+  })
+
+  it('never lets a skipped or published card through, whatever the rules say', () => {
+    expect(publishGate(draft({ status: 'skipped' }), [rule()]).allowed).toBe(false)
+    expect(publishGate(draft({ status: 'published' }), [rule()]).allowed).toBe(false)
+  })
+
+  it('finds the rule that covers a new draft', () => {
+    expect(
+      coveringRule({ agent: 'x', channel: 'x' }, [
+        rule({ id: 'a', enabled: false }),
+        rule({ id: 'b' }),
+      ])?.id,
+    ).toBe('b')
+  })
+})
+
+describe('classifyPublishError', () => {
+  it('retries once only when the platform proves nothing was created', () => {
+    expect(classifyPublishError(new PublishError('rate limited', { created: false }), 1)).toBe(
+      'retry',
+    )
+    expect(classifyPublishError(new PublishError('rate limited', { created: false }), 2)).toBe(
+      'failed',
+    )
+  })
+
+  it('asks a person to check when the outcome is unknown', () => {
+    expect(classifyPublishError(new Error('socket hang up'), 1)).toBe('needs_check')
+    expect(classifyPublishError(new PublishError('timeout', { created: 'unknown' }), 1)).toBe(
+      'needs_check',
+    )
+  })
+})

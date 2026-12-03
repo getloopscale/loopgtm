@@ -1,0 +1,118 @@
+import { eq } from 'drizzle-orm'
+import { drizzle } from 'drizzle-orm/node-postgres'
+import { migrate } from 'drizzle-orm/node-postgres/migrator'
+import pg from 'pg'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+
+import type { Database } from '../db'
+import * as schema from '../db/schema'
+import { PublishError } from './publish'
+import { addDraft, decideDraft, publishDraft } from './store'
+
+const url = process.env.DATABASE_URL
+
+describe.skipIf(!url)('the approval queue in Postgres', () => {
+  let pool: pg.Pool
+  let db: Database
+  let projectId: string
+  const queued: { draftId: string; version: number; at: Date }[] = []
+  const enqueue = (draftId: string, version: number, at: Date) => {
+    queued.push({ draftId, version, at })
+  }
+  const published: string[] = []
+  const ok = async (card: { id: string }) => {
+    published.push(card.id)
+    return { externalUrl: `https://x.com/i/${card.id}` }
+  }
+  const card = (over: Partial<Parameters<typeof addDraft>[2]> = {}) =>
+    addDraft(db, enqueue, { projectId, agent: 'x', channel: 'x', body: 'Hello', ...over })
+  const statusOf = async (id: string) =>
+    (await db.select().from(schema.drafts).where(eq(schema.drafts.id, id)))[0]!
+
+  beforeAll(async () => {
+    pool = new pg.Pool({ connectionString: url })
+    db = drizzle(pool, { schema })
+    await migrate(db, { migrationsFolder: 'drizzle' })
+    const [project] = await db
+      .insert(schema.projects)
+      .values({ name: 'queue test', siteUrl: `https://queue-${Date.now()}.example/` })
+      .returning()
+    projectId = project!.id
+  })
+
+  afterAll(async () => {
+    if (projectId) await db.delete(schema.projects).where(eq(schema.projects.id, projectId))
+    await pool?.end()
+  })
+
+  it('keeps a new card waiting, and publishes it only after the owner approves it', async () => {
+    const draft = await card()
+    expect(draft.status).toBe('draft')
+    expect(await publishDraft(db, draft.id, 1, ok)).toMatchObject({ state: 'refused' })
+    expect(published).not.toContain(draft.id)
+
+    await decideDraft(db, enqueue, draft.id, { action: 'approve' })
+    expect(queued.at(-1)).toMatchObject({ draftId: draft.id, version: 1 })
+    expect(await publishDraft(db, draft.id, 1, ok)).toMatchObject({ state: 'published' })
+    expect(await statusOf(draft.id)).toMatchObject({
+      status: 'published',
+      approvedBy: 'owner',
+      externalUrl: `https://x.com/i/${draft.id}`,
+    })
+    // A second job for the same card does nothing.
+    expect(await publishDraft(db, draft.id, 1, ok)).toMatchObject({ state: 'refused' })
+  })
+
+  it('never publishes a card skipped while its job waited, and keeps the reason', async () => {
+    const draft = await card()
+    await decideDraft(db, enqueue, draft.id, { action: 'skip', reason: 'Off brand' })
+    expect(await publishDraft(db, draft.id, 1, ok)).toMatchObject({ state: 'refused' })
+    expect(await statusOf(draft.id)).toMatchObject({ status: 'skipped', skipReason: 'Off brand' })
+  })
+
+  it('publishes the edited text, and ignores a job queued for an older version', async () => {
+    const draft = await card()
+    await decideDraft(db, enqueue, draft.id, { action: 'edit', body: 'Edited' })
+    await decideDraft(db, enqueue, draft.id, { action: 'approve' })
+    expect(await publishDraft(db, draft.id, 1, ok)).toMatchObject({ state: 'skipped' })
+    let body = ''
+    await publishDraft(db, draft.id, 2, async (c) => {
+      body = c.body
+      return { externalUrl: 'https://x.com/i/edited' }
+    })
+    expect(body).toBe('Edited')
+  })
+
+  it('approves a card by itself when an automation rule covers its agent and channel', async () => {
+    await db.insert(schema.automationRules).values({
+      projectId,
+      agent: 'linkedin',
+      channel: 'linkedin',
+      publishWithoutApproval: true,
+    })
+    const draft = await card({ agent: 'linkedin', channel: 'linkedin' })
+    expect(draft.status).toBe('approved')
+    expect(draft.approvedBy).toMatch(/^automation:/)
+    expect(queued.at(-1)?.draftId).toBe(draft.id)
+  })
+
+  it('retries once when nothing was created, and asks for a check when it may have been', async () => {
+    const refused = await card()
+    await decideDraft(db, enqueue, refused.id, { action: 'approve' })
+    const refuse = async () => {
+      throw new PublishError('rate limited', { created: false })
+    }
+    expect(await publishDraft(db, refused.id, 1, refuse)).toEqual({ state: 'retry' })
+    expect(await publishDraft(db, refused.id, 1, refuse)).toMatchObject({ state: 'failed' })
+
+    const unknown = await card()
+    await decideDraft(db, enqueue, unknown.id, { action: 'approve' })
+    await publishDraft(db, unknown.id, 1, async () => {
+      throw new Error('socket hang up')
+    })
+    expect(await statusOf(unknown.id)).toMatchObject({
+      status: 'needs_check',
+      error: 'socket hang up',
+    })
+  })
+})
