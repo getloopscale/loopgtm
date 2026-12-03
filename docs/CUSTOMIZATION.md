@@ -12,7 +12,7 @@ Common changes, and where they go. See [ARCHITECTURE](./ARCHITECTURE.md) for the
 | Change the greeting / app name                      | `src/shared/agent.ts`                                                                                                       |
 | Change the welcome line / the suggestions           | `src/app/lib/constants.ts`                                                                                                  |
 | Add a backend route                                 | `src/server/routes/<name>.ts`                                                                                               |
-| Change the provider key                             | `.env` — `OPENROUTER_API_KEY` (or `ANTHROPIC_API_KEY` / `OPENAI_API_KEY`). See [ENVIRONMENT](./ENVIRONMENT.md)              |
+| Change the model                                    | `LLM_MODEL` in `.env`, or the id in `src/server/agents/chat.ts`. See [ENVIRONMENT](./ENVIRONMENT.md)                        |
 
 ## Adding a tool
 

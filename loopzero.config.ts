@@ -2,6 +2,10 @@ import { config } from 'loopzero'
 
 import { storageFromEnv } from './src/server/db/config'
 import { jobBackend } from './src/server/db/job-backend'
+import { useOwnCredentialHome } from './src/server/models/credential-home'
+
+// Before any agent resolves a credential: LoopGTM's ChatGPT login lives in its own directory.
+useOwnCredentialHome()
 
 /**
  * The project has two surfaces, and one of them is the whole backend.
