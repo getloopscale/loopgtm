@@ -18,6 +18,8 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 - The writer reads only HTML pages up to 2 MB from its search results, so a huge PDF or text file in
   the results no longer runs the server out of memory (!33)
+- GEO asks Gemini to search the web before it answers; left to itself it answered buyer questions
+  from memory, with no source to check for the site (!37)
 
 ## [0.1.0] - 2026-12-03
 
