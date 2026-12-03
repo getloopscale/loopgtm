@@ -42,3 +42,26 @@ is a development machine), how, and what was observed.
 | 25     | The OAuth app lives in the getloopscale organization                                                                                           | 2026-12-03 | prod  | Authorize URL with the organization app's client id                                                                                                                                                             | GitHub answered 404, the same as for a client id that does not exist, while the organization is flagged; the app now lives in the owner's account                                                                                                                                                                                                                    | not possible yet                             |
 
 Modules with no row have not been checked against the real site yet.
+
+## The promises of "What LoopGTM replaces"
+
+A promise in the table of `docs/SPEC.md` holds only when every module it lists has passed above.
+Public copy may name a promise only while this table says it holds.
+
+| Instead of paying for | Modules     | State on 2026-12-03                                                                      | Holds |
+| --------------------- | ----------- | ---------------------------------------------------------------------------------------- | ----- |
+| Ahrefs                | 8, 9, 11    | 9 passed; 8 waits for its first unattended daily run; 11 waits for a published article   | no    |
+| Semrush               | 7           | Not built: keyword volume needs Google Ads API Basic access, which waits on Google       | no    |
+| Ploy                  | 9, 12       | Both passed                                                                              | yes   |
+| Jasper                | 11          | Articles are written with sources and a cover; publishing waits for the owner's approval | no    |
+| Profound              | 10          | Passed on ChatGPT and Gemini                                                             | yes   |
+| An SEO agency         | 7 to 12, 20 | 7 not built; 8 and 11 partly                                                             | no    |
+| Buffer                | 5, 13       | 5 passed; 13 has no connected platform yet                                               | no    |
+| Typefully             | 14          | Not built                                                                                | no    |
+| Stan                  | 15          | Not built                                                                                | no    |
+| Sideshift             | 19          | Not built                                                                                | no    |
+| A Reddit agency       | 16          | Not built                                                                                | no    |
+| An ads agency         | 17          | Not built                                                                                | no    |
+
+"Ploy" covers finding page problems and opening the pull request that fixes them; the outcome of
+"grows organic traffic" is claimed only with the numbers of module 20.
