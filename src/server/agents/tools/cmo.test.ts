@@ -22,7 +22,9 @@ describe('the analytics tool of the CMO', () => {
   })
 
   it('answers with the same report as the analytics page, four weeks unless asked', async () => {
-    const answer = JSON.parse(await analyticsTool.handler({ projectId: '69144fc7-e7e5-4844-8263-46a63c682e58' }))
+    const answer = JSON.parse(
+      await analyticsTool.handler({ projectId: '69144fc7-e7e5-4844-8263-46a63c682e58' }),
+    )
     expect(answer.searchConsole.weeks[0]).toEqual({
       week: '2026-11-30',
       clicks: 0,
@@ -30,7 +32,9 @@ describe('the analytics tool of the CMO', () => {
       position: 9.8,
     })
     expect(answer.asked).toEqual({ projectId: '69144fc7-e7e5-4844-8263-46a63c682e58', weeks: 4 })
-    const longer = JSON.parse(await analyticsTool.handler({ projectId: '69144fc7-e7e5-4844-8263-46a63c682e58', weeks: 12 }))
+    const longer = JSON.parse(
+      await analyticsTool.handler({ projectId: '69144fc7-e7e5-4844-8263-46a63c682e58', weeks: 12 }),
+    )
     expect(longer.asked).toEqual({ projectId: '69144fc7-e7e5-4844-8263-46a63c682e58', weeks: 12 })
   })
 })
