@@ -1,0 +1,106 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { AnalyticsView } from '../../shared/panel'
+import { CopyProvider, LANGUAGE_KEY } from '../lib/copy'
+import { en } from '../lib/copy/en'
+import { ACCOUNTS_DOC } from '../lib/docs'
+
+import AnalyticsPage from './page'
+
+const t = en.analytics
+const PROJECT = { id: 'p1', name: 'LoopScale', siteUrl: 'https://x.test/', createdAt: '' }
+
+beforeEach(() => window.localStorage.setItem(LANGUAGE_KEY, 'en'))
+afterEach(() => {
+  cleanup()
+  window.localStorage.clear()
+  vi.unstubAllGlobals()
+})
+
+function serve(view: AnalyticsView) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (url === '/api/projects') return Response.json([PROJECT])
+      if (url === '/api/projects/p1/analytics?weeks=8') return Response.json(view)
+      return Response.json({ message: 'no route' }, { status: 404 })
+    }),
+  )
+}
+
+const mount = () =>
+  render(
+    <MemoryRouter initialEntries={['/analytics']}>
+      <CopyProvider>
+        <AnalyticsPage />
+      </CopyProvider>
+    </MemoryRouter>,
+  )
+
+describe('the analytics page', () => {
+  it('shows each week, newest first, with its visits, sign ups by source and what was published', async () => {
+    serve({
+      from: '2026-11-23',
+      cloudflare: {
+        state: 'ok',
+        weeks: [
+          { week: '2026-11-23', visits: 8, pageViews: 10, signups: 0, bySource: {}, conversion: 0 },
+          {
+            week: '2026-11-30',
+            visits: 692,
+            pageViews: 873,
+            signups: 3,
+            bySource: { direct: 1, x: 2 },
+            conversion: 3 / 692,
+          },
+        ],
+      },
+      published: [{ week: '2026-11-30', agent: 'writer', channel: 'blog', published: 2 }],
+    })
+    mount()
+    const table = await screen.findByRole('table')
+    const rows = within(table).getAllByRole('row').slice(1)
+    expect(
+      rows.map((r) =>
+        within(r)
+          .getAllByRole('cell')
+          .map((c) => c.textContent),
+      ),
+    ).toEqual([
+      ['2026-11-30', '692', '873', '3', '0.43%', 'x 2 · direct 1', 'writer on blog: 2'],
+      ['2026-11-23', '8', '10', '0', '0.00%', '', t.nothing],
+    ])
+    expect(screen.getByText(t.notYet)).toBeDefined()
+  })
+
+  it('names the missing variables and links the setup steps when Cloudflare is not connected', async () => {
+    serve({
+      from: '2026-11-23',
+      cloudflare: { state: 'not_configured', missing: ['CLOUDFLARE_WEB_ANALYTICS_SITE_TAG'] },
+      published: [],
+    })
+    mount()
+    expect(await screen.findByText(t.notConfigured)).toBeDefined()
+    expect(screen.getByText(t.missing('CLOUDFLARE_WEB_ANALYTICS_SITE_TAG'))).toBeDefined()
+    expect(screen.getByRole('link', { name: t.howTo }).getAttribute('href')).toBe(
+      ACCOUNTS_DOC.cloudflare,
+    )
+  })
+
+  it('shows what Cloudflare answered when the read failed', async () => {
+    serve({
+      from: '2026-11-23',
+      cloudflare: {
+        state: 'failed',
+        error: 'Cloudflare Web Analytics query failed: not authorized',
+      },
+      published: [],
+    })
+    mount()
+    expect(await screen.findByText(t.failed)).toBeDefined()
+    expect(screen.getByText('Cloudflare Web Analytics query failed: not authorized')).toBeDefined()
+  })
+})

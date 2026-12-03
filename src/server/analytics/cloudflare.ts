@@ -1,0 +1,175 @@
+/**
+ * Visits from Cloudflare Web Analytics and sign ups from the waiting list (D1), for the analytics
+ * page (module 20). The D1 query reads counts per day and source only: no address or note ever
+ * leaves the database, because the waiting list promises the address is not shared.
+ */
+
+import type { AnalyticsWeekView } from '../../shared/panel'
+
+const API = 'https://api.cloudflare.com/client/v4'
+
+type Fetch = (input: string, init?: RequestInit) => Promise<Response>
+
+export type CloudflareConfig = {
+  token: string
+  accountId: string
+  siteTag: string
+  databaseId: string
+}
+
+export type DayVisits = { day: string; pageViews: number; visits: number }
+export type DaySignups = { day: string; source: string; signups: number }
+export type WeekReport = AnalyticsWeekView
+
+const VARIABLES = {
+  token: 'CLOUDFLARE_API_TOKEN',
+  accountId: 'CLOUDFLARE_ACCOUNT_ID',
+  siteTag: 'CLOUDFLARE_WEB_ANALYTICS_SITE_TAG',
+  databaseId: 'CLOUDFLARE_WAITLIST_DATABASE_ID',
+} as const
+
+/** The four values the analytics need, or the names of the ones that are missing. */
+export function cloudflareConfig(
+  env: NodeJS.ProcessEnv = process.env,
+): { config: CloudflareConfig } | { missing: string[] } {
+  const missing = Object.values(VARIABLES).filter((name) => !env[name])
+  if (missing.length) return { missing }
+  return {
+    config: {
+      token: env[VARIABLES.token]!,
+      accountId: env[VARIABLES.accountId]!,
+      siteTag: env[VARIABLES.siteTag]!,
+      databaseId: env[VARIABLES.databaseId]!,
+    },
+  }
+}
+
+/** The Monday of the week a `YYYY-MM-DD` day is in. */
+export function weekStart(day: string): string {
+  const date = new Date(`${day}T00:00:00Z`)
+  const sinceMonday = (date.getUTCDay() + 6) % 7
+  date.setUTCDate(date.getUTCDate() - sinceMonday)
+  return date.toISOString().slice(0, 10)
+}
+
+const VISITS_QUERY = `query ($account: String!, $site: String!, $from: Date!, $to: Date!) {
+  viewer {
+    accounts(filter: { accountTag: $account }) {
+      rumPageloadEventsAdaptiveGroups(
+        limit: 1000
+        filter: { siteTag: $site, date_geq: $from, date_leq: $to }
+      ) {
+        count
+        sum { visits }
+        dimensions { date }
+      }
+    }
+  }
+}`
+
+/** Page views and visits per day, from `from` to `to` inclusive. */
+export async function fetchVisits(opts: {
+  token: string
+  accountId: string
+  siteTag: string
+  from: string
+  to: string
+  fetch?: Fetch
+}): Promise<DayVisits[]> {
+  const fetch = opts.fetch ?? globalThis.fetch
+  const res = await fetch(`${API}/graphql`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${opts.token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      query: VISITS_QUERY,
+      variables: { account: opts.accountId, site: opts.siteTag, from: opts.from, to: opts.to },
+    }),
+  })
+  const body = (await res.json().catch(() => ({}))) as {
+    data?: {
+      viewer?: {
+        accounts?: {
+          rumPageloadEventsAdaptiveGroups?: {
+            count: number
+            sum: { visits: number }
+            dimensions: { date: string }
+          }[]
+        }[]
+      }
+    } | null
+    errors?: { message: string }[] | null
+  }
+  const groups = body.data?.viewer?.accounts?.[0]?.rumPageloadEventsAdaptiveGroups
+  if (!res.ok || body.errors?.length || !groups) {
+    const reason = body.errors?.map((e) => e.message).join('; ') || `HTTP ${res.status}`
+    throw new Error(`Cloudflare Web Analytics query failed: ${reason}`)
+  }
+  return groups
+    .map((g) => ({ day: g.dimensions.date, pageViews: g.count, visits: g.sum.visits }))
+    .sort((a, b) => a.day.localeCompare(b.day))
+}
+
+const SIGNUPS_SQL = `SELECT strftime('%Y-%m-%d', created_at) AS day,
+  COALESCE(NULLIF(utm_source, ''), 'direct') AS source,
+  COUNT(*) AS signups
+FROM waitlist
+WHERE created_at >= ?
+GROUP BY day, source
+ORDER BY day`
+
+/** Sign ups per day and `utm_source` since `from`; a sign up without a source counts as direct. */
+export async function fetchSignups(opts: {
+  token: string
+  accountId: string
+  databaseId: string
+  from: string
+  fetch?: Fetch
+}): Promise<DaySignups[]> {
+  const fetch = opts.fetch ?? globalThis.fetch
+  const res = await fetch(
+    `${API}/accounts/${opts.accountId}/d1/database/${opts.databaseId}/query`,
+    {
+      method: 'POST',
+      headers: { authorization: `Bearer ${opts.token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ sql: SIGNUPS_SQL, params: [opts.from] }),
+    },
+  )
+  const body = (await res.json().catch(() => ({}))) as {
+    success?: boolean
+    errors?: { message: string }[]
+    result?: { results?: DaySignups[] }[]
+  }
+  const rows = body.result?.[0]?.results
+  if (!res.ok || !body.success || !rows) {
+    const reason = body.errors?.map((e) => e.message).join('; ') || res.statusText
+    throw new Error(`D1 query failed (${res.status}): ${reason}`)
+  }
+  return rows.map(({ day, source, signups }) => ({ day, source, signups: Number(signups) }))
+}
+
+/** Visits and sign ups added up per week, oldest first. */
+export function weeklyReport(visits: DayVisits[], signups: DaySignups[]): WeekReport[] {
+  const weeks = new Map<string, WeekReport>()
+  const weekFor = (day: string) => {
+    const week = weekStart(day)
+    let row = weeks.get(week)
+    if (!row) {
+      row = { week, visits: 0, pageViews: 0, signups: 0, bySource: {}, conversion: null }
+      weeks.set(week, row)
+    }
+    return row
+  }
+  for (const v of visits) {
+    const row = weekFor(v.day)
+    row.visits += v.visits
+    row.pageViews += v.pageViews
+  }
+  for (const s of signups) {
+    const row = weekFor(s.day)
+    row.signups += s.signups
+    row.bySource[s.source] = (row.bySource[s.source] ?? 0) + s.signups
+  }
+  return [...weeks.values()]
+    .sort((a, b) => a.week.localeCompare(b.week))
+    .map((row) => ({ ...row, conversion: row.visits > 0 ? row.signups / row.visits : null }))
+}

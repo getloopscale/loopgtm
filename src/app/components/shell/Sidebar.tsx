@@ -6,6 +6,7 @@ import {
   CalendarDays,
   FolderKanban,
   Inbox,
+  ChartLine,
   MessageSquareQuote,
   SearchCheck,
   Workflow,
@@ -200,6 +201,7 @@ export function Sidebar({
             <Place id="calendar" to="/calendar" icon={CalendarDays} label={t.places.calendar} />
             <Place id="seo" to="/seo" icon={SearchCheck} label={t.places.seo} />
             <Place id="geo" to="/geo" icon={MessageSquareQuote} label={t.places.geo} />
+            <Place id="analytics" to="/analytics" icon={ChartLine} label={t.places.analytics} />
             <Place
               id="automations"
               to="/automations"

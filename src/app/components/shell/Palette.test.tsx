@@ -72,6 +72,7 @@ describe('the palette', () => {
       en.places.calendar,
       en.places.seo,
       en.places.geo,
+      en.places.analytics,
       en.places.automations,
       en.places.setup,
       en.places.chat,
