@@ -7,6 +7,9 @@ export const GO_KEYS: Record<string, string> = {
   d: '/strategy',
   q: '/queue',
   a: '/calendar',
+  o: '/seo',
+  g: '/geo',
+  u: '/automations',
   s: '/setup',
   c: '/',
 }
@@ -59,6 +62,9 @@ export function commands(a: { t: Copy; dark: boolean; chats?: ChatEntry[] }): Co
     place('/strategy', t.places.strategy),
     place('/queue', t.places.queue),
     place('/calendar', t.places.calendar),
+    place('/seo', t.places.seo),
+    place('/geo', t.places.geo),
+    place('/automations', t.places.automations),
     place('/setup', t.places.setup),
     place('/', t.places.chat),
     {

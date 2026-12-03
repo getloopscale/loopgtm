@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
+import type { FindingKind as ServerFindingKind } from '../server/audit/audit'
 import { DOCUMENT_KINDS as SERVER_KINDS } from '../server/strategy/kinds'
 
-import { DOCUMENT_KINDS, MOVABLE } from './panel'
+import { DOCUMENT_KINDS, FINDING_KINDS, MOVABLE, type FindingKind } from './panel'
 
 describe('the document kinds the interface knows', () => {
   it('are the server kinds, in the same order', () => {
@@ -39,5 +40,16 @@ describe('the statuses a card can move from', () => {
       }
     })
     expect(movable).toEqual([...MOVABLE])
+  })
+})
+
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false
+
+describe('the audit findings the interface knows', () => {
+  it('are the kinds the server finds, no more and no fewer', () => {
+    // A kind the server adds and the interface misses turns this into `false`, which fails to compile.
+    const same: Same<FindingKind, ServerFindingKind> = true
+    expect(same).toBe(true)
+    expect(new Set(FINDING_KINDS).size).toBe(FINDING_KINDS.length)
   })
 })

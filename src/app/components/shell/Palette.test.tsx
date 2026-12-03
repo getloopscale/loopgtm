@@ -70,6 +70,9 @@ describe('the palette', () => {
       en.places.strategy,
       en.places.queue,
       en.places.calendar,
+      en.places.seo,
+      en.places.geo,
+      en.places.automations,
       en.places.setup,
       en.places.chat,
     ])
@@ -78,6 +81,9 @@ describe('the palette', () => {
     expect(screen.getByText('G then D')).toBeDefined()
     expect(screen.getByText('G then Q')).toBeDefined()
     expect(screen.getByText('G then A')).toBeDefined()
+    expect(screen.getByText('G then O')).toBeDefined()
+    expect(screen.getByText('G then G')).toBeDefined()
+    expect(screen.getByText('G then U')).toBeDefined()
     expect(screen.getByText('G then S')).toBeDefined()
   })
 

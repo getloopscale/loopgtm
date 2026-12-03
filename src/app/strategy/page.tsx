@@ -11,6 +11,7 @@ import {
   type DocumentView,
   type ProjectView,
 } from '../../shared/panel'
+import { ProjectChoice } from '../components/ProjectScope'
 import { PageHeader, Pane, Quiet, Surface, type Tone, Workbench } from '../components/ui/Surface'
 import { post, put } from '../lib/api'
 import { useCopy } from '../lib/copy'
@@ -60,38 +61,6 @@ function openOutside(event: MouseEvent<HTMLElement>) {
   if (!href || !/^https?:\/\//i.test(href)) return
   event.preventDefault()
   window.open(href, '_blank', 'noopener,noreferrer')
-}
-
-/** The projects, as a choice; one project needs no choice, only its name. */
-function ProjectChoice({
-  projects,
-  selected,
-  onSelect,
-}: {
-  projects: ProjectView[]
-  selected: ProjectView
-  onSelect: (id: string) => void
-}) {
-  const { t } = useCopy()
-  if (projects.length === 1) {
-    return <span className="truncate font-mono text-[11px]">{selected.name}</span>
-  }
-  return (
-    <label className="flex items-center gap-2">
-      <span className="sr-only">{t.strategy.project}</span>
-      <select
-        value={selected.id}
-        onChange={(e) => onSelect(e.target.value)}
-        className="h-7 max-w-40 rounded-md border border-border bg-background px-2 text-xs text-foreground"
-      >
-        {projects.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.name}
-          </option>
-        ))}
-      </select>
-    </label>
-  )
 }
 
 /** The six documents of the project, each a button that shows it beside the list. */

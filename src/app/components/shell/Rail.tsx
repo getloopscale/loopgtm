@@ -5,6 +5,9 @@ import {
   CalendarDays,
   FolderKanban,
   Inbox,
+  MessageSquareQuote,
+  SearchCheck,
+  Workflow,
   PanelLeft,
   Search,
   Settings2,
@@ -135,6 +138,9 @@ export function Rail({
         <Place id="strategy" to="/strategy" icon={BookOpenText} label={t.places.strategy} />
         <Place id="queue" to="/queue" icon={Inbox} label={t.places.queue} />
         <Place id="calendar" to="/calendar" icon={CalendarDays} label={t.places.calendar} />
+        <Place id="seo" to="/seo" icon={SearchCheck} label={t.places.seo} />
+        <Place id="geo" to="/geo" icon={MessageSquareQuote} label={t.places.geo} />
+        <Place id="automations" to="/automations" icon={Workflow} label={t.places.automations} />
         <Place id="setup" to="/setup" icon={Settings2} label={t.places.setup} attention={setup} />
       </nav>
 

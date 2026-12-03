@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { dateTime, pathOf, timeOfDay } from './format'
+import { dateTime, pathOf, shortDateTime, timeOfDay } from './format'
 
 describe('pathOf', () => {
   it('keeps the path and the query of a page, and / for the home page', () => {
@@ -30,5 +30,13 @@ describe('timeOfDay', () => {
     const at = new Date(2026, 11, 3, 9, 5)
     expect(timeOfDay(at, 'pt-BR')).toBe('09:05')
     expect(timeOfDay(at, 'en')).toMatch(/^09:05\s?AM$/)
+  })
+})
+
+describe('a moment in few characters', () => {
+  it('is the short date and the time of day, in the language asked', () => {
+    const iso = new Date(2026, 11, 3, 8, 39).toISOString()
+    expect(shortDateTime(iso, 'pt-BR')).toBe('03/12/2026, 08:39')
+    expect(shortDateTime(iso, 'en')).toBe('12/3/26, 8:39 AM')
   })
 })
