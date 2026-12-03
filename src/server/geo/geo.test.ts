@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { analyzeAnswer, competitorNames, domainOf } from './analyze'
 import {
@@ -150,6 +150,21 @@ describe('the answer engines', () => {
       'openrouter:anthropic/claude-x',
       'openrouter:meta/llama-y',
     ])
+  })
+})
+
+describe('the default Gemini model', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('asks the gemini-flash-latest alias, since Google retires pinned Flash models for new keys', async () => {
+    let asked = ''
+    vi.stubGlobal('fetch', async (url: string) => {
+      asked = url
+      return Response.json({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] })
+    })
+    const gemini = configuredEngines({ GEMINI_API_KEY: 'g' }).find((e) => e.name === 'gemini')!
+    await gemini.ask('x', new AbortController().signal)
+    expect(asked).toContain('models/gemini-flash-latest:generateContent')
   })
 })
 

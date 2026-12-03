@@ -2,7 +2,8 @@
 
 Each integration reads its credentials from `.env`, which git ignores. Nothing here goes into a
 commit, a log line or the database. Callback URLs below are for local development on
-`http://localhost:3000`; the deploy (module 25 of `docs/SPEC.md`) adds its own domain to each app.
+`http://localhost:3000`; register the same path on any other local port you run on, and the deploy
+(module 25 of `docs/SPEC.md`) adds its own domain to each app.
 
 Portal screens change. When a step here does not match what you see, the scope or product name is
 what matters.
@@ -44,8 +45,12 @@ X_CLIENT_ID=
 X_CLIENT_SECRET=
 ```
 
-Scopes: `tweet.read tweet.write users.read offline.access`. Posting through the API may need a paid
-access tier; check the current plans before choosing one.
+Scopes: `tweet.read tweet.write users.read offline.access`.
+
+Since late 2026 the X API is pay per use: you buy credits at [console.x.com](https://console.x.com/)
+and each call spends them, so posting costs money from the first post. Apps created on or after
+2026-12-01 cannot use OAuth 1.0a; LoopGTM uses OAuth 2.0 only. The console also shows app-only
+keys; LoopGTM does not need them.
 
 ## LinkedIn (modules 13, 15)
 
@@ -63,8 +68,9 @@ Scopes: `openid profile w_member_social`. Posts go to the profile of the person 
 
 ## Meta: Facebook Page and Instagram (modules 13, 17)
 
-1. In [Meta for Developers](https://developers.facebook.com/apps), create an app of the business
-   type and add **Facebook Login for Business** and the **Instagram** product.
+1. In [Meta for Developers](https://developers.facebook.com/apps), create an app with the use
+   cases **Manage everything on your Page** and **Manage messaging and content on Instagram**. Add
+   **Create and manage ads with the Marketing API** too if you want module 17 on Meta.
 2. Add the redirect URI `http://localhost:3000/api/connect/meta/callback`.
 3. Posting for real needs Meta's app review for `pages_manage_posts`,
    `instagram_content_publish` and `pages_show_list`, and business verification. Start it early.
@@ -124,7 +130,9 @@ REDDIT_CLIENT_SECRET=
 GEO tracking always asks ChatGPT through the subscription. Each key adds another assistant:
 
 - **Gemini**, grounded on Google Search: create a key in [Google AI Studio](https://aistudio.google.com/apikey).
-  The model defaults to `gemini-2.5-flash`; set `GEO_GEMINI_MODEL` to change it.
+  New keys start with `AQ.`, and a paid tier may ask for prepaid credit first. The model defaults
+  to the `gemini-flash-latest` alias, because Google retires pinned Flash versions for new keys
+  (`gemini-2.5-flash` answered 404 on 2026-12-03); set `GEO_GEMINI_MODEL` to pin one.
 - **Perplexity**: create a key under **API** in the [Perplexity settings](https://www.perplexity.ai/settings/api)
   and add credit. The model defaults to `sonar`.
 - **Any other assistant** through [OpenRouter](https://openrouter.ai/keys): list model ids in

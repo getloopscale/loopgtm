@@ -198,7 +198,10 @@ export function configuredEngines(env: NodeJS.ProcessEnv = process.env): AnswerE
   ]
   if (env.GEMINI_API_KEY) {
     engines.push(
-      geminiEngine({ key: env.GEMINI_API_KEY, model: env.GEO_GEMINI_MODEL ?? 'gemini-2.5-flash' }),
+      geminiEngine({
+        key: env.GEMINI_API_KEY,
+        model: env.GEO_GEMINI_MODEL ?? 'gemini-flash-latest',
+      }),
     )
   }
   if (env.PERPLEXITY_API_KEY) {
