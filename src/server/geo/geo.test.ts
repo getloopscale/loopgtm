@@ -90,6 +90,9 @@ describe('the answer engines', () => {
     })
     expect(asked).toContain('models/gemini-x:generateContent')
     expect(asked).toContain('"google_search":{}')
+    // Left to itself, Gemini answers some questions from memory with no source; GEO needs the
+    // answer a person gets after a search, so the engine is told to search every time.
+    expect(asked).toContain('Search the web, then answer: host my agent')
   })
 
   it('Perplexity: reads the answer and its citations', async () => {
