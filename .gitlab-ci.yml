@@ -63,11 +63,17 @@ build:
 
 # Copies develop, main and tags to github.com/getloopscale/loopgtm once the full suite passes, so
 # GitHub only receives code that is green here. It never force pushes: if GitHub diverged, the job
-# fails and a person decides. GITHUB_MIRROR_SSH_KEY is a protected file variable holding a deploy
-# key with write access to that repository only.
+# fails and a person decides. Both credentials live in protected file variables, never in this
+# repository: GITHUB_MIRROR_SSH_KEY is a deploy key with write access to that repository only, and
+# GITHUB_KNOWN_HOSTS pins github.com's host key.
+#
+# GitHub currently answers "Repository not found" to this job while the same key works from a
+# workstation, so the job may fail without failing the pipeline. Until that is resolved, develop and
+# main also reach GitHub through a local push to both remotes.
 mirror:github:
   stage: mirror
   timeout: 5 minutes
+  allow_failure: true
   cache: []
   variables:
     GIT_DEPTH: 0
@@ -78,8 +84,7 @@ mirror:github:
   script:
     - install -m 700 -d ~/.ssh
     - install -m 600 "$GITHUB_MIRROR_SSH_KEY" ~/.ssh/github_mirror
-    # github.com's ed25519 host key, fingerprint SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU
-    - echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > ~/.ssh/known_hosts
+    - install -m 644 "$GITHUB_KNOWN_HOSTS" ~/.ssh/known_hosts
     - export GIT_SSH_COMMAND="ssh -i ~/.ssh/github_mirror -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
     - |
       if [ -n "$CI_COMMIT_TAG" ]; then
