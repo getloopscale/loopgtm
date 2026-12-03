@@ -21,6 +21,7 @@
   "dependencies": {
     "@getloopscale/ui": "^0.38.0",
     "cheerio": "^1.2.0",
+    "cron-parser": "5.10.7",
     "drizzle-orm": "^0.45.4",
     "hast-util-sanitize": "^5.0.0",
     "hast-util-to-jsx-runtime": "^2.0.0",
