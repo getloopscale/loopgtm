@@ -1,0 +1,124 @@
+# Accounts and keys
+
+Each integration reads its credentials from `.env`, which git ignores. Nothing here goes into a
+commit, a log line or the database. Callback URLs below are for local development on
+`http://localhost:3000`; the deploy (module 25 of `docs/SPEC.md`) adds its own domain to each app.
+
+Portal screens change. When a step here does not match what you see, the scope or product name is
+what matters.
+
+## Google Search Console and Analytics (modules 8, 9, 20)
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), create a project (or reuse
+   one) and enable the **Google Search Console API** and the **Google Analytics Data API**.
+2. Under **Google Auth Platform**, set the audience to **External** in **Testing** and add your
+   own Google account as a test user. A single owner does not need Google's verification.
+3. Create an **OAuth client ID** of type **Web application** with this redirect URI:
+   `http://localhost:3000/api/connect/google/callback`
+4. Put the client in `.env`:
+
+```bash
+GOOGLE_OAUTH_CLIENT_ID=
+GOOGLE_OAUTH_CLIENT_SECRET=
+```
+
+LoopGTM asks for read-only scopes: `webmasters.readonly` and `analytics.readonly`.
+
+## X (modules 13, 14)
+
+1. In the [X developer portal](https://developer.x.com/), create a project and an app.
+2. Under **User authentication settings**, turn on OAuth 2.0, type **Web App**, permissions
+   **Read and write**, callback `http://localhost:3000/api/connect/x/callback`.
+3. Put the OAuth 2.0 client in `.env`:
+
+```bash
+X_CLIENT_ID=
+X_CLIENT_SECRET=
+```
+
+Scopes: `tweet.read tweet.write users.read offline.access`. Posting through the API may need a paid
+access tier; check the current plans before choosing one.
+
+## LinkedIn (modules 13, 15)
+
+1. In [LinkedIn Developers](https://www.linkedin.com/developers/apps), create an app tied to a
+   company page.
+2. Under **Products**, add **Share on LinkedIn** and **Sign In with LinkedIn using OpenID Connect**.
+3. Under **Auth**, add the redirect URL `http://localhost:3000/api/connect/linkedin/callback`.
+
+```bash
+LINKEDIN_CLIENT_ID=
+LINKEDIN_CLIENT_SECRET=
+```
+
+Scopes: `openid profile w_member_social`. Posts go to the profile of the person who connects.
+
+## Meta: Facebook Page and Instagram (modules 13, 17)
+
+1. In [Meta for Developers](https://developers.facebook.com/apps), create an app of the business
+   type and add **Facebook Login for Business** and the **Instagram** product.
+2. Add the redirect URI `http://localhost:3000/api/connect/meta/callback`.
+3. Posting for real needs Meta's app review for `pages_manage_posts`,
+   `instagram_content_publish` and `pages_show_list`, and business verification. Start it early.
+
+```bash
+META_APP_ID=
+META_APP_SECRET=
+```
+
+## TikTok (module 13)
+
+1. In [TikTok for Developers](https://developers.tiktok.com/), create an app and add **Login Kit**
+   and the **Content Posting API**.
+2. Add the redirect URI `http://localhost:3000/api/connect/tiktok/callback`.
+3. Until TikTok audits the app, posts can only be private to the account.
+
+```bash
+TIKTOK_CLIENT_KEY=
+TIKTOK_CLIENT_SECRET=
+```
+
+## Telegram (module 4)
+
+1. Talk to [@BotFather](https://t.me/BotFather), send `/newbot` and keep the token it returns.
+2. Send any message to [@userinfobot](https://t.me/userinfobot) to learn your numeric user id. The
+   bot answers that id only.
+
+```bash
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_OWNER_ID=
+```
+
+## Cloudflare (module 20)
+
+1. In [API tokens](https://dash.cloudflare.com/profile/api-tokens), create a custom token with
+   **Account Analytics: Read** and **D1: Read** on the account that holds the site.
+2. The account id is on the account's overview page.
+
+```bash
+CLOUDFLARE_API_TOKEN=
+CLOUDFLARE_ACCOUNT_ID=
+```
+
+## Reddit (module 16)
+
+1. In [Reddit apps](https://www.reddit.com/prefs/apps), create an app of type **web app** with the
+   redirect URI `http://localhost:3000/api/connect/reddit/callback`.
+2. Reddit limits commercial use of its API; read its current terms before going past drafts.
+
+```bash
+REDDIT_CLIENT_ID=
+REDDIT_CLIENT_SECRET=
+```
+
+## OpenAI API, for images (modules 18, 21)
+
+The ChatGPT subscription covers the agents' text. Images go through the API, billed per image.
+
+```bash
+OPENAI_API_KEY=
+```
+
+## Web search
+
+SearXNG runs in `compose.yaml` and needs no account; see `docs/ENVIRONMENT.md`.
