@@ -1,6 +1,13 @@
-# One pipeline for every push and merge request: the same checks AGENTS.md asks for before a
-# change is finished. The npm cache is keyed on the lockfile so an unchanged lockfile skips the
-# download, and Node is pinned to the version create-loopzero requires.
+# When the pipeline runs, and what it runs:
+#
+# - A push to `workspace` runs nothing. Work there is in progress.
+# - A merge request into `develop` runs the basic checks: types, lint and formatting.
+# - A push to `develop` (the merge) and a merge request into `main` run the full suite: the basic
+#   checks, the tests and the production build.
+# - A push to `main` and a tag run the full suite again, on what was released.
+#
+# The npm cache is keyed on the lockfile, so an unchanged lockfile skips the download. Node is pinned
+# to the version create-loopzero requires.
 default:
   image: node:22.12-bookworm
   interruptible: true
@@ -13,18 +20,42 @@ default:
 
 workflow:
   rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
-      when: never
-    - if: $CI_COMMIT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "develop"
+      variables:
+        SUITE: basic
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main"
+      variables:
+        SUITE: full
+    - if: $CI_PIPELINE_SOURCE == "push" && ($CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "main")
+      variables:
+        SUITE: full
+    - if: $CI_COMMIT_TAG
+      variables:
+        SUITE: full
+    - when: never
 
-stages: [check]
+stages: [check, test]
 
-check:
+basic:
   stage: check
-  timeout: 15 minutes
+  timeout: 10 minutes
   script:
     - npm run typecheck
     - npm run lint
     - npm run format:check
+
+tests:
+  stage: test
+  timeout: 15 minutes
+  rules:
+    - if: $SUITE == "full"
+  script:
     - npm test
+
+build:
+  stage: test
+  timeout: 15 minutes
+  rules:
+    - if: $SUITE == "full"
+  script:
+    - npm run build
