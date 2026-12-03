@@ -45,11 +45,20 @@ basic:
     - npm run lint
     - npm run format:check
 
+# The integration tests read the real site into a real Postgres, so this job has both.
 tests:
   stage: test
   timeout: 15 minutes
   rules:
     - if: $SUITE == "full"
+  services:
+    - name: postgres:17-alpine
+      alias: postgres
+  variables:
+    POSTGRES_USER: loopgtm
+    POSTGRES_PASSWORD: loopgtm
+    POSTGRES_DB: loopgtm
+    DATABASE_URL: postgres://loopgtm:loopgtm@postgres:5432/loopgtm
   script:
     - npm test
 

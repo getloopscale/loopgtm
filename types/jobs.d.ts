@@ -19,10 +19,7 @@
  */
 declare module 'loopzero/server/jobs' {
   interface JobRegistry {
-    // Add your jobs here. Examples (uncomment and customize):
-    //
-    // 'process-document': { documentId: string }
-    // 'send-email': { to: string; subject: string; body: string }
+    'crawl-site': { projectId: string }
   }
 }
 
@@ -30,10 +27,10 @@ declare module 'loopzero/server/jobs' {
 // `jobs.backend`, which is why this block starts commented out. Uncomment it
 // once yours does, and `ctx.queue` is typed in `route().handler(({ ctx }) => ...)`:
 //
-// declare module 'loopzero/server/define' {
-//   interface RouteContext {
-//     queue: import('loopzero/server/jobs').QueueClient
-//   }
-// }
+declare module 'loopzero/server/define' {
+  interface RouteContext {
+    queue: import('loopzero/server/jobs').QueueClient
+  }
+}
 
 export {}
