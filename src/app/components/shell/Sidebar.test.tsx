@@ -52,7 +52,7 @@ describe('the places of the menu', () => {
     const links = within(screen.getByRole('navigation', { name: en.menu.main })).getAllByRole(
       'link',
     )
-    expect(links.map((l) => l.getAttribute('href'))).toEqual(['/projects', '/setup'])
+    expect(links.map((l) => l.getAttribute('href'))).toEqual(['/projects', '/strategy', '/setup'])
     expect(links[0]?.getAttribute('aria-current')).toBe('page')
     expect(links[1]?.getAttribute('aria-current')).toBeNull()
   })

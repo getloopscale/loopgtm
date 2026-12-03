@@ -41,7 +41,8 @@ const mount = (path: string) =>
 describe('inWork', () => {
   it('is false for the chat, true for everything else', () => {
     expect(inWork('/')).toBe(false)
-    for (const path of ['/projects', '/setup', '/projects/abc']) expect(inWork(path)).toBe(true)
+    for (const path of ['/projects', '/strategy', '/setup', '/projects/abc'])
+      expect(inWork(path)).toBe(true)
   })
 })
 
@@ -70,6 +71,11 @@ describe('the bar on top', () => {
     mount('/setup')
     const where = screen.getByRole('navigation', { name: t.topBar.where })
     expect(where.textContent).toBe(`${t.menu.groups.workspace}${t.places.setup}`)
+    cleanup()
+    mount('/strategy')
+    expect(screen.getByRole('navigation', { name: t.topBar.where }).textContent).toBe(
+      `${t.menu.groups.workspace}${t.places.strategy}`,
+    )
     cleanup()
     mount('/')
     expect(screen.queryByRole('navigation', { name: t.topBar.where })).toBeNull()

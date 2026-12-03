@@ -64,3 +64,44 @@ export type SetupItemId = 'chatgpt' | 'project'
 export type SetupItem = { id: SetupItemId; status: 'ok' | 'missing' }
 
 export type SetupReport = { ready: boolean; items: SetupItem[] }
+
+/**
+ * The six strategy documents, in the order the interface lists them. The server's own list, with what
+ * each one covers, lives in `src/server/strategy/kinds.ts`; a test keeps the two in step.
+ */
+export const DOCUMENT_KINDS = [
+  'product',
+  'marketing-strategy',
+  'competitors',
+  'brand-voice',
+  'content-strategy',
+  'design-guide',
+] as const
+
+export type DocumentKind = (typeof DOCUMENT_KINDS)[number]
+
+/** `blocked` means a source the document needs (web search, stylesheets) is not configured. */
+export type DocumentState = 'writing' | 'ready' | 'failed' | 'blocked'
+
+/** A page or search result a document cites, under the reference its Markdown uses (`P3`). */
+export type DocumentSource = { ref: string; url: string }
+
+/** One row of `GET /api/projects/:id/documents`. A kind never written has no row. */
+export type DocumentView = {
+  id: string
+  projectId: string
+  kind: DocumentKind
+  state: DocumentState
+  /** Markdown whose citations are links such as `[[P3]](https://...)`. */
+  content: string
+  sources: DocumentSource[]
+  /** Why the last run failed or was blocked. A failed run keeps the content written before it. */
+  error: string | null
+  model: string | null
+  costUsd: string | null
+  generatedAt: string | null
+  /** When the owner last saved an edit, or null when the content is the agent's own. */
+  editedAt: string | null
+  /** Cited page addresses whose content changed, or that the last crawl no longer found, since it was written. */
+  changedSources: string[]
+}

@@ -6,10 +6,15 @@ import { en } from './copy/en'
 
 describe('what the palette offers', () => {
   it('starts with the projects and names the key of each place', () => {
-    const [first, second, third] = commands({ t: en, dark: true })
+    const [first, second, third, fourth] = commands({ t: en, dark: true })
     expect(first).toMatchObject({ id: 'go:/projects', label: en.places.projects, hint: 'G then P' })
-    expect(second).toMatchObject({ id: 'go:/setup', label: en.places.setup, hint: 'G then S' })
-    expect(third).toMatchObject({ id: 'go:/', label: en.places.chat, hint: 'G then C' })
+    expect(second).toMatchObject({
+      id: 'go:/strategy',
+      label: en.places.strategy,
+      hint: 'G then D',
+    })
+    expect(third).toMatchObject({ id: 'go:/setup', label: en.places.setup, hint: 'G then S' })
+    expect(fourth).toMatchObject({ id: 'go:/', label: en.places.chat, hint: 'G then C' })
   })
 
   it('has a place for every key, and a key for every place', () => {
@@ -19,8 +24,8 @@ describe('what the palette offers', () => {
     expect(places.sort()).toEqual(Object.values(GO_KEYS).sort())
   })
 
-  it('offers only the places that work today: projects, setup and the chat', () => {
-    expect(Object.values(GO_KEYS).sort()).toEqual(['/', '/projects', '/setup'])
+  it('offers only the places that work today: projects, strategy, setup and the chat', () => {
+    expect(Object.values(GO_KEYS).sort()).toEqual(['/', '/projects', '/setup', '/strategy'])
   })
 
   it('offers the theme the page is not in', () => {

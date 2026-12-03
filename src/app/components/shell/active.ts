@@ -7,11 +7,12 @@ import { useConversations } from '../../hooks/use-conversations'
 export const ACTIVE = 'bg-muted text-foreground font-medium'
 
 /** The places of the menu that lead to a page of their own. */
-export type Place = 'projects' | 'setup'
+export type Place = 'projects' | 'strategy' | 'setup'
 
 /** The place a path belongs to: a page inside a place (a project) belongs to it. */
 export function placeFor(pathname: string): Place | undefined {
   if (pathname === '/projects' || pathname.startsWith('/projects/')) return 'projects'
+  if (pathname === '/strategy' || pathname.startsWith('/strategy/')) return 'strategy'
   if (pathname === '/setup' || pathname.startsWith('/setup/')) return 'setup'
   return undefined
 }

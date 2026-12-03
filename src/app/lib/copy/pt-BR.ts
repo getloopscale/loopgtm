@@ -10,6 +10,7 @@ export const ptBR: Copy = {
   },
   places: {
     projects: 'Projetos',
+    strategy: 'Estratégia',
     setup: 'Configuração',
     chat: 'Chat',
   },
@@ -150,5 +151,66 @@ export const ptBR: Copy = {
     },
     noStatus: 'sem resposta',
     untitled: 'sem título',
+  },
+  strategy: {
+    heading: 'Estratégia',
+    lede: 'Seis documentos que o agente de estratégia escreve a partir do crawl. Cada afirmação aponta para a página de onde veio, e todo documento pode ser editado.',
+    project: 'Projeto',
+    noProject: 'Nenhum projeto ainda, então não há sobre o que escrever.',
+    addProject: 'Adicionar um projeto',
+    documents: 'Documentos',
+    loading: 'Carregando…',
+    loadError: 'Não foi possível ler os documentos',
+    kinds: {
+      product: 'Produto',
+      'marketing-strategy': 'Estratégia de marketing',
+      competitors: 'Concorrentes',
+      'brand-voice': 'Voz da marca',
+      'content-strategy': 'Estratégia de conteúdo',
+      'design-guide': 'Guia de design',
+    },
+    state: {
+      writing: 'escrevendo',
+      ready: 'pronto',
+      failed: 'falhou',
+      blocked: 'bloqueado',
+      queued: 'na fila',
+      missing: 'não escrito',
+    },
+    writeAll: 'Escrever todos',
+    writeAllReplaces: (n: number) =>
+      n === 1
+        ? 'Um documento tem edições suas, e escrever todos de novo substitui essas edições. Continuar?'
+        : `${n} documentos têm edições suas, e escrever todos de novo substitui essas edições. Continuar?`,
+    write: 'Escrever',
+    rewrite: 'Escrever de novo',
+    rewriteReplaces: 'Escrever este documento de novo substitui as suas edições. Continuar?',
+    edit: 'Editar',
+    save: 'Salvar',
+    cancel: 'Cancelar',
+    editor: (title: string) => `Markdown de ${title}`,
+    editorHint:
+      'Mantenha os links de citação, como [[P3]](https://...), para o documento continuar sabendo quando uma página citada muda.',
+    writingNow: 'Sendo escrito. Esta página se atualiza sozinha quando terminar.',
+    queuedNow: 'Na fila. O agente começa assim que estiver livre.',
+    notWritten: 'Ainda não escrito.',
+    failedTitle: 'A última tentativa falhou',
+    blockedTitle: 'Este documento ainda não pode ser escrito',
+    keptContent: 'O texto abaixo é da última vez em que foi escrito.',
+    changedTitle: (n: number) =>
+      n === 1
+        ? 'Uma página que este documento cita mudou'
+        : `${n} páginas que este documento cita mudaram`,
+    changedBody:
+      'O crawl encontrou conteúdo diferente nestas páginas desde que o documento foi escrito:',
+    regenerate: 'Escrever este documento de novo',
+    changedMark: 'páginas citadas mudaram',
+    edited: 'editado por você',
+    written: 'Escrito',
+    editedAt: 'Editado',
+    sources: 'Fontes',
+    noSources: 'Este documento não cita nenhuma página.',
+    changedSource: 'mudou',
+    requestError: 'O pedido não foi aceito',
   },
 }

@@ -89,6 +89,7 @@ describe('the layout', () => {
     )
     expect(places.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
       [t.places.projects, '/projects'],
+      [t.places.strategy, '/strategy'],
       [t.places.setup, '/setup'],
     ])
     expect(screen.getByRole('button', { name: t.menu.newChat })).toBeDefined()
