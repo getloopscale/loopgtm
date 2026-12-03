@@ -5,6 +5,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  real,
   text,
   timestamp,
   uniqueIndex,
@@ -193,4 +194,71 @@ export const automationRuns = pgTable(
     uniqueIndex('automation_runs_fire_idx').on(t.ruleId, t.scheduledFor),
     index('automation_runs_recent_idx').on(t.ruleId, t.scheduledFor),
   ],
+)
+
+/** One SEO audit of a project's site. */
+export const auditRuns = pgTable(
+  'audit_runs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    /** running, done or failed. */
+    state: text('state').notNull().default('running'),
+    pages: integer('pages'),
+    linksChecked: integer('links_checked'),
+    linksSkipped: integer('links_skipped'),
+    /** Links whose site refused a robot (401, 403, 429), so nobody knows whether they work. */
+    linksUnverified: jsonb('links_unverified')
+      .$type<{ url: string; status: number }[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    /** Why speed scores are missing, when they are. */
+    speedNote: text('speed_note'),
+    error: text('error'),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [index('audit_runs_project_idx').on(t.projectId, t.startedAt)],
+)
+
+/** One problem the audit found on one page, with the change that fixes it. */
+export const auditFindings = pgTable(
+  'audit_findings',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    runId: uuid('run_id')
+      .notNull()
+      .references(() => auditRuns.id, { onDelete: 'cascade' }),
+    pageUrl: text('page_url').notNull(),
+    kind: text('kind').notNull(),
+    detail: text('detail').notNull(),
+    fix: text('fix').notNull(),
+    /** The pull request that applies the fix (module 12), once opened. */
+    pullRequestUrl: text('pull_request_url'),
+  },
+  (t) => [index('audit_findings_run_idx').on(t.runId)],
+)
+
+/** PageSpeed Insights scores of one page in one audit. */
+export const pageSpeedResults = pgTable(
+  'page_speed_results',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    runId: uuid('run_id')
+      .notNull()
+      .references(() => auditRuns.id, { onDelete: 'cascade' }),
+    url: text('url').notNull(),
+    strategy: text('strategy').notNull().default('mobile'),
+    performance: integer('performance'),
+    accessibility: integer('accessibility'),
+    bestPractices: integer('best_practices'),
+    seo: integer('seo'),
+    lcpMs: integer('lcp_ms'),
+    cls: real('cls'),
+    tbtMs: integer('tbt_ms'),
+    error: text('error'),
+  },
+  (t) => [index('page_speed_run_idx').on(t.runId)],
 )

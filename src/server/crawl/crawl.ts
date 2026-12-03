@@ -57,7 +57,7 @@ async function readText(fetch: FetchPage, url: string): Promise<string | undefin
 }
 
 /** Every page URL the site's sitemaps list, limited to the site's own origin. */
-async function sitemapPages(siteUrl: string, fetch: FetchPage): Promise<string[]> {
+export async function sitemapPages(siteUrl: string, fetch: FetchPage): Promise<string[]> {
   const origin = new URL(siteUrl).origin
   const robots = (await readText(fetch, new URL('robots.txt', siteUrl).href)) ?? ''
   let queue = sitemapLocations(siteUrl, robots)
