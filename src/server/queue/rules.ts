@@ -99,3 +99,24 @@ export function publishGate(
   }
   return { allowed: false, reason: `the card is ${draft.status}` }
 }
+
+/**
+ * Moves a card to another time. A waiting card stays waiting; an approved one becomes scheduled at
+ * the new time. The version goes up either way, so a publish job queued for the old time finds a
+ * newer card and does nothing.
+ */
+export function reschedule(
+  draft: DraftState,
+  at: Date,
+  now: Date,
+): { status: 'draft' | 'scheduled'; scheduledFor: Date; version: number } {
+  if (!['draft', 'approved', 'scheduled'].includes(draft.status)) {
+    throw new DecisionError(`A ${draft.status} card cannot move`)
+  }
+  if (at <= now) throw new DecisionError('A card cannot move to the past')
+  return {
+    status: draft.status === 'draft' ? 'draft' : 'scheduled',
+    scheduledFor: at,
+    version: draft.version + 1,
+  }
+}

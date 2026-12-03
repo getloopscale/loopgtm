@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { coveringRule, decide, publishGate, type AutomationRule, type DraftState } from './rules'
+import {
+  coveringRule,
+  decide,
+  publishGate,
+  reschedule,
+  type AutomationRule,
+  type DraftState,
+} from './rules'
 import { classifyPublishError, PublishError } from './publish'
 
 const now = new Date('2026-12-03T12:00:00Z')
@@ -102,5 +109,31 @@ describe('classifyPublishError', () => {
     expect(classifyPublishError(new PublishError('timeout', { created: 'unknown' }), 1)).toBe(
       'needs_check',
     )
+  })
+})
+
+describe('reschedule', () => {
+  const at = new Date('2026-12-05T15:00:00Z')
+
+  it('moves a waiting card without approving it', () => {
+    expect(reschedule(draft(), at, now)).toEqual({ status: 'draft', scheduledFor: at, version: 2 })
+  })
+
+  it('moves an approved card to its new time with a new version, so the old publish job does nothing', () => {
+    expect(reschedule(draft({ status: 'scheduled', approvedBy: 'owner' }), at, now)).toEqual({
+      status: 'scheduled',
+      scheduledFor: at,
+      version: 2,
+    })
+    expect(reschedule(draft({ status: 'approved', approvedBy: 'owner' }), at, now).status).toBe(
+      'scheduled',
+    )
+  })
+
+  it('refuses a time in the past, and a card that is published, publishing or skipped', () => {
+    expect(() => reschedule(draft(), new Date('2026-12-01T00:00:00Z'), now)).toThrow(/past/)
+    for (const status of ['published', 'publishing', 'skipped'] as const) {
+      expect(() => reschedule(draft({ status }), at, now)).toThrow(/cannot move/)
+    }
   })
 })
