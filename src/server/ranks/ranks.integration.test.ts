@@ -59,6 +59,17 @@ describe.skipIf(!url)('rank tracking in Postgres', () => {
     expect(none.days).toEqual([])
   })
 
+  it('keeps no day without impressions, whose position Google leaves at 0', async () => {
+    await trackRanks(db, projectId, {
+      positions: async (keyword) =>
+        keyword === 'agent hosting'
+          ? [{ day: '2026-12-01', clicks: 0, impressions: 0, position: 0 }]
+          : [],
+    })
+    const none = (await rankHistory(db, projectId)).find((r) => r.keyword === 'agent hosting')!
+    expect(none.days).toEqual([])
+  })
+
   it('removes a keyword with its history', async () => {
     const k = (await rankHistory(db, projectId)).find((r) => r.keyword === 'agent hosting')!
     await removeKeyword(db, projectId, k.id)
