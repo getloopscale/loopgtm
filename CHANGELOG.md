@@ -13,6 +13,8 @@ All notable changes to LoopGTM are recorded here. The format follows
   Console, read daily and on demand, shown on the SEO page and readable from the CMO chat (!34)
 - A usage ledger: every model call and paid API call is recorded with its agent, project, tokens
   and cost, unknown prices kept apart, and the Setup page shows the month per agent (!36)
+- The CMO chat, and so Claude Code over MCP, can ask the coding agent for a pull request that fixes
+  an audit finding or a GEO gap; the audit and GEO reads now carry the ids it needs (!38)
 
 ### Fixed
 

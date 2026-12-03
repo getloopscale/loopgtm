@@ -6,6 +6,7 @@ import { latestAudit } from '../../audit/run'
 import { geoHistory } from '../../geo/store'
 import { rankHistory } from '../../ranks/store'
 import { queueArticle } from '../../writer/run'
+import { CodeFixError, queueCodeFix } from '../../codefix/store'
 import { listProjects, pendingCards, readDocument, searchPages } from '../../cmo/knowledge'
 import { getDb } from '../../db'
 import { jobBackend } from '../../db/job-backend'
@@ -48,7 +49,8 @@ export const latestAuditTool = tool('latest_audit')
     if (!audit) return 'There is no audit yet. It can be started with start_task.'
     return JSON.stringify({
       run: audit.run,
-      findings: audit.findings.map(({ pageUrl, kind, detail, fix }) => ({
+      findings: audit.findings.map(({ id, pageUrl, kind, detail, fix }) => ({
+        id,
         pageUrl,
         kind,
         detail,
@@ -84,7 +86,17 @@ export const geoTool = tool('geo_visibility')
         return {
           prompt: p.prompt,
           answers: [...latest.values()].map(
-            ({ engine, askedAt, domainCited, brandMentioned, competitorsCited, fix, error }) => ({
+            ({
+              id,
+              engine,
+              askedAt,
+              domainCited,
+              brandMentioned,
+              competitorsCited,
+              fix,
+              error,
+            }) => ({
+              id,
               engine,
               askedAt,
               domainCited,
@@ -164,6 +176,24 @@ export const writeArticleTool = tool('write_article')
   })
   .build()
 
+export const fixTool = tool('fix_with_pull_request')
+  .describe(
+    "Ask the coding agent to fix one audit finding or one GEO gap on the site's repository. It opens a pull request for the owner to review and merge; nothing reaches the site before that. The id is a finding's id from latest_audit or an answer's id from geo_visibility.",
+  )
+  .input(z.object({ source: z.enum(['audit', 'geo']), sourceId: z.uuid() }))
+  .execute(async ({ source, sourceId }) => {
+    try {
+      const row = await queueCodeFix(getDb(), { source, sourceId }, async (fixId) => {
+        await jobBackend().enqueue({ name: 'code-fix', input: { fixId } })
+      })
+      return `The coding agent is on it (fix ${row.id}). The pull request shows on the SEO page when it is open.`
+    } catch (error) {
+      if (error instanceof CodeFixError) return error.message
+      throw error
+    }
+  })
+  .build()
+
 export const CMO_TOOLS = [
   listProjectsTool,
   readDocumentTool,
@@ -175,4 +205,5 @@ export const CMO_TOOLS = [
   pendingCardsTool,
   startTaskTool,
   writeArticleTool,
+  fixTool,
 ]
