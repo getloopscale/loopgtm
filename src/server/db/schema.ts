@@ -75,3 +75,36 @@ export const crawlRuns = pgTable(
   },
   (t) => [index('crawl_runs_project_idx').on(t.projectId, t.startedAt)],
 )
+
+/**
+ * One strategy document of a project. `content` is Markdown whose citations link the page or search
+ * result each claim came from; the owner may edit it. `sourceHashes` holds the content hash of every
+ * cited page when the document was written, which is how a later crawl finds it stale.
+ */
+export const documents = pgTable(
+  'documents',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    /** `writing`, `ready`, `failed` or `blocked` (a source it needs is not configured). */
+    state: text('state').notNull().default('writing'),
+    content: text('content').notNull().default(''),
+    sources: jsonb('sources')
+      .$type<{ ref: string; url: string }[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    sourceHashes: jsonb('source_hashes')
+      .$type<Record<string, string>>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    error: text('error'),
+    model: text('model'),
+    costUsd: text('cost_usd'),
+    generatedAt: timestamp('generated_at', { withTimezone: true }),
+    editedAt: timestamp('edited_at', { withTimezone: true }),
+  },
+  (t) => [uniqueIndex('documents_project_kind_idx').on(t.projectId, t.kind)],
+)

@@ -11,3 +11,6 @@ coverage
 pnpm-lock.yaml
 package-lock.json
 yarn.lock
+
+# Written by drizzle-kit; formatting them would make the next generate rewrite them.
+drizzle/meta
