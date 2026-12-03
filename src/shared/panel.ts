@@ -169,3 +169,166 @@ export type CalendarItem = {
   externalUrl: string | null
   at: string
 }
+
+/** The channel of an agent whose work is not a post: it reads, writes documents or stores data. */
+export const NO_CHANNEL = 'none'
+
+/** An agent an automation can run, and the channels its drafts go to (none for one that posts nothing). */
+export type AgentView = { name: string; label: string; channels: string[] }
+
+/** The state of one run of an automation. */
+export type AutomationRunState = 'queued' | 'running' | 'done' | 'failed'
+
+/** One scheduled run of an automation, with the sentence the agent returned or why it failed. */
+export type AutomationRunView = {
+  id: string
+  ruleId: string
+  scheduledFor: string
+  state: AutomationRunState
+  result: string | null
+  error: string | null
+  startedAt: string | null
+  finishedAt: string | null
+}
+
+/** One automation: which agent, on which channel, when, and whether its drafts skip the queue. */
+export type AutomationView = {
+  id: string
+  projectId: string
+  agent: string
+  channel: string
+  /** A five field cron expression; null means the agent only runs when asked. */
+  schedule: string | null
+  timezone: string
+  publishWithoutApproval: boolean
+  enabled: boolean
+  lastFiredAt: string | null
+  createdAt: string
+  label: string
+  /** The latest runs, newest first. */
+  runs: AutomationRunView[]
+}
+
+/** `GET /api/projects/:id/automations`. */
+export type AutomationsView = { agents: AgentView[]; automations: AutomationView[] }
+
+/** What `PUT /api/projects/:id/automations` takes: the automation of one agent and channel. */
+export type AutomationInput = {
+  agent: string
+  channel: string
+  schedule: string | null
+  timezone: string
+  publishWithoutApproval: boolean
+  enabled: boolean
+}
+
+/** Every problem the SEO audit looks for. */
+export const FINDING_KINDS = [
+  'bad_status',
+  'missing_title',
+  'duplicate_title',
+  'missing_description',
+  'duplicate_description',
+  'missing_h1',
+  'multiple_h1',
+  'duplicate_h1',
+  'missing_canonical',
+  'image_missing_alt',
+  'broken_link',
+  'outside_sitemap',
+] as const
+
+export type FindingKind = (typeof FINDING_KINDS)[number]
+
+/** One SEO audit of a project's site. */
+export type AuditRunView = {
+  id: string
+  projectId: string
+  state: 'running' | 'done' | 'failed'
+  pages: number | null
+  linksChecked: number | null
+  linksSkipped: number | null
+  /** Links whose site refused a robot (401, 403, 429), so nobody knows whether they work. */
+  linksUnverified: { url: string; status: number }[]
+  /** Why speed scores are missing, when they are. */
+  speedNote: string | null
+  error: string | null
+  startedAt: string
+  finishedAt: string | null
+}
+
+/** One problem the audit found on one page, with the change that fixes it. */
+export type AuditFindingView = {
+  id: string
+  runId: string
+  pageUrl: string
+  kind: FindingKind
+  detail: string
+  fix: string
+  pullRequestUrl: string | null
+}
+
+/** PageSpeed Insights scores of one page, from 0 to 100, or why they are missing. */
+export type PageSpeedView = {
+  id: string
+  url: string
+  performance: number | null
+  accessibility: number | null
+  bestPractices: number | null
+  seo: number | null
+  lcpMs: number | null
+  cls: number | null
+  tbtMs: number | null
+  error: string | null
+}
+
+/** `GET /api/projects/:id/audit`: the latest audit, or null before the first one. */
+export type AuditView = {
+  audit: null | { run: AuditRunView; findings: AuditFindingView[]; speed: PageSpeedView[] }
+}
+
+/** An AI assistant GEO tracking asks. */
+export type EngineView = { name: string; label: string }
+
+/** How GEO tracking recognises the brand and its competitors in an answer. */
+export type GeoProfileView = {
+  brandTerms: string[]
+  competitors: { name: string; domain: string }[]
+  updatedAt: string
+}
+
+/** One assistant's answer to one prompt at one time, and what it says about the site. */
+export type GeoAnswerView = {
+  id: string
+  promptId: string
+  engine: string
+  askedAt: string
+  answer: string | null
+  citations: string[]
+  /** Null when the assistant could not be asked. */
+  domainCited: boolean | null
+  brandMentioned: boolean | null
+  competitorsCited: string[]
+  competitorsMentioned: string[]
+  otherDomains: string[]
+  /** What to change on the site so the next answer cites it; set when the site was not cited. */
+  fix: string | null
+  error: string | null
+}
+
+/** A question a buyer asks an AI assistant, with its answers, newest first. */
+export type GeoPromptView = {
+  id: string
+  projectId: string
+  prompt: string
+  enabled: boolean
+  createdAt: string
+  answers: GeoAnswerView[]
+}
+
+/** `GET /api/projects/:id/geo`. */
+export type GeoView = {
+  engines: EngineView[]
+  profile: GeoProfileView | null
+  prompts: GeoPromptView[]
+}

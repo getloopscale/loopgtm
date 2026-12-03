@@ -111,6 +111,9 @@ describe('the layout', () => {
       [t.places.strategy, '/strategy'],
       [t.places.queue, '/queue'],
       [t.places.calendar, '/calendar'],
+      [t.places.seo, '/seo'],
+      [t.places.geo, '/geo'],
+      [t.places.automations, '/automations'],
       [t.places.setup, '/setup'],
     ])
     expect(screen.getByRole('button', { name: t.menu.newChat })).toBeDefined()

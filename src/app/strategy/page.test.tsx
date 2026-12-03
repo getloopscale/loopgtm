@@ -296,7 +296,7 @@ describe('the strategy page', () => {
       'GET /api/projects/p2/documents': { body: [] },
     })
     mount()
-    fireEvent.change(await screen.findByLabelText(en.strategy.project), {
+    fireEvent.change(await screen.findByLabelText(en.projects.choose), {
       target: { value: 'p2' },
     })
     await waitFor(() => expect(screen.getByLabelText('where').textContent).toBe('?project=p2'))

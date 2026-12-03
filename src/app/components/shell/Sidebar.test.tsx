@@ -57,6 +57,9 @@ describe('the places of the menu', () => {
       '/strategy',
       '/queue',
       '/calendar',
+      '/seo',
+      '/geo',
+      '/automations',
       '/setup',
     ])
     expect(links[0]?.getAttribute('aria-current')).toBe('page')

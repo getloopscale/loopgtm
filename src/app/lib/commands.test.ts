@@ -6,7 +6,10 @@ import { en } from './copy/en'
 
 describe('what the palette offers', () => {
   it('starts with the projects and names the key of each place', () => {
-    const [first, second, queue, calendar, third, fourth] = commands({ t: en, dark: true })
+    const [first, second, queue, calendar, seo, geo, automations, third, fourth] = commands({
+      t: en,
+      dark: true,
+    })
     expect(first).toMatchObject({ id: 'go:/projects', label: en.places.projects, hint: 'G then P' })
     expect(second).toMatchObject({
       id: 'go:/strategy',
@@ -18,6 +21,13 @@ describe('what the palette offers', () => {
       id: 'go:/calendar',
       label: en.places.calendar,
       hint: 'G then A',
+    })
+    expect(seo).toMatchObject({ id: 'go:/seo', label: en.places.seo, hint: 'G then O' })
+    expect(geo).toMatchObject({ id: 'go:/geo', label: en.places.geo, hint: 'G then G' })
+    expect(automations).toMatchObject({
+      id: 'go:/automations',
+      label: en.places.automations,
+      hint: 'G then U',
     })
     expect(third).toMatchObject({ id: 'go:/setup', label: en.places.setup, hint: 'G then S' })
     expect(fourth).toMatchObject({ id: 'go:/', label: en.places.chat, hint: 'G then C' })
@@ -33,9 +43,12 @@ describe('what the palette offers', () => {
   it('offers only the places that work today', () => {
     expect(Object.values(GO_KEYS).sort()).toEqual([
       '/',
+      '/automations',
       '/calendar',
+      '/geo',
       '/projects',
       '/queue',
+      '/seo',
       '/setup',
       '/strategy',
     ])

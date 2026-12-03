@@ -21,3 +21,10 @@ export function pathOf(url: string): string {
 export function timeOfDay(date: Date, language: Language): string {
   return new Intl.DateTimeFormat(language, { hour: '2-digit', minute: '2-digit' }).format(date)
 }
+
+/** A moment in few characters, for a number block: the short date and the time of day. */
+export function shortDateTime(iso: string, language: Language): string {
+  return new Intl.DateTimeFormat(language, { dateStyle: 'short', timeStyle: 'short' }).format(
+    new Date(iso),
+  )
+}
