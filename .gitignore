@@ -46,3 +46,7 @@ pnpm-debug.log*
 .idea/
 *.swp
 *.swo
+
+# personal tooling, never versioned
+.claude/
+BACKLOG.md
