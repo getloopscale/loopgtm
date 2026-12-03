@@ -26,7 +26,13 @@ export default defineJob('publish-draft', {
           retryable: false,
         })
       }
-      return publish({ id: card.id, title: card.title, body: card.body, media: card.media })
+      return publish({
+        id: card.id,
+        title: card.title,
+        body: card.body,
+        media: card.media,
+        payload: card.payload,
+      })
     })
     if (outcome.state === 'retry') {
       queue.enqueue('publish-draft', input, {

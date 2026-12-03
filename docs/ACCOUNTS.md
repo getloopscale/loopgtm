@@ -142,3 +142,20 @@ GEO_OPENROUTER_MODELS=
 ## Web search
 
 SearXNG runs in `compose.yaml` and needs no account; see `docs/ENVIRONMENT.md`.
+
+## GitHub, for blog articles (module 11)
+
+An approved blog card becomes a pull request on the site's repository: the branch `blog/<slug>`
+holds `content/blog/en/<slug>.md`, `content/blog/pt-br/<slug>.md` and `public/blog/<slug>.webp`.
+Merging it is the owner's step.
+
+1. Under [fine-grained tokens](https://github.com/settings/personal-access-tokens), create a token
+   for the site's repository only, with **Contents** and **Pull requests** set to read and write.
+2. Put it in `.env`. The repository and the branch the pull request goes into default to
+   `getloopscale/website` and `workspace`.
+
+```bash
+GITHUB_TOKEN=
+BLOG_GITHUB_REPO=getloopscale/website
+BLOG_GITHUB_BASE=workspace
+```
