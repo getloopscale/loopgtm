@@ -20,6 +20,7 @@
 declare module 'loopzero/server/jobs' {
   interface JobRegistry {
     'crawl-site': { projectId: string }
+    'run-automation': { runId: string }
     'publish-draft': { draftId: string; version: number }
     'write-documents': {
       projectId: string

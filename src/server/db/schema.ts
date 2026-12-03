@@ -163,7 +163,34 @@ export const automationRules = pgTable(
     channel: text('channel').notNull(),
     publishWithoutApproval: boolean('publish_without_approval').notNull().default(false),
     enabled: boolean('enabled').notNull().default(true),
+    /** A five field cron expression; null means the agent only runs when asked. */
+    schedule: text('schedule'),
+    timezone: text('timezone').notNull().default('UTC'),
+    /** The last fire time already dispatched, so a fire time runs once. */
+    lastFiredAt: timestamp('last_fired_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('automation_rules_scope_idx').on(t.projectId, t.agent, t.channel)],
+)
+
+/** One scheduled run of an automation and its result. */
+export const automationRuns = pgTable(
+  'automation_runs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ruleId: uuid('rule_id')
+      .notNull()
+      .references(() => automationRules.id, { onDelete: 'cascade' }),
+    scheduledFor: timestamp('scheduled_for', { withTimezone: true }).notNull(),
+    /** queued, running, done or failed. */
+    state: text('state').notNull().default('queued'),
+    result: text('result'),
+    error: text('error'),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('automation_runs_fire_idx').on(t.ruleId, t.scheduledFor),
+    index('automation_runs_recent_idx').on(t.ruleId, t.scheduledFor),
+  ],
 )

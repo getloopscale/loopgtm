@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, lte, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, lt, lte, or, sql } from 'drizzle-orm'
 
 import type { Database } from '../db'
 import { automationRules, drafts, projects } from '../db/schema'
@@ -8,6 +8,7 @@ import {
   decide,
   DecisionError,
   publishGate,
+  reschedule,
   type Decision,
   type DraftState,
 } from './rules'
@@ -187,4 +188,54 @@ export async function overdueCards(db: Database, now = new Date()) {
         and(eq(drafts.status, 'scheduled'), lte(drafts.scheduledFor, now)),
       ),
     )
+}
+
+/** Moves one card to another time, under a row lock; an approved card gets a publish job for it. */
+export async function rescheduleDraft(
+  db: Database,
+  enqueue: EnqueuePublish,
+  draftId: string,
+  at: Date,
+  now = new Date(),
+) {
+  const row = await db.transaction(async (tx) => {
+    const [current] = await tx.select().from(drafts).where(eq(drafts.id, draftId)).for('update')
+    if (!current) return undefined
+    const next = reschedule(asState(current), at, now)
+    const [updated] = await tx.update(drafts).set(next).where(eq(drafts.id, draftId)).returning()
+    return updated
+  })
+  if (row?.status === 'scheduled') await enqueue(row.id, row.version, at)
+  return row
+}
+
+/**
+ * The cards of a period for the calendar: each at its publish time if it was published, else at its
+ * scheduled time. Skipped cards are left out.
+ */
+export async function calendarItems(db: Database, from: Date, to: Date) {
+  const at = sql<Date>`coalesce(${drafts.publishedAt}, ${drafts.scheduledFor})`.mapWith(
+    (value: string | Date) => new Date(value),
+  )
+  return db
+    .select({
+      id: drafts.id,
+      projectId: drafts.projectId,
+      agent: drafts.agent,
+      channel: drafts.channel,
+      title: drafts.title,
+      body: drafts.body,
+      status: drafts.status,
+      externalUrl: drafts.externalUrl,
+      at,
+    })
+    .from(drafts)
+    .where(
+      and(
+        sql`${drafts.status} <> 'skipped'`,
+        gte(sql`coalesce(${drafts.publishedAt}, ${drafts.scheduledFor})`, from),
+        lt(sql`coalesce(${drafts.publishedAt}, ${drafts.scheduledFor})`, to),
+      ),
+    )
+    .orderBy(asc(sql`coalesce(${drafts.publishedAt}, ${drafts.scheduledFor})`))
 }

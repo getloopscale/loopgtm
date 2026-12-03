@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Database } from '../db'
 import * as schema from '../db/schema'
 import { PublishError } from './publish'
-import { addDraft, decideDraft, publishDraft } from './store'
+import { addDraft, calendarItems, decideDraft, publishDraft, rescheduleDraft } from './store'
 
 const url = process.env.DATABASE_URL
 
@@ -114,5 +114,32 @@ describe.skipIf(!url)('the approval queue in Postgres', () => {
       status: 'needs_check',
       error: 'socket hang up',
     })
+  })
+
+  it('moves a scheduled card: the new time gets a publish job, the old one does nothing', async () => {
+    const first = new Date(Date.now() + 3600_000)
+    const draft = await card({ scheduledFor: first })
+    await decideDraft(db, enqueue, draft.id, { action: 'approve' })
+    expect(queued.at(-1)).toMatchObject({ draftId: draft.id, version: 1, at: first })
+
+    const second = new Date(Date.now() + 7200_000)
+    await rescheduleDraft(db, enqueue, draft.id, second)
+    expect(queued.at(-1)).toMatchObject({ draftId: draft.id, version: 2, at: second })
+    expect(await publishDraft(db, draft.id, 1, ok)).toMatchObject({ state: 'skipped' })
+    expect(await statusOf(draft.id)).toMatchObject({ status: 'scheduled', scheduledFor: second })
+  })
+
+  it('lists the scheduled and published cards of a period by day and channel', async () => {
+    const day = new Date(Date.now() + 5 * 86_400_000)
+    const scheduled = await card({ channel: 'linkedin', agent: 'linkedin-x', scheduledFor: day })
+    const items = await calendarItems(
+      db,
+      new Date(day.getTime() - 3600_000),
+      new Date(day.getTime() + 3600_000),
+    )
+    expect(items.map((i) => [i.id, i.channel, i.status])).toEqual([
+      [scheduled.id, 'linkedin', 'draft'],
+    ])
+    expect(items[0]!.at.toISOString()).toBe(day.toISOString())
   })
 })

@@ -50,6 +50,7 @@ describe('the folded menu', () => {
       expect(screen.getByRole('button', { name })).toBeDefined()
     const places: [string, string][] = [
       [t.places.projects, '/projects'],
+      [t.places.strategy, '/strategy'],
       [t.places.setup, '/setup'],
     ]
     const links = within(screen.getByRole('navigation')).getAllByRole('link')

@@ -1,0 +1,29 @@
+import { runCrawl, runWriteDocuments, type AgentTask } from './tasks'
+
+/** The channel of an agent whose work is not a post: it reads, writes documents or stores data. */
+export const NO_CHANNEL = 'none'
+
+export type AgentSpec = {
+  /** Shown in the interface. */
+  label: string
+  /** Where its drafts go; empty for an agent that publishes nothing. */
+  channels: readonly string[]
+  /** The task an automation runs. */
+  run: AgentTask
+}
+
+/** Every agent an automation can run. Each module of docs/SPEC.md that adds an agent adds it here. */
+export const AGENTS: Record<string, AgentSpec> = {
+  crawler: { label: 'Site crawl', channels: [], run: runCrawl },
+  strategy: { label: 'Strategy documents', channels: [], run: runWriteDocuments },
+}
+
+/** Why this agent and channel cannot be automated, or null. */
+export function checkAgentChannel(agent: string, channel: string): string | null {
+  const spec = AGENTS[agent]
+  if (!spec) return `There is no agent called "${agent}"`
+  if (channel === NO_CHANNEL ? spec.channels.length > 0 : !spec.channels.includes(channel)) {
+    return `The ${agent} agent does not post to "${channel}"`
+  }
+  return null
+}

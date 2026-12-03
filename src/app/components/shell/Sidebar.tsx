@@ -2,6 +2,7 @@
 import { Avatar, DropdownMenu, ScrollArea } from '@getloopscale/ui'
 import {
   ChevronsUpDown,
+  BookOpenText,
   FolderKanban,
   MoreHorizontal,
   PanelLeft,
@@ -189,6 +190,7 @@ export function Sidebar({
         <nav aria-label={t.menu.main}>
           <Section title={t.menu.groups.workspace}>
             <Place id="projects" to="/projects" icon={FolderKanban} label={t.places.projects} />
+            <Place id="strategy" to="/strategy" icon={BookOpenText} label={t.places.strategy} />
             <Place
               id="setup"
               to="/setup"

@@ -4,6 +4,7 @@ import type { Copy } from './copy/en'
 /** The key that follows `G` to go to each place, as a person reads a keyboard: `G` then `P` is Projects. */
 export const GO_KEYS: Record<string, string> = {
   p: '/projects',
+  d: '/strategy',
   s: '/setup',
   c: '/',
 }
@@ -53,6 +54,7 @@ export function commands(a: { t: Copy; dark: boolean; chats?: ChatEntry[] }): Co
   }
   return [
     place('/projects', t.places.projects),
+    place('/strategy', t.places.strategy),
     place('/setup', t.places.setup),
     place('/', t.places.chat),
     {
