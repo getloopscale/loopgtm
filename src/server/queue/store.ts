@@ -57,6 +57,7 @@ export async function addDraft(
     media?: { url: string; alt: string }[]
     rationale?: string | null
     scheduledFor?: Date | null
+    payload?: Record<string, unknown>
   },
   now = new Date(),
 ) {
