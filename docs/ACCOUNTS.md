@@ -101,7 +101,21 @@ TIKTOK_CLIENT_SECRET=
 ```bash
 TELEGRAM_BOT_TOKEN=
 TELEGRAM_OWNER_ID=
+TELEGRAM_WEBHOOK_SECRET=
 ```
+
+`TELEGRAM_WEBHOOK_SECRET` is any long random string. Telegram only reaches a public HTTPS address,
+so point the bot at LoopGTM's deployed domain, or at a temporary tunnel while you test:
+
+```bash
+curl "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/setWebhook" \
+  --data-urlencode "url=https://<your-domain>/api/channels/telegram" \
+  --data-urlencode "secret_token=$TELEGRAM_WEBHOOK_SECRET" \
+  -d 'allowed_updates=["message"]'
+```
+
+A delivery without the secret gets 401. Messages from anyone but the owner get no answer and never
+reach the model.
 
 ## Cloudflare (module 20)
 

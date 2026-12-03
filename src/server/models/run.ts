@@ -55,3 +55,25 @@ export async function runForResult<T>(input: {
     costUnknown: (run as { costUnknown?: boolean }).costUnknown === true,
   }
 }
+
+/**
+ * One turn of the CMO chat agent outside the browser (Telegram), with its tools, on the owner's
+ * subscription. `sessionId` keeps a channel's turns in one conversation.
+ */
+export async function runChatTurn(input: {
+  message: string
+  sessionId: string
+  signal?: AbortSignal
+}): Promise<string> {
+  const { default: chatAgent } = await import('../agents/chat')
+  const compiled = compileAgentDefinition(chatAgent)
+  const runner = AgentRunner.fromSpec({ name: 'chat', compiled, maxIterations: 8 }).build()
+  const { apiKey } = resolveProvider(compiled.model, { plugins: compiled.plugins })
+  const run = await runner.run(input.message, {
+    apiKey,
+    budget: 2,
+    sessionId: input.sessionId,
+    signal: input.signal,
+  })
+  return run.response
+}
