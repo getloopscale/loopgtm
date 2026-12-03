@@ -2,6 +2,7 @@ import { defineJob } from 'loopzero/server/jobs'
 import { z } from 'zod'
 
 import { getDb } from '../db'
+import { PublishError } from '../queue/publish'
 import { publisherFor } from '../queue/publishers'
 import { publishDraft, publishKey } from '../queue/store'
 
@@ -18,7 +19,13 @@ export default defineJob('publish-draft', {
   async handler({ input, queue }) {
     const outcome = await publishDraft(getDb(), input.draftId, input.version, async (card) => {
       const publish = publisherFor(card.channel)
-      if (!publish) throw new Error(`No publisher for the ${card.channel} channel yet`)
+      if (!publish) {
+        // Nothing was sent, so the card cannot be on the platform.
+        throw new PublishError(`No publisher for the ${card.channel} channel yet`, {
+          created: false,
+          retryable: false,
+        })
+      }
       return publish({ id: card.id, title: card.title, body: card.body, media: card.media })
     })
     if (outcome.state === 'retry') {

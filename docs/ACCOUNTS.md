@@ -119,14 +119,6 @@ REDDIT_CLIENT_ID=
 REDDIT_CLIENT_SECRET=
 ```
 
-## OpenAI API, for images (modules 18, 21)
-
-The ChatGPT subscription covers the agents' text. Images go through the API, billed per image.
-
-```bash
-OPENAI_API_KEY=
-```
-
 ## Web search
 
 SearXNG runs in `compose.yaml` and needs no account; see `docs/ENVIRONMENT.md`.

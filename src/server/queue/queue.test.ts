@@ -104,6 +104,14 @@ describe('classifyPublishError', () => {
     )
   })
 
+  it('fails at once, without a retry, when nothing was sent and sending again cannot help', () => {
+    const noPublisher = new PublishError('No publisher for the x channel yet', {
+      created: false,
+      retryable: false,
+    })
+    expect(classifyPublishError(noPublisher, 1)).toBe('failed')
+  })
+
   it('asks a person to check when the outcome is unknown', () => {
     expect(classifyPublishError(new Error('socket hang up'), 1)).toBe('needs_check')
     expect(classifyPublishError(new PublishError('timeout', { created: 'unknown' }), 1)).toBe(
