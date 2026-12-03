@@ -22,6 +22,8 @@ export async function analyticsReport(deps: {
   visits: (range: { from: string; to: string }) => Promise<DayVisits[]>
   signups: (range: { from: string }) => Promise<DaySignups[]>
   published: (from: string) => Promise<WeekPublished[]>
+  /** Never throws: it answers the state the page shows. */
+  searchConsole: (range: { from: string; to: string }) => Promise<AnalyticsReport['searchConsole']>
 }): Promise<AnalyticsReport> {
   const start = new Date(`${weekStart(deps.today)}T00:00:00Z`)
   start.setUTCDate(start.getUTCDate() - 7 * (deps.weeks - 1))
@@ -41,5 +43,6 @@ export async function analyticsReport(deps: {
       cloudflare = { state: 'failed', error: message }
     }
   }
-  return { from, cloudflare, published: await deps.published(from) }
+  const searchConsole = await deps.searchConsole({ from, to: deps.today })
+  return { from, cloudflare, searchConsole, published: await deps.published(from) }
 }

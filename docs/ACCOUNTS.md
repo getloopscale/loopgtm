@@ -41,7 +41,10 @@ GOOGLE_OAUTH_CLIENT_ID=
 GOOGLE_OAUTH_CLIENT_SECRET=
 ```
 
-LoopGTM asks for read-only scopes: `webmasters.readonly` and `analytics.readonly`.
+LoopGTM asks for read-only scopes: `webmasters.readonly` and `analytics.readonly`. Add
+`https://<your-domain>/api/connect/google/callback` as a redirect URI for the deployed app, then
+press **Connect Google** on the analytics page once. The tokens are kept in the LoopZero credential
+file `google.json` (mode 0600) next to the ChatGPT login, never in the database.
 
 In the same project, enable the **PageSpeed Insights API** and create an **API key** restricted to
 it, for the speed scores of the SEO audit (module 9). Without a key the API shares one daily quota

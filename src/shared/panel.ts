@@ -351,12 +351,26 @@ export type AnalyticsWeekView = {
 /** How many items an agent published on a channel in a week. */
 export type PublishedWeekView = { week: string; agent: string; channel: string; published: number }
 
+/** Clicks and impressions on Google in a week; position is the impression weighted average. */
+export type SearchWeekView = {
+  week: string
+  clicks: number
+  impressions: number
+  position: number | null
+}
+
 /** `GET /api/projects/:id/analytics`. */
 export type AnalyticsView = {
   from: string
   cloudflare:
     | { state: 'ok'; weeks: AnalyticsWeekView[] }
     | { state: 'not_configured'; missing: string[] }
+    | { state: 'failed'; error: string }
+  searchConsole:
+    | { state: 'ok'; site: string; weeks: SearchWeekView[] }
+    | { state: 'not_configured'; missing: string[] }
+    | { state: 'not_connected' }
+    | { state: 'no_property' }
     | { state: 'failed'; error: string }
   published: PublishedWeekView[]
 }

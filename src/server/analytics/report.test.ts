@@ -23,10 +23,15 @@ describe('the analytics report', () => {
         asked.push(`published ${from}`)
         return [{ week: '2026-11-30', agent: 'writer', channel: 'blog', published: 1 }]
       },
+      searchConsole: async ({ from, to }) => {
+        asked.push(`search ${from}..${to}`)
+        return { state: 'not_connected' }
+      },
     })
     expect(asked).toEqual([
       'visits 2026-11-23..2026-12-03',
       'signups 2026-11-23',
+      'search 2026-11-23..2026-12-03',
       'published 2026-11-23',
     ])
     expect(report).toEqual({
@@ -44,6 +49,7 @@ describe('the analytics report', () => {
           },
         ],
       },
+      searchConsole: { state: 'not_connected' },
       published: [{ week: '2026-11-30', agent: 'writer', channel: 'blog', published: 1 }],
     })
   })
@@ -60,6 +66,7 @@ describe('the analytics report', () => {
         throw new Error('must not be called')
       },
       published: async () => [],
+      searchConsole: async () => ({ state: 'not_connected' }),
     })
     expect(report.cloudflare).toEqual({
       state: 'not_configured',
@@ -77,6 +84,7 @@ describe('the analytics report', () => {
       },
       signups: async () => [],
       published: async () => [{ week: '2026-11-30', agent: 'x', channel: 'x', published: 2 }],
+      searchConsole: async () => ({ state: 'not_connected' }),
     })
     expect(report.cloudflare).toEqual({
       state: 'failed',
