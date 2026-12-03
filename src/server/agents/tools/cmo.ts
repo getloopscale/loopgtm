@@ -1,6 +1,7 @@
 import { tool } from 'loopzero/server/define'
 import { z } from 'zod'
 
+import { projectAnalytics } from '../../analytics/project'
 import { latestAudit } from '../../audit/run'
 import { geoHistory } from '../../geo/store'
 import { queueArticle } from '../../writer/run'
@@ -55,6 +56,16 @@ export const latestAuditTool = tool('latest_audit')
       speed: audit.speed,
     })
   })
+  .build()
+
+export const analyticsTool = tool('analytics')
+  .describe(
+    "Read the project's analytics per week: visits and sign ups by source from Cloudflare and the waiting list, Google clicks, impressions and average position from Search Console, and what each agent published. Visits are sampled estimates; sign ups are exact.",
+  )
+  .input(z.object({ projectId, weeks: z.number().int().min(1).max(52).optional() }))
+  .execute(async ({ projectId, weeks }) =>
+    JSON.stringify(await projectAnalytics(projectId, weeks ?? 4)),
+  )
   .build()
 
 export const geoTool = tool('geo_visibility')
@@ -143,6 +154,7 @@ export const CMO_TOOLS = [
   readDocumentTool,
   searchPagesTool,
   latestAuditTool,
+  analyticsTool,
   geoTool,
   pendingCardsTool,
   startTaskTool,
