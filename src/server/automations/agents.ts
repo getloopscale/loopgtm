@@ -1,5 +1,6 @@
 import { runAudit } from '../audit/run'
 import { runGeo } from '../geo/store'
+import { runNextArticle } from '../writer/run'
 import { runCrawl, runWriteDocuments, type AgentTask } from './tasks'
 
 /** The channel of an agent whose work is not a post: it reads, writes documents or stores data. */
@@ -20,6 +21,7 @@ export const AGENTS: Record<string, AgentSpec> = {
   strategy: { label: 'Strategy documents', channels: [], run: runWriteDocuments },
   'seo-audit': { label: 'SEO audit and speed', channels: [], run: runAudit },
   geo: { label: 'GEO tracking', channels: [], run: (id, ctx) => runGeo(id, ctx) },
+  writer: { label: 'Blog writer', channels: ['blog'], run: runNextArticle },
 }
 
 /** Why this agent and channel cannot be automated, or null. */

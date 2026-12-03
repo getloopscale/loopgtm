@@ -3,6 +3,7 @@ import { z } from 'zod'
 
 import { latestAudit } from '../../audit/run'
 import { geoHistory } from '../../geo/store'
+import { queueArticle } from '../../writer/run'
 import { listProjects, pendingCards, readDocument, searchPages } from '../../cmo/knowledge'
 import { getDb } from '../../db'
 import { jobBackend } from '../../db/job-backend'
@@ -118,6 +119,25 @@ export const startTaskTool = tool('start_task')
   })
   .build()
 
+export const writeArticleTool = tool('write_article')
+  .describe(
+    'Write a blog article on a topic, in English and Brazilian Portuguese, with sources and a cover. It lands in the approval queue; nothing is published until the owner approves it.',
+  )
+  .input(
+    z.object({
+      projectId,
+      topic: z.string().min(5).max(500),
+      plan: z.string().max(1000).optional(),
+    }),
+  )
+  .execute(async ({ projectId, topic, plan }) => {
+    const row = await queueArticle(getDb(), { projectId, topic, plan }, async (articleId) => {
+      await jobBackend().enqueue({ name: 'write-article', input: { articleId } })
+    })
+    return `Writing the article (id ${row.id}). It takes a few minutes and then waits in the approval queue.`
+  })
+  .build()
+
 export const CMO_TOOLS = [
   listProjectsTool,
   readDocumentTool,
@@ -126,4 +146,5 @@ export const CMO_TOOLS = [
   geoTool,
   pendingCardsTool,
   startTaskTool,
+  writeArticleTool,
 ]
