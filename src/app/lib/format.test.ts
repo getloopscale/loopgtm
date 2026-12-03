@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { dateTime, pathOf } from './format'
+import { dateTime, pathOf, timeOfDay } from './format'
 
 describe('pathOf', () => {
   it('keeps the path and the query of a page, and / for the home page', () => {
@@ -22,5 +22,13 @@ describe('dateTime', () => {
     expect(en).toMatch(/Dec/)
     expect(pt).toMatch(/dez/)
     expect(pt).not.toBe(en)
+  })
+})
+
+describe('timeOfDay', () => {
+  it('writes only the hour and the minute, in the language of the owner', () => {
+    const at = new Date(2026, 11, 3, 9, 5)
+    expect(timeOfDay(at, 'pt-BR')).toBe('09:05')
+    expect(timeOfDay(at, 'en')).toMatch(/^09:05\s?AM$/)
   })
 })

@@ -65,10 +65,19 @@ describe('the palette', () => {
   it('lists the places with their keys, and only the places that work', () => {
     mount()
     expect(screen.getByPlaceholderText(en.palette.placeholder)).toBeDefined()
-    for (const name of [en.places.projects, en.places.strategy, en.places.setup, en.places.chat])
+    for (const name of [
+      en.places.projects,
+      en.places.strategy,
+      en.places.queue,
+      en.places.calendar,
+      en.places.setup,
+      en.places.chat,
+    ])
       expect(screen.getByText(name)).toBeDefined()
     expect(screen.getByText('G then P')).toBeDefined()
     expect(screen.getByText('G then D')).toBeDefined()
+    expect(screen.getByText('G then Q')).toBeDefined()
+    expect(screen.getByText('G then A')).toBeDefined()
     expect(screen.getByText('G then S')).toBeDefined()
   })
 

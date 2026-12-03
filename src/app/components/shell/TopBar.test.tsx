@@ -77,6 +77,11 @@ describe('the bar on top', () => {
       `${t.menu.groups.workspace}${t.places.strategy}`,
     )
     cleanup()
+    mount('/calendar')
+    expect(screen.getByRole('navigation', { name: t.topBar.where }).textContent).toBe(
+      `${t.menu.groups.workspace}${t.places.calendar}`,
+    )
+    cleanup()
     mount('/')
     expect(screen.queryByRole('navigation', { name: t.topBar.where })).toBeNull()
   })

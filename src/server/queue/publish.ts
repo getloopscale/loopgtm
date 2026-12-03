@@ -4,10 +4,13 @@
  */
 export class PublishError extends Error {
   readonly created: false | 'unknown'
-  constructor(message: string, opts: { created: false | 'unknown' }) {
+  /** False when sending again would fail the same way: a missing publisher, a revoked token. */
+  readonly retryable: boolean
+  constructor(message: string, opts: { created: false | 'unknown'; retryable?: boolean }) {
     super(message)
     this.name = 'PublishError'
     this.created = opts.created
+    this.retryable = opts.retryable ?? true
   }
 }
 
@@ -27,7 +30,7 @@ export function classifyPublishError(
   attempt: number,
 ): 'retry' | 'failed' | 'needs_check' {
   if (error instanceof PublishError && error.created === false) {
-    return attempt < MAX_PUBLISH_ATTEMPTS ? 'retry' : 'failed'
+    return error.retryable && attempt < MAX_PUBLISH_ATTEMPTS ? 'retry' : 'failed'
   }
   return 'needs_check'
 }

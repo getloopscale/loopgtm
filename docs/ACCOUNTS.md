@@ -7,7 +7,7 @@ commit, a log line or the database. Callback URLs below are for local developmen
 Portal screens change. When a step here does not match what you see, the scope or product name is
 what matters.
 
-## Google Search Console and Analytics (modules 8, 9, 20)
+## Google Search Console, Analytics and PageSpeed (modules 8, 9, 20)
 
 1. In the [Google Cloud console](https://console.cloud.google.com/), create a project (or reuse
    one) and enable the **Google Search Console API** and the **Google Analytics Data API**.
@@ -23,6 +23,14 @@ GOOGLE_OAUTH_CLIENT_SECRET=
 ```
 
 LoopGTM asks for read-only scopes: `webmasters.readonly` and `analytics.readonly`.
+
+In the same project, enable the **PageSpeed Insights API** and create an **API key** restricted to
+it, for the speed scores of the SEO audit (module 9). Without a key the API shares one daily quota
+with every caller, and on 2026-12-03 it answered 429 on the first request.
+
+```bash
+PAGESPEED_API_KEY=
+```
 
 ## X (modules 13, 14)
 
@@ -109,14 +117,6 @@ CLOUDFLARE_ACCOUNT_ID=
 ```bash
 REDDIT_CLIENT_ID=
 REDDIT_CLIENT_SECRET=
-```
-
-## OpenAI API, for images (modules 18, 21)
-
-The ChatGPT subscription covers the agents' text. Images go through the API, billed per image.
-
-```bash
-OPENAI_API_KEY=
 ```
 
 ## Web search

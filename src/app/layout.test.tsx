@@ -1,6 +1,6 @@
 // Adapted from getloopscale/aifactory (Apache-2.0), src/app/layout.test.tsx. See NOTICE.
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -8,6 +8,7 @@ import RootLayout, { HIDDEN_KEY } from './layout'
 import { LANGUAGE_KEY } from './lib/copy'
 import { en } from './lib/copy/en'
 import { ptBR } from './lib/copy/pt-BR'
+import { announceQueueChange } from './lib/queue'
 
 // The expected text comes from the dictionary of the language the test runs in.
 let t = ptBR
@@ -44,7 +45,25 @@ const ready = {
   'GET /api/panel/me': { owner: true },
   'GET /api/panel/chatgpt': { connected: true, login: { status: 'idle' } },
   'GET /api/projects': [PROJECT],
+  'GET /api/queue': [],
   'POST /api/panel/logout': { ok: true },
+}
+
+const card = (id: string, status: string) => ({
+  draft: { id, status, channel: 'x', agent: 'x', body: `card ${id}` },
+  projectName: 'LoopScale',
+})
+
+/** Signed in and set up, with two cards waiting and three that wait for nothing. */
+const waiting = {
+  ...ready,
+  'GET /api/queue': [
+    card('a', 'draft'),
+    card('b', 'failed'),
+    card('c', 'draft'),
+    card('d', 'needs_check'),
+    card('e', 'published'),
+  ],
 }
 
 /** Signed in, with both setup items missing. */
@@ -90,24 +109,42 @@ describe('the layout', () => {
     expect(places.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
       [t.places.projects, '/projects'],
       [t.places.strategy, '/strategy'],
+      [t.places.queue, '/queue'],
+      [t.places.calendar, '/calendar'],
       [t.places.setup, '/setup'],
     ])
     expect(screen.getByRole('button', { name: t.menu.newChat })).toBeDefined()
   })
 
-  it('counts the setup items that are missing on the Setup entry and in the status bar', async () => {
+  it('counts the setup items that are missing on the Setup entry', async () => {
     serve(fresh)
     renderAt('/projects')
     const name = `${t.places.setup}, ${t.menu.setupNeedsAttention(2)}`
     const link = await screen.findByRole('link', { name })
     expect(link.querySelector('[data-tone="destructive"]')?.textContent).toBe('2')
     const bar = screen.getByRole('contentinfo', { name: t.statusBar.label })
-    expect(
-      within(bar)
-        .getByRole('link', { name: t.statusBar.waiting(2) })
-        .getAttribute('href'),
-    ).toBe('/setup')
     expect(within(bar).getByRole('link', { name: t.statusBar.projects(0) })).toBeDefined()
+    // A missing setup item is not a card: the status bar counts only what waits in the queue.
+    expect(within(bar).getByRole('link', { name: t.statusBar.waiting(0) })).toBeDefined()
+  })
+
+  it('counts in the status bar only the cards that wait for a decision, and leads to the queue', async () => {
+    serve(waiting)
+    renderAt('/projects')
+    const bar = await screen.findByRole('contentinfo', { name: t.statusBar.label })
+    const link = await within(bar).findByRole('link', { name: t.statusBar.waiting(2) })
+    expect(link.getAttribute('href')).toBe('/queue')
+  })
+
+  it('counts again as soon as a page says it changed a card', async () => {
+    const routes: Record<string, unknown> = { ...waiting }
+    serve(routes)
+    renderAt('/projects')
+    const bar = await screen.findByRole('contentinfo', { name: t.statusBar.label })
+    await within(bar).findByRole('link', { name: t.statusBar.waiting(2) })
+    routes['GET /api/queue'] = [card('a', 'draft')]
+    act(() => announceQueueChange())
+    expect(await within(bar).findByRole('link', { name: t.statusBar.waiting(1) })).toBeDefined()
   })
 
   it('shows no count while the setup is fine', async () => {
@@ -258,7 +295,7 @@ describe('the layout', () => {
 
 describe('the owner is told when something waits', () => {
   it('puts the count in the title and a dot on the favicon', async () => {
-    serve(fresh)
+    serve(waiting)
     renderAt('/')
     await waitFor(() => expect(document.title).toBe('(2) LoopGTM'))
     expect(document.querySelector('link[rel="icon"]')?.getAttribute('href')).toBe(

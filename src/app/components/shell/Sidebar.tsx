@@ -3,7 +3,9 @@ import { Avatar, DropdownMenu, ScrollArea } from '@getloopscale/ui'
 import {
   ChevronsUpDown,
   BookOpenText,
+  CalendarDays,
   FolderKanban,
+  Inbox,
   MoreHorizontal,
   PanelLeft,
   Search,
@@ -191,6 +193,8 @@ export function Sidebar({
           <Section title={t.menu.groups.workspace}>
             <Place id="projects" to="/projects" icon={FolderKanban} label={t.places.projects} />
             <Place id="strategy" to="/strategy" icon={BookOpenText} label={t.places.strategy} />
+            <Place id="queue" to="/queue" icon={Inbox} label={t.places.queue} />
+            <Place id="calendar" to="/calendar" icon={CalendarDays} label={t.places.calendar} />
             <Place
               id="setup"
               to="/setup"
