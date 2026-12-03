@@ -28,5 +28,12 @@ export default config()
     // The panel has a theme of its own (`src/app/theme.ts`). LoopZero's automatic provider knows only its
     // built-in themes and writes them over any other, so the layout mounts the provider itself.
     ui: false,
+    // A deploy binds 0.0.0.0, and LoopZero refuses that while any write route is public. Three are
+    // public on purpose, each behind its own check, and `routes/public-writes.test.ts` fails when a
+    // fourth appears:
+    // - POST /api/panel/login takes LOOPGTM_PANEL_TOKEN and nothing else signs anyone in;
+    // - POST /api/panel/logout only clears the caller's own cookie;
+    // - POST /api/channels/telegram needs the secret token given to Telegram's setWebhook.
+    security: { allowUnauthenticatedWrites: true },
   })
   .build()
