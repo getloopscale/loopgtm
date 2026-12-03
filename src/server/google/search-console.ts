@@ -54,21 +54,28 @@ export async function searchConsoleSite(
   return candidates.find((c) => verified.has(c)) ?? null
 }
 
-/** Clicks, impressions and average position per day, from `from` to `to` inclusive. */
-export async function searchConsoleDays(opts: {
-  token: string
-  site: string
-  from: string
-  to: string
-  fetch?: Fetch
-}): Promise<SearchDay[]> {
+type DaysQuery = { token: string; site: string; from: string; to: string; fetch?: Fetch }
+
+async function queryDays(opts: DaysQuery, filter?: { query: string }): Promise<SearchDay[]> {
   const { rows = [] } = await call<{
     rows?: { keys: string[]; clicks: number; impressions: number; position: number }[]
   }>(
     `${SITES}/${encodeURIComponent(opts.site)}/searchAnalytics/query`,
     opts.token,
     opts.fetch ?? globalThis.fetch,
-    { startDate: opts.from, endDate: opts.to, dimensions: ['date'], rowLimit: 1000 },
+    {
+      startDate: opts.from,
+      endDate: opts.to,
+      dimensions: ['date'],
+      ...(filter
+        ? {
+            dimensionFilterGroups: [
+              { filters: [{ dimension: 'query', operator: 'equals', expression: filter.query }] },
+            ],
+          }
+        : {}),
+      rowLimit: 1000,
+    },
   )
   return rows.map((r) => ({
     day: r.keys[0]!,
@@ -76,6 +83,16 @@ export async function searchConsoleDays(opts: {
     impressions: r.impressions,
     position: r.position,
   }))
+}
+
+/** Clicks, impressions and average position per day, from `from` to `to` inclusive. */
+export function searchConsoleDays(opts: DaysQuery): Promise<SearchDay[]> {
+  return queryDays(opts)
+}
+
+/** The same numbers for one search query typed exactly as given: its Google position per day. */
+export function searchConsoleQueryDays(opts: DaysQuery & { query: string }): Promise<SearchDay[]> {
+  return queryDays(opts, { query: opts.query })
 }
 
 /** Days added up per week, oldest first; the position is the average weighted by impressions. */

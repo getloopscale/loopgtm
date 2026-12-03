@@ -7,6 +7,11 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Rank tracking: each tracked keyword's Google position, clicks and impressions per day from Search
+  Console, read daily and on demand, shown on the SEO page and readable from the CMO chat (!34)
+
 ### Fixed
 
 - The writer reads only HTML pages up to 2 MB from its search results, so a huge PDF or text file in

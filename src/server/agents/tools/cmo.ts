@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { projectAnalytics } from '../../analytics/project'
 import { latestAudit } from '../../audit/run'
 import { geoHistory } from '../../geo/store'
+import { rankHistory } from '../../ranks/store'
 import { queueArticle } from '../../writer/run'
 import { listProjects, pendingCards, readDocument, searchPages } from '../../cmo/knowledge'
 import { getDb } from '../../db'
@@ -99,6 +100,18 @@ export const geoTool = tool('geo_visibility')
   })
   .build()
 
+export const rankingsTool = tool('rankings')
+  .describe(
+    "Read the Google position, clicks and impressions per day of the project's tracked keywords, from Search Console.",
+  )
+  .input(z.object({ projectId }))
+  .execute(async ({ projectId }) =>
+    JSON.stringify(
+      (await rankHistory(getDb(), projectId)).map(({ keyword, days }) => ({ keyword, days })),
+    ),
+  )
+  .build()
+
 export const pendingCardsTool = tool('pending_cards')
   .describe('List the cards in the approval queue that wait for the owner.')
   .input(z.object({}))
@@ -108,12 +121,12 @@ export const pendingCardsTool = tool('pending_cards')
 /** The tasks the chat can start. Each one is a job, so it runs after the answer and survives a restart. */
 export const startTaskTool = tool('start_task')
   .describe(
-    "Start an agent's task: crawl a project's site again, audit its SEO and speed, ask the AI assistants its GEO prompts, or write its strategy documents (all six, or the kinds named).",
+    "Start an agent's task: crawl a project's site again, audit its SEO and speed, ask the AI assistants its GEO prompts, read the Google position of its tracked keywords, or write its strategy documents (all six, or the kinds named).",
   )
   .input(
     z.object({
       projectId,
-      task: z.enum(['crawl', 'write-documents', 'seo-audit', 'geo']),
+      task: z.enum(['crawl', 'write-documents', 'seo-audit', 'geo', 'track-ranks']),
       kinds: z.array(z.enum(KINDS)).min(1).optional(),
     }),
   )
@@ -125,7 +138,9 @@ export const startTaskTool = tool('start_task')
           ? await jobBackend().enqueue({ name: 'audit-site', input: { projectId } })
           : task === 'geo'
             ? await jobBackend().enqueue({ name: 'geo-run', input: { projectId } })
-            : await jobBackend().enqueue({ name: 'write-documents', input: { projectId, kinds } })
+            : task === 'track-ranks'
+              ? await jobBackend().enqueue({ name: 'track-ranks', input: { projectId } })
+              : await jobBackend().enqueue({ name: 'write-documents', input: { projectId, kinds } })
     return `Started ${task} (job ${jobId}). It runs in the background; the result shows in the panel.`
   })
   .build()
@@ -156,6 +171,7 @@ export const CMO_TOOLS = [
   latestAuditTool,
   analyticsTool,
   geoTool,
+  rankingsTool,
   pendingCardsTool,
   startTaskTool,
   writeArticleTool,

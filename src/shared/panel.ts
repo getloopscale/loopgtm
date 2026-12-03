@@ -374,3 +374,10 @@ export type AnalyticsView = {
     | { state: 'failed'; error: string }
   published: PublishedWeekView[]
 }
+
+/** A tracked keyword with its Google position per day, oldest first. */
+export type KeywordRankView = {
+  id: string
+  keyword: string
+  days: { day: string; clicks: number; impressions: number; position: number }[]
+}
