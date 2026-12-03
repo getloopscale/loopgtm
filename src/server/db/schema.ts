@@ -1,0 +1,408 @@
+import { sql } from 'drizzle-orm'
+import {
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  real,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core'
+
+/** A site LoopGTM works on. A workspace holds several; every other table hangs from one. */
+export const projects = pgTable(
+  'projects',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    name: text('name').notNull(),
+    /** The site's origin with a trailing slash, for example `https://www.getloopscale.com/`. */
+    siteUrl: text('site_url').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('projects_site_url_idx').on(t.siteUrl)],
+)
+
+export type Heading = { level: number; text: string }
+
+/** One page of a project's sitemap, as the last crawl that reached it saw it. */
+export const pages = pgTable(
+  'pages',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    url: text('url').notNull(),
+    /** The HTTP status of the last fetch, or null when the fetch itself failed. */
+    status: integer('status'),
+    title: text('title'),
+    description: text('description'),
+    headings: jsonb('headings')
+      .$type<Heading[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    text: text('text').notNull().default(''),
+    /** Why the last fetch failed, when it did. */
+    error: text('error'),
+    /** A hash of status, title, description, headings and text: equal hashes mean nothing changed. */
+    contentHash: text('content_hash').notNull(),
+    firstSeenAt: timestamp('first_seen_at', { withTimezone: true }).notNull().defaultNow(),
+    lastCrawledAt: timestamp('last_crawled_at', { withTimezone: true }).notNull().defaultNow(),
+    changedAt: timestamp('changed_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('pages_project_url_idx').on(t.projectId, t.url)],
+)
+
+/** One crawl of a project, with what it found. */
+export const crawlRuns = pgTable(
+  'crawl_runs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+    /** `running`, `done` or `failed`. */
+    state: text('state').notNull().default('running'),
+    error: text('error'),
+    pagesFound: integer('pages_found').notNull().default(0),
+    pagesNew: integer('pages_new').notNull().default(0),
+    pagesChanged: integer('pages_changed').notNull().default(0),
+    pagesUnchanged: integer('pages_unchanged').notNull().default(0),
+    pagesFailed: integer('pages_failed').notNull().default(0),
+  },
+  (t) => [index('crawl_runs_project_idx').on(t.projectId, t.startedAt)],
+)
+
+/**
+ * One strategy document of a project. `content` is Markdown whose citations link the page or search
+ * result each claim came from; the owner may edit it. `sourceHashes` holds the content hash of every
+ * cited page when the document was written, which is how a later crawl finds it stale.
+ */
+export const documents = pgTable(
+  'documents',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    /** `writing`, `ready`, `failed` or `blocked` (a source it needs is not configured). */
+    state: text('state').notNull().default('writing'),
+    content: text('content').notNull().default(''),
+    sources: jsonb('sources')
+      .$type<{ ref: string; url: string }[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    sourceHashes: jsonb('source_hashes')
+      .$type<Record<string, string>>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    error: text('error'),
+    model: text('model'),
+    costUsd: text('cost_usd'),
+    generatedAt: timestamp('generated_at', { withTimezone: true }),
+    editedAt: timestamp('edited_at', { withTimezone: true }),
+  },
+  (t) => [uniqueIndex('documents_project_kind_idx').on(t.projectId, t.kind)],
+)
+
+/**
+ * A card in the approval queue: one draft from one agent for one channel. Nothing leaves LoopGTM
+ * without a card that was approved or an automation rule that covers it (`queue/rules.ts`).
+ */
+export const drafts = pgTable(
+  'drafts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    /** The agent that wrote it, for example `x` or `writer`. */
+    agent: text('agent').notNull(),
+    /** Where it goes: `x`, `linkedin`, `blog`, `reddit`, ... */
+    channel: text('channel').notNull(),
+    title: text('title'),
+    body: text('body').notNull(),
+    media: jsonb('media')
+      .$type<{ url: string; alt: string }[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    /** Why the agent wrote it, shown on the card. */
+    rationale: text('rationale'),
+    /** What the channel's publisher needs besides the text, such as the article a blog card publishes. */
+    payload: jsonb('payload')
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    status: text('status').notNull().default('draft'),
+    version: integer('version').notNull().default(1),
+    scheduledFor: timestamp('scheduled_for', { withTimezone: true }),
+    approvedBy: text('approved_by'),
+    skipReason: text('skip_reason'),
+    publishAttempts: integer('publish_attempts').notNull().default(0),
+    externalUrl: text('external_url'),
+    error: text('error'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('drafts_status_idx').on(t.status, t.createdAt),
+    index('drafts_project_idx').on(t.projectId),
+  ],
+)
+
+/** Per agent and channel, whether its drafts publish without a person approving each one. */
+export const automationRules = pgTable(
+  'automation_rules',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    agent: text('agent').notNull(),
+    channel: text('channel').notNull(),
+    publishWithoutApproval: boolean('publish_without_approval').notNull().default(false),
+    enabled: boolean('enabled').notNull().default(true),
+    /** A five field cron expression; null means the agent only runs when asked. */
+    schedule: text('schedule'),
+    timezone: text('timezone').notNull().default('UTC'),
+    /** The last fire time already dispatched, so a fire time runs once. */
+    lastFiredAt: timestamp('last_fired_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('automation_rules_scope_idx').on(t.projectId, t.agent, t.channel)],
+)
+
+/** One scheduled run of an automation and its result. */
+export const automationRuns = pgTable(
+  'automation_runs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ruleId: uuid('rule_id')
+      .notNull()
+      .references(() => automationRules.id, { onDelete: 'cascade' }),
+    scheduledFor: timestamp('scheduled_for', { withTimezone: true }).notNull(),
+    /** queued, running, done or failed. */
+    state: text('state').notNull().default('queued'),
+    result: text('result'),
+    error: text('error'),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('automation_runs_fire_idx').on(t.ruleId, t.scheduledFor),
+    index('automation_runs_recent_idx').on(t.ruleId, t.scheduledFor),
+  ],
+)
+
+/** One SEO audit of a project's site. */
+export const auditRuns = pgTable(
+  'audit_runs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    /** running, done or failed. */
+    state: text('state').notNull().default('running'),
+    pages: integer('pages'),
+    linksChecked: integer('links_checked'),
+    linksSkipped: integer('links_skipped'),
+    /** Links whose site refused a robot (401, 403, 429), so nobody knows whether they work. */
+    linksUnverified: jsonb('links_unverified')
+      .$type<{ url: string; status: number }[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    /** Why speed scores are missing, when they are. */
+    speedNote: text('speed_note'),
+    error: text('error'),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [index('audit_runs_project_idx').on(t.projectId, t.startedAt)],
+)
+
+/** One problem the audit found on one page, with the change that fixes it. */
+export const auditFindings = pgTable(
+  'audit_findings',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    runId: uuid('run_id')
+      .notNull()
+      .references(() => auditRuns.id, { onDelete: 'cascade' }),
+    pageUrl: text('page_url').notNull(),
+    kind: text('kind').notNull(),
+    detail: text('detail').notNull(),
+    fix: text('fix').notNull(),
+    /** The pull request that applies the fix (module 12), once opened. */
+    pullRequestUrl: text('pull_request_url'),
+  },
+  (t) => [index('audit_findings_run_idx').on(t.runId)],
+)
+
+/** PageSpeed Insights scores of one page in one audit. */
+export const pageSpeedResults = pgTable(
+  'page_speed_results',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    runId: uuid('run_id')
+      .notNull()
+      .references(() => auditRuns.id, { onDelete: 'cascade' }),
+    url: text('url').notNull(),
+    strategy: text('strategy').notNull().default('mobile'),
+    performance: integer('performance'),
+    accessibility: integer('accessibility'),
+    bestPractices: integer('best_practices'),
+    seo: integer('seo'),
+    lcpMs: integer('lcp_ms'),
+    cls: real('cls'),
+    tbtMs: integer('tbt_ms'),
+    error: text('error'),
+  },
+  (t) => [index('page_speed_run_idx').on(t.runId)],
+)
+
+/** A question a buyer asks an AI assistant, tracked for whether the answer cites the site. */
+export const geoPrompts = pgTable(
+  'geo_prompts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    prompt: text('prompt').notNull(),
+    enabled: boolean('enabled').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('geo_prompts_project_prompt_idx').on(t.projectId, t.prompt)],
+)
+
+/** How GEO tracking recognises the brand and its competitors in an answer. */
+export const geoProfiles = pgTable('geo_profiles', {
+  projectId: uuid('project_id')
+    .primaryKey()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  brandTerms: jsonb('brand_terms').$type<string[]>().notNull(),
+  competitors: jsonb('competitors').$type<{ name: string; domain: string }[]>().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+/** One assistant's answer to one prompt at one time, and what it says about the site. */
+export const geoAnswers = pgTable(
+  'geo_answers',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    promptId: uuid('prompt_id')
+      .notNull()
+      .references(() => geoPrompts.id, { onDelete: 'cascade' }),
+    engine: text('engine').notNull(),
+    askedAt: timestamp('asked_at', { withTimezone: true }).notNull().defaultNow(),
+    answer: text('answer'),
+    citations: jsonb('citations')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    domainCited: boolean('domain_cited'),
+    brandMentioned: boolean('brand_mentioned'),
+    competitorsCited: jsonb('competitors_cited')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    competitorsMentioned: jsonb('competitors_mentioned')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    otherDomains: jsonb('other_domains')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    /** What to change on the site so the next answer cites it; set when the site was not cited. */
+    fix: text('fix'),
+    /** The pull request the coding agent opened for the fix. */
+    pullRequestUrl: text('pull_request_url'),
+    error: text('error'),
+  },
+  (t) => [index('geo_answers_prompt_idx').on(t.promptId, t.askedAt)],
+)
+
+/** An image in a project's library: generated by an agent or uploaded. The file is on disk. */
+export const images = pgTable(
+  'images',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    /** generated or upload. */
+    origin: text('origin').notNull(),
+    prompt: text('prompt'),
+    alt: text('alt'),
+    mimeType: text('mime_type').notNull(),
+    /** The file name inside the storage directory. */
+    fileName: text('file_name').notNull(),
+    width: integer('width'),
+    height: integer('height'),
+    bytes: integer('bytes').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('images_project_idx').on(t.projectId, t.createdAt)],
+)
+
+/** An article the writer wrote, in each language it is published in. */
+export const articles = pgTable(
+  'articles',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    topic: text('topic').notNull(),
+    plan: text('plan'),
+    /** writing, ready or failed. */
+    state: text('state').notNull().default('writing'),
+    slug: text('slug'),
+    versions:
+      jsonb('versions').$type<
+        Record<string, { title: string; description: string; body: string; coverAlt: string }>
+      >(),
+    sources: jsonb('sources')
+      .$type<{ title: string; url: string }[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    coverImageId: uuid('cover_image_id').references(() => images.id, { onDelete: 'set null' }),
+    /** The approval queue card that publishes it. */
+    draftId: uuid('draft_id'),
+    error: text('error'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [index('articles_project_idx').on(t.projectId, t.createdAt)],
+)
+
+/** A fix the coding agent made on the site's repository for an audit finding or a GEO gap. */
+export const codeFixes = pgTable(
+  'code_fixes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    /** audit (an audit finding) or geo (a GEO answer that did not cite the site). */
+    source: text('source').notNull(),
+    sourceId: uuid('source_id').notNull(),
+    /** working, opened, no_change or failed. */
+    state: text('state').notNull().default('working'),
+    summary: text('summary'),
+    pullRequestUrl: text('pull_request_url'),
+    error: text('error'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [index('code_fixes_source_idx').on(t.source, t.sourceId)],
+)

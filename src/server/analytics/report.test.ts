@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest'
+
+import { analyticsReport } from './report'
+
+const config = { token: 't', accountId: 'a', siteTag: 's', databaseId: 'd' }
+
+describe('the analytics report', () => {
+  it('asks for the last N weeks and joins visits, sign ups and what was published', async () => {
+    const asked: string[] = []
+    const report = await analyticsReport({
+      weeks: 2,
+      today: '2026-12-03',
+      cloudflare: { config },
+      visits: async ({ from, to }) => {
+        asked.push(`visits ${from}..${to}`)
+        return [{ day: '2026-12-01', pageViews: 12, visits: 10 }]
+      },
+      signups: async ({ from }) => {
+        asked.push(`signups ${from}`)
+        return [{ day: '2026-12-02', source: 'x', signups: 1 }]
+      },
+      published: async (from) => {
+        asked.push(`published ${from}`)
+        return [{ week: '2026-11-30', agent: 'writer', channel: 'blog', published: 1 }]
+      },
+      searchConsole: async ({ from, to }) => {
+        asked.push(`search ${from}..${to}`)
+        return { state: 'not_connected' }
+      },
+    })
+    expect(asked).toEqual([
+      'visits 2026-11-23..2026-12-03',
+      'signups 2026-11-23',
+      'search 2026-11-23..2026-12-03',
+      'published 2026-11-23',
+    ])
+    expect(report).toEqual({
+      from: '2026-11-23',
+      cloudflare: {
+        state: 'ok',
+        weeks: [
+          {
+            week: '2026-11-30',
+            visits: 10,
+            pageViews: 12,
+            signups: 1,
+            bySource: { x: 1 },
+            conversion: 0.1,
+          },
+        ],
+      },
+      searchConsole: { state: 'not_connected' },
+      published: [{ week: '2026-11-30', agent: 'writer', channel: 'blog', published: 1 }],
+    })
+  })
+
+  it('says which variables are missing instead of calling Cloudflare', async () => {
+    const report = await analyticsReport({
+      weeks: 1,
+      today: '2026-12-03',
+      cloudflare: { missing: ['CLOUDFLARE_WEB_ANALYTICS_SITE_TAG'] },
+      visits: async () => {
+        throw new Error('must not be called')
+      },
+      signups: async () => {
+        throw new Error('must not be called')
+      },
+      published: async () => [],
+      searchConsole: async () => ({ state: 'not_connected' }),
+    })
+    expect(report.cloudflare).toEqual({
+      state: 'not_configured',
+      missing: ['CLOUDFLARE_WEB_ANALYTICS_SITE_TAG'],
+    })
+  })
+
+  it('shows a Cloudflare failure on the page and still returns what was published', async () => {
+    const report = await analyticsReport({
+      weeks: 1,
+      today: '2026-12-03',
+      cloudflare: { config },
+      visits: async () => {
+        throw new Error('Cloudflare Web Analytics query failed: not authorized')
+      },
+      signups: async () => [],
+      published: async () => [{ week: '2026-11-30', agent: 'x', channel: 'x', published: 2 }],
+      searchConsole: async () => ({ state: 'not_connected' }),
+    })
+    expect(report.cloudflare).toEqual({
+      state: 'failed',
+      error: 'Cloudflare Web Analytics query failed: not authorized',
+    })
+    expect(report.published).toHaveLength(1)
+  })
+})

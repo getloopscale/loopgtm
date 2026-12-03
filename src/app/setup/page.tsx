@@ -1,0 +1,93 @@
+// Adapted from getloopscale/aifactory (Apache-2.0), src/app/setup/page.tsx. See NOTICE.
+import { Alert, Badge, Button } from '@getloopscale/ui'
+import { Link } from 'react-router'
+
+import type { SetupItem } from '../../shared/panel'
+import { ChatgptConnect } from '../components/ChatgptConnect'
+import { PageHeader, Pane, Quiet, Row, Rows, Surface, Workbench } from '../components/ui/Surface'
+import { useCopy } from '../lib/copy'
+import { useSetup } from '../lib/setup'
+
+const TONE = { ok: 'success', missing: 'destructive' } as const
+
+function SetupRow({ item, onChanged }: { item: SetupItem; onChanged: () => void }) {
+  const { t } = useCopy()
+  const text = t.setup.items[item.id]
+  const missing = item.status === 'missing'
+  return (
+    <Row
+      lead={
+        <Badge variant={TONE[item.status]} className="whitespace-nowrap">
+          {t.setup.status[item.status]}
+        </Badge>
+      }
+      title={text.label}
+      detail={<span className="text-muted-foreground">{missing ? text.missing : text.ok}</span>}
+      trail={
+        missing && item.id === 'project' ? (
+          <Button asChild size="sm">
+            <Link to="/projects">{t.setup.items.project.link}</Link>
+          </Button>
+        ) : undefined
+      }
+      below={
+        missing && item.id === 'chatgpt' ? <ChatgptConnect onConnected={onChanged} /> : undefined
+      }
+    />
+  )
+}
+
+/** What LoopGTM still needs before it can work, with the way to fix each part. */
+export default function SetupPage() {
+  const { t } = useCopy()
+  const setup = useSetup()
+  const data = setup.report
+  const reload = () => void setup.reload()
+  return (
+    <Workbench
+      header={
+        <PageHeader
+          title={t.setup.title}
+          lede={t.setup.lede}
+          actions={
+            <Button size="sm" variant="secondary" onClick={reload}>
+              {t.setup.checkAgain}
+            </Button>
+          }
+        />
+      }
+    >
+      <Pane label={t.setup.title}>
+        {setup.error ? <p className="text-sm text-destructive">{setup.error}</p> : null}
+        {data ? (
+          <>
+            {data.ready ? (
+              <Alert
+                intent="success"
+                title={t.setup.readyTitle}
+                description={t.setup.readyDescription}
+              />
+            ) : (
+              <Alert
+                intent="warning"
+                title={t.setup.notReadyTitle}
+                description={t.setup.notReadyDescription}
+              />
+            )}
+            <Surface label={t.setup.title}>
+              <Rows>
+                {data.items.map((item) => (
+                  <SetupRow key={item.id} item={item} onChanged={reload} />
+                ))}
+              </Rows>
+            </Surface>
+          </>
+        ) : (
+          <Surface label={t.setup.title}>
+            <Quiet>{t.setup.loading}</Quiet>
+          </Surface>
+        )}
+      </Pane>
+    </Workbench>
+  )
+}

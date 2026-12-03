@@ -1,0 +1,38 @@
+/**
+ * Raised by a publisher. `created: false` is a promise that the platform made nothing (a refusal
+ * before any write), which is the only case where publishing again cannot post twice.
+ */
+export class PublishError extends Error {
+  readonly created: false | 'unknown'
+  /** False when sending again would fail the same way: a missing publisher, a revoked token. */
+  readonly retryable: boolean
+  constructor(message: string, opts: { created: false | 'unknown'; retryable?: boolean }) {
+    super(message)
+    this.name = 'PublishError'
+    this.created = opts.created
+    this.retryable = opts.retryable ?? true
+  }
+}
+
+/** Publishes one card on one channel and returns where it can be seen. */
+export type Publisher = (card: {
+  id: string
+  title: string | null
+  body: string
+  media: { url: string; alt: string }[]
+  /** What the channel needs besides the text, such as the article of a blog card. */
+  payload?: Record<string, unknown>
+}) => Promise<{ externalUrl: string }>
+
+/** Publishing again is allowed once, and only when the platform proved nothing was created. */
+const MAX_PUBLISH_ATTEMPTS = 2
+
+export function classifyPublishError(
+  error: unknown,
+  attempt: number,
+): 'retry' | 'failed' | 'needs_check' {
+  if (error instanceof PublishError && error.created === false) {
+    return error.retryable && attempt < MAX_PUBLISH_ATTEMPTS ? 'retry' : 'failed'
+  }
+  return 'needs_check'
+}

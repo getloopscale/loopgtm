@@ -1,0 +1,376 @@
+/**
+ * What the server answers and the interface reads, typed once for both. Dates travel as ISO 8601 strings,
+ * because that is what JSON carries.
+ */
+
+/** A site LoopGTM works on, as `GET /api/projects` lists it. */
+export type ProjectView = {
+  id: string
+  name: string
+  /** The site's origin with a trailing slash. */
+  siteUrl: string
+  createdAt: string
+}
+
+/** One page of a project's sitemap, as the last crawl that reached it saw it. */
+export type PageView = {
+  id: string
+  url: string
+  /** The HTTP status of the last fetch, or null when the fetch itself failed. */
+  status: number | null
+  title: string | null
+  description: string | null
+  headingCount: number
+  /** Why the last fetch failed, when it did. */
+  error: string | null
+  lastCrawledAt: string
+}
+
+/** The state of a crawl run, as the crawl job writes it. */
+export type CrawlState = 'running' | 'done' | 'failed'
+
+/** One crawl of a project, with what it found. */
+export type CrawlRunView = {
+  id: string
+  state: CrawlState
+  startedAt: string
+  finishedAt: string | null
+  error: string | null
+  pagesFound: number
+  pagesNew: number
+  pagesChanged: number
+  pagesUnchanged: number
+  pagesFailed: number
+}
+
+/** What `GET /api/projects/:id/pages` answers: every crawled page and the last crawl run, if any. */
+export type ProjectPagesView = {
+  pages: PageView[]
+  lastRun: CrawlRunView | null
+}
+
+/** Where the device login of the ChatGPT subscription is. */
+export type ChatgptLogin =
+  | { status: 'idle' }
+  | { status: 'waiting'; userCode: string; verificationUri: string }
+  | { status: 'error'; message: string }
+
+/** What `GET /api/panel/chatgpt` answers. */
+export type ChatgptConnection = { connected: boolean; login: ChatgptLogin }
+
+/** The things LoopGTM needs before it can work, in the order the setup page lists them. */
+export type SetupItemId = 'chatgpt' | 'project'
+
+export type SetupItem = { id: SetupItemId; status: 'ok' | 'missing' }
+
+export type SetupReport = { ready: boolean; items: SetupItem[] }
+
+/**
+ * The six strategy documents, in the order the interface lists them. The server's own list, with what
+ * each one covers, lives in `src/server/strategy/kinds.ts`; a test keeps the two in step.
+ */
+export const DOCUMENT_KINDS = [
+  'product',
+  'marketing-strategy',
+  'competitors',
+  'brand-voice',
+  'content-strategy',
+  'design-guide',
+] as const
+
+export type DocumentKind = (typeof DOCUMENT_KINDS)[number]
+
+/** `blocked` means a source the document needs (web search, stylesheets) is not configured. */
+export type DocumentState = 'writing' | 'ready' | 'failed' | 'blocked'
+
+/** A page or search result a document cites, under the reference its Markdown uses (`P3`). */
+export type DocumentSource = { ref: string; url: string }
+
+/** One row of `GET /api/projects/:id/documents`. A kind never written has no row. */
+export type DocumentView = {
+  id: string
+  projectId: string
+  kind: DocumentKind
+  state: DocumentState
+  /** Markdown whose citations are links such as `[[P3]](https://...)`. */
+  content: string
+  sources: DocumentSource[]
+  /** Why the last run failed or was blocked. A failed run keeps the content written before it. */
+  error: string | null
+  model: string | null
+  costUsd: string | null
+  generatedAt: string | null
+  /** When the owner last saved an edit, or null when the content is the agent's own. */
+  editedAt: string | null
+  /** Cited page addresses whose content changed, or that the last crawl no longer found, since it was written. */
+  changedSources: string[]
+}
+
+/**
+ * Where a card of the approval queue is. `needs_check` means a publish may or may not have reached the
+ * platform, so the owner looks at the channel before anything else happens to it.
+ */
+export type DraftStatus =
+  | 'draft'
+  | 'approved'
+  | 'scheduled'
+  | 'publishing'
+  | 'published'
+  | 'skipped'
+  | 'failed'
+  | 'needs_check'
+
+/** One card an agent wrote: a row of the `drafts` table as the server sends it. */
+export type DraftView = {
+  id: string
+  projectId: string
+  /** The agent that wrote it, for example `x` or `writer`. */
+  agent: string
+  /** Where it goes: `x`, `linkedin`, `blog`, `reddit`, ... */
+  channel: string
+  title: string | null
+  body: string
+  media: { url: string; alt: string }[]
+  /** Why the agent wrote it. */
+  rationale: string | null
+  status: DraftStatus
+  version: number
+  scheduledFor: string | null
+  /** `owner`, or `automation:<rule id>` when a rule approved it without a person. */
+  approvedBy: string | null
+  skipReason: string | null
+  publishAttempts: number
+  externalUrl: string | null
+  error: string | null
+  createdAt: string
+  decidedAt: string | null
+  publishedAt: string | null
+}
+
+/** One row of `GET /api/queue`. */
+export type QueueEntry = { draft: DraftView; projectName: string }
+
+/** What the owner can do to a waiting card, as `POST /api/queue/:id` takes it. */
+export type QueueDecision =
+  { action: 'approve' } | { action: 'edit'; body: string } | { action: 'skip'; reason: string }
+
+/** The statuses a card can be moved from, as `POST /api/queue/:id/reschedule` accepts. */
+export const MOVABLE: readonly DraftStatus[] = ['draft', 'approved', 'scheduled']
+
+/** One row of `GET /api/calendar`: a card at its publish time, or its scheduled time. */
+export type CalendarItem = {
+  id: string
+  projectId: string
+  agent: string
+  channel: string
+  title: string | null
+  body: string
+  status: DraftStatus
+  externalUrl: string | null
+  at: string
+}
+
+/** The channel of an agent whose work is not a post: it reads, writes documents or stores data. */
+export const NO_CHANNEL = 'none'
+
+/** An agent an automation can run, and the channels its drafts go to (none for one that posts nothing). */
+export type AgentView = { name: string; label: string; channels: string[] }
+
+/** The state of one run of an automation. */
+export type AutomationRunState = 'queued' | 'running' | 'done' | 'failed'
+
+/** One scheduled run of an automation, with the sentence the agent returned or why it failed. */
+export type AutomationRunView = {
+  id: string
+  ruleId: string
+  scheduledFor: string
+  state: AutomationRunState
+  result: string | null
+  error: string | null
+  startedAt: string | null
+  finishedAt: string | null
+}
+
+/** One automation: which agent, on which channel, when, and whether its drafts skip the queue. */
+export type AutomationView = {
+  id: string
+  projectId: string
+  agent: string
+  channel: string
+  /** A five field cron expression; null means the agent only runs when asked. */
+  schedule: string | null
+  timezone: string
+  publishWithoutApproval: boolean
+  enabled: boolean
+  lastFiredAt: string | null
+  createdAt: string
+  label: string
+  /** The latest runs, newest first. */
+  runs: AutomationRunView[]
+}
+
+/** `GET /api/projects/:id/automations`. */
+export type AutomationsView = { agents: AgentView[]; automations: AutomationView[] }
+
+/** What `PUT /api/projects/:id/automations` takes: the automation of one agent and channel. */
+export type AutomationInput = {
+  agent: string
+  channel: string
+  schedule: string | null
+  timezone: string
+  publishWithoutApproval: boolean
+  enabled: boolean
+}
+
+/** Every problem the SEO audit looks for. */
+export const FINDING_KINDS = [
+  'bad_status',
+  'missing_title',
+  'long_title',
+  'duplicate_title',
+  'missing_description',
+  'long_description',
+  'duplicate_description',
+  'missing_h1',
+  'multiple_h1',
+  'duplicate_h1',
+  'missing_canonical',
+  'image_missing_alt',
+  'broken_link',
+  'outside_sitemap',
+] as const
+
+export type FindingKind = (typeof FINDING_KINDS)[number]
+
+/** One SEO audit of a project's site. */
+export type AuditRunView = {
+  id: string
+  projectId: string
+  state: 'running' | 'done' | 'failed'
+  pages: number | null
+  linksChecked: number | null
+  linksSkipped: number | null
+  /** Links whose site refused a robot (401, 403, 429), so nobody knows whether they work. */
+  linksUnverified: { url: string; status: number }[]
+  /** Why speed scores are missing, when they are. */
+  speedNote: string | null
+  error: string | null
+  startedAt: string
+  finishedAt: string | null
+}
+
+/** One problem the audit found on one page, with the change that fixes it. */
+export type AuditFindingView = {
+  id: string
+  runId: string
+  pageUrl: string
+  kind: FindingKind
+  detail: string
+  fix: string
+  pullRequestUrl: string | null
+}
+
+/** PageSpeed Insights scores of one page, from 0 to 100, or why they are missing. */
+export type PageSpeedView = {
+  id: string
+  url: string
+  performance: number | null
+  accessibility: number | null
+  bestPractices: number | null
+  seo: number | null
+  lcpMs: number | null
+  cls: number | null
+  tbtMs: number | null
+  error: string | null
+}
+
+/** `GET /api/projects/:id/audit`: the latest audit, or null before the first one. */
+export type AuditView = {
+  audit: null | { run: AuditRunView; findings: AuditFindingView[]; speed: PageSpeedView[] }
+}
+
+/** An AI assistant GEO tracking asks. */
+export type EngineView = { name: string; label: string }
+
+/** How GEO tracking recognises the brand and its competitors in an answer. */
+export type GeoProfileView = {
+  brandTerms: string[]
+  competitors: { name: string; domain: string }[]
+  updatedAt: string
+}
+
+/** One assistant's answer to one prompt at one time, and what it says about the site. */
+export type GeoAnswerView = {
+  id: string
+  promptId: string
+  engine: string
+  askedAt: string
+  answer: string | null
+  citations: string[]
+  /** Null when the assistant could not be asked. */
+  domainCited: boolean | null
+  brandMentioned: boolean | null
+  competitorsCited: string[]
+  competitorsMentioned: string[]
+  otherDomains: string[]
+  /** What to change on the site so the next answer cites it; set when the site was not cited. */
+  fix: string | null
+  /** The pull request the coding agent opened for the fix. */
+  pullRequestUrl: string | null
+  error: string | null
+}
+
+/** A question a buyer asks an AI assistant, with its answers, newest first. */
+export type GeoPromptView = {
+  id: string
+  projectId: string
+  prompt: string
+  enabled: boolean
+  createdAt: string
+  answers: GeoAnswerView[]
+}
+
+/** `GET /api/projects/:id/geo`. */
+export type GeoView = {
+  engines: EngineView[]
+  profile: GeoProfileView | null
+  prompts: GeoPromptView[]
+}
+
+/** One week of the site's traffic and sign ups (module 20). `week` is the Monday it starts on. */
+export type AnalyticsWeekView = {
+  week: string
+  visits: number
+  pageViews: number
+  signups: number
+  bySource: Record<string, number>
+  /** Sign ups divided by visits; null in a week without visits. */
+  conversion: number | null
+}
+
+/** How many items an agent published on a channel in a week. */
+export type PublishedWeekView = { week: string; agent: string; channel: string; published: number }
+
+/** Clicks and impressions on Google in a week; position is the impression weighted average. */
+export type SearchWeekView = {
+  week: string
+  clicks: number
+  impressions: number
+  position: number | null
+}
+
+/** `GET /api/projects/:id/analytics`. */
+export type AnalyticsView = {
+  from: string
+  cloudflare:
+    | { state: 'ok'; weeks: AnalyticsWeekView[] }
+    | { state: 'not_configured'; missing: string[] }
+    | { state: 'failed'; error: string }
+  searchConsole:
+    | { state: 'ok'; site: string; weeks: SearchWeekView[] }
+    | { state: 'not_configured'; missing: string[] }
+    | { state: 'not_connected' }
+    | { state: 'no_property' }
+    | { state: 'failed'; error: string }
+  published: PublishedWeekView[]
+}

@@ -1,0 +1,267 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { DraftStatus, DraftView, QueueEntry } from '../../shared/panel'
+import { CopyProvider, LANGUAGE_KEY } from '../lib/copy'
+import { en } from '../lib/copy/en'
+
+import QueuePage, { groupQueue } from './page'
+
+beforeEach(() => window.localStorage.setItem(LANGUAGE_KEY, 'en'))
+afterEach(() => {
+  cleanup()
+  window.localStorage.clear()
+  vi.unstubAllGlobals()
+})
+
+const draft = (id: string, status: DraftStatus, over: Partial<DraftView> = {}): DraftView => ({
+  id,
+  projectId: 'p1',
+  agent: 'x',
+  channel: 'x',
+  title: null,
+  body: `Body of ${id}`,
+  media: [],
+  rationale: null,
+  status,
+  version: 1,
+  scheduledFor: null,
+  approvedBy: null,
+  skipReason: null,
+  publishAttempts: 0,
+  externalUrl: null,
+  error: null,
+  createdAt: '2026-12-03T09:00:00Z',
+  decidedAt: null,
+  publishedAt: null,
+  ...over,
+})
+const entry = (d: DraftView): QueueEntry => ({ draft: d, projectName: 'LoopScale' })
+
+const WAITING = entry(
+  draft('w1', 'draft', {
+    body: 'Agents need a home.',
+    rationale: 'The pricing page changed this week.',
+    media: [{ url: 'https://img.test/a.png', alt: 'The pricing table' }],
+    scheduledFor: '2026-12-05T12:00:00Z',
+  }),
+)
+
+type Call = { url: string; method: string; body?: string; csrf?: string }
+type Answer = { status?: number; body: unknown }
+
+function serve(routes: Record<string, Answer | (() => Answer)>) {
+  const calls: Call[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init: RequestInit = {}) => {
+      const method = init.method ?? 'GET'
+      calls.push({
+        url,
+        method,
+        body: init.body as string | undefined,
+        csrf: (init.headers as Record<string, string> | undefined)?.['x-loopzero-action'],
+      })
+      const route = routes[`${method} ${url}`]
+      const answer = typeof route === 'function' ? route() : route
+      return answer
+        ? new Response(JSON.stringify(answer.body), { status: answer.status ?? 200 })
+        : new Response(JSON.stringify({ message: 'no route' }), { status: 404 })
+    }),
+  )
+  return calls
+}
+
+const mount = () =>
+  render(
+    <MemoryRouter>
+      <CopyProvider>
+        <QueuePage />
+      </CopyProvider>
+    </MemoryRouter>,
+  )
+
+const section = (name: string) => screen.findByRole('region', { name })
+
+describe('the parts of the queue', () => {
+  it('puts waiting cards apart from failed ones and from decided ones, a possible publish first', () => {
+    const groups = groupQueue([
+      entry(draft('a', 'draft')),
+      entry(draft('b', 'failed')),
+      entry(draft('c', 'published')),
+      entry(draft('d', 'needs_check')),
+      entry(draft('e', 'skipped')),
+      entry(draft('f', 'scheduled')),
+    ])
+    expect(groups.waiting.map((e) => e.draft.id)).toEqual(['a'])
+    expect(groups.attention.map((e) => e.draft.id)).toEqual(['d', 'b'])
+    expect(groups.decided.map((e) => e.draft.id)).toEqual(['c', 'e', 'f'])
+  })
+})
+
+describe('the queue page', () => {
+  it('says honestly that no agent writes drafts yet', async () => {
+    serve({ 'GET /api/queue': { body: [] } })
+    mount()
+    const waiting = await section(en.queue.waiting)
+    expect(within(waiting).getByText(en.queue.none)).toBeDefined()
+    expect(within(waiting).getByText(en.queue.noAgents)).toBeDefined()
+    expect(within(await section(en.queue.decided)).getByText(en.queue.noneDecided)).toBeDefined()
+    expect(screen.queryByRole('region', { name: en.queue.attention })).toBeNull()
+  })
+
+  it('shows a waiting card with its channel, agent, text, images and why it was written', async () => {
+    serve({ 'GET /api/queue': { body: [WAITING] } })
+    mount()
+    const card = within(await section(en.queue.waiting))
+    expect(card.getByText('X')).toBeDefined()
+    expect(card.getByText(en.draftStatus.draft)).toBeDefined()
+    expect(card.getByText('Agents need a home.')).toBeDefined()
+    expect(card.getByText(/LoopScale · x · Written/)).toBeDefined()
+    expect(card.getByText(new RegExp(en.queue.scheduledFor))).toBeDefined()
+    expect(card.getByRole('img', { name: 'The pricing table' }).getAttribute('src')).toBe(
+      'https://img.test/a.png',
+    )
+    expect(card.getByText('The pricing page changed this week.')).toBeDefined()
+  })
+
+  it('approves a card with the CSRF header and reads the queue again', async () => {
+    const calls = serve({
+      'GET /api/queue': { body: [WAITING] },
+      'POST /api/queue/w1': { body: { ...WAITING.draft, status: 'scheduled' } },
+    })
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: en.queue.approve }))
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === 'POST')).toEqual({
+        url: '/api/queue/w1',
+        method: 'POST',
+        body: JSON.stringify({ action: 'approve' }),
+        csrf: '1',
+      }),
+    )
+    await waitFor(() =>
+      expect(calls.filter((c) => c.url === '/api/queue' && c.method === 'GET')).toHaveLength(2),
+    )
+  })
+
+  it('edits the text in place and saves it', async () => {
+    const calls = serve({
+      'GET /api/queue': { body: [WAITING] },
+      'POST /api/queue/w1': { body: WAITING.draft },
+    })
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: en.queue.edit }))
+    const box = screen.getByLabelText(en.queue.editor) as HTMLTextAreaElement
+    expect(box.value).toBe('Agents need a home.')
+    const save = screen.getByRole('button', { name: en.queue.save })
+    expect(save.hasAttribute('disabled')).toBe(true)
+    fireEvent.change(box, { target: { value: 'Your agent needs a home.' } })
+    fireEvent.click(save)
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === 'POST')).toMatchObject({
+        body: JSON.stringify({ action: 'edit', body: 'Your agent needs a home.' }),
+        csrf: '1',
+      }),
+    )
+  })
+
+  it('skips a card only with a reason', async () => {
+    const calls = serve({
+      'GET /api/queue': { body: [WAITING] },
+      'POST /api/queue/w1': { body: { ...WAITING.draft, status: 'skipped' } },
+    })
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: en.queue.skip }))
+    const confirm = screen.getByRole('button', { name: en.queue.confirmSkip })
+    expect(confirm.hasAttribute('disabled')).toBe(true)
+    fireEvent.change(screen.getByLabelText(en.queue.skipReason), { target: { value: '   ' } })
+    expect(confirm.hasAttribute('disabled')).toBe(true)
+    fireEvent.change(screen.getByLabelText(en.queue.skipReason), {
+      target: { value: ' Wrong tone ' },
+    })
+    fireEvent.click(confirm)
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === 'POST')?.body).toBe(
+        JSON.stringify({ action: 'skip', reason: 'Wrong tone' }),
+      ),
+    )
+  })
+
+  it('says why a decision was refused when the card changed meanwhile', async () => {
+    serve({
+      'GET /api/queue': { body: [WAITING] },
+      'POST /api/queue/w1': {
+        status: 409,
+        body: { error: 'conflict', message: 'The card is approved, not waiting for a decision' },
+      },
+    })
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: en.queue.approve }))
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      `${en.queue.conflict}: The card is approved, not waiting for a decision`,
+    )
+  })
+
+  it('puts a card that may have been published first, with the warning to check the channel', async () => {
+    serve({
+      'GET /api/queue': {
+        body: [
+          entry(draft('f1', 'failed', { error: 'No publisher for the x channel yet' })),
+          entry(
+            draft('n1', 'needs_check', {
+              error: 'The connection dropped after the request',
+              publishAttempts: 1,
+              approvedBy: 'owner',
+            }),
+          ),
+        ],
+      },
+    })
+    mount()
+    const attention = within(await section(en.queue.attention))
+    const items = attention.getAllByRole('listitem')
+    expect(within(items[0]!).getByText(en.queue.needsCheckTitle)).toBeDefined()
+    expect(within(items[0]!).getByText(en.queue.needsCheckBody)).toBeDefined()
+    expect(within(items[0]!).getByText(en.queue.byOwner)).toBeDefined()
+    expect(within(items[1]!).getByText(en.queue.failedTitle)).toBeDefined()
+    expect(within(items[1]!).getByText('No publisher for the x channel yet')).toBeDefined()
+    expect(screen.queryByRole('button', { name: en.queue.approve })).toBeNull()
+  })
+
+  it('shows who approved each decided card, the skip reason, and the link to what went out', async () => {
+    serve({
+      'GET /api/queue': {
+        body: [
+          entry(
+            draft('p1', 'published', {
+              approvedBy: 'automation:rule-7',
+              externalUrl: 'https://x.com/loopscale/status/1',
+              publishedAt: '2026-12-03T10:00:00Z',
+            }),
+          ),
+          entry(
+            draft('s1', 'scheduled', { approvedBy: 'owner', decidedAt: '2026-12-03T09:30:00Z' }),
+          ),
+          entry(draft('k1', 'skipped', { skipReason: 'Off topic', approvedBy: null })),
+        ],
+      },
+    })
+    mount()
+    const decided = within(await section(en.queue.decided))
+    expect(decided.getByText(en.queue.byAutomation('rule-7'))).toBeDefined()
+    expect(decided.getByRole('link', { name: en.queue.openPost }).getAttribute('href')).toBe(
+      'https://x.com/loopscale/status/1',
+    )
+    expect(decided.getByText(en.queue.byOwner)).toBeDefined()
+    expect(decided.getByText('Off topic')).toBeDefined()
+  })
+
+  it('says the queue could not be read, instead of waiting for ever', async () => {
+    serve({})
+    mount()
+    expect(await screen.findByText(en.queue.loadError)).toBeDefined()
+  })
+})

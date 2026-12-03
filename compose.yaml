@@ -1,0 +1,36 @@
+# Local Postgres for development and the integration suite.
+#   docker compose up -d
+#   DATABASE_URL=postgres://loopgtm:loopgtm@localhost:54330/loopgtm npm run test:integration
+# The port is bound to this machine only: the password is a development one.
+# SearXNG is the web search behind the competitors document; LOOPZERO_SEARCH points LoopGTM at it.
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    environment:
+      POSTGRES_USER: loopgtm
+      POSTGRES_PASSWORD: loopgtm
+      POSTGRES_DB: loopgtm
+    ports:
+      - '127.0.0.1:54330:5432'
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U loopgtm']
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  searxng:
+    image: searxng/searxng:2026.11.20-cd6d28091
+    restart: unless-stopped
+    environment:
+      # Set SEARXNG_SECRET in .env (openssl rand -hex 32); compose reads it from there.
+      SEARXNG_SECRET: ${SEARXNG_SECRET:?set SEARXNG_SECRET in .env}
+    volumes:
+      - ./ops/searxng/settings.yml:/etc/searxng/settings.yml:ro
+    ports:
+      - '127.0.0.1:54331:8080'
+
+volumes:
+  pgdata:

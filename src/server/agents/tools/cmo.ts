@@ -1,0 +1,162 @@
+import { tool } from 'loopzero/server/define'
+import { z } from 'zod'
+
+import { projectAnalytics } from '../../analytics/project'
+import { latestAudit } from '../../audit/run'
+import { geoHistory } from '../../geo/store'
+import { queueArticle } from '../../writer/run'
+import { listProjects, pendingCards, readDocument, searchPages } from '../../cmo/knowledge'
+import { getDb } from '../../db'
+import { jobBackend } from '../../db/job-backend'
+import { DOCUMENT_KINDS, type DocumentKind } from '../../strategy/kinds'
+
+const KINDS = DOCUMENT_KINDS.map((k) => k.kind) as [DocumentKind, ...DocumentKind[]]
+const projectId = z.uuid().describe('The project id, from list_projects.')
+
+export const listProjectsTool = tool('list_projects')
+  .describe('List the sites LoopGTM works on, with their ids.')
+  .input(z.object({}))
+  .execute(async () => JSON.stringify(await listProjects(getDb())))
+  .build()
+
+export const readDocumentTool = tool('read_document')
+  .describe(
+    'Read one strategy document of a project: product, marketing-strategy, competitors, brand-voice, content-strategy or design-guide. Its citations link the pages they came from.',
+  )
+  .input(z.object({ projectId, kind: z.enum(KINDS) }))
+  .execute(async ({ projectId, kind }) => readDocument(getDb(), projectId, kind))
+  .build()
+
+export const searchPagesTool = tool('search_pages')
+  .describe(
+    "Search the project's crawled pages for words, and get each match's address and a quote.",
+  )
+  .input(z.object({ projectId, query: z.string().min(2).max(200) }))
+  .execute(async ({ projectId, query }) =>
+    JSON.stringify(await searchPages(getDb(), projectId, query)),
+  )
+  .build()
+
+export const latestAuditTool = tool('latest_audit')
+  .describe(
+    "Read the project's latest SEO audit: each finding with its page and suggested fix, and the PageSpeed scores.",
+  )
+  .input(z.object({ projectId }))
+  .execute(async ({ projectId }) => {
+    const audit = await latestAudit(getDb(), projectId)
+    if (!audit) return 'There is no audit yet. It can be started with start_task.'
+    return JSON.stringify({
+      run: audit.run,
+      findings: audit.findings.map(({ pageUrl, kind, detail, fix }) => ({
+        pageUrl,
+        kind,
+        detail,
+        fix,
+      })),
+      speed: audit.speed,
+    })
+  })
+  .build()
+
+export const analyticsTool = tool('analytics')
+  .describe(
+    "Read the project's analytics per week: visits and sign ups by source from Cloudflare and the waiting list, Google clicks, impressions and average position from Search Console, and what each agent published. Visits are sampled estimates; sign ups are exact.",
+  )
+  .input(z.object({ projectId, weeks: z.number().int().min(1).max(52).optional() }))
+  .execute(async ({ projectId, weeks }) =>
+    JSON.stringify(await projectAnalytics(projectId, weeks ?? 4)),
+  )
+  .build()
+
+export const geoTool = tool('geo_visibility')
+  .describe(
+    'Read GEO tracking: for each prompt, the latest answer of each AI assistant, whether it cited the site or named the brand, the competitors it cited, and the suggested fix.',
+  )
+  .input(z.object({ projectId }))
+  .execute(async ({ projectId }) => {
+    const history = await geoHistory(getDb(), projectId)
+    if (history.length === 0) return 'No GEO prompts yet. The owner adds them on the GEO screen.'
+    return JSON.stringify(
+      history.map((p) => {
+        const latest = new Map<string, (typeof p.answers)[number]>()
+        for (const a of p.answers) if (!latest.has(a.engine)) latest.set(a.engine, a)
+        return {
+          prompt: p.prompt,
+          answers: [...latest.values()].map(
+            ({ engine, askedAt, domainCited, brandMentioned, competitorsCited, fix, error }) => ({
+              engine,
+              askedAt,
+              domainCited,
+              brandMentioned,
+              competitorsCited,
+              fix,
+              error,
+            }),
+          ),
+        }
+      }),
+    )
+  })
+  .build()
+
+export const pendingCardsTool = tool('pending_cards')
+  .describe('List the cards in the approval queue that wait for the owner.')
+  .input(z.object({}))
+  .execute(async () => JSON.stringify(await pendingCards(getDb())))
+  .build()
+
+/** The tasks the chat can start. Each one is a job, so it runs after the answer and survives a restart. */
+export const startTaskTool = tool('start_task')
+  .describe(
+    "Start an agent's task: crawl a project's site again, audit its SEO and speed, ask the AI assistants its GEO prompts, or write its strategy documents (all six, or the kinds named).",
+  )
+  .input(
+    z.object({
+      projectId,
+      task: z.enum(['crawl', 'write-documents', 'seo-audit', 'geo']),
+      kinds: z.array(z.enum(KINDS)).min(1).optional(),
+    }),
+  )
+  .execute(async ({ projectId, task, kinds }) => {
+    const { jobId } =
+      task === 'crawl'
+        ? await jobBackend().enqueue({ name: 'crawl-site', input: { projectId } })
+        : task === 'seo-audit'
+          ? await jobBackend().enqueue({ name: 'audit-site', input: { projectId } })
+          : task === 'geo'
+            ? await jobBackend().enqueue({ name: 'geo-run', input: { projectId } })
+            : await jobBackend().enqueue({ name: 'write-documents', input: { projectId, kinds } })
+    return `Started ${task} (job ${jobId}). It runs in the background; the result shows in the panel.`
+  })
+  .build()
+
+export const writeArticleTool = tool('write_article')
+  .describe(
+    'Write a blog article on a topic, in English and Brazilian Portuguese, with sources and a cover. It lands in the approval queue; nothing is published until the owner approves it.',
+  )
+  .input(
+    z.object({
+      projectId,
+      topic: z.string().min(5).max(500),
+      plan: z.string().max(1000).optional(),
+    }),
+  )
+  .execute(async ({ projectId, topic, plan }) => {
+    const row = await queueArticle(getDb(), { projectId, topic, plan }, async (articleId) => {
+      await jobBackend().enqueue({ name: 'write-article', input: { articleId } })
+    })
+    return `Writing the article (id ${row.id}). It takes a few minutes and then waits in the approval queue.`
+  })
+  .build()
+
+export const CMO_TOOLS = [
+  listProjectsTool,
+  readDocumentTool,
+  searchPagesTool,
+  latestAuditTool,
+  analyticsTool,
+  geoTool,
+  pendingCardsTool,
+  startTaskTool,
+  writeArticleTool,
+]

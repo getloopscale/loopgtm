@@ -1,0 +1,242 @@
+import { and, asc, desc, eq, gte, inArray, lt, lte, or, sql } from 'drizzle-orm'
+
+import type { Database } from '../db'
+import { automationRules, drafts, projects } from '../db/schema'
+import { classifyPublishError } from './publish'
+import {
+  coveringRule,
+  decide,
+  DecisionError,
+  publishGate,
+  reschedule,
+  type Decision,
+  type DraftState,
+} from './rules'
+
+/** How a card's publish job is queued; the caller passes `ctx.queue.enqueue` or the job backend. */
+export type EnqueuePublish = (
+  draftId: string,
+  version: number,
+  publishAt: Date,
+) => Promise<void> | void
+
+/** One idempotency key per card version: approving again after an edit is a new publish. */
+export const publishKey = (draftId: string, version: number) =>
+  `publish-draft:${draftId}:v${version}`
+
+/** Seconds until `at`, never negative. */
+export const delayUntil = (at: Date, now = new Date()) =>
+  Math.max(0, Math.ceil((at.getTime() - now.getTime()) / 1000))
+
+const asState = (row: typeof drafts.$inferSelect): DraftState => ({
+  status: row.status as DraftState['status'],
+  agent: row.agent,
+  channel: row.channel,
+  scheduledFor: row.scheduledFor,
+  approvedBy: row.approvedBy,
+  version: row.version,
+})
+
+async function rulesOf(db: Database, projectId: string) {
+  return db.select().from(automationRules).where(eq(automationRules.projectId, projectId))
+}
+
+/**
+ * Puts an agent's draft in the queue. When an automation rule covers its agent and channel, the card
+ * is approved by that rule and its publish is queued; otherwise it waits for the owner.
+ */
+export async function addDraft(
+  db: Database,
+  enqueue: EnqueuePublish,
+  input: {
+    projectId: string
+    agent: string
+    channel: string
+    title?: string | null
+    body: string
+    media?: { url: string; alt: string }[]
+    rationale?: string | null
+    scheduledFor?: Date | null
+    payload?: Record<string, unknown>
+  },
+  now = new Date(),
+) {
+  const rule = coveringRule(input, await rulesOf(db, input.projectId))
+  const later = input.scheduledFor && input.scheduledFor > now
+  const [row] = await db
+    .insert(drafts)
+    .values({
+      ...input,
+      media: input.media ?? [],
+      status: rule ? (later ? 'scheduled' : 'approved') : 'draft',
+      approvedBy: rule ? `automation:${rule.id}` : null,
+      decidedAt: rule ? now : null,
+    })
+    .returning()
+  if (!row) throw new Error('Could not add the draft to the queue')
+  if (rule) await enqueue(row.id, row.version, later ? input.scheduledFor! : now)
+  return row
+}
+
+/** Applies the owner's decision to one card, under a row lock, and queues its publish when approved. */
+export async function decideDraft(
+  db: Database,
+  enqueue: EnqueuePublish,
+  draftId: string,
+  decision: Decision,
+  now = new Date(),
+) {
+  const updated = await db.transaction(async (tx) => {
+    const [row] = await tx.select().from(drafts).where(eq(drafts.id, draftId)).for('update')
+    if (!row) return undefined
+    const result = decide(asState(row), decision, now)
+    const set =
+      result.status === 'draft'
+        ? { body: result.body, version: result.version }
+        : result.status === 'skipped'
+          ? { status: 'skipped', skipReason: result.skipReason, decidedAt: now }
+          : { status: result.status, approvedBy: result.approvedBy, decidedAt: now }
+    const [next] = await tx.update(drafts).set(set).where(eq(drafts.id, draftId)).returning()
+    return { row: next!, publishAt: 'publishAt' in result ? result.publishAt : undefined }
+  })
+  if (!updated) return undefined
+  if (updated.publishAt) await enqueue(updated.row.id, updated.row.version, updated.publishAt)
+  return updated.row
+}
+
+export { DecisionError }
+
+/** The queue: every card waiting for the owner, and the cards decided or published since `since`. */
+export async function listQueue(db: Database, since: Date) {
+  return db
+    .select({ draft: drafts, projectName: projects.name })
+    .from(drafts)
+    .innerJoin(projects, eq(projects.id, drafts.projectId))
+    .where(
+      or(
+        eq(drafts.status, 'draft'),
+        inArray(drafts.status, ['needs_check', 'failed']),
+        gte(drafts.decidedAt, since),
+      ),
+    )
+    .orderBy(desc(drafts.createdAt))
+}
+
+export type PublishOutcome =
+  | { state: 'published'; externalUrl: string }
+  | { state: 'refused' | 'failed' | 'needs_check' | 'skipped'; reason: string }
+  | { state: 'retry' }
+
+/**
+ * Publishes one card. The gate runs first, under a row lock, so a card skipped while its job waited
+ * is never published. A card already published or publishing is left alone.
+ */
+export async function publishDraft(
+  db: Database,
+  draftId: string,
+  version: number,
+  publish: (card: typeof drafts.$inferSelect) => Promise<{ externalUrl: string }>,
+): Promise<PublishOutcome> {
+  const claimed = await db.transaction(async (tx) => {
+    const [row] = await tx.select().from(drafts).where(eq(drafts.id, draftId)).for('update')
+    if (!row) return { done: { state: 'skipped', reason: 'the card no longer exists' } as const }
+    if (row.version !== version) {
+      return {
+        done: { state: 'skipped', reason: `the card changed to version ${row.version}` } as const,
+      }
+    }
+    const gate = publishGate(asState(row), await rulesOf(tx as unknown as Database, row.projectId))
+    if (!gate.allowed) return { done: { state: 'refused', reason: gate.reason } as const }
+    const [next] = await tx
+      .update(drafts)
+      .set({
+        status: 'publishing',
+        approvedBy: gate.by,
+        publishAttempts: sql`${drafts.publishAttempts} + 1`,
+      })
+      .where(eq(drafts.id, draftId))
+      .returning()
+    return { row: next! }
+  })
+  if (claimed.done) return claimed.done
+  const row = claimed.row!
+  try {
+    const { externalUrl } = await publish(row)
+    await db
+      .update(drafts)
+      .set({ status: 'published', externalUrl, error: null, publishedAt: new Date() })
+      .where(eq(drafts.id, draftId))
+    return { state: 'published', externalUrl }
+  } catch (error) {
+    const verdict = classifyPublishError(error, row.publishAttempts)
+    const message = error instanceof Error ? error.message : String(error)
+    await db
+      .update(drafts)
+      .set({ status: verdict === 'retry' ? 'approved' : verdict, error: message })
+      .where(eq(drafts.id, draftId))
+    return verdict === 'retry' ? { state: 'retry' } : { state: verdict, reason: message }
+  }
+}
+
+/** Approved or scheduled cards whose time came and that are not being published: their job was lost. */
+export async function overdueCards(db: Database, now = new Date()) {
+  return db
+    .select({ id: drafts.id, version: drafts.version })
+    .from(drafts)
+    .where(
+      or(
+        eq(drafts.status, 'approved'),
+        and(eq(drafts.status, 'scheduled'), lte(drafts.scheduledFor, now)),
+      ),
+    )
+}
+
+/** Moves one card to another time, under a row lock; an approved card gets a publish job for it. */
+export async function rescheduleDraft(
+  db: Database,
+  enqueue: EnqueuePublish,
+  draftId: string,
+  at: Date,
+  now = new Date(),
+) {
+  const row = await db.transaction(async (tx) => {
+    const [current] = await tx.select().from(drafts).where(eq(drafts.id, draftId)).for('update')
+    if (!current) return undefined
+    const next = reschedule(asState(current), at, now)
+    const [updated] = await tx.update(drafts).set(next).where(eq(drafts.id, draftId)).returning()
+    return updated
+  })
+  if (row?.status === 'scheduled') await enqueue(row.id, row.version, at)
+  return row
+}
+
+/**
+ * The cards of a period for the calendar: each at its publish time if it was published, else at its
+ * scheduled time. Skipped cards are left out.
+ */
+export async function calendarItems(db: Database, from: Date, to: Date) {
+  const at = sql<Date>`coalesce(${drafts.publishedAt}, ${drafts.scheduledFor})`.mapWith(
+    (value: string | Date) => new Date(value),
+  )
+  return db
+    .select({
+      id: drafts.id,
+      projectId: drafts.projectId,
+      agent: drafts.agent,
+      channel: drafts.channel,
+      title: drafts.title,
+      body: drafts.body,
+      status: drafts.status,
+      externalUrl: drafts.externalUrl,
+      at,
+    })
+    .from(drafts)
+    .where(
+      and(
+        sql`${drafts.status} <> 'skipped'`,
+        gte(sql`coalesce(${drafts.publishedAt}, ${drafts.scheduledFor})`, from),
+        lt(sql`coalesce(${drafts.publishedAt}, ${drafts.scheduledFor})`, to),
+      ),
+    )
+    .orderBy(asc(sql`coalesce(${drafts.publishedAt}, ${drafts.scheduledFor})`))
+}

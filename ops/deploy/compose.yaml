@@ -1,0 +1,82 @@
+# Production on a single server: the app, Postgres, SearXNG and Caddy for HTTPS.
+# Run from this directory with a `.env` next to it (0600); see docs/DEPLOY.md.
+#   docker compose up -d --build
+# The project name differs from the development compose, so both can run on one machine without
+# sharing a container or a volume. Only Caddy publishes ports. Postgres and SearXNG are reachable from the app alone.
+name: loopgtm-prod
+
+services:
+  app:
+    build: ../..
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://loopgtm:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/loopgtm
+      LOOPZERO_SEARCH: searxng:http://searxng:8080
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - auth:/data/auth
+      - sessions:/app/.data
+      - images:/app/storage/images
+    cpus: 1.5
+    mem_limit: 2g
+    networks: [internal, edge]
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: loopgtm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: loopgtm
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U loopgtm']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 1g
+    networks: [internal]
+
+  searxng:
+    image: searxng/searxng:2026.11.20-cd6d28091
+    restart: unless-stopped
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET:?set SEARXNG_SECRET in .env}
+    volumes:
+      - ../searxng/settings.yml:/etc/searxng/settings.yml:ro
+    mem_limit: 512m
+    # It searches the web, so it needs a network with a way out; it still publishes no port.
+    networks: [internal, egress]
+
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    environment:
+      LOOPGTM_DOMAIN: ${LOOPGTM_DOMAIN:?set LOOPGTM_DOMAIN in .env}
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [edge]
+
+networks:
+  # No way out: Postgres only ever talks to the app.
+  internal:
+    internal: true
+  edge:
+  egress:
+
+volumes:
+  pgdata:
+  auth:
+  sessions:
+  images:
+  caddy-data:
+  caddy-config:

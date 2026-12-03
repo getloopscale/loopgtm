@@ -1,22 +1,39 @@
 import { config } from 'loopzero'
 
+import { storageFromEnv } from './src/server/db/config'
+import { jobBackend } from './src/server/db/job-backend'
+import { useOwnCredentialHome } from './src/server/models/credential-home'
+
+// Before any agent resolves a credential: LoopGTM's ChatGPT login lives in its own directory.
+useOwnCredentialHome()
+
 /**
  * The project has two surfaces, and one of them is the whole backend.
  *
- * `src/app` is the interface. `src/server` is everything that only runs on the server — and agents
- * are part of that, not a third surface beside it. An agent shares this project's context, auth,
- * services and infrastructure with every controller and route; a layout that puts `agents/` beside
- * `server/` suggests two backends and invites both to grow their own copy of all four.
- *
- * The paths are declared rather than inherited. The defaults are still the flat layout
- * (`app`, `server`, `agents`), so a project that says nothing keeps working exactly as before —
- * writing them down is what lets this scaffold move without waiting for a major, and what stops a
- * future default change from silently relocating anyone's code.
+ * `src/app` is the interface. `src/server` is everything that only runs on the server, agents
+ * included. Postgres holds the data, the job queue and the cron lock; without `DATABASE_URL` the
+ * server still starts and reports not ready.
  */
 export default config()
   .appDir('src/app')
   .serverDir('src/server')
   .agentsDir('src/server/agents')
-  // The devtools button only exists in development. The chat screen keeps this corner empty for it.
-  .set({ devtools: { position: 'top-right' } })
+  .set({
+    storage: storageFromEnv(),
+    jobs: storageFromEnv()
+      ? { backend: jobBackend(), worker: { pollIntervalMs: 2_000, batchSize: 1, lockSeconds: 120 } }
+      : undefined,
+    // The devtools button only exists in development. The chat screen keeps this corner empty for it.
+    devtools: { position: 'top-right' },
+    // The panel has a theme of its own (`src/app/theme.ts`). LoopZero's automatic provider knows only its
+    // built-in themes and writes them over any other, so the layout mounts the provider itself.
+    ui: false,
+    // A deploy binds 0.0.0.0, and LoopZero refuses that while any write route is public. Three are
+    // public on purpose, each behind its own check, and `routes/public-writes.test.ts` fails when a
+    // fourth appears:
+    // - POST /api/panel/login takes LOOPGTM_PANEL_TOKEN and nothing else signs anyone in;
+    // - POST /api/panel/logout only clears the caller's own cookie;
+    // - POST /api/channels/telegram needs the secret token given to Telegram's setWebhook.
+    security: { allowUnauthenticatedWrites: true },
+  })
   .build()

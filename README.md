@@ -9,19 +9,15 @@ the side-effecting one. Run it and you are talking to your agent.
 ## Getting Started
 
 ```bash
-# 1. Install dependencies
-pnpm install
-
-# 2. Point the agent at a provider (OpenRouter, Anthropic, or OpenAI)
-cp .env.example .env && $EDITOR .env
-
-# 3. Start the dev server (HMR)
-pnpm dev
+npm install
+cp .env.example .env    # fill in the panel token and secret: openssl rand -hex 32
+docker compose up -d    # Postgres on localhost:54330
+npm run db:migrate
+npm run dev
 ```
 
-Open the app and chat. Edit `src/server/agents/chat.ts` to change the model, add tools, or
-swap the persona — `loopzero-sdk` is the runtime and resolves the provider from
-your environment.
+Sign in with the panel token, then connect the ChatGPT subscription the agents run on. Every
+variable is described in [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md).
 
 ## Project Structure
 
@@ -82,7 +78,7 @@ your project wants and update that file; nothing else needs to know.
   ```ts
   export default AgentBuilder.create()
     .input(z.object({ message: z.string() }))
-    .model('openrouter/openai/gpt-4o-mini')
+    .model('openai-chatgpt/gpt-6.2-sol')
     .system(BASE_INSTRUCTIONS)
     .tool(weatherTool)
     .approval('send_notification', { question: 'Send this notification?' })

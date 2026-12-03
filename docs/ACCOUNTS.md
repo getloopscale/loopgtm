@@ -1,0 +1,211 @@
+# Accounts and keys
+
+Each integration reads its credentials from `.env`, which git ignores. Nothing here goes into a
+commit, a log line or the database. Callback URLs below are for local development on
+`http://localhost:3000`; register the same path on any other local port you run on, and the deploy
+(module 25 of `docs/SPEC.md`) adds its own domain to each app.
+
+Portal screens change. When a step here does not match what you see, the scope or product name is
+what matters.
+
+## GitHub sign in (module 25)
+
+1. In the settings of the organization (or your account), open **Developer settings**, **OAuth
+   Apps**, and register a new app with the callback
+   `https://<your-domain>/api/auth/github/callback`. For local development add
+   `http://localhost:3000/api/auth/github/callback` as a second redirect URI.
+2. Generate a client secret and put the pair in `.env`, with the GitHub logins allowed in:
+
+```bash
+GITHUB_OAUTH_CLIENT_ID=
+GITHUB_OAUTH_CLIENT_SECRET=
+GITHUB_ALLOWED_LOGINS=
+```
+
+LoopGTM asks only for `read:user`, to learn the login. An account outside the list is sent back to
+the login page. Without these variables the panel token in `LOOPGTM_PANEL_TOKEN` is the only way in,
+and it keeps working after GitHub is set up.
+
+## Google Search Console, Analytics and PageSpeed (modules 8, 9, 20)
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), create a project (or reuse
+   one) and enable the **Google Search Console API** and the **Google Analytics Data API**.
+2. Under **Google Auth Platform**, set the audience to **External** in **Testing** and add your
+   own Google account as a test user. A single owner does not need Google's verification.
+3. Create an **OAuth client ID** of type **Web application** with this redirect URI:
+   `http://localhost:3000/api/connect/google/callback`
+4. Put the client in `.env`:
+
+```bash
+GOOGLE_OAUTH_CLIENT_ID=
+GOOGLE_OAUTH_CLIENT_SECRET=
+```
+
+LoopGTM asks for read-only scopes: `webmasters.readonly` and `analytics.readonly`. Add
+`https://<your-domain>/api/connect/google/callback` as a redirect URI for the deployed app, then
+press **Connect Google** on the analytics page once. The tokens are kept in the LoopZero credential
+file `google.json` (mode 0600) next to the ChatGPT login, never in the database.
+
+In the same project, enable the **PageSpeed Insights API** and create an **API key** restricted to
+it, for the speed scores of the SEO audit (module 9). Without a key the API shares one daily quota
+with every caller, and on 2026-12-03 it answered 429 on the first request.
+
+```bash
+PAGESPEED_API_KEY=
+```
+
+## X (modules 13, 14)
+
+1. In the [X developer portal](https://developer.x.com/), create a project and an app.
+2. Under **User authentication settings**, turn on OAuth 2.0, type **Web App**, permissions
+   **Read and write**, callback `http://localhost:3000/api/connect/x/callback`.
+3. Put the OAuth 2.0 client in `.env`:
+
+```bash
+X_CLIENT_ID=
+X_CLIENT_SECRET=
+```
+
+Scopes: `tweet.read tweet.write users.read offline.access`.
+
+Since late 2026 the X API is pay per use: you buy credits at [console.x.com](https://console.x.com/)
+and each call spends them, so posting costs money from the first post. Apps created on or after
+2026-12-01 cannot use OAuth 1.0a; LoopGTM uses OAuth 2.0 only. The console also shows app-only
+keys; LoopGTM does not need them.
+
+## LinkedIn (modules 13, 15)
+
+1. In [LinkedIn Developers](https://www.linkedin.com/developers/apps), create an app tied to a
+   company page.
+2. Under **Products**, add **Share on LinkedIn** and **Sign In with LinkedIn using OpenID Connect**.
+3. Under **Auth**, add the redirect URL `http://localhost:3000/api/connect/linkedin/callback`.
+
+```bash
+LINKEDIN_CLIENT_ID=
+LINKEDIN_CLIENT_SECRET=
+```
+
+Scopes: `openid profile w_member_social`. Posts go to the profile of the person who connects.
+
+## Meta: Facebook Page and Instagram (modules 13, 17)
+
+1. In [Meta for Developers](https://developers.facebook.com/apps), create an app with the use
+   cases **Manage everything on your Page** and **Manage messaging and content on Instagram**. Add
+   **Create and manage ads with the Marketing API** too if you want module 17 on Meta.
+2. Add the redirect URI `http://localhost:3000/api/connect/meta/callback`.
+3. Posting for real needs Meta's app review for `pages_manage_posts`,
+   `instagram_content_publish` and `pages_show_list`, and business verification. Start it early.
+
+```bash
+META_APP_ID=
+META_APP_SECRET=
+```
+
+## TikTok (module 13)
+
+1. In [TikTok for Developers](https://developers.tiktok.com/), create an app and add **Login Kit**
+   and the **Content Posting API**.
+2. Add the redirect URI `http://localhost:3000/api/connect/tiktok/callback`.
+3. Until TikTok audits the app, posts can only be private to the account.
+
+```bash
+TIKTOK_CLIENT_KEY=
+TIKTOK_CLIENT_SECRET=
+```
+
+## Telegram (module 4)
+
+1. Talk to [@BotFather](https://t.me/BotFather), send `/newbot` and keep the token it returns.
+2. Send any message to [@userinfobot](https://t.me/userinfobot) to learn your numeric user id. The
+   bot answers that id only.
+
+```bash
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_OWNER_ID=
+TELEGRAM_WEBHOOK_SECRET=
+```
+
+`TELEGRAM_WEBHOOK_SECRET` is any long random string. Telegram only reaches a public HTTPS address,
+so point the bot at LoopGTM's deployed domain, or at a temporary tunnel while you test:
+
+```bash
+curl "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/setWebhook" \
+  --data-urlencode "url=https://<your-domain>/api/channels/telegram" \
+  --data-urlencode "secret_token=$TELEGRAM_WEBHOOK_SECRET" \
+  -d 'allowed_updates=["message"]'
+```
+
+A delivery without the secret gets 401. Messages from anyone but the owner get no answer and never
+reach the model.
+
+## Cloudflare (module 20)
+
+1. In [API tokens](https://dash.cloudflare.com/profile/api-tokens), create a custom token with
+   **Account Analytics: Read** and **D1: Read** on the account that holds the site.
+2. The account id is on the account's overview page.
+3. The site tag is in **Web Analytics**, in the snippet of the site (`"token": "..."`), and the
+   database id is on the page of the waiting list's D1 database.
+
+```bash
+CLOUDFLARE_API_TOKEN=
+CLOUDFLARE_ACCOUNT_ID=
+CLOUDFLARE_WEB_ANALYTICS_SITE_TAG=
+CLOUDFLARE_WAITLIST_DATABASE_ID=
+```
+
+The analytics page reads visits per day and, from the `waitlist` table, only the number of sign
+ups per day and `utm_source`. No address or note leaves the database.
+
+## Reddit (module 16)
+
+1. In [Reddit apps](https://www.reddit.com/prefs/apps), create an app of type **web app** with the
+   redirect URI `http://localhost:3000/api/connect/reddit/callback`.
+2. Reddit limits commercial use of its API; read its current terms before going past drafts.
+
+```bash
+REDDIT_CLIENT_ID=
+REDDIT_CLIENT_SECRET=
+```
+
+## AI assistants for GEO tracking (module 10)
+
+GEO tracking always asks ChatGPT through the subscription. Each key adds another assistant:
+
+- **Gemini**, grounded on Google Search: create a key in [Google AI Studio](https://aistudio.google.com/apikey).
+  New keys start with `AQ.`, and a paid tier may ask for prepaid credit first. The model defaults
+  to the `gemini-flash-latest` alias, because Google retires pinned Flash versions for new keys
+  (`gemini-2.5-flash` answered 404 on 2026-12-03); set `GEO_GEMINI_MODEL` to pin one.
+- **Perplexity**: create a key under **API** in the [Perplexity settings](https://www.perplexity.ai/settings/api)
+  and add credit. The model defaults to `sonar`.
+- **Any other assistant** through [OpenRouter](https://openrouter.ai/keys): list model ids in
+  `GEO_OPENROUTER_MODELS`; each one is asked with OpenRouter's web search.
+
+Each answer costs money on these three; check the current prices before turning one on.
+
+```bash
+GEMINI_API_KEY=
+PERPLEXITY_API_KEY=
+OPENROUTER_API_KEY=
+GEO_OPENROUTER_MODELS=
+```
+
+## Web search
+
+SearXNG runs in `compose.yaml` and needs no account; see `docs/ENVIRONMENT.md`.
+
+## GitHub, for blog articles (module 11)
+
+An approved blog card becomes a pull request on the site's repository: the branch `blog/<slug>`
+holds `content/blog/en/<slug>.md`, `content/blog/pt-br/<slug>.md` and `public/blog/<slug>.webp`.
+Merging it is the owner's step.
+
+1. Under [fine-grained tokens](https://github.com/settings/personal-access-tokens), create a token
+   for the site's repository only, with **Contents** and **Pull requests** set to read and write.
+2. Put it in `.env`. The repository and the branch the pull request goes into default to
+   `getloopscale/website` and `workspace`.
+
+```bash
+GITHUB_TOKEN=
+SITE_GITHUB_REPO=getloopscale/website
+SITE_GITHUB_BASE=workspace
+```

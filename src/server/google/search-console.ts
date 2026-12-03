@@ -1,0 +1,133 @@
+/** Google Search Console: which property covers a site, and its clicks and impressions per day. */
+import type { AnalyticsView, SearchWeekView } from '../../shared/panel'
+import { weekStart } from '../analytics/cloudflare'
+
+import { googleAccessToken, googleConfig, GoogleNotConnectedError } from './oauth'
+
+type Fetch = (input: string, init?: RequestInit) => Promise<Response>
+
+const SITES = 'https://www.googleapis.com/webmasters/v3/sites'
+
+export type SearchDay = { day: string; clicks: number; impressions: number; position: number }
+
+async function call<T>(url: string, token: string, fetch: Fetch, body?: unknown): Promise<T> {
+  const res = await fetch(url, {
+    method: body ? 'POST' : 'GET',
+    headers: {
+      authorization: `Bearer ${token}`,
+      accept: 'application/json',
+      ...(body ? { 'content-type': 'application/json' } : {}),
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  })
+  const answer = (await res.json().catch(() => ({}))) as T & { error?: { message?: string } }
+  if (!res.ok) {
+    throw new Error(
+      `Search Console query failed (${res.status}): ${answer.error?.message ?? res.statusText}`,
+    )
+  }
+  return answer
+}
+
+/**
+ * The verified property for a site: its exact URL prefix property if there is one, otherwise the
+ * domain property, with or without `www.`. Null when the account sees none.
+ */
+export async function searchConsoleSite(
+  token: string,
+  siteUrl: string,
+  fetch: Fetch = globalThis.fetch,
+): Promise<string | null> {
+  const { siteEntry = [] } = await call<{
+    siteEntry?: { siteUrl: string; permissionLevel: string }[]
+  }>(SITES, token, fetch)
+  const verified = new Set(
+    siteEntry.filter((s) => s.permissionLevel !== 'siteUnverifiedUser').map((s) => s.siteUrl),
+  )
+  const url = new URL(siteUrl)
+  const host = url.hostname
+  const candidates = [
+    `${url.origin}/`,
+    `sc-domain:${host}`,
+    `sc-domain:${host.replace(/^www\./, '')}`,
+  ]
+  return candidates.find((c) => verified.has(c)) ?? null
+}
+
+/** Clicks, impressions and average position per day, from `from` to `to` inclusive. */
+export async function searchConsoleDays(opts: {
+  token: string
+  site: string
+  from: string
+  to: string
+  fetch?: Fetch
+}): Promise<SearchDay[]> {
+  const { rows = [] } = await call<{
+    rows?: { keys: string[]; clicks: number; impressions: number; position: number }[]
+  }>(
+    `${SITES}/${encodeURIComponent(opts.site)}/searchAnalytics/query`,
+    opts.token,
+    opts.fetch ?? globalThis.fetch,
+    { startDate: opts.from, endDate: opts.to, dimensions: ['date'], rowLimit: 1000 },
+  )
+  return rows.map((r) => ({
+    day: r.keys[0]!,
+    clicks: r.clicks,
+    impressions: r.impressions,
+    position: r.position,
+  }))
+}
+
+/** Days added up per week, oldest first; the position is the average weighted by impressions. */
+export function searchConsoleWeeks(days: SearchDay[]): SearchWeekView[] {
+  const weeks = new Map<string, { clicks: number; impressions: number; weighted: number }>()
+  for (const d of days) {
+    const key = weekStart(d.day)
+    const w = weeks.get(key) ?? { clicks: 0, impressions: 0, weighted: 0 }
+    w.clicks += d.clicks
+    w.impressions += d.impressions
+    w.weighted += d.position * d.impressions
+    weeks.set(key, w)
+  }
+  return [...weeks.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([week, w]) => ({
+      week,
+      clicks: w.clicks,
+      impressions: w.impressions,
+      position: w.impressions > 0 ? Math.round((w.weighted / w.impressions) * 10) / 10 : null,
+    }))
+}
+
+/** The Search Console part of the analytics page, with the reason when there is no data. */
+export async function searchConsoleState(opts: {
+  siteUrl: string
+  from: string
+  to: string
+  env?: NodeJS.ProcessEnv
+  token?: () => Promise<string>
+  fetch?: Fetch
+}): Promise<AnalyticsView['searchConsole']> {
+  const found = googleConfig(opts.env ?? process.env)
+  if ('missing' in found) return { state: 'not_configured', missing: found.missing }
+  try {
+    const token = await (opts.token ?? (() => googleAccessToken({ env: opts.env })))()
+    const site = await searchConsoleSite(token, opts.siteUrl, opts.fetch)
+    if (!site) return { state: 'no_property' }
+    const days = await searchConsoleDays({
+      token,
+      site,
+      from: opts.from,
+      to: opts.to,
+      fetch: opts.fetch,
+    })
+    return { state: 'ok', site, weeks: searchConsoleWeeks(days) }
+  } catch (error) {
+    if (error instanceof GoogleNotConnectedError) return { state: 'not_connected' }
+    const message = error instanceof Error ? error.message : String(error)
+    console.error(
+      JSON.stringify({ level: 'error', msg: 'analytics.search_console', error: message }),
+    )
+    return { state: 'failed', error: message }
+  }
+}

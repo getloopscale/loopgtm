@@ -1,0 +1,38 @@
+# Changelog
+
+All notable changes to LoopGTM are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
+[Semantic Versioning](https://semver.org/). References like `(!8)` are GitLab merge requests of
+`loopscale/loopgtm`.
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-03
+
+### Added
+
+- Agents run on the owner's ChatGPT subscription, connected once from the Setup screen with the
+  Codex device login (!7, !9, !10)
+- Projects, one per site, and a crawl of every page in the site's sitemap with status, title,
+  description, headings and text (!8)
+- Six strategy documents written from the crawl: product, marketing strategy, competitors, brand
+  voice, content strategy and design guide (!11)
+- The panel interface, with web search through a bundled SearXNG (!12)
+- A daily approval queue where every agent's draft is approved, edited or skipped, and a chat with
+  the CMO that reads the project's documents, crawl and audit and starts any agent's task (!13)
+- Strategy, calendar and automation screens, with a schedule per agent and its run history (!14, !17)
+- An SEO audit per page with suggested fixes and PageSpeed scores (!15)
+- GEO tracking: each prompt is asked of several AI assistants, recording whether the site is cited,
+  whether the brand is named and which competitors are cited instead (!16, !20)
+- Blog articles written from the content strategy, published as a pull request on the site's
+  repository, and pull requests that fix audit findings (!18, !19)
+- The CMO chat answers the owner on Telegram, and only the owner (!21)
+- A single server deploy with Docker Compose, Postgres, SearXNG and Caddy for HTTPS (!22)
+- An analytics page per project with weekly visits, sign ups by source, conversion, Google
+  clicks, impressions and average position, and what each agent published (!23, !24, !28)
+- The CMO chat over MCP, for Claude Code and other MCP clients, signed in with its own token (!25)
+- Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
+- The CMO chat reads the project's analytics (!29)
+
+[Unreleased]: https://gitlab.com/loopscale/loopgtm/-/compare/v0.1.0...develop
+[0.1.0]: https://gitlab.com/loopscale/loopgtm/-/tags/v0.1.0

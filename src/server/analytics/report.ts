@@ -1,0 +1,48 @@
+import type { AnalyticsView } from '../../shared/panel'
+
+import {
+  weeklyReport,
+  weekStart,
+  type CloudflareConfig,
+  type DaySignups,
+  type DayVisits,
+} from './cloudflare'
+import type { WeekPublished } from './published'
+
+export type AnalyticsReport = AnalyticsView
+
+/**
+ * The analytics of the last `weeks` weeks, counting the current one. A Cloudflare failure is shown
+ * on the page with its message, and logged, so the rest of the page still loads.
+ */
+export async function analyticsReport(deps: {
+  weeks: number
+  today: string
+  cloudflare: { config: CloudflareConfig } | { missing: string[] }
+  visits: (range: { from: string; to: string }) => Promise<DayVisits[]>
+  signups: (range: { from: string }) => Promise<DaySignups[]>
+  published: (from: string) => Promise<WeekPublished[]>
+  /** Never throws: it answers the state the page shows. */
+  searchConsole: (range: { from: string; to: string }) => Promise<AnalyticsReport['searchConsole']>
+}): Promise<AnalyticsReport> {
+  const start = new Date(`${weekStart(deps.today)}T00:00:00Z`)
+  start.setUTCDate(start.getUTCDate() - 7 * (deps.weeks - 1))
+  const from = start.toISOString().slice(0, 10)
+
+  let cloudflare: AnalyticsReport['cloudflare']
+  if ('missing' in deps.cloudflare) {
+    cloudflare = { state: 'not_configured', missing: deps.cloudflare.missing }
+  } else {
+    try {
+      const visits = await deps.visits({ from, to: deps.today })
+      const signups = await deps.signups({ from })
+      cloudflare = { state: 'ok', weeks: weeklyReport(visits, signups) }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      console.error(JSON.stringify({ level: 'error', msg: 'analytics.cloudflare', error: message }))
+      cloudflare = { state: 'failed', error: message }
+    }
+  }
+  const searchConsole = await deps.searchConsole({ from, to: deps.today })
+  return { from, cloudflare, searchConsole, published: await deps.published(from) }
+}
