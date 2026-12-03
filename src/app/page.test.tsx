@@ -1,27 +1,13 @@
 // @vitest-environment jsdom
-import { type ReactNode } from 'react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ChatThread, ChatMessage } from 'loopzero-ui'
 import { type UIMessage } from 'loopzero/client'
 
-// The framework's `Link` prefetches routes through the app's own router, which a unit test does not
-// mount. A plain anchor stands in for it; everything else in `loopzero/client` is the real module.
-vi.mock('loopzero/client', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('loopzero/client')>()),
-  Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
-}))
-
-// The theme switcher needs the theme provider the framework mounts around the app. It is not what
-// these tests are about, so it is left out.
-vi.mock('loopzero-ui', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('loopzero-ui')>()),
-  ThemeSwitcher: () => null,
-}))
-
-import { Sidebar } from './components/Sidebar'
+import { Sidebar } from './components/shell/Sidebar'
 import { ConversationsProvider } from './hooks/use-conversations'
+import { en } from './lib/copy/en'
 import { STARTERS, WELCOME_HEADLINE } from './lib/constants'
 import { STORAGE_KEY, upsertConversation } from './lib/conversations'
 import { toRenderable } from './lib/renderable'
@@ -32,7 +18,7 @@ function renderApp() {
   return render(
     <MemoryRouter>
       <ConversationsProvider>
-        <Sidebar collapsed={false} drawerOpen={false} onClose={() => {}} />
+        <Sidebar onToggle={() => {}} name="owner" plan="owner" onSignOut={() => {}} />
         <Page />
       </ConversationsProvider>
     </MemoryRouter>,
@@ -50,14 +36,17 @@ const SAVED: UIMessage[] = [
  */
 describe('default chat page', () => {
   beforeEach(() => window.localStorage.clear())
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+  })
 
   it('opens on the welcome screen: one line, the message box and things to try', () => {
     renderApp()
     expect(screen.getByRole('heading', { name: WELCOME_HEADLINE })).toBeDefined()
     expect(screen.getByLabelText('Message')).toBeDefined()
     for (const starter of STARTERS) expect(screen.getByText(starter.title)).toBeDefined()
-    expect(screen.getByText('Your conversations will be listed here.')).toBeDefined()
+    expect(screen.getByText(en.menu.noneYet)).toBeDefined()
   })
 
   it('lists a saved conversation and shows its messages when it is opened', () => {
@@ -83,15 +72,18 @@ describe('default chat page', () => {
     expect(screen.getByRole('heading', { name: WELCOME_HEADLINE })).toBeDefined()
   })
 
-  it('removes a conversation from the list and from the browser when it is deleted', () => {
+  it('removes a conversation from the list and from the browser when it is deleted', async () => {
     window.localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify(upsertConversation([], 'conversation-1', SAVED, 1)),
     )
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
     renderApp()
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Delete the conversation "Draft the launch email"' }),
+    fireEvent.keyDown(
+      screen.getByRole('button', { name: en.chatRow.options('Draft the launch email') }),
+      { key: 'Enter' },
     )
+    fireEvent.click(await screen.findByRole('menuitem', { name: en.chatRow.remove }))
     expect(screen.queryByRole('button', { name: 'Draft the launch email' })).toBeNull()
     expect(window.localStorage.getItem(STORAGE_KEY)).toBe('[]')
   })

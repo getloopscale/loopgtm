@@ -1,77 +1,238 @@
+// Adapted from getloopscale/aifactory (Apache-2.0), src/app/layout.tsx. See NOTICE.
 import 'loopzero-ui/styles.css'
-import './app.css'
+import './globals.css'
 
-import { useEffect, useState } from 'react'
-import { Outlet } from 'react-router'
+import { ThemeProvider } from 'loopzero-ui'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { Outlet, useLocation, useNavigate } from 'react-router'
 
-import { Sidebar } from './components/Sidebar'
-import { TopBar } from './components/TopBar'
+import { Palette } from './components/shell/Palette'
+import { Rail } from './components/shell/Rail'
+import { setupAttention } from './components/shell/SetupCount'
+import { Sidebar } from './components/shell/Sidebar'
+import { StatusBar } from './components/shell/StatusBar'
+import { inWork, TopBar } from './components/shell/TopBar'
 import { ConversationsProvider } from './hooks/use-conversations'
+import { post } from './lib/api'
+import { GO_KEYS } from './lib/commands'
+import { CopyProvider, useCopy } from './lib/copy'
+import { useEscape, useShortcuts } from './lib/keys'
+import { useResource } from './lib/live'
+import { useWidthClass, WidthContext, type WidthClass } from './lib/media'
+import { useSetup } from './lib/setup'
+import { loopscale, THEMES } from './theme'
 
-/** Tailwind's `md` breakpoint. Below it the conversation list is a drawer, not a column. */
-const WIDE_SCREEN = '(min-width: 768px)'
+/** The title and the favicon say how many items wait, for a tab the owner is not looking at. */
+function useTabSigns(count: number) {
+  useEffect(() => {
+    document.title = count > 0 ? `(${count}) LoopGTM` : 'LoopGTM'
+    let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+    if (!link) {
+      link = document.createElement('link')
+      link.rel = 'icon'
+      document.head.appendChild(link)
+    }
+    link.href = count > 0 ? '/favicon-attention.svg' : '/favicon.svg'
+  }, [count])
+}
+
+export const HIDDEN_KEY = 'loopgtm.menu.hidden'
+
+/** Whether the owner hid the menu last time, kept in the browser. */
+function useMenuHidden(): [boolean, (hidden: boolean) => void] {
+  const [hidden, set] = useState(() => {
+    try {
+      return window.localStorage.getItem(HIDDEN_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+  return [
+    hidden,
+    (next) => {
+      set(next)
+      try {
+        window.localStorage.setItem(HIDDEN_KEY, next ? '1' : '0')
+      } catch {
+        // A browser that keeps nothing still has a menu that works for this visit.
+      }
+    },
+  ]
+}
 
 /**
- * App shell (the root layout): the conversation list on the left, a slim bar on top and the routed
- * page under it. Everything shown works. A scaffold is an honest starting point, so there is no
- * fake cost meter, no fake token counter and no button that does nothing.
- *
- * The list has two switches because it is two things. On a wide screen it is a column the user may
- * collapse (`collapsed`). On a phone it is a drawer over the page (`drawerOpen`), closed by
- * default. CSS picks which one applies, so the server and the browser render the same markup.
+ * The menu that stays beside the page: none on a phone, the rail on a tablet or when the owner hid the
+ * menu, the whole menu otherwise.
  */
+function Docked({
+  width,
+  hidden,
+  rail,
+  menu,
+}: {
+  width: WidthClass
+  hidden: boolean
+  rail: ReactNode
+  menu: ReactNode
+}) {
+  if (width === 'compact') return null
+  return hidden || width === 'medium' ? rail : menu
+}
+
+/** What the page shows: a work page inside its margins, the chat as it is, and a wait before the owner is known. */
+function Page({
+  signedIn,
+  onLogin,
+  compact,
+  pathname,
+}: {
+  signedIn: boolean
+  onLogin: boolean
+  compact: boolean
+  pathname: string
+}) {
+  const { t } = useCopy()
+  if (signedIn && inWork(pathname)) {
+    return (
+      <div className={`mx-auto max-w-[1800px] pb-10 pt-5 ${compact ? 'px-4' : 'px-6'}`}>
+        <Outlet />
+      </div>
+    )
+  }
+  if (signedIn || onLogin) return <Outlet />
+  return <p className="p-6 text-sm text-muted-foreground">{t.layout.loading}</p>
+}
+
+/** The frame of every page: the menu on the left, the bar on top, and the way to the login. */
 export default function RootLayout() {
-  const [collapsed, setCollapsed] = useState(false)
-  const [drawerOpen, setDrawerOpen] = useState(false)
+  return (
+    <CopyProvider>
+      <Shell />
+    </CopyProvider>
+  )
+}
 
-  // Escape closes the drawer, as it closes any overlay.
+const NOTHING = () => {}
+const NO_KEYS: Record<string, string> = {}
+
+function Shell() {
+  const { t } = useCopy()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const onLogin = location.pathname === '/login'
+  const me = useResource<{ owner: boolean }>('/api/panel/me', { everyMs: 60_000 })
+  const setupNow = useSetup()
+  const setup = setupNow.error || setupNow.signedOut ? undefined : setupAttention(setupNow.report)
+  const [menuHidden, setMenuHidden] = useMenuHidden()
+  const [searchOnOpen, setSearchOnOpen] = useState(false)
+  const width = useWidthClass()
+  const compact = width === 'compact'
+  // The menu over the page: on a phone, and on a tablet when the rail asks to be opened.
+  const [overlay, setOverlay] = useState(false)
+  const closeOverlay = useCallback(() => setOverlay(false), [])
+  useEscape(closeOverlay)
+  // A choice in the menu is a navigation, and a navigation closes it.
+  useEffect(() => setOverlay(false), [location.pathname, location.search])
   useEffect(() => {
-    if (!drawerOpen) return
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') setDrawerOpen(false)
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [drawerOpen])
+    if (width === 'expanded') setOverlay(false)
+  }, [width])
 
-  function openSidebar() {
-    if (window.matchMedia(WIDE_SCREEN).matches) setCollapsed(false)
-    else setDrawerOpen(true)
-  }
+  useEffect(() => {
+    if (me.data && !me.data.owner && !onLogin) void navigate('/login', { replace: true })
+  }, [me.data, onLogin, navigate])
 
-  function closeSidebar() {
-    if (window.matchMedia(WIDE_SCREEN).matches) setCollapsed(true)
-    else setDrawerOpen(false)
-  }
+  const signedIn = me.data?.owner === true
+  const [palette, setPalette] = useState(false)
+  const openPalette = useCallback(() => setPalette(true), [])
+  const goTo = useCallback((path: string) => void navigate(path), [navigate])
+  useShortcuts({
+    onPalette: signedIn ? openPalette : NOTHING,
+    go: signedIn ? GO_KEYS : NO_KEYS,
+    onGo: goTo,
+  })
+
+  const waiting = signedIn ? (setup?.count ?? 0) : 0
+  useTabSigns(waiting)
+  const name = t.layout.ownerName
+  const signOut = () =>
+    void post('/api/panel/logout').then(() => {
+      void me.reload()
+      void navigate('/login')
+    })
+
+  const menu = (
+    <Sidebar
+      onToggle={() => {
+        setSearchOnOpen(false)
+        if (width === 'expanded') setMenuHidden(true)
+        else setOverlay(false)
+      }}
+      startSearching={searchOnOpen}
+      name={name}
+      plan={t.layout.ownerRole}
+      onSignOut={signOut}
+      setup={setup}
+    />
+  )
 
   return (
-    <ConversationsProvider>
-      <div className="flex h-dvh w-full overflow-hidden bg-background text-foreground">
-        <Sidebar collapsed={collapsed} drawerOpen={drawerOpen} onClose={closeSidebar} />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <TopBar sidebarShowing={!collapsed} onOpenSidebar={openSidebar} />
-          {/*
-            `<main>` SCROLLS. The shell pins itself to the viewport (`h-dvh`), so the document never
-            scrolls and something inside has to. The default is here, where an ordinary page gets
-            it for free. It used to be `overflow-hidden`, which is right for the chat and wrong for
-            every other page: content below the fold was unreachable, with nothing to explain it
-            (getloopscale/loopzero#484). A page with the unusual requirement declares it.
-
-            `min-h-0` is the non-obvious half. This is a flex child, and a flex child defaults to
-            `min-height: auto`: it refuses to shrink below its content, so `overflow-y-auto` alone
-            does nothing. Whatever you scroll, it needs both.
-
-            `data-loopzero-scroll` marks this as a scroll container, so its offset is restored on
-            back navigation (getloopscale/loopzero#421). Browsers and react-router only restore the
-            DOCUMENT, which here never scrolls, so without the marker there is nothing to restore.
-            The value is the id: add the attribute to any other element you scroll, with a
-            different value.
-          */}
-          <main data-loopzero-scroll="main" className="min-h-0 flex-1 overflow-y-auto">
-            <Outlet />
-          </main>
-        </div>
-      </div>
-    </ConversationsProvider>
+    <WidthContext.Provider value={width}>
+      <ThemeProvider themes={THEMES} defaultTheme={loopscale.name} defaultMode="dark">
+        <ConversationsProvider>
+          <div
+            data-width={width}
+            className="flex h-screen overflow-x-hidden bg-background text-foreground"
+          >
+            {signedIn ? (
+              <Docked
+                width={width}
+                hidden={menuHidden}
+                menu={menu}
+                rail={
+                  <Rail
+                    onExpand={(search = false) => {
+                      setSearchOnOpen(search)
+                      if (width === 'medium') setOverlay(true)
+                      else setMenuHidden(false)
+                    }}
+                    name={name}
+                    onSignOut={signOut}
+                    setup={setup}
+                  />
+                }
+              />
+            ) : null}
+            {signedIn && width !== 'expanded' && overlay ? (
+              <div className="fixed inset-0 z-50 flex">
+                <div className="relative z-10 h-full w-[min(338px,100vw)] [&>aside]:w-full [&>aside]:max-w-none">
+                  {menu}
+                </div>
+                <button
+                  type="button"
+                  aria-label={t.topBar.closeMenu}
+                  onClick={closeOverlay}
+                  className="flex-1 bg-background/80"
+                />
+              </div>
+            ) : null}
+            <div className="flex min-w-0 flex-1 flex-col">
+              {signedIn ? <TopBar onMenu={() => setOverlay(true)} onSearch={openPalette} /> : null}
+              <main data-loopzero-scroll="main" className="min-h-0 flex-1 overflow-y-auto">
+                <Page
+                  signedIn={signedIn}
+                  onLogin={onLogin}
+                  compact={compact}
+                  pathname={location.pathname}
+                />
+              </main>
+              {signedIn && !compact ? (
+                <StatusBar waiting={waiting} projects={setupNow.projects?.length} />
+              ) : null}
+            </div>
+            {signedIn ? <Palette open={palette} onOpenChange={setPalette} /> : null}
+          </div>
+        </ConversationsProvider>
+      </ThemeProvider>
+    </WidthContext.Provider>
   )
 }

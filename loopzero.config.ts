@@ -25,5 +25,8 @@ export default config()
       : undefined,
     // The devtools button only exists in development. The chat screen keeps this corner empty for it.
     devtools: { position: 'top-right' },
+    // The panel has a theme of its own (`src/app/theme.ts`). LoopZero's automatic provider knows only its
+    // built-in themes and writes them over any other, so the layout mounts the provider itself.
+    ui: false,
   })
   .build()
