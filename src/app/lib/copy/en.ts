@@ -14,6 +14,7 @@ export const en = {
     seo: 'SEO audit',
     geo: 'GEO',
     analytics: 'Analytics',
+    influencers: 'Influencers',
     automations: 'Automations',
     setup: 'Setup',
     chat: 'Chat',
@@ -335,6 +336,11 @@ export const en = {
       label: 'LinkedIn posts',
       about: 'Writes a founder post from the content strategy, in the brand voice, for approval.',
     },
+    influencers: {
+      label: 'Creator list',
+      about:
+        'Searches the web for people on X and LinkedIn who post for the personas, and adds them with the result they came from.',
+    },
     reddit: {
       label: 'Reddit replies',
       about:
@@ -524,6 +530,41 @@ export const en = {
     lcp: 'LCP',
     cls: 'CLS',
     tbt: 'TBT',
+  },
+  influencers: {
+    heading: 'Influencers',
+    lede: 'Creators on X and LinkedIn who reach your personas, and the campaigns you run with them.',
+    summary: 'Influencers of',
+    noProject: 'Add a project to find creators for it.',
+    creators: 'Creators',
+    creatorsLede:
+      'Found by the outreach agent in web search results. Run it from Automations or ask the CMO to find creators.',
+    noCreators: 'No creator yet. Run the creator list from Automations or ask the CMO.',
+    creator: 'Creator',
+    platform: 'Platform',
+    fit: 'Why they fit',
+    source: 'Source',
+    campaigns: 'Campaigns',
+    campaignsLede: 'Each campaign goes from brief to agreed to published to paid.',
+    noCampaigns: 'No campaign yet.',
+    brief: 'Brief',
+    state: 'Step',
+    fee: 'Fee',
+    post: 'Post',
+    postUrl: "Address of the creator's post",
+    actions: 'Actions',
+    start: 'Start campaign',
+    campaignOf: (name: string) => `Campaign with ${name}`,
+    moveTo: (state: string) => `Mark ${String(state).toLowerCase()}`,
+    states: {
+      brief: 'Brief',
+      agreed: 'Agreed',
+      published: 'Published',
+      paid: 'Paid',
+      dropped: 'Dropped',
+    },
+    personSends:
+      'LoopGTM never writes to a creator or pays one. You send every message and every payment, then record the step here.',
   },
   analytics: {
     heading: 'Analytics',

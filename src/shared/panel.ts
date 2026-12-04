@@ -406,3 +406,30 @@ export type UsageMonthView = {
     unpriced: number
   }[]
 }
+
+/** A creator the outreach agent found (module 19), with the search result it came from. */
+export type CreatorView = {
+  id: string
+  platform: 'x' | 'linkedin'
+  handle: string
+  name: string | null
+  profileUrl: string
+  fit: string
+  sourceUrl: string
+  foundAt: string
+}
+
+export type CampaignState = 'brief' | 'agreed' | 'published' | 'paid' | 'dropped'
+
+/** One campaign with one creator, moved from brief to paid by a person. */
+export type CampaignView = {
+  id: string
+  creatorId: string
+  brief: string
+  state: CampaignState
+  postUrl: string | null
+  feeUsd: number | null
+  notes: string | null
+  updatedAt: string
+  createdAt: string
+}

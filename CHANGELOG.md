@@ -32,6 +32,10 @@ All notable changes to LoopGTM are recorded here. The format follows
   topics, reads each subreddit's rules and drafts replies for approval. Each reply ends with a line
   saying the author founded the product, and a reply that links the site where the rules forbid self
   promotion is refused (!43)
+- Influencers page: the outreach agent searches the web for people on X and LinkedIn who post for
+  the personas and lists each one with the search result it came from. Campaigns move from brief to
+  agreed, published and paid, a published step needs the address of the post, and LoopGTM never
+  contacts or pays a creator (!44)
 
 ### Fixed
 

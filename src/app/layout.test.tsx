@@ -114,6 +114,7 @@ describe('the layout', () => {
       [t.places.seo, '/seo'],
       [t.places.geo, '/geo'],
       [t.places.analytics, '/analytics'],
+      [t.places.influencers, '/influencers'],
       [t.places.automations, '/automations'],
       [t.places.setup, '/setup'],
     ])

@@ -16,6 +16,7 @@ export const ptBR: Copy = {
     seo: 'Auditoria de SEO',
     geo: 'GEO',
     analytics: 'Métricas',
+    influencers: 'Influenciadores',
     automations: 'Automações',
     setup: 'Configuração',
     chat: 'Chat',
@@ -343,6 +344,11 @@ export const ptBR: Copy = {
       about:
         'Escreve um post do fundador a partir da estratégia de conteúdo, na voz da marca, para aprovação.',
     },
+    influencers: {
+      label: 'Lista de criadores',
+      about:
+        'Busca na web pessoas no X e no LinkedIn que publicam para as personas e as acrescenta com o resultado de onde vieram.',
+    },
     reddit: {
       label: 'Respostas no Reddit',
       about:
@@ -532,6 +538,41 @@ export const ptBR: Copy = {
     lcp: 'LCP',
     cls: 'CLS',
     tbt: 'TBT',
+  },
+  influencers: {
+    heading: 'Influenciadores',
+    lede: 'Criadores no X e no LinkedIn que alcançam as suas personas, e as campanhas que você faz com eles.',
+    summary: 'Influenciadores de',
+    noProject: 'Adicione um projeto para achar criadores para ele.',
+    creators: 'Criadores',
+    creatorsLede:
+      'Achados pelo agente de divulgação em resultados de busca na web. Rode em Automações ou peça ao CMO.',
+    noCreators: 'Nenhum criador ainda. Rode a lista de criadores em Automações ou peça ao CMO.',
+    creator: 'Criador',
+    platform: 'Plataforma',
+    fit: 'Por que combina',
+    source: 'Fonte',
+    campaigns: 'Campanhas',
+    campaignsLede: 'Cada campanha vai de briefing a combinada, publicada e paga.',
+    noCampaigns: 'Nenhuma campanha ainda.',
+    brief: 'Briefing',
+    state: 'Etapa',
+    fee: 'Valor',
+    post: 'Post',
+    postUrl: 'Endereço do post do criador',
+    actions: 'Ações',
+    start: 'Começar campanha',
+    campaignOf: (name: string) => `Campanha com ${name}`,
+    moveTo: (state: string) => `Marcar ${String(state).toLowerCase()}`,
+    states: {
+      brief: 'Briefing',
+      agreed: 'Combinada',
+      published: 'Publicada',
+      paid: 'Paga',
+      dropped: 'Desistida',
+    },
+    personSends:
+      'O LoopGTM nunca escreve nem paga a um criador. Você manda cada mensagem e cada pagamento e registra a etapa aqui.',
   },
   analytics: {
     heading: 'Métricas',
