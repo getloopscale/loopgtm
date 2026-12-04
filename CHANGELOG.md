@@ -28,6 +28,10 @@ All notable changes to LoopGTM are recorded here. The format follows
   in the approval queue, in the project language, without repeating the posts of the last three
   weeks. Two X posts or threads, or one LinkedIn post, per run. They can be scheduled on the
   Automations page or started from the CMO chat and over MCP (!41)
+- Reddit replies: the community agent searches the last week of Reddit for the content strategy
+  topics, reads each subreddit's rules and drafts replies for approval. Each reply ends with a line
+  saying the author founded the product, and a reply that links the site where the rules forbid self
+  promotion is refused (!43)
 
 ### Fixed
 
