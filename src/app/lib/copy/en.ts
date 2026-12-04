@@ -271,6 +271,10 @@ export const en = {
     byAutomation: (rule: string) => `Approved by the automation rule ${rule}`,
     skipped: 'Skip reason:',
     openPost: 'Open the post',
+    brave: {
+      lede: 'Once the site deploys the article, ask Brave Search to read each address below. Claude searches the web with Brave, and Brave reads no sitemap.',
+      open: "Open Brave's form",
+    },
     needsCheckTitle: 'Outcome unknown',
     needsCheckBody:
       'The publication may have happened; check the channel before anything else. Approving it again could post it twice.',
@@ -647,6 +651,10 @@ export const en = {
     enginesMore:
       'Gemini, Perplexity and other assistants join when their key is set. Each answer from them costs money.',
     enginesHowTo: 'How to add them',
+    braveTitle: 'Claude and Brave Search',
+    braveNote:
+      'Claude searches the web with Brave Search. Brave reads no sitemap and has no console, so ask it to read each new page, one address at a time.',
+    braveOpen: "Open Brave's form",
     profile: 'Brand',
     profileNone:
       'Not set yet. The first round reads it from the project name and the competitors document.',

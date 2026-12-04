@@ -13,6 +13,9 @@ All notable changes to LoopGTM are recorded here. The format follows
   shows, each copied word for word from a cited source and refused otherwise. LoopGTM draws each
   one as a WebP panel, the approval card shows them, and the pull request carries them in both
   languages beside the cover
+- A published blog card lists the address of its article in each language and links Brave Search's
+  form, since Claude searches the web with Brave and Brave reads no sitemap; the GEO page says the
+  same for every new page (!57)
 
 ### Changed
 

@@ -277,6 +277,10 @@ export const ptBR: Copy = {
     byAutomation: (rule: string) => `Aprovado pela regra de automação ${rule}`,
     skipped: 'Motivo do pulo:',
     openPost: 'Abrir a publicação',
+    brave: {
+      lede: 'Quando o site publicar o artigo, peça ao Brave Search para ler cada endereço abaixo. O Claude busca na web pelo Brave, e o Brave não lê sitemap.',
+      open: 'Abrir o formulário do Brave',
+    },
     needsCheckTitle: 'Resultado incerto',
     needsCheckBody:
       'A publicação pode ter acontecido; confira no canal antes de qualquer coisa. Aprovar de novo pode publicar duas vezes.',
@@ -657,6 +661,10 @@ export const ptBR: Copy = {
     enginesMore:
       'Gemini, Perplexity e outros assistentes entram quando a chave deles estiver configurada. Cada resposta deles custa dinheiro.',
     enginesHowTo: 'Como adicionar',
+    braveTitle: 'O Claude e o Brave Search',
+    braveNote:
+      'O Claude busca na web pelo Brave Search. O Brave não lê sitemap e não tem console, então peça que ele leia cada página nova, um endereço por vez.',
+    braveOpen: 'Abrir o formulário do Brave',
     profile: 'Marca',
     profileNone:
       'Ainda não definida. A primeira rodada tira do nome do projeto e do documento de concorrentes.',

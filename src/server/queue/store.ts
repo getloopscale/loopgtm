@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gte, inArray, lt, lte, or, sql } from 'drizzle-orm'
 
 import type { Database } from '../db'
-import { automationRules, drafts, projects } from '../db/schema'
+import { articles, automationRules, drafts, projects } from '../db/schema'
 import { classifyPublishError } from './publish'
 import {
   coveringRule,
@@ -109,9 +109,15 @@ export { DecisionError }
 /** The queue: every card waiting for the owner, and the cards decided or published since `since`. */
 export async function listQueue(db: Database, since: Date) {
   return db
-    .select({ draft: drafts, projectName: projects.name })
+    .select({
+      draft: drafts,
+      projectName: projects.name,
+      siteUrl: projects.siteUrl,
+      articleSlug: articles.slug,
+    })
     .from(drafts)
     .innerJoin(projects, eq(projects.id, drafts.projectId))
+    .leftJoin(articles, eq(articles.draftId, drafts.id))
     .where(
       or(
         eq(drafts.status, 'draft'),

@@ -1,5 +1,6 @@
 import { route } from 'loopzero/server/define'
 
+import { blogArticleUrls } from '../../shared/brave'
 import { getDb } from '../db'
 import { signedIn, visibleProjects } from '../panel/policy'
 import { listQueue } from '../queue/store'
@@ -12,6 +13,12 @@ export const GET = route()
   .handler(async ({ ctx }) => {
     const rows = await listQueue(getDb(), new Date(Date.now() - DAY_MS))
     const visible = await visibleProjects(ctx.subject)
-    return visible ? rows.filter((r) => visible.includes(r.draft.projectId)) : rows
+    return rows
+      .filter((r) => !visible || visible.includes(r.draft.projectId))
+      .map(({ draft, projectName, siteUrl, articleSlug }) => ({
+        draft,
+        projectName,
+        ...(articleSlug ? { articleUrls: blogArticleUrls(siteUrl, articleSlug) } : {}),
+      }))
   })
   .build()
