@@ -35,6 +35,8 @@ All notable changes to LoopGTM are recorded here. The format follows
   the results no longer runs the server out of memory (!33)
 - GEO asks Gemini to search the web before it answers; left to itself it answered buyer questions
   from memory, with no source to check for the site (!37)
+- The LinkedIn agent could run out of turns without a post when its answer did not pass the check;
+  it now returns one post per item, in a single text field (!42)
 
 ## [0.1.0] - 2026-12-03
 
