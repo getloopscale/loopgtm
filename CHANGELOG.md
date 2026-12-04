@@ -24,6 +24,10 @@ All notable changes to LoopGTM are recorded here. The format follows
   on the LinkedIn channel are posted to it at their time, with the post address stored on the card.
   A refusal from LinkedIn fails the card without a second post; a server error or a dropped
   connection sends it to "needs check" (!40)
+- X and LinkedIn agents: each run reads the content strategy and the brand voice and puts new posts
+  in the approval queue, in the project language, without repeating the posts of the last three
+  weeks. Two X posts or threads, or one LinkedIn post, per run. They can be scheduled on the
+  Automations page or started from the CMO chat and over MCP (!41)
 
 ### Fixed
 

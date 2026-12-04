@@ -321,6 +321,20 @@ export const en = {
       about:
         'Asks AI assistants the buyers’ questions and notes whether the answers cite the site.',
     },
+    writer: {
+      label: 'Blog writer',
+      about:
+        'Writes the next article of the content strategy, with sources and a cover, for approval.',
+    },
+    x: {
+      label: 'X posts',
+      about:
+        'Writes two X posts or threads from the content strategy, in the brand voice, for approval.',
+    },
+    linkedin: {
+      label: 'LinkedIn posts',
+      about: 'Writes a founder post from the content strategy, in the brand voice, for approval.',
+    },
   } as Record<string, { label: string; about: string }>,
   docs: {
     accounts: 'docs/ACCOUNTS.md',
