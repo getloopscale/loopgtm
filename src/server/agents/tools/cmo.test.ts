@@ -47,8 +47,22 @@ vi.mock('../../writer/run', () => ({
   }),
 }))
 
-const { analyticsTool, CMO_TOOLS, fixTool, rankingsTool, startTaskTool, writeArticleTool } =
-  await import('./cmo')
+vi.mock('../../video/make', () => ({
+  queueVideo: vi.fn(async (_db: unknown, _input: unknown, job: (id: string) => unknown) => {
+    await job('video-1')
+    return { id: 'video-1' }
+  }),
+}))
+
+const {
+  analyticsTool,
+  CMO_TOOLS,
+  fixTool,
+  makeVideoTool,
+  rankingsTool,
+  startTaskTool,
+  writeArticleTool,
+} = await import('./cmo')
 const { readdirSync } = await import('node:fs')
 
 const PROJECT = '69144fc7-e7e5-4844-8263-46a63c682e58'
@@ -113,6 +127,7 @@ describe('every agent task over MCP', () => {
       await startTaskTool.handler({ projectId: PROJECT, task })
     }
     await writeArticleTool.handler({ projectId: PROJECT, topic: 'how to deploy an agent' })
+    await makeVideoTool.handler({ projectId: PROJECT, topic: 'going online' })
     await fixTool.handler({ source: 'audit', sourceId: PROJECT })
     const started = new Set(
       enqueue.mock.calls

@@ -36,6 +36,10 @@ All notable changes to LoopGTM are recorded here. The format follows
   the personas and lists each one with the search result it came from. Campaigns move from brief to
   agreed, published and paid, a published step needs the address of the post, and LoopGTM never
   contacts or pays a creator (!44)
+- Short videos: the video agent takes phone screenshots of the project site, writes a script for one
+  persona and renders it in 9:16, 1:1 and 16:9 with HyperFrames, in a new `renderer` service of the
+  production compose file. The Videos page plays each video and offers the files to download; the
+  chat and MCP start one with `make_video`, and Automations can schedule it. Nothing is posted (!47)
 
 ### Fixed
 

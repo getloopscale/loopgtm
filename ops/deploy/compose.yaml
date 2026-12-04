@@ -1,4 +1,4 @@
-# Production on a single server: the app, Postgres, SearXNG and Caddy for HTTPS.
+# Production on a single server: the app, Postgres, SearXNG, the video renderer and Caddy for HTTPS.
 # Run from this directory with a `.env` next to it (0600); see docs/DEPLOY.md.
 #   docker compose up -d --build
 # The project name differs from the development compose, so both can run on one machine without
@@ -15,6 +15,7 @@ services:
       # SearXNG by default. Its engines get blocked from a server IP (a CAPTCHA, a daily quota), so
       # set LOOPZERO_SEARCH=tavily and TAVILY_API_KEY in .env for steady results; see docs/ACCOUNTS.md.
       LOOPZERO_SEARCH: ${LOOPZERO_SEARCH:-searxng:http://searxng:8080}
+      LOOPGTM_RENDERER_URL: http://renderer:8090
     depends_on:
       postgres:
         condition: service_healthy
@@ -22,6 +23,7 @@ services:
       - auth:/data/auth
       - sessions:/app/.data
       - images:/app/storage/images
+      - videos:/app/storage/videos
     cpus: 1.5
     mem_limit: 2g
     networks: [internal, edge]
@@ -54,6 +56,18 @@ services:
     # It searches the web, so it needs a network with a way out; it still publishes no port.
     networks: [internal, egress]
 
+  # Renders short videos with Chrome headless and FFmpeg (docs/adr/0001-short-video-rendering.md).
+  # It shares the videos volume with the app and needs a way out for the site it screenshots and
+  # the fonts a video uses. A 15 second 1080x1920 render peaked at 1.8 GB in a 2 GB container.
+  renderer:
+    build: ../renderer
+    restart: unless-stopped
+    volumes:
+      - videos:/videos
+    cpus: 1.5
+    mem_limit: 2560m
+    networks: [internal, egress]
+
   caddy:
     image: caddy:2.10-alpine
     restart: unless-stopped
@@ -80,5 +94,6 @@ volumes:
   auth:
   sessions:
   images:
+  videos:
   caddy-data:
   caddy-config:

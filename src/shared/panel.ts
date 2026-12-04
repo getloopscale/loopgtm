@@ -433,3 +433,16 @@ export type CampaignView = {
   updatedAt: string
   createdAt: string
 }
+
+/** A short video the video agent made, with the aspect ratios it was rendered in. */
+export type VideoView = {
+  id: string
+  state: 'making' | 'ready' | 'failed'
+  topic: string | null
+  title: string | null
+  persona: string | null
+  brief: string | null
+  error: string | null
+  ratios: ('9:16' | '1:1' | '16:9')[]
+  createdAt: string
+}
