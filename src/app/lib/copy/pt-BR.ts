@@ -328,6 +328,21 @@ export const ptBR: Copy = {
       about:
         'Faz aos assistentes de IA as perguntas dos compradores e anota se as respostas citam o site.',
     },
+    writer: {
+      label: 'Redator do blog',
+      about:
+        'Escreve o próximo artigo da estratégia de conteúdo, com fontes e capa, para aprovação.',
+    },
+    x: {
+      label: 'Posts no X',
+      about:
+        'Escreve dois posts ou threads para o X a partir da estratégia de conteúdo, na voz da marca, para aprovação.',
+    },
+    linkedin: {
+      label: 'Posts no LinkedIn',
+      about:
+        'Escreve um post do fundador a partir da estratégia de conteúdo, na voz da marca, para aprovação.',
+    },
   },
   docs: {
     accounts: 'docs/ACCOUNTS.md',

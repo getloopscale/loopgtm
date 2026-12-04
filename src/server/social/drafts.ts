@@ -1,0 +1,185 @@
+/**
+ * The X and LinkedIn agents (modules 14 and 15 of docs/SPEC.md): each run reads the project's content
+ * strategy and brand voice and puts new posts in the approval queue. Nothing here publishes; a card
+ * goes out only after the owner approves it or an automation covers it (module 13).
+ */
+import { and, desc, eq, gte } from 'drizzle-orm'
+import { z } from 'zod'
+
+import type { TaskContext } from '../automations/tasks'
+import type { Database } from '../db'
+import { documents, drafts, projects } from '../db/schema'
+import { runForResult } from '../models/run'
+import { backendEnqueuePublish } from '../queue/enqueue'
+import { addDraft, type EnqueuePublish } from '../queue/store'
+import { languageName } from '../team/language'
+import type { ProjectLanguage } from '../team/store'
+
+export type SocialChannel = 'x' | 'linkedin'
+
+/** The longest post each platform accepts, in characters. */
+const MAX_CHARS: Record<SocialChannel, number> = { x: 280, linkedin: 3000 }
+/** How many posts one daily run proposes. */
+const POSTS_PER_RUN: Record<SocialChannel, number> = { x: 2, linkedin: 1 }
+/** The recent cards shown to the agent so it does not repeat itself. */
+const RECENT_DAYS = 21
+
+export const CHANNEL_RULES: Record<SocialChannel, string> = {
+  x: 'X: each item is a single post or a thread of up to 5 posts, each post at most 280 characters, written for an American audience. No hashtags unless the strategy asks for them.',
+  linkedin:
+    "LinkedIn: each item is one post of at most 3000 characters, in the founder's first person, opening with a line that makes the reader stop. Short paragraphs. At most 3 hashtags at the end.",
+}
+
+export type SocialPost = { posts: string[]; rationale: string }
+
+export function socialPrompt(input: {
+  channel: SocialChannel
+  strategy: string
+  voice: string | null
+  recent: string[]
+  language: ProjectLanguage
+}) {
+  const count = POSTS_PER_RUN[input.channel]
+  const system = [
+    `You are the ${input.channel === 'x' ? 'X' : 'LinkedIn'} agent of LoopGTM, an AI marketing team for one company.`,
+    `Write ${count} new ${count === 1 ? 'post' : 'posts'} in ${languageName(input.language)}, taken from the content strategy and in the brand voice.`,
+    CHANNEL_RULES[input.channel],
+    'Rules:',
+    '- State only what the strategy or the voice documents say about the product. Never invent a number, a customer, a testimonial or a result.',
+    '- Do not repeat a topic or an opening of the recent posts.',
+    '- No em dashes. Plain words; no hype the documents do not use.',
+    '- Never write for Hacker News.',
+    '- "rationale" names the item of the strategy each post comes from.',
+    'Finish by calling submit_result with "items": each item has "posts" (the text of the post, or of each post of a thread) and "rationale".',
+  ].join('\n')
+  const message = [
+    '## Content strategy',
+    input.strategy,
+    '',
+    '## Brand voice',
+    input.voice ?? 'Not written yet: use plain, direct words.',
+    '',
+    '## Recent posts on this channel',
+    input.recent.length
+      ? input.recent.map((r) => `- ${r.replace(/\s+/g, ' ')}`).join('\n')
+      : 'None yet.',
+  ].join('\n')
+  return { system, message }
+}
+
+export type SocialDraft = {
+  channel: SocialChannel
+  body: string
+  payload: { thread: string[] }
+  rationale: string
+}
+
+/** Checks each post against the platform and shapes it as a queue card. */
+export function toDrafts(channel: SocialChannel, items: SocialPost[]): SocialDraft[] {
+  return items.map((item) => {
+    if (channel === 'linkedin' && item.posts.length !== 1) {
+      throw new Error('A LinkedIn item is one post, not a thread')
+    }
+    for (const post of item.posts) {
+      if (post.length > MAX_CHARS[channel]) {
+        throw new Error(
+          `A ${channel} post has ${post.length} characters; the limit is ${MAX_CHARS[channel]}`,
+        )
+      }
+    }
+    return {
+      channel,
+      body: item.posts.join('\n\n'),
+      payload: { thread: item.posts },
+      rationale: item.rationale,
+    }
+  })
+}
+
+const answerSchema = (channel: SocialChannel) =>
+  z
+    .object({
+      items: z
+        .array(z.object({ posts: z.array(z.string().min(1)).min(1).max(5), rationale: z.string() }))
+        .min(1)
+        .max(POSTS_PER_RUN[channel]),
+    })
+    .superRefine((value, ctx) => {
+      try {
+        toDrafts(channel, value.items)
+      } catch (error) {
+        ctx.addIssue({ code: 'custom', path: ['items'], message: (error as Error).message })
+      }
+    })
+
+type Generate = (prompt: { system: string; message: string }) => Promise<SocialPost[]>
+
+async function readyDocument(db: Database, projectId: string, kind: string) {
+  const [row] = await db
+    .select()
+    .from(documents)
+    .where(and(eq(documents.projectId, projectId), eq(documents.kind, kind)))
+  return row?.state === 'ready' ? row.content : null
+}
+
+/** One run of the X or LinkedIn agent: new posts in the queue, and a sentence for the run list. */
+export async function runSocialDrafts(
+  projectId: string,
+  channel: SocialChannel,
+  { db, signal }: TaskContext,
+  deps: { generate?: Generate; enqueue?: EnqueuePublish; now?: Date } = {},
+): Promise<string> {
+  const now = deps.now ?? new Date()
+  const [project] = await db.select().from(projects).where(eq(projects.id, projectId))
+  if (!project) throw new Error(`Project ${projectId} does not exist`)
+  const strategy = await readyDocument(db, projectId, 'content-strategy')
+  if (!strategy) {
+    throw new Error('The content strategy is not written yet: run the strategy agent first')
+  }
+  const voice = await readyDocument(db, projectId, 'brand-voice')
+  const recent = await db
+    .select({ body: drafts.body })
+    .from(drafts)
+    .where(
+      and(
+        eq(drafts.projectId, projectId),
+        eq(drafts.channel, channel),
+        gte(drafts.createdAt, new Date(now.getTime() - RECENT_DAYS * 86_400_000)),
+      ),
+    )
+    .orderBy(desc(drafts.createdAt))
+    .limit(20)
+  const prompt = socialPrompt({
+    channel,
+    strategy,
+    voice,
+    recent: recent.map((r) => r.body.slice(0, 280)),
+    language: project.language === 'pt-BR' ? 'pt-BR' : 'en',
+  })
+  const generate: Generate =
+    deps.generate ??
+    (async ({ system, message }) => {
+      const run = await runForResult({
+        name: `${channel}-posts`,
+        ledger: { agent: channel, projectId },
+        system,
+        message,
+        schema: answerSchema(channel),
+        signal,
+        maxIterations: 6,
+      })
+      return run.result.items
+    })
+  const cards = toDrafts(channel, await generate(prompt))
+  for (const card of cards) {
+    await addDraft(db, deps.enqueue ?? backendEnqueuePublish, {
+      projectId,
+      agent: channel,
+      channel,
+      body: card.body,
+      payload: card.payload,
+      rationale: card.rationale,
+    })
+  }
+  return `Queued ${cards.length} ${channel === 'x' ? 'X' : 'LinkedIn'} ${cards.length === 1 ? 'post' : 'posts'} for approval.`
+}

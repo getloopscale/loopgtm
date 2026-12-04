@@ -99,7 +99,15 @@ describe('every agent task over MCP', () => {
 
   it('can start each agent job from a chat tool, so Claude Code reaches all of them', async () => {
     enqueue.mockClear()
-    for (const task of ['crawl', 'write-documents', 'seo-audit', 'geo', 'track-ranks'] as const) {
+    for (const task of [
+      'crawl',
+      'write-documents',
+      'seo-audit',
+      'geo',
+      'track-ranks',
+      'x-posts',
+      'linkedin-posts',
+    ] as const) {
       await startTaskTool.handler({ projectId: PROJECT, task })
     }
     await writeArticleTool.handler({ projectId: PROJECT, topic: 'how to deploy an agent' })
@@ -115,6 +123,14 @@ describe('every agent task over MCP', () => {
       .filter((name) => !NOT_AGENT_TASKS.includes(name))
     expect([...started].sort()).toEqual(jobs.sort())
     expect(CMO_TOOLS.map((t) => t.name)).toContain('fix_with_pull_request')
+    expect(enqueue).toHaveBeenCalledWith({
+      name: 'draft-social',
+      input: { projectId: PROJECT, channel: 'linkedin' },
+    })
+    expect(enqueue).toHaveBeenCalledWith({
+      name: 'draft-social',
+      input: { projectId: PROJECT, channel: 'x' },
+    })
   })
 
   it('asks the coding agent for a pull request on an audit finding or a GEO gap', async () => {

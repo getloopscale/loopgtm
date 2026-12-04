@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest'
+
+import { CHANNEL_RULES, socialPrompt, toDrafts, type SocialPost } from './drafts'
+
+const docs = {
+  strategy: '# Content strategy\n\nPlan: weekly posts about deploying agents.',
+  voice: '# Brand voice\n\nPlain words, first person, no hype.',
+}
+
+describe('the social drafter prompt', () => {
+  it('writes from the content strategy, in the brand voice and the project language', () => {
+    const prompt = socialPrompt({ channel: 'linkedin', ...docs, recent: [], language: 'pt-BR' })
+    expect(prompt.message).toContain('weekly posts about deploying agents')
+    expect(prompt.message).toContain('Plain words, first person, no hype.')
+    expect(prompt.system).toContain('Brazilian Portuguese (pt-BR, never European Portuguese)')
+    expect(prompt.system).toContain(CHANNEL_RULES.linkedin)
+  })
+
+  it('shows the recent posts so the agent does not repeat them', () => {
+    const prompt = socialPrompt({
+      channel: 'x',
+      ...docs,
+      recent: ['Agents need a place to run.'],
+      language: 'en',
+    })
+    expect(prompt.message).toContain('Agents need a place to run.')
+    expect(prompt.system).toContain('in English')
+  })
+
+  it('forbids made up proof and Hacker News', () => {
+    const { system } = socialPrompt({ channel: 'x', ...docs, recent: [], language: 'en' })
+    expect(system).toContain('Never invent a number, a customer, a testimonial or a result')
+    expect(system).toContain('Never write for Hacker News')
+  })
+})
+
+describe('turning the agent answer into queue cards', () => {
+  it('keeps an X thread as its posts, each within the limit, with the whole text as the body', () => {
+    const posts: SocialPost[] = [
+      { posts: ['First post', 'Second post'], rationale: 'From the plan on agent hosting' },
+    ]
+    expect(toDrafts('x', posts)).toEqual([
+      {
+        channel: 'x',
+        body: 'First post\n\nSecond post',
+        payload: { thread: ['First post', 'Second post'] },
+        rationale: 'From the plan on agent hosting',
+      },
+    ])
+  })
+
+  it('refuses an X post over 280 characters and a LinkedIn post over 3000', () => {
+    expect(() => toDrafts('x', [{ posts: ['a'.repeat(281)], rationale: 'r' }])).toThrow(/280/)
+    expect(() => toDrafts('linkedin', [{ posts: ['a'.repeat(3001)], rationale: 'r' }])).toThrow(
+      /3000/,
+    )
+  })
+
+  it('refuses a LinkedIn answer split in several posts', () => {
+    expect(() => toDrafts('linkedin', [{ posts: ['one', 'two'], rationale: 'r' }])).toThrow(
+      /one post/,
+    )
+  })
+})

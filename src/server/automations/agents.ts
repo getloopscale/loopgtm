@@ -1,5 +1,6 @@
 import { runAudit } from '../audit/run'
 import { runGeo } from '../geo/store'
+import { runSocialDrafts } from '../social/drafts'
 import { runNextArticle } from '../writer/run'
 import { runCrawl, runWriteDocuments, type AgentTask } from './tasks'
 
@@ -22,6 +23,12 @@ export const AGENTS: Record<string, AgentSpec> = {
   'seo-audit': { label: 'SEO audit and speed', channels: [], run: runAudit },
   geo: { label: 'GEO tracking', channels: [], run: (id, ctx) => runGeo(id, ctx) },
   writer: { label: 'Blog writer', channels: ['blog'], run: runNextArticle },
+  x: { label: 'X posts', channels: ['x'], run: (id, ctx) => runSocialDrafts(id, 'x', ctx) },
+  linkedin: {
+    label: 'LinkedIn posts',
+    channels: ['linkedin'],
+    run: (id, ctx) => runSocialDrafts(id, 'linkedin', ctx),
+  },
 }
 
 /** Why this agent and channel cannot be automated, or null. */
