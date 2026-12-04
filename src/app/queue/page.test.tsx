@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { BRAVE_SUBMIT_URL } from '../../shared/brave'
 import type { DraftStatus, DraftView, QueueEntry } from '../../shared/panel'
 import { CopyProvider, LANGUAGE_KEY } from '../lib/copy'
 import { en } from '../lib/copy/en'
@@ -257,6 +258,54 @@ describe('the queue page', () => {
     )
     expect(decided.getByText(en.queue.byOwner)).toBeDefined()
     expect(decided.getByText('Off topic')).toBeDefined()
+  })
+
+  it('asks to send a published article to Brave Search, with its address in each language', async () => {
+    serve({
+      'GET /api/queue': {
+        body: [
+          {
+            ...entry(
+              draft('b1', 'published', {
+                channel: 'blog',
+                externalUrl: 'https://github.com/getloopscale/website/pull/7',
+                publishedAt: '2026-12-04T10:00:00Z',
+              }),
+            ),
+            articleUrls: [
+              'https://www.getloopscale.com/blog/a/',
+              'https://www.getloopscale.com/pt-br/blog/a/',
+            ],
+          },
+        ],
+      },
+    })
+    mount()
+    const decided = within(await section(en.queue.decided))
+    expect(decided.getByText(en.queue.brave.lede)).toBeDefined()
+    expect(decided.getByText('https://www.getloopscale.com/blog/a/')).toBeDefined()
+    expect(decided.getByText('https://www.getloopscale.com/pt-br/blog/a/')).toBeDefined()
+    expect(decided.getByRole('link', { name: en.queue.brave.open }).getAttribute('href')).toBe(
+      BRAVE_SUBMIT_URL,
+    )
+  })
+
+  it('asks nothing of Brave for a post that is not a blog article', async () => {
+    serve({
+      'GET /api/queue': {
+        body: [
+          entry(
+            draft('p1', 'published', {
+              externalUrl: 'https://x.com/loopscale/status/1',
+              publishedAt: '2026-12-03T10:00:00Z',
+            }),
+          ),
+        ],
+      },
+    })
+    mount()
+    const decided = within(await section(en.queue.decided))
+    expect(decided.queryByText(en.queue.brave.lede)).toBeNull()
   })
 
   it('says the queue could not be read, instead of waiting for ever', async () => {

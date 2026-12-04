@@ -2,6 +2,7 @@ import { Alert, Button, Input, Textarea } from '@getloopscale/ui'
 import { CheckCheck, CircleAlert, ExternalLink, Inbox } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 
+import { BRAVE_SUBMIT_URL } from '../../shared/brave'
 import type { DraftView, QueueDecision, QueueEntry } from '../../shared/panel'
 import { ChannelTag, StatusBadge } from '../components/drafts'
 import { PageHeader, Quiet, READABLE, STACK, Surface } from '../components/ui/Surface'
@@ -243,6 +244,35 @@ function AttentionCard({ entry }: { entry: QueueEntry }) {
   )
 }
 
+/**
+ * The step a person takes after a blog article goes live: Brave Search reads no sitemap and its form
+ * is behind a captcha, so the card lists the addresses to paste into it.
+ */
+function BraveStep({ urls }: { urls: string[] }) {
+  const { t } = useCopy()
+  return (
+    <div className="space-y-1.5 rounded-md border border-border px-3 py-2 text-sm">
+      <p className={READABLE}>{t.queue.brave.lede}</p>
+      <ul className="space-y-0.5">
+        {urls.map((url) => (
+          <li key={url}>
+            <code className="select-all break-all text-xs">{url}</code>
+          </li>
+        ))}
+      </ul>
+      <a
+        href={BRAVE_SUBMIT_URL}
+        target="_blank"
+        rel="noreferrer"
+        className="inline-flex items-center gap-1 underline underline-offset-2"
+      >
+        <ExternalLink aria-hidden className="size-3" />
+        {t.queue.brave.open}
+      </a>
+    </div>
+  )
+}
+
 /** A card decided in the last day: who approved it, why it was skipped, and where it went out. */
 function DecidedCard({ entry }: { entry: QueueEntry }) {
   const { t, language } = useCopy()
@@ -272,6 +302,9 @@ function DecidedCard({ entry }: { entry: QueueEntry }) {
         ) : null}
       </div>
       <Meta entry={entry} />
+      {draft.channel === 'blog' && draft.status === 'published' && entry.articleUrls?.length ? (
+        <BraveStep urls={entry.articleUrls} />
+      ) : null}
       {draft.skipReason ? (
         <p className="text-sm">
           <span className="text-muted-foreground">{t.queue.skipped} </span>

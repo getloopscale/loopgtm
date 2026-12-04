@@ -7,7 +7,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Database } from '../db'
 import * as schema from '../db/schema'
 import { PublishError } from './publish'
-import { addDraft, calendarItems, decideDraft, publishDraft, rescheduleDraft } from './store'
+import {
+  addDraft,
+  calendarItems,
+  decideDraft,
+  listQueue,
+  publishDraft,
+  rescheduleDraft,
+} from './store'
 
 const url = process.env.DATABASE_URL
 
@@ -141,5 +148,23 @@ describe.skipIf(!url)('the approval queue in Postgres', () => {
       [scheduled.id, 'linkedin', 'draft'],
     ])
     expect(items[0]!.at.toISOString()).toBe(day.toISOString())
+  })
+  it('lists a blog card with the slug of its article and the address of its site', async () => {
+    const blog = await card({ channel: 'blog', agent: 'writer', body: 'An article' })
+    await db.insert(schema.articles).values({
+      projectId,
+      topic: 'How to build an agent',
+      state: 'ready',
+      slug: 'how-to-build-an-agent',
+      draftId: blog.id,
+    })
+    const other = await card({ body: 'A post' })
+
+    const rows = await listQueue(db, new Date(0))
+
+    const blogRow = rows.find((r) => r.draft.id === blog.id)!
+    expect(blogRow.articleSlug).toBe('how-to-build-an-agent')
+    expect(blogRow.siteUrl).toMatch(/^https:\/\/queue-\d+\.example\/$/)
+    expect(rows.find((r) => r.draft.id === other.id)!.articleSlug).toBeNull()
   })
 })

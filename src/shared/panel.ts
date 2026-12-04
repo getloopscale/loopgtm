@@ -160,7 +160,12 @@ export type DraftView = {
 }
 
 /** One row of `GET /api/queue`. */
-export type QueueEntry = { draft: DraftView; projectName: string }
+export type QueueEntry = {
+  draft: DraftView
+  projectName: string
+  /** For a blog card, where the site serves its article in each language once it is deployed. */
+  articleUrls?: string[]
+}
 
 /** What the owner can do to a waiting card, as `POST /api/queue/:id` takes it. */
 export type QueueDecision =

@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { BRAVE_SUBMIT_URL } from '../../shared/brave'
 import type { GeoAnswerView, GeoPromptView, GeoView } from '../../shared/panel'
 import { CopyProvider, LANGUAGE_KEY } from '../lib/copy'
 import { en } from '../lib/copy/en'
@@ -184,6 +185,16 @@ describe('the GEO page', () => {
     expect(engines.getByText('ChatGPT')).toBeDefined()
     expect(engines.getByText(en.geo.enginesMore)).toBeDefined()
     expect(engines.getByRole('link').getAttribute('href')).toBe(ACCOUNTS_DOC.geoAssistants)
+  })
+
+  it('says that Claude searches with Brave and links the form that asks Brave to read a page', async () => {
+    serve(withGeo({ engines: [CHATGPT], profile: PROFILE, prompts: [] }))
+    mount()
+    const brave = within(await screen.findByRole('region', { name: en.geo.braveTitle }))
+    expect(brave.getByText(en.geo.braveNote)).toBeDefined()
+    expect(brave.getByRole('link', { name: en.geo.braveOpen }).getAttribute('href')).toBe(
+      BRAVE_SUBMIT_URL,
+    )
   })
 
   it('asks every question now, and follows the round', async () => {
