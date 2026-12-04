@@ -5,17 +5,24 @@ import { randomBytes } from 'node:crypto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
-  login,
   logoutHeaders,
   memberFromNodeRequest,
   memberSessionHeaders,
   ownerFromNodeRequest,
+  ownerSessionHeaders,
   tokenMatches,
 } from './session'
 
 const TOKEN = 't'.repeat(40)
 const SECRET = 's'.repeat(40)
-const env = { LOOPGTM_PANEL_TOKEN: TOKEN, LOOPGTM_PANEL_SECRET: SECRET }
+const env = { LOOPGTM_PANEL_SECRET: SECRET }
+
+/** The owner's cookie, as the GitHub callback issues it for an account on the allow list. */
+async function ownerCookie(e: NodeJS.ProcessEnv = env) {
+  const headers = await ownerSessionHeaders(e)
+  if (!headers) throw new Error('no session secret')
+  return headers
+}
 
 const cookieOf = (headers: Headers) => (headers.get('set-cookie') ?? '').split(';')[0]
 const nodeRequest = (cookie: string) => ({ headers: { cookie } }) as never
@@ -33,21 +40,17 @@ describe('tokenMatches', () => {
   })
 })
 
-describe('login', () => {
-  it('issues a session cookie for the right token, and that cookie signs the owner in', async () => {
-    const outcome = await login(TOKEN, 'client-ok', env)
-    expect(outcome.ok).toBe(true)
-    if (!outcome.ok) return
-    const cookie = cookieOf(outcome.headers)
+describe('the owner cookie', () => {
+  it('signs the owner in, and is HttpOnly', async () => {
+    const headers = await ownerCookie()
+    const cookie = cookieOf(headers)
     expect(cookie).toMatch(/^loopgtm_panel=/)
-    expect(outcome.headers.get('set-cookie')).toMatch(/HttpOnly/i)
+    expect(headers.get('set-cookie')).toMatch(/HttpOnly/i)
     expect(await ownerFromNodeRequest(nodeRequest(cookie), env)).toBe(true)
   })
 
-  it('issues a cookie that lasts one week', async () => {
-    const outcome = await login(TOKEN, 'client-week', env)
-    if (!outcome.ok) throw new Error('login failed')
-    expect(outcome.headers.get('set-cookie')).toMatch(/(^|;\s*)Max-Age=604800(;|$)/i)
+  it('lasts one week', async () => {
+    expect((await ownerCookie()).get('set-cookie')).toMatch(/(^|;\s*)Max-Age=604800(;|$)/i)
   })
 
   describe('in production', () => {
@@ -55,45 +58,17 @@ describe('login', () => {
       vi.unstubAllEnvs()
     })
 
-    it('issues the cookie with Secure', async () => {
+    it('is Secure', async () => {
       vi.stubEnv('NODE_ENV', 'production')
       // In production LoopZero refuses a secret that does not look generated.
-      const secret = randomBytes(24).toString('hex')
-      const outcome = await login(TOKEN, 'client-production', {
-        ...env,
-        LOOPGTM_PANEL_SECRET: secret,
-      })
-      if (!outcome.ok) throw new Error('login failed')
-      expect(outcome.headers.get('set-cookie')).toMatch(/(^|;\s*)Secure(;|$)/i)
+      const headers = await ownerCookie({ LOOPGTM_PANEL_SECRET: randomBytes(24).toString('hex') })
+      expect(headers.get('set-cookie')).toMatch(/(^|;\s*)Secure(;|$)/i)
     })
   })
 
-  it('refuses a wrong token, and refuses wrong ones with 429 after five', async () => {
-    const statuses: number[] = []
-    for (let i = 0; i < 7; i++) {
-      const outcome = await login('wrong', 'client-bad', env)
-      statuses.push(outcome.ok ? 200 : outcome.status)
-    }
-    expect(statuses).toEqual([401, 401, 401, 401, 401, 429, 429])
-    // Another client is not affected.
-    expect(await login('wrong', 'client-other', env)).toMatchObject({ status: 401 })
-  })
-
-  it('lets the right token sign in after five wrong ones', async () => {
-    for (let i = 0; i < 5; i++) await login('wrong', 'client-owner', env)
-    const outcome = await login(TOKEN, 'client-owner', env)
-    if (!outcome.ok) throw new Error(`login refused: ${outcome.status}`)
-    expect(await ownerFromNodeRequest(nodeRequest(cookieOf(outcome.headers)), env)).toBe(true)
-    // A sign-in clears the count, so a later slip is a plain 401.
-    expect(await login('wrong', 'client-owner', env)).toMatchObject({ status: 401 })
-  })
-
-  it('says it is not configured instead of letting anyone in', async () => {
-    expect(await login(TOKEN, 'c', {})).toMatchObject({ ok: false, status: 503 })
-    expect(await login(TOKEN, 'c', { LOOPGTM_PANEL_TOKEN: TOKEN })).toMatchObject({ status: 503 })
-    expect(await login(TOKEN, 'c', { ...env, LOOPGTM_PANEL_SECRET: 'short' })).toMatchObject({
-      status: 503,
-    })
+  it('is not issued without a secret long enough to seal it', async () => {
+    expect(await ownerSessionHeaders({})).toBeUndefined()
+    expect(await ownerSessionHeaders({ LOOPGTM_PANEL_SECRET: 'short' })).toBeUndefined()
   })
 })
 
@@ -102,9 +77,7 @@ describe('the owner session', () => {
     expect(await ownerFromNodeRequest(nodeRequest(''), env)).toBe(false)
     expect(await ownerFromNodeRequest(nodeRequest('loopgtm_panel=forged'), env)).toBe(false)
 
-    const outcome = await login(TOKEN, 'client-secret', env)
-    if (!outcome.ok) throw new Error('login failed')
-    const cookie = cookieOf(outcome.headers)
+    const cookie = cookieOf(await ownerCookie())
     expect(
       await ownerFromNodeRequest(nodeRequest(cookie), {
         ...env,
@@ -128,9 +101,7 @@ describe('a team member session', () => {
   })
 
   it('reads no member from the owner cookie or a forged one', async () => {
-    const outcome = await login(TOKEN, 'client-member', env)
-    if (!outcome.ok) throw new Error('login failed')
-    expect(await memberFromNodeRequest(nodeRequest(cookieOf(outcome.headers)), env)).toBeNull()
+    expect(await memberFromNodeRequest(nodeRequest(cookieOf(await ownerCookie())), env)).toBeNull()
     expect(await memberFromNodeRequest(nodeRequest('loopgtm_panel=forged'), env)).toBeNull()
   })
 })

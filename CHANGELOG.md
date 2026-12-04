@@ -24,6 +24,12 @@ All notable changes to LoopGTM are recorded here. The format follows
 - The production image installs the DejaVu fonts, since the slim base ships none and figures are
   drawn as text
 
+### Removed
+
+- Signing in to the panel with `LOOPGTM_PANEL_TOKEN`: GitHub is now the only way in, so no shared
+  secret can be guessed or leaked from a login form. `POST /api/panel/login` is gone, and
+  `GITHUB_OAUTH_CLIENT_ID`, `GITHUB_OAUTH_CLIENT_SECRET` and `GITHUB_ALLOWED_LOGINS` are required (!58)
+
 ### Fixed
 
 - An edit to a blog card in the approval queue reaches both languages: when the English title or

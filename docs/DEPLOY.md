@@ -22,11 +22,11 @@ Clone the repository on the server, then in `ops/deploy` create `.env` with mode
 LOOPGTM_DOMAIN=gtm.example.com
 POSTGRES_PASSWORD=        # openssl rand -hex 24
 SEARXNG_SECRET=           # openssl rand -hex 32
-LOOPGTM_PANEL_TOKEN=      # openssl rand -hex 32
 LOOPGTM_PANEL_SECRET=     # openssl rand -hex 32
 ```
 
-Add the integration keys from `docs/ACCOUNTS.md` to the same file. `DATABASE_URL` and
+Add the GitHub sign in and the integration keys from `docs/ACCOUNTS.md` to the same file; without
+the GitHub sign in nobody can enter the panel. `DATABASE_URL` and
 `LOOPZERO_SEARCH` are set by the compose file and must not be in `.env`. Then:
 
 ```bash

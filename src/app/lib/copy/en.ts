@@ -76,10 +76,7 @@ export const en = {
   },
   login: {
     title: 'Sign in',
-    token: 'Panel token',
-    submit: 'Sign in',
     github: 'Sign in with GitHub',
-    or: 'Or use the panel token',
     githubErrors: {
       github_not_allowed: 'This GitHub account is not on the list of accounts allowed in.',
       github_denied: 'GitHub did not authorize the sign in.',

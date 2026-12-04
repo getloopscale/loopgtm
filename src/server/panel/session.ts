@@ -1,18 +1,13 @@
 // Adapted from getloopscale/aifactory (Apache-2.0), src/server/panel/session.ts. See NOTICE.
 import { createHash, timingSafeEqual } from 'node:crypto'
 
-import {
-  checkThrottle,
-  createSessionManager,
-  createSessionManagerWeb,
-  recordAttempt,
-} from 'loopzero/server/auth'
-import { InMemoryStore } from 'loopzero/server/rate-limit'
+import { createSessionManager, createSessionManagerWeb } from 'loopzero/server/auth'
 
 /**
- * Who the panel lets in: its one owner, who proves it with the token in `LOOPGTM_PANEL_TOKEN` or a
- * GitHub login on the allow list, and the team members the owner invited to a project (module 22),
- * each by GitHub login.
+ * Who the panel lets in, always through GitHub: its one owner, an account on the allow list, and the
+ * team members the owner invited to a project (module 22), each by GitHub login. There is no
+ * password or shared token: a secret typed into a form can leak, and GitHub adds its own two-factor
+ * check.
  */
 export type PanelSession = { owner: true } | { member: string }
 
@@ -51,43 +46,15 @@ export async function memberFromNodeRequest(
     : null
 }
 
-/** Compares in constant time, over hashes, so neither the length nor the content leaks. */
+/**
+ * Compares a bearer token in constant time, over hashes, so neither the length nor the content leaks.
+ * The MCP endpoint uses it for `LOOPGTM_MCP_TOKEN`.
+ */
 export function tokenMatches(given: string, expected: string | undefined): boolean {
   if (!expected || expected.length < MIN_SECRET) return false
   const a = createHash('sha256').update(given).digest()
   const b = createHash('sha256').update(expected).digest()
   return timingSafeEqual(a, b)
-}
-
-const attempts = new InMemoryStore()
-
-export type LoginOutcome =
-  { ok: true; headers: Headers } | { ok: false; status: 401 | 429 | 503; reason: string }
-
-/**
- * Checks the token and, when it is right, issues the session cookie. The right token always signs
- * in, even after wrong ones, so nobody can lock the owner out by guessing. Wrong guesses are
- * counted per client, and after five that client's wrong guesses are refused for an hour.
- */
-export async function login(
-  token: string,
-  client: string,
-  env: NodeJS.ProcessEnv = process.env,
-): Promise<LoginOutcome> {
-  const c = config(env)
-  if (!c || !env.LOOPGTM_PANEL_TOKEN) {
-    return { ok: false, status: 503, reason: 'the panel has no token or secret configured' }
-  }
-  const identifier = createHash('sha256').update(client).digest('hex')
-  const options = { store: attempts, identifier, maxAttempts: 5 }
-  if (!tokenMatches(token, env.LOOPGTM_PANEL_TOKEN)) {
-    const state = await checkThrottle(options)
-    if (!state.allowed) return { ok: false, status: 429, reason: 'too many attempts, try later' }
-    await recordAttempt(options, false)
-    return { ok: false, status: 401, reason: 'wrong token' }
-  }
-  await recordAttempt(options, true)
-  return { ok: true, headers: (await ownerSessionHeaders(env))! }
 }
 
 /** The `Set-Cookie` that signs the owner in, or undefined while the panel has no secret. */
