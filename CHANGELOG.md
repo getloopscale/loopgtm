@@ -7,6 +7,8 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-04
+
 ### Added
 
 - Rank tracking: each tracked keyword's Google position, clicks and impressions per day from Search
@@ -84,5 +86,6 @@ All notable changes to LoopGTM are recorded here. The format follows
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://gitlab.com/loopscale/loopgtm/-/compare/v0.1.0...develop
+[Unreleased]: https://gitlab.com/loopscale/loopgtm/-/compare/v0.2.0...develop
+[0.2.0]: https://gitlab.com/loopscale/loopgtm/-/compare/v0.1.0...v0.2.0
 [0.1.0]: https://gitlab.com/loopscale/loopgtm/-/tags/v0.1.0
