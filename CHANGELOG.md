@@ -21,6 +21,15 @@ All notable changes to LoopGTM are recorded here. The format follows
 - The production image installs the DejaVu fonts, since the slim base ships none and figures are
   drawn as text
 
+### Fixed
+
+- An edit to a blog card in the approval queue reaches both languages: when the English title or
+  body changed, the Portuguese version is translated again from it before the pull request opens
+  (getloopscale/loopgtm#1)
+- The writer sends back an article that leaves a note for an editor in its text, such as an
+  editorial review or a to-do, instead of letting it reach the pull request
+  (getloopscale/loopgtm#2)
+
 ## [0.2.0] - 2026-12-04
 
 ### Added
