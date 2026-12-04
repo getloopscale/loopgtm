@@ -39,8 +39,12 @@ needs the callback on the new domain, for example `https://gtm.example.com/api/c
 ## What survives a new image
 
 Named volumes keep the data: `pgdata` (the database), `auth` (the ChatGPT login, so it is not asked
-again after a restart), `sessions` (chat history) and `images`. `docker compose down` keeps them;
-`down -v` deletes them.
+again after a restart), `sessions` (chat history), `images` and `videos`. `docker compose down`
+keeps them; `down -v` deletes them.
+
+The `renderer` service makes the short videos of module 18 (`docs/adr/0001-short-video-rendering.md`).
+It has no setting of its own: it answers only on the compose network and writes into the `videos`
+volume it shares with the app. A render takes about 30 seconds per aspect ratio on a 2 CPU server.
 
 ## Backup
 

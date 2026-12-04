@@ -538,3 +538,36 @@ export const creatorCampaigns = pgTable(
   },
   (t) => [index('creator_campaigns_project_idx').on(t.projectId)],
 )
+
+/** One rendered file of a short video. */
+export type VideoVariant = { ratio: '9:16' | '1:1' | '16:9'; file: string; bytes: number }
+
+/**
+ * A short video the video agent made (module 18): its script and one MP4 per aspect ratio, rendered
+ * from screenshots of the project's own site. The files are on disk, in a folder named by the id.
+ */
+export const videos = pgTable(
+  'videos',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    /** What the person asked the video to be about, when they said. */
+    topic: text('topic'),
+    state: text('state').$type<'making' | 'ready' | 'failed'>().notNull().default('making'),
+    title: text('title'),
+    persona: text('persona'),
+    brief: text('brief'),
+    /** The script the agent wrote: hook, scenes, closing line, palette and font. */
+    script: jsonb('script'),
+    variants: jsonb('variants')
+      .$type<VideoVariant[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    error: text('error'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('videos_project_idx').on(t.projectId, t.createdAt)],
+)

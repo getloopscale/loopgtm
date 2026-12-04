@@ -6,6 +6,7 @@ import {
   FolderKanban,
   Inbox,
   ChartLine,
+  Film,
   Megaphone,
   MessageSquareQuote,
   SearchCheck,
@@ -144,6 +145,7 @@ export function Rail({
         <Place id="geo" to="/geo" icon={MessageSquareQuote} label={t.places.geo} />
         <Place id="analytics" to="/analytics" icon={ChartLine} label={t.places.analytics} />
         <Place id="influencers" to="/influencers" icon={Megaphone} label={t.places.influencers} />
+        <Place id="videos" to="/videos" icon={Film} label={t.places.videos} />
         <Place id="automations" to="/automations" icon={Workflow} label={t.places.automations} />
         <Place id="setup" to="/setup" icon={Settings2} label={t.places.setup} attention={setup} />
       </nav>

@@ -61,6 +61,7 @@ describe('the places of the menu', () => {
       '/geo',
       '/analytics',
       '/influencers',
+      '/videos',
       '/automations',
       '/setup',
     ])

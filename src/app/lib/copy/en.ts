@@ -15,6 +15,7 @@ export const en = {
     geo: 'GEO',
     analytics: 'Analytics',
     influencers: 'Influencers',
+    videos: 'Videos',
     automations: 'Automations',
     setup: 'Setup',
     chat: 'Chat',
@@ -341,6 +342,11 @@ export const en = {
       about:
         'Searches the web for people on X and LinkedIn who post for the personas, and adds them with the result they came from.',
     },
+    video: {
+      label: 'Short video',
+      about:
+        'Takes phone screenshots of your site, writes a short script for one persona and renders it in 9:16, 1:1 and 16:9, ready to download.',
+    },
     reddit: {
       label: 'Reddit replies',
       about:
@@ -565,6 +571,22 @@ export const en = {
     },
     personSends:
       'LoopGTM never writes to a creator or pays one. You send every message and every payment, then record the step here.',
+  },
+  videos: {
+    heading: 'Videos',
+    lede: 'Short videos for TikTok and Instagram Reels, made from screenshots of your own site.',
+    summary: 'Videos of',
+    noProject: 'Add a project to make videos for it.',
+    noVideos: 'No video yet. Ask for one below, from Automations or in the chat.',
+    topic: 'What the video is about (optional)',
+    make: 'Make a video',
+    making: 'Making the video. It takes a few minutes.',
+    failed: 'The video could not be made',
+    untitled: 'Video',
+    persona: 'For',
+    download: (ratio: string) => `Download ${ratio}`,
+    nothingPosted:
+      'LoopGTM posts no video on its own. Download the file and post it, or send it to the approval queue once TikTok and Instagram are connected.',
   },
   analytics: {
     heading: 'Analytics',

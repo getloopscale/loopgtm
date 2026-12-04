@@ -3,6 +3,7 @@ import { runGeo } from '../geo/store'
 import { runFindCreators } from '../influencers/find'
 import { runCommunity } from '../reddit/community'
 import { runSocialDrafts } from '../social/drafts'
+import { queueVideo, runMakeVideo } from '../video/make'
 import { runNextArticle } from '../writer/run'
 import { runCrawl, runWriteDocuments, type AgentTask } from './tasks'
 
@@ -36,6 +37,14 @@ export const AGENTS: Record<string, AgentSpec> = {
     label: 'Reddit replies',
     channels: ['reddit'],
     run: (id, ctx) => runCommunity(id, ctx),
+  },
+  video: {
+    label: 'Short video',
+    channels: [],
+    run: async (id, ctx) => {
+      const video = await queueVideo(ctx.db, { projectId: id }, async () => {})
+      return runMakeVideo(video.id, ctx)
+    },
   },
 }
 

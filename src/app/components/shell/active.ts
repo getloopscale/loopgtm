@@ -16,6 +16,7 @@ export type Place =
   | 'geo'
   | 'analytics'
   | 'influencers'
+  | 'videos'
   | 'automations'
   | 'setup'
 
@@ -28,6 +29,7 @@ const PLACES: readonly Place[] = [
   'geo',
   'analytics',
   'influencers',
+  'videos',
   'automations',
   'setup',
 ]

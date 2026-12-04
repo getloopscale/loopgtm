@@ -57,6 +57,7 @@ describe('the folded menu', () => {
       [t.places.geo, '/geo'],
       [t.places.analytics, '/analytics'],
       [t.places.influencers, '/influencers'],
+      [t.places.videos, '/videos'],
       [t.places.automations, '/automations'],
       [t.places.setup, '/setup'],
     ]

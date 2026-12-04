@@ -15,6 +15,7 @@ describe('what the palette offers', () => {
       geo,
       analytics,
       influencers,
+      videos,
       automations,
       third,
       fourth,
@@ -46,6 +47,7 @@ describe('what the palette offers', () => {
       label: en.places.influencers,
       hint: 'G then I',
     })
+    expect(videos).toMatchObject({ id: 'go:/videos', label: en.places.videos, hint: 'G then V' })
     expect(automations).toMatchObject({
       id: 'go:/automations',
       label: en.places.automations,
@@ -75,6 +77,7 @@ describe('what the palette offers', () => {
       '/seo',
       '/setup',
       '/strategy',
+      '/videos',
     ])
   })
 

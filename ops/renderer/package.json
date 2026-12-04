@@ -1,0 +1,14 @@
+{
+  "name": "loopgtm-renderer",
+  "private": true,
+  "type": "module",
+  "description": "Renders short videos from HyperFrames compositions and takes screenshots of a site, beside the LoopGTM app.",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "gsap": "3.15.0",
+    "hyperframes": "0.10.14",
+    "puppeteer-core": "25.19.0"
+  }
+}

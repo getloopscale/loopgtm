@@ -17,6 +17,7 @@ export const ptBR: Copy = {
     geo: 'GEO',
     analytics: 'Métricas',
     influencers: 'Influenciadores',
+    videos: 'Vídeos',
     automations: 'Automações',
     setup: 'Configuração',
     chat: 'Chat',
@@ -349,6 +350,11 @@ export const ptBR: Copy = {
       about:
         'Busca na web pessoas no X e no LinkedIn que publicam para as personas e as acrescenta com o resultado de onde vieram.',
     },
+    video: {
+      label: 'Vídeo curto',
+      about:
+        'Tira prints de celular do seu site, escreve um roteiro curto para uma persona e renderiza em 9:16, 1:1 e 16:9, pronto para baixar.',
+    },
     reddit: {
       label: 'Respostas no Reddit',
       about:
@@ -573,6 +579,22 @@ export const ptBR: Copy = {
     },
     personSends:
       'O LoopGTM nunca escreve nem paga a um criador. Você manda cada mensagem e cada pagamento e registra a etapa aqui.',
+  },
+  videos: {
+    heading: 'Vídeos',
+    lede: 'Vídeos curtos para TikTok e Instagram Reels, feitos com prints do seu próprio site.',
+    summary: 'Vídeos de',
+    noProject: 'Adicione um projeto para fazer vídeos dele.',
+    noVideos: 'Nenhum vídeo ainda. Peça um aqui embaixo, em Automações ou no chat.',
+    topic: 'Sobre o que é o vídeo (opcional)',
+    make: 'Fazer um vídeo',
+    making: 'Fazendo o vídeo. Leva alguns minutos.',
+    failed: 'Não foi possível fazer o vídeo',
+    untitled: 'Vídeo',
+    persona: 'Para',
+    download: (ratio: string) => `Baixar ${ratio}`,
+    nothingPosted:
+      'O LoopGTM não publica vídeo sozinho. Baixe o arquivo e publique, ou mande para a fila de aprovação quando TikTok e Instagram estiverem conectados.',
   },
   analytics: {
     heading: 'Métricas',

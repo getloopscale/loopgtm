@@ -7,6 +7,7 @@ import {
   FolderKanban,
   Inbox,
   ChartLine,
+  Film,
   Megaphone,
   MessageSquareQuote,
   SearchCheck,
@@ -209,6 +210,7 @@ export function Sidebar({
               icon={Megaphone}
               label={t.places.influencers}
             />
+            <Place id="videos" to="/videos" icon={Film} label={t.places.videos} />
             <Place
               id="automations"
               to="/automations"

@@ -5,6 +5,7 @@ import { projectAnalytics } from '../../analytics/project'
 import { latestAudit } from '../../audit/run'
 import { geoHistory } from '../../geo/store'
 import { rankHistory } from '../../ranks/store'
+import { queueVideo } from '../../video/make'
 import { queueArticle } from '../../writer/run'
 import { CodeFixError, queueCodeFix } from '../../codefix/store'
 import { listProjects, pendingCards, readDocument, searchPages } from '../../cmo/knowledge'
@@ -216,6 +217,19 @@ export const fixTool = tool('fix_with_pull_request')
   })
   .build()
 
+export const makeVideoTool = tool('make_video')
+  .describe(
+    "Make a short video for TikTok and Instagram Reels from screenshots of the project's own site: the video agent writes the script and renders it in 9:16, 1:1 and 16:9. It takes a few minutes; the files show on the Videos page, ready to download. Nothing is posted.",
+  )
+  .input(z.object({ projectId, topic: z.string().min(3).max(300).optional() }))
+  .execute(async ({ projectId, topic }) => {
+    const row = await queueVideo(getDb(), { projectId, topic }, async (videoId) => {
+      await jobBackend().enqueue({ name: 'make-video', input: { videoId } })
+    })
+    return `Making the video (id ${row.id}). It takes a few minutes and then shows on the Videos page.`
+  })
+  .build()
+
 export const CMO_TOOLS = [
   listProjectsTool,
   readDocumentTool,
@@ -227,5 +241,6 @@ export const CMO_TOOLS = [
   pendingCardsTool,
   startTaskTool,
   writeArticleTool,
+  makeVideoTool,
   fixTool,
 ]
