@@ -12,7 +12,9 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: postgres://loopgtm:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/loopgtm
-      LOOPZERO_SEARCH: searxng:http://searxng:8080
+      # SearXNG by default. Its engines get blocked from a server IP (a CAPTCHA, a daily quota), so
+      # set LOOPZERO_SEARCH=tavily and TAVILY_API_KEY in .env for steady results; see docs/ACCOUNTS.md.
+      LOOPZERO_SEARCH: ${LOOPZERO_SEARCH:-searxng:http://searxng:8080}
     depends_on:
       postgres:
         condition: service_healthy
