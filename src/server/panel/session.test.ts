@@ -10,6 +10,7 @@ import {
   memberSessionHeaders,
   ownerFromNodeRequest,
   ownerSessionHeaders,
+  profileFromNodeRequest,
   tokenMatches,
 } from './session'
 
@@ -103,5 +104,24 @@ describe('a team member session', () => {
   it('reads no member from the owner cookie or a forged one', async () => {
     expect(await memberFromNodeRequest(nodeRequest(cookieOf(await ownerCookie())), env)).toBeNull()
     expect(await memberFromNodeRequest(nodeRequest('loopgtm_panel=forged'), env)).toBeNull()
+  })
+})
+
+describe('the profile in a session', () => {
+  const profile = { name: 'Ada Lovelace', picture: 'https://lh3.googleusercontent.com/a/photo' }
+
+  it('keeps the name and photo of the owner who signed in', async () => {
+    const cookie = cookieOf((await ownerSessionHeaders(env, profile))!)
+    expect(await profileFromNodeRequest(nodeRequest(cookie), env)).toEqual(profile)
+  })
+
+  it('keeps the name and photo of a member who signed in', async () => {
+    const cookie = cookieOf((await memberSessionHeaders('octo-cat', env, profile))!)
+    expect(await profileFromNodeRequest(nodeRequest(cookie), env)).toEqual(profile)
+  })
+
+  it('has no profile for a session issued without one, or for no session', async () => {
+    expect(await profileFromNodeRequest(nodeRequest(cookieOf(await ownerCookie())), env)).toBeNull()
+    expect(await profileFromNodeRequest(nodeRequest(''), env)).toBeNull()
   })
 })

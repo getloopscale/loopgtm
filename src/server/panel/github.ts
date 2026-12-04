@@ -11,7 +11,7 @@ import { cookieValue, publicOrigin, redirect, stateCookie as cookie } from '../o
 import { getDb } from '../db'
 import { memberProjects } from '../team/store'
 
-import { memberSessionHeaders, ownerSessionHeaders } from './session'
+import { memberSessionHeaders, ownerSessionHeaders, type Profile } from './session'
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>
 
@@ -78,8 +78,12 @@ export function startGithubLogin(env: NodeJS.ProcessEnv = process.env): Response
   )
 }
 
-/** The login of the GitHub account that approved `code`. Throws with GitHub's reason. */
-async function githubLoginFor(code: string, config: GithubConfig, fetch: Fetch): Promise<string> {
+/** The GitHub account that approved `code`: its login, name and photo. Throws with GitHub's reason. */
+async function githubAccountFor(
+  code: string,
+  config: GithubConfig,
+  fetch: Fetch,
+): Promise<{ login: string; profile: Profile }> {
   const tokenRes = await fetch('https://github.com/login/oauth/access_token', {
     method: 'POST',
     headers: { accept: 'application/json', 'content-type': 'application/json' },
@@ -104,11 +108,18 @@ async function githubLoginFor(code: string, config: GithubConfig, fetch: Fetch):
       'user-agent': 'LoopGTM',
     },
   })
-  const user = (await userRes.json().catch(() => ({}))) as { login?: string }
+  const user = (await userRes.json().catch(() => ({}))) as {
+    login?: string
+    name?: string | null
+    avatar_url?: string | null
+  }
   if (!userRes.ok || !user.login) {
     throw new Error(`GitHub did not return the account: HTTP ${userRes.status}`)
   }
-  return user.login
+  return {
+    login: user.login,
+    profile: { name: user.name || user.login, picture: user.avatar_url || null },
+  }
 }
 
 /**
@@ -143,8 +154,9 @@ export async function finishGithubLogin(
   const code = query.get('code')
   if (!code) return redirect('/login?error=github_failed', headers)
   let login: string
+  let profile: Profile
   try {
-    login = await githubLoginFor(code, config, fetch)
+    ;({ login, profile } = await githubAccountFor(code, config, fetch))
   } catch (error) {
     console.error(
       JSON.stringify({ event: 'github_login_failed', message: (error as Error).message }),
@@ -157,7 +169,9 @@ export async function finishGithubLogin(
     console.error(JSON.stringify({ event: 'github_login_refused', login }))
     return redirect('/login?error=github_not_allowed', headers)
   }
-  const session = owner ? await ownerSessionHeaders(env) : await memberSessionHeaders(normal, env)
+  const session = owner
+    ? await ownerSessionHeaders(env, profile)
+    : await memberSessionHeaders(normal, env, profile)
   if (!session) return redirect('/login?error=github_not_configured', headers)
   for (const cookie of session.getSetCookie()) headers.append('set-cookie', cookie)
   return redirect('/', headers)

@@ -9,7 +9,10 @@ import { createSessionManager, createSessionManagerWeb } from 'loopzero/server/a
  * password or shared token: a secret typed into a form can leak, and each provider adds its own
  * two-factor check.
  */
-export type PanelSession = { owner: true } | { member: string }
+export type PanelSession = ({ owner: true } | { member: string }) & { profile?: Profile }
+
+/** The name and photo the provider gave at sign in, shown in the menu. The photo is an https URL. */
+export type Profile = { name: string; picture: string | null }
 
 export const COOKIE = 'loopgtm_panel'
 /** LoopZero reads `maxAge` in seconds, for the expiry it seals and for the cookie's `Max-Age`. */
@@ -46,6 +49,20 @@ export async function memberFromNodeRequest(
     : null
 }
 
+/** The name and photo of whoever a Node request is signed in as, or null without them. */
+export async function profileFromNodeRequest(
+  request: Parameters<ReturnType<typeof createSessionManager<PanelSession>>['getSession']>[0],
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<Profile | null> {
+  const c = config(env)
+  if (!c) return null
+  const session = await createSessionManager<PanelSession>(c).getSession(request)
+  const profile = session?.profile
+  return profile && typeof profile.name === 'string'
+    ? { name: profile.name, picture: typeof profile.picture === 'string' ? profile.picture : null }
+    : null
+}
+
 /**
  * Compares a bearer token in constant time, over hashes, so neither the length nor the content leaks.
  * The MCP endpoint uses it for `LOOPGTM_MCP_TOKEN`.
@@ -60,11 +77,15 @@ export function tokenMatches(given: string, expected: string | undefined): boole
 /** The `Set-Cookie` that signs the owner in, or undefined while the panel has no secret. */
 export async function ownerSessionHeaders(
   env: NodeJS.ProcessEnv = process.env,
+  profile?: Profile,
 ): Promise<Headers | undefined> {
   const c = config(env)
   if (!c) return undefined
   const headers = new Headers()
-  await createSessionManagerWeb<PanelSession>(c).createSession(headers, { owner: true })
+  await createSessionManagerWeb<PanelSession>(c).createSession(headers, {
+    owner: true,
+    ...(profile ? { profile } : {}),
+  })
   return headers
 }
 
@@ -72,12 +93,14 @@ export async function ownerSessionHeaders(
 export async function memberSessionHeaders(
   login: string,
   env: NodeJS.ProcessEnv = process.env,
+  profile?: Profile,
 ): Promise<Headers | undefined> {
   const c = config(env)
   if (!c) return undefined
   const headers = new Headers()
   await createSessionManagerWeb<PanelSession>(c).createSession(headers, {
     member: login.toLowerCase(),
+    ...(profile ? { profile } : {}),
   })
   return headers
 }

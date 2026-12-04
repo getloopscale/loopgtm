@@ -1,7 +1,11 @@
 // Adapted from getloopscale/aifactory (Apache-2.0), src/server/context.ts. See NOTICE.
 import { ownerFromMcpToken } from './panel/mcp-token'
 import { memberSubject } from './panel/policy'
-import { memberFromNodeRequest, ownerFromNodeRequest } from './panel/session'
+import {
+  memberFromNodeRequest,
+  ownerFromNodeRequest,
+  profileFromNodeRequest,
+} from './panel/session'
 
 /**
  * Who is asking, for every route. LoopGTM has one owner, signed in by a cookie, and the team members
@@ -13,7 +17,9 @@ export async function createContext({ request }: { request: never }) {
   const owner =
     (await ownerFromNodeRequest(request)) ||
     ownerFromMcpToken(request as unknown as Parameters<typeof ownerFromMcpToken>[0])
-  if (owner) return { subject: { id: 'owner' } }
+  // The name and photo from the sign in, for the menu; a session issued before them has none.
+  const profile = await profileFromNodeRequest(request)
+  if (owner) return { subject: { id: 'owner', profile } }
   const member = await memberFromNodeRequest(request)
-  return member ? { subject: memberSubject(member) } : {}
+  return member ? { subject: { ...memberSubject(member), profile } } : {}
 }
