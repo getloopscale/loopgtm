@@ -2,10 +2,14 @@
 import { Alert, Badge, Button } from '@getloopscale/ui'
 import { Link } from 'react-router'
 
-import type { SetupItem } from '../../shared/panel'
+import type { ProjectView, SetupItem } from '../../shared/panel'
 import { ChatgptConnect } from '../components/ChatgptConnect'
+import { Connections } from './Connections'
+import { Team } from './Team'
+import { UsageMonth } from './UsageMonth'
 import { PageHeader, Pane, Quiet, Row, Rows, Surface, Workbench } from '../components/ui/Surface'
 import { useCopy } from '../lib/copy'
+import { useResource } from '../lib/live'
 import { useSetup } from '../lib/setup'
 
 const TONE = { ok: 'success', missing: 'destructive' } as const
@@ -38,6 +42,20 @@ function SetupRow({ item, onChanged }: { item: SetupItem; onChanged: () => void 
 }
 
 /** What LoopGTM still needs before it can work, with the way to fix each part. */
+/** The team and language of each project the owner has. */
+function Teams() {
+  const projects = useResource<ProjectView[]>('/api/projects', { everyMs: 60_000 })
+  return (
+    <>
+      {(projects.data ?? [])
+        .filter((p) => p.role === 'owner')
+        .map((p) => (
+          <Team key={p.id} project={p} />
+        ))}
+    </>
+  )
+}
+
 export default function SetupPage() {
   const { t } = useCopy()
   const setup = useSetup()
@@ -81,6 +99,9 @@ export default function SetupPage() {
                 ))}
               </Rows>
             </Surface>
+            <UsageMonth month={new Date().toISOString().slice(0, 7)} />
+            <Connections />
+            <Teams />
           </>
         ) : (
           <Surface label={t.setup.title}>

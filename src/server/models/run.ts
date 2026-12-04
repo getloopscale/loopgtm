@@ -8,7 +8,24 @@ import { Provider } from 'loopzero-sdk'
 import { resolveProvider } from 'loopzero/server/agent'
 import { z } from 'zod'
 
+import { getDb } from '../db'
+import { recordUsage, usageOfRun } from '../usage/ledger'
 import { agentModel } from './model'
+import { settleRun, stoppingCapture } from './settle'
+
+/** Who a model call is for, so the usage ledger can add it up per agent and project. */
+export type Ledger = { agent: string; projectId: string | null }
+
+async function record(ledger: Ledger, model: string, run: Parameters<typeof usageOfRun>[0]) {
+  const [provider = model, ...rest] = model.split('/')
+  await recordUsage(getDb(), {
+    ...ledger,
+    kind: 'model',
+    provider,
+    model: rest.join('/') || model,
+    ...usageOfRun(run),
+  })
+}
 
 /**
  * Runs one agent turn that must end with a structured result, and returns that result. The model
@@ -20,6 +37,7 @@ export async function runForResult<T>(input: {
   system: string
   message: string
   schema: z.ZodType<T>
+  ledger: Ledger
   /** USD ceiling for the run. On the subscription the SDK may report no price; see `costUnknown`. */
   budgetUsd?: number
   maxIterations?: number
@@ -42,17 +60,22 @@ export async function runForResult<T>(input: {
     maxIterations: input.maxIterations ?? 6,
   }).build()
   const { apiKey } = resolveProvider(compiled.model, { plugins: compiled.plugins })
-  const run = await runner.run(input.message, {
-    apiKey,
-    budget: input.budgetUsd ?? 2,
-    signal: input.signal,
-    sdkTools: [capture.tool],
-  })
+  const done = new AbortController()
+  const { result, run } = await settleRun(capture, () =>
+    runner.run(input.message, {
+      apiKey,
+      budget: input.budgetUsd ?? 2,
+      signal: input.signal ? AbortSignal.any([input.signal, done.signal]) : done.signal,
+      sdkTools: [stoppingCapture(capture, () => done.abort())],
+    }),
+  )
+  // A run stopped or failed after a valid answer reports no usage: the call counts with no tokens.
+  await record(input.ledger, model, run ?? { cost: 0, costUnknown: true, tokens: 0 })
   return {
-    result: capture.result(),
+    result,
     model,
-    cost: run.cost,
-    costUnknown: (run as { costUnknown?: boolean }).costUnknown === true,
+    cost: run?.cost ?? 0,
+    costUnknown: !run || (run as { costUnknown?: boolean }).costUnknown === true,
   }
 }
 
@@ -63,6 +86,7 @@ export async function runForResult<T>(input: {
 export async function runChatTurn(input: {
   message: string
   sessionId: string
+  ledger: Ledger
   signal?: AbortSignal
 }): Promise<string> {
   const { default: chatAgent } = await import('../agents/chat')
@@ -75,5 +99,6 @@ export async function runChatTurn(input: {
     sessionId: input.sessionId,
     signal: input.signal,
   })
+  await record(input.ledger, compiled.model ?? agentModel(), run)
   return run.response
 }

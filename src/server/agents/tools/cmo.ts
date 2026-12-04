@@ -4,7 +4,10 @@ import { z } from 'zod'
 import { projectAnalytics } from '../../analytics/project'
 import { latestAudit } from '../../audit/run'
 import { geoHistory } from '../../geo/store'
+import { rankHistory } from '../../ranks/store'
+import { queueVideo } from '../../video/make'
 import { queueArticle } from '../../writer/run'
+import { CodeFixError, queueCodeFix } from '../../codefix/store'
 import { listProjects, pendingCards, readDocument, searchPages } from '../../cmo/knowledge'
 import { getDb } from '../../db'
 import { jobBackend } from '../../db/job-backend'
@@ -47,7 +50,8 @@ export const latestAuditTool = tool('latest_audit')
     if (!audit) return 'There is no audit yet. It can be started with start_task.'
     return JSON.stringify({
       run: audit.run,
-      findings: audit.findings.map(({ pageUrl, kind, detail, fix }) => ({
+      findings: audit.findings.map(({ id, pageUrl, kind, detail, fix }) => ({
+        id,
         pageUrl,
         kind,
         detail,
@@ -83,7 +87,17 @@ export const geoTool = tool('geo_visibility')
         return {
           prompt: p.prompt,
           answers: [...latest.values()].map(
-            ({ engine, askedAt, domainCited, brandMentioned, competitorsCited, fix, error }) => ({
+            ({
+              id,
+              engine,
+              askedAt,
+              domainCited,
+              brandMentioned,
+              competitorsCited,
+              fix,
+              error,
+            }) => ({
+              id,
               engine,
               askedAt,
               domainCited,
@@ -99,6 +113,18 @@ export const geoTool = tool('geo_visibility')
   })
   .build()
 
+export const rankingsTool = tool('rankings')
+  .describe(
+    "Read the Google position, clicks and impressions per day of the project's tracked keywords, from Search Console.",
+  )
+  .input(z.object({ projectId }))
+  .execute(async ({ projectId }) =>
+    JSON.stringify(
+      (await rankHistory(getDb(), projectId)).map(({ keyword, days }) => ({ keyword, days })),
+    ),
+  )
+  .build()
+
 export const pendingCardsTool = tool('pending_cards')
   .describe('List the cards in the approval queue that wait for the owner.')
   .input(z.object({}))
@@ -108,12 +134,22 @@ export const pendingCardsTool = tool('pending_cards')
 /** The tasks the chat can start. Each one is a job, so it runs after the answer and survives a restart. */
 export const startTaskTool = tool('start_task')
   .describe(
-    "Start an agent's task: crawl a project's site again, audit its SEO and speed, ask the AI assistants its GEO prompts, or write its strategy documents (all six, or the kinds named).",
+    "Start an agent's task: crawl a project's site again, audit its SEO and speed, ask the AI assistants its GEO prompts, read the Google position of its tracked keywords, write its strategy documents (all six, or the kinds named), write new X or LinkedIn posts from the content strategy, draft replies to recent Reddit threads on its topics, or find creators on X and LinkedIn who reach its personas; posts and replies go to the approval queue.",
   )
   .input(
     z.object({
       projectId,
-      task: z.enum(['crawl', 'write-documents', 'seo-audit', 'geo']),
+      task: z.enum([
+        'crawl',
+        'write-documents',
+        'seo-audit',
+        'geo',
+        'track-ranks',
+        'x-posts',
+        'linkedin-posts',
+        'reddit-replies',
+        'find-creators',
+      ]),
       kinds: z.array(z.enum(KINDS)).min(1).optional(),
     }),
   )
@@ -125,7 +161,21 @@ export const startTaskTool = tool('start_task')
           ? await jobBackend().enqueue({ name: 'audit-site', input: { projectId } })
           : task === 'geo'
             ? await jobBackend().enqueue({ name: 'geo-run', input: { projectId } })
-            : await jobBackend().enqueue({ name: 'write-documents', input: { projectId, kinds } })
+            : task === 'track-ranks'
+              ? await jobBackend().enqueue({ name: 'track-ranks', input: { projectId } })
+              : task === 'find-creators'
+                ? await jobBackend().enqueue({ name: 'find-creators', input: { projectId } })
+                : task === 'reddit-replies'
+                  ? await jobBackend().enqueue({ name: 'reddit-replies', input: { projectId } })
+                  : task === 'x-posts' || task === 'linkedin-posts'
+                    ? await jobBackend().enqueue({
+                        name: 'draft-social',
+                        input: { projectId, channel: task === 'x-posts' ? 'x' : 'linkedin' },
+                      })
+                    : await jobBackend().enqueue({
+                        name: 'write-documents',
+                        input: { projectId, kinds },
+                      })
     return `Started ${task} (job ${jobId}). It runs in the background; the result shows in the panel.`
   })
   .build()
@@ -149,6 +199,37 @@ export const writeArticleTool = tool('write_article')
   })
   .build()
 
+export const fixTool = tool('fix_with_pull_request')
+  .describe(
+    "Ask the coding agent to fix one audit finding or one GEO gap on the site's repository. It opens a pull request for the owner to review and merge; nothing reaches the site before that. The id is a finding's id from latest_audit or an answer's id from geo_visibility.",
+  )
+  .input(z.object({ source: z.enum(['audit', 'geo']), sourceId: z.uuid() }))
+  .execute(async ({ source, sourceId }) => {
+    try {
+      const row = await queueCodeFix(getDb(), { source, sourceId }, async (fixId) => {
+        await jobBackend().enqueue({ name: 'code-fix', input: { fixId } })
+      })
+      return `The coding agent is on it (fix ${row.id}). The pull request shows on the SEO page when it is open.`
+    } catch (error) {
+      if (error instanceof CodeFixError) return error.message
+      throw error
+    }
+  })
+  .build()
+
+export const makeVideoTool = tool('make_video')
+  .describe(
+    "Make a short video for TikTok and Instagram Reels from screenshots of the project's own site: the video agent writes the script and renders it in 9:16, 1:1 and 16:9. It takes a few minutes; the files show on the Videos page, ready to download. Nothing is posted.",
+  )
+  .input(z.object({ projectId, topic: z.string().min(3).max(300).optional() }))
+  .execute(async ({ projectId, topic }) => {
+    const row = await queueVideo(getDb(), { projectId, topic }, async (videoId) => {
+      await jobBackend().enqueue({ name: 'make-video', input: { videoId } })
+    })
+    return `Making the video (id ${row.id}). It takes a few minutes and then shows on the Videos page.`
+  })
+  .build()
+
 export const CMO_TOOLS = [
   listProjectsTool,
   readDocumentTool,
@@ -156,7 +237,10 @@ export const CMO_TOOLS = [
   latestAuditTool,
   analyticsTool,
   geoTool,
+  rankingsTool,
   pendingCardsTool,
   startTaskTool,
   writeArticleTool,
+  makeVideoTool,
+  fixTool,
 ]

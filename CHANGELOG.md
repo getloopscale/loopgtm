@@ -7,6 +7,58 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-04
+
+### Added
+
+- Rank tracking: each tracked keyword's Google position, clicks and impressions per day from Search
+  Console, read daily and on demand, shown on the SEO page and readable from the CMO chat (!34)
+- A usage ledger: every model call and paid API call is recorded with its agent, project, tokens
+  and cost, unknown prices kept apart, and the Setup page shows the month per agent (!36)
+- The CMO chat, and so Claude Code over MCP, can ask the coding agent for a pull request that fixes
+  an audit finding or a GEO gap; the audit and GEO reads now carry the ids it needs (!38)
+- Team and language: the owner invites GitHub logins to a project as viewers or editors from the
+  Setup page. A viewer reads every screen of the project and is refused every change; an editor also
+  runs its agents and decides its cards; settings, connections, spending and automations that
+  publish on their own stay with the owner. Each project has a language, English or Brazilian
+  Portuguese, which the interface, the strategy documents, the GEO fixes and the CMO chat follow (!39)
+- LinkedIn publishing: the owner connects a LinkedIn account from the Setup page, and approved cards
+  on the LinkedIn channel are posted to it at their time, with the post address stored on the card.
+  A refusal from LinkedIn fails the card without a second post; a server error or a dropped
+  connection sends it to "needs check" (!40)
+- X and LinkedIn agents: each run reads the content strategy and the brand voice and puts new posts
+  in the approval queue, in the project language, without repeating the posts of the last three
+  weeks. Two X posts or threads, or one LinkedIn post, per run. They can be scheduled on the
+  Automations page or started from the CMO chat and over MCP (!41)
+- Reddit replies: the community agent searches the last week of Reddit for the content strategy
+  topics, reads each subreddit's rules and drafts replies for approval. Each reply ends with a line
+  saying the author founded the product, and a reply that links the site where the rules forbid self
+  promotion is refused (!43)
+- Influencers page: the outreach agent searches the web for people on X and LinkedIn who post for
+  the personas and lists each one with the search result it came from. Campaigns move from brief to
+  agreed, published and paid, a published step needs the address of the post, and LoopGTM never
+  contacts or pays a creator (!44)
+- Short videos: the video agent takes phone screenshots of the project site, writes a script for one
+  persona and renders it in 9:16, 1:1 and 16:9 with HyperFrames, in a new `renderer` service of the
+  production compose file. The Videos page plays each video and offers the files to download; the
+  chat and MCP start one with `make_video`, and Automations can schedule it. Nothing is posted (!47)
+- A generated clip in short videos: with `FAL_KEY` set, the video agent may ask fal.ai for one 5
+  second clip when no screenshot can show a scene. Each prompt is paid once per project, the cost
+  goes to the usage ledger, and no clip is asked for once the month would pass
+  `LOOPGTM_VIDEO_MONTHLY_USD` (US$20 by default) (!49)
+
+### Fixed
+
+- Every agent that returns a structured answer failed after the model began submitting its answer
+  again and again until it ran out of turns. The run now stops on the first valid answer and keeps
+  it (!45)
+- The writer reads only HTML pages up to 2 MB from its search results, so a huge PDF or text file in
+  the results no longer runs the server out of memory (!33)
+- GEO asks Gemini to search the web before it answers; left to itself it answered buyer questions
+  from memory, with no source to check for the site (!37)
+- The LinkedIn agent could run out of turns without a post when its answer did not pass the check;
+  it now returns one post per item, in a single text field (!42)
+
 ## [0.1.0] - 2026-12-03
 
 ### Added
@@ -34,5 +86,6 @@ All notable changes to LoopGTM are recorded here. The format follows
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://gitlab.com/loopscale/loopgtm/-/compare/v0.1.0...develop
+[Unreleased]: https://gitlab.com/loopscale/loopgtm/-/compare/v0.2.0...develop
+[0.2.0]: https://gitlab.com/loopscale/loopgtm/-/compare/v0.1.0...v0.2.0
 [0.1.0]: https://gitlab.com/loopscale/loopgtm/-/tags/v0.1.0

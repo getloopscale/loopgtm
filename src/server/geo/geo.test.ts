@@ -8,6 +8,7 @@ import {
   openrouterEngine,
   perplexityEngine,
 } from './engines'
+import { geoFixSystem } from './fix-prompt'
 
 const sse = (events: object[]) =>
   new Response(events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(''), {
@@ -90,6 +91,9 @@ describe('the answer engines', () => {
     })
     expect(asked).toContain('models/gemini-x:generateContent')
     expect(asked).toContain('"google_search":{}')
+    // Left to itself, Gemini answers some questions from memory with no source; GEO needs the
+    // answer a person gets after a search, so the engine is told to search every time.
+    expect(asked).toContain('Search the web, then answer: host my agent')
   })
 
   it('Perplexity: reads the answer and its citations', async () => {
@@ -224,5 +228,14 @@ describe('competitorNames', () => {
       'Gap: the site does not say X.',
     ].join('\n')
     expect(competitorNames(doc)).toEqual(['Render', 'Vercel', 'AI Agent'])
+  })
+})
+
+describe('the GEO fix', () => {
+  it('is written in the project language', () => {
+    expect(geoFixSystem('en')).toContain('Write the suggestion in English.')
+    expect(geoFixSystem('pt-BR')).toContain(
+      'Write the suggestion in Brazilian Portuguese (pt-BR, never European Portuguese).',
+    )
   })
 })

@@ -12,6 +12,9 @@ goes into a commit.
 | `LLM_MODEL`            | no       | Model id for the agents. Defaults to `openai-chatgpt/gpt-6.2-sol`.                                              |
 | `SEARXNG_SECRET`       | yes      | Secret of the local SearXNG container in `compose.yaml`.                                                        |
 | `LOOPZERO_SEARCH`      | no       | Web search for the competitors document: `searxng:http://localhost:54331`. Without it that document is blocked. |
+| `LOOPGTM_RENDERER_URL` | no       | The video render service. Defaults to `http://renderer:8090`, its name in the production compose file.          |
+| `LOOPGTM_VIDEOS_DIR`   | no       | Folder shared with the render service. Defaults to `storage/videos`.                                            |
+| `FAL_KEY`              | no       | A generated clip in a short video. Off without it; the price, model and month cap are in `docs/ACCOUNTS.md`.    |
 | `PAGESPEED_API_KEY`    | no       | Speed scores in the SEO audit. See `docs/ACCOUNTS.md`.                                                          |
 
 ## Models

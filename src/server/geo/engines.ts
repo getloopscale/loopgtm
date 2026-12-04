@@ -96,7 +96,9 @@ export function geminiEngine(opts: { key: string; model: string; fetch?: Fetch }
           method: 'POST',
           headers: { 'content-type': 'application/json', 'x-goog-api-key': opts.key },
           body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
+            // Gemini decides on its own whether to search, and answered buyer questions from memory
+            // with no source; asked this way it searched on 3 of 3 (2026-12-03).
+            contents: [{ parts: [{ text: `Search the web, then answer: ${prompt}` }] }],
             tools: [{ google_search: {} }],
           }),
           signal,

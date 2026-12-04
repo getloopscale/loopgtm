@@ -191,7 +191,32 @@ GEO_OPENROUTER_MODELS=
 
 ## Web search
 
-SearXNG runs in `compose.yaml` and needs no account; see `docs/ENVIRONMENT.md`.
+SearXNG runs in `compose.yaml` and needs no account; see `docs/ENVIRONMENT.md`. On a server its
+engines get blocked: on 2026-12-04 DuckDuckGo answered the production IP with a CAPTCHA and the Google
+engine ran out of its daily quota, so every search came back empty.
+
+For steady results, use Tavily. Its Researcher plan is free, with 1,000 credits a month and no card
+(read on tavily.com/pricing on 2026-12-04); one search costs about one credit.
+
+1. Sign up at app.tavily.com and copy the API key shown at the end of the onboarding. It is shown
+   once.
+2. In `.env`, set `LOOPZERO_SEARCH=tavily` and `TAVILY_API_KEY`. Without `LOOPZERO_SEARCH`, the
+   production compose keeps SearXNG.
+
+## fal.ai, for a generated clip in a short video (module 18)
+
+Most videos need no account: they are rendered from screenshots of the site. When a scene needs
+footage no screenshot can show, the video agent may ask fal.ai for one 5 second clip
+(`docs/adr/0001-short-video-rendering.md`). Without `FAL_KEY` it never does.
+
+On 2026-12-04 fal.ai's page priced Kling 4.0 Flash (`kling/v4/flash/text-to-video`, 720p) at
+US$0.094 a second, so a clip costs about US$0.47. Each prompt is paid once per project and the file
+is reused, and the agent stops asking for clips when the month's fal cost in the usage ledger
+reaches `LOOPGTM_VIDEO_MONTHLY_USD` (US$20 by default).
+
+1. Sign up at fal.ai, add credit in Billing, and create a key under API Keys. It is shown once.
+2. In `.env`, set `FAL_KEY`. To change the model or the price the cap counts with, set
+   `FAL_VIDEO_MODEL` and `FAL_VIDEO_USD_PER_SECOND` from the model's page.
 
 ## GitHub, for blog articles (module 11)
 

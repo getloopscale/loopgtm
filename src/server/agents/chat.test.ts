@@ -20,3 +20,10 @@ describe('the chat agent', () => {
     expect(message).not.toMatch(/not registered/)
   })
 })
+
+describe('the language of the CMO', () => {
+  it('writes for a project in that project language, read from list_projects', async () => {
+    const { BASE_INSTRUCTIONS } = await import('./prompts/instructions.js')
+    expect(BASE_INSTRUCTIONS).toContain('the "language" field of list_projects')
+  })
+})

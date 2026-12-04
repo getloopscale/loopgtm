@@ -4,7 +4,6 @@ import { generateImage } from 'loopzero-sdk'
 import { z } from 'zod'
 
 import type { TaskContext } from '../automations/tasks'
-import { extractPage } from '../crawl/extract'
 import type { Database } from '../db'
 import { articles, documents, pages, projects } from '../db/schema'
 import { saveImage } from '../images/library'
@@ -13,7 +12,9 @@ import { runForResult } from '../models/run'
 import { backendEnqueuePublish } from '../queue/enqueue'
 import { addDraft, type EnqueuePublish } from '../queue/store'
 import { checkCitations } from '../strategy/citations'
+import { recordUsage } from '../usage/ledger'
 import { contentIdeas } from './ideas'
+import { readPageText } from './read-page'
 import { writeArticle, type ArticleDraft } from './write-article'
 
 const SEARCH_RESULTS = 8
@@ -51,9 +52,7 @@ export async function runWriteArticle(
       search: (q) => adapter(q, SEARCH_RESULTS),
       readPage: async (url) => {
         await extendLease(300)
-        const res = await screenedFetch(url, { signal })
-        if (!res.ok) return null
-        return extractPage(await res.text()).text
+        return readPageText(url, { fetch: (u) => screenedFetch(u, { signal }) })
       },
       generate: async ({ system, message, refs }) => {
         await extendLease(900)
@@ -72,6 +71,7 @@ export async function runWriteArticle(
           })
         const run = await runForResult({
           name: 'writer',
+          ledger: { agent: 'writer', projectId: article.projectId },
           system,
           message,
           schema,
@@ -101,6 +101,7 @@ export async function runWriteArticle(
           })
         const run = await runForResult({
           name: 'translator',
+          ledger: { agent: 'writer', projectId: article.projectId },
           system:
             'You translate a blog article from English to Brazilian Portuguese (pt-BR, never European Portuguese). Keep the Markdown, every link and every [[n]] mark exactly as they are. Plain, natural words; no em dashes. Finish by calling submit_result with title, description, body and coverAlt translated.',
           message: JSON.stringify(draft satisfies ArticleDraft),
@@ -117,6 +118,16 @@ export async function runWriteArticle(
           model: agentModel().split('/').pop(),
           prompt: `${prompt}. Flat illustration, wide 16:9 composition, no text or letters.`,
           signal,
+        })
+        await recordUsage(db, {
+          projectId: article.projectId,
+          agent: 'writer',
+          kind: 'model',
+          provider: 'openai-chatgpt',
+          model: 'image_generation',
+          inputTokens: 0,
+          outputTokens: 0,
+          costUsd: null,
         })
         return { bytes: image.image, mimeType: image.mimeType }
       },

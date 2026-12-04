@@ -1,10 +1,13 @@
 import { sql } from 'drizzle-orm'
 import {
   boolean,
+  date,
+  doublePrecision,
   index,
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   real,
   text,
   timestamp,
@@ -20,9 +23,29 @@ export const projects = pgTable(
     name: text('name').notNull(),
     /** The site's origin with a trailing slash, for example `https://www.getloopscale.com/`. */
     siteUrl: text('site_url').notNull(),
+    /** The language of the interface, the agents' messages and new content: `en` or `pt-BR`. */
+    language: text('language').notNull().default('en'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('projects_site_url_idx').on(t.siteUrl)],
+)
+
+/** A GitHub account the owner invited to one project, as a viewer or an editor (module 22). */
+export const projectMembers = pgTable(
+  'project_members',
+  {
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    /** The GitHub login, lower case. */
+    login: text('login').notNull(),
+    role: text('role').$type<'viewer' | 'editor'>().notNull(),
+    invitedAt: timestamp('invited_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.projectId, t.login] }),
+    index('project_members_login_idx').on(t.login),
+  ],
 )
 
 export type Heading = { level: number; text: string }
@@ -405,4 +428,146 @@ export const codeFixes = pgTable(
     finishedAt: timestamp('finished_at', { withTimezone: true }),
   },
   (t) => [index('code_fixes_source_idx').on(t.source, t.sourceId)],
+)
+
+/** A search query whose Google position is tracked for a project. */
+export const trackedKeywords = pgTable(
+  'tracked_keywords',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    keyword: text('keyword').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('tracked_keywords_project_keyword_idx').on(t.projectId, t.keyword)],
+)
+
+/** One day of a tracked keyword in Google: average position, clicks and impressions. */
+export const keywordPositions = pgTable(
+  'keyword_positions',
+  {
+    keywordId: uuid('keyword_id')
+      .notNull()
+      .references(() => trackedKeywords.id, { onDelete: 'cascade' }),
+    day: date('day', { mode: 'string' }).notNull(),
+    position: real('position').notNull(),
+    clicks: integer('clicks').notNull(),
+    impressions: integer('impressions').notNull(),
+    /** Where the number came from: `search-console` for now. */
+    source: text('source').notNull(),
+    recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.keywordId, t.day] })],
+)
+
+/**
+ * One model call or paid API call: which agent made it, for which project, and what it cost.
+ * `costUsd` is null when the price is unknown, as on the ChatGPT subscription, so an unpriced call is
+ * never added up as free.
+ */
+export const usageEvents = pgTable(
+  'usage_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id').references(() => projects.id, { onDelete: 'cascade' }),
+    agent: text('agent').notNull(),
+    /** `model` for a language model run, `api` for a paid API call such as a grounded search. */
+    kind: text('kind').notNull(),
+    provider: text('provider').notNull(),
+    model: text('model').notNull(),
+    inputTokens: integer('input_tokens').notNull().default(0),
+    outputTokens: integer('output_tokens').notNull().default(0),
+    costUsd: doublePrecision('cost_usd'),
+    at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('usage_events_at_idx').on(t.at),
+    index('usage_events_project_idx').on(t.projectId, t.at),
+  ],
+)
+
+/**
+ * A creator the outreach agent found for a project (module 19), on X or LinkedIn. `sourceUrl` is the
+ * search result the row came from; contact details are not stored here.
+ */
+export const creators = pgTable(
+  'creators',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    platform: text('platform').$type<'x' | 'linkedin'>().notNull(),
+    /** The handle on X, or the profile slug on LinkedIn, in lower case. */
+    handle: text('handle').notNull(),
+    name: text('name'),
+    profileUrl: text('profile_url').notNull(),
+    /** Which persona they reach and why, in the agent's words. */
+    fit: text('fit').notNull(),
+    sourceUrl: text('source_url').notNull(),
+    foundAt: timestamp('found_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('creators_project_platform_handle').on(t.projectId, t.platform, t.handle)],
+)
+
+/** One campaign with one creator, moved from brief to paid by a person (module 19). */
+export const creatorCampaigns = pgTable(
+  'creator_campaigns',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    creatorId: uuid('creator_id')
+      .notNull()
+      .references(() => creators.id, { onDelete: 'cascade' }),
+    brief: text('brief').notNull(),
+    state: text('state')
+      .$type<'brief' | 'agreed' | 'published' | 'paid' | 'dropped'>()
+      .notNull()
+      .default('brief'),
+    /** The creator's post, once published. */
+    postUrl: text('post_url'),
+    /** What was agreed, in US dollars; the payment itself is made by a person, outside LoopGTM. */
+    feeUsd: doublePrecision('fee_usd'),
+    notes: text('notes'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('creator_campaigns_project_idx').on(t.projectId)],
+)
+
+/** One rendered file of a short video. */
+export type VideoVariant = { ratio: '9:16' | '1:1' | '16:9'; file: string; bytes: number }
+
+/**
+ * A short video the video agent made (module 18): its script and one MP4 per aspect ratio, rendered
+ * from screenshots of the project's own site. The files are on disk, in a folder named by the id.
+ */
+export const videos = pgTable(
+  'videos',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    /** What the person asked the video to be about, when they said. */
+    topic: text('topic'),
+    state: text('state').$type<'making' | 'ready' | 'failed'>().notNull().default('making'),
+    title: text('title'),
+    persona: text('persona'),
+    brief: text('brief'),
+    /** The script the agent wrote: hook, scenes, closing line, palette and font. */
+    script: jsonb('script'),
+    variants: jsonb('variants')
+      .$type<VideoVariant[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    error: text('error'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('videos_project_idx').on(t.projectId, t.createdAt)],
 )

@@ -9,7 +9,19 @@ export type ProjectView = {
   name: string
   /** The site's origin with a trailing slash. */
   siteUrl: string
+  /** The language of the interface, the agents' messages and new content. */
+  language: 'en' | 'pt-BR'
+  /** What the signed-in person may do on it. */
+  role: 'owner' | 'editor' | 'viewer'
   createdAt: string
+}
+
+/** A GitHub login invited to a project. */
+export type MemberView = {
+  projectId: string
+  login: string
+  role: 'viewer' | 'editor'
+  invitedAt: string
 }
 
 /** One page of a project's sitemap, as the last crawl that reached it saw it. */
@@ -373,4 +385,64 @@ export type AnalyticsView = {
     | { state: 'no_property' }
     | { state: 'failed'; error: string }
   published: PublishedWeekView[]
+}
+
+/** A tracked keyword with its Google position per day, oldest first. */
+export type KeywordRankView = {
+  id: string
+  keyword: string
+  days: { day: string; clicks: number; impressions: number; position: number }[]
+}
+
+/** Each agent's calls in a month; `costUsd` adds up the priced calls, `unpriced` counts the rest. */
+export type UsageMonthView = {
+  month: string
+  agents: {
+    agent: string
+    calls: number
+    inputTokens: number
+    outputTokens: number
+    costUsd: number
+    unpriced: number
+  }[]
+}
+
+/** A creator the outreach agent found (module 19), with the search result it came from. */
+export type CreatorView = {
+  id: string
+  platform: 'x' | 'linkedin'
+  handle: string
+  name: string | null
+  profileUrl: string
+  fit: string
+  sourceUrl: string
+  foundAt: string
+}
+
+export type CampaignState = 'brief' | 'agreed' | 'published' | 'paid' | 'dropped'
+
+/** One campaign with one creator, moved from brief to paid by a person. */
+export type CampaignView = {
+  id: string
+  creatorId: string
+  brief: string
+  state: CampaignState
+  postUrl: string | null
+  feeUsd: number | null
+  notes: string | null
+  updatedAt: string
+  createdAt: string
+}
+
+/** A short video the video agent made, with the aspect ratios it was rendered in. */
+export type VideoView = {
+  id: string
+  state: 'making' | 'ready' | 'failed'
+  topic: string | null
+  title: string | null
+  persona: string | null
+  brief: string | null
+  error: string | null
+  ratios: ('9:16' | '1:1' | '16:9')[]
+  createdAt: string
 }

@@ -4,13 +4,13 @@ import { z } from 'zod'
 import { getDb } from '../../../db'
 import { configuredEngines } from '../../../geo/engines'
 import { addPrompts, geoHistory, readProfile, saveProfile } from '../../../geo/store'
-import { ownerOnly } from '../../../panel/policy'
+import { editProject, viewProject } from '../../../panel/policy'
 
 const params = z.object({ id: z.uuid() })
 
 /** The prompts with their answer history, the brand profile and the engines that will be asked. */
 export const GET = route()
-  .policy(ownerOnly)
+  .policy(viewProject)
   .params(params)
   .handler(async ({ params }) => ({
     engines: configuredEngines().map(({ name, label }) => ({ name, label })),
@@ -21,7 +21,7 @@ export const GET = route()
 
 /** Adds prompts to the list. */
 export const POST = route()
-  .policy(ownerOnly)
+  .policy(editProject)
   .params(params)
   .body(z.object({ prompts: z.array(z.string().trim().min(3).max(500)).min(1).max(50) }))
   .handler(async ({ params, body }) => addPrompts(getDb(), params.id, body.prompts))
@@ -29,7 +29,7 @@ export const POST = route()
 
 /** Sets how the brand and its competitors are recognised in an answer. */
 export const PUT = route()
-  .policy(ownerOnly)
+  .policy(editProject)
   .params(params)
   .body(
     z.object({

@@ -1,0 +1,112 @@
+import { and, eq } from 'drizzle-orm'
+
+import type { Database } from '../db'
+import { drafts, projectMembers, projects } from '../db/schema'
+
+export type Role = 'viewer' | 'editor'
+export type ProjectLanguage = 'en' | 'pt-BR'
+export const LANGUAGES: readonly ProjectLanguage[] = ['en', 'pt-BR']
+
+/** A request the store refuses, with the reason the interface shows. */
+export class TeamError extends Error {}
+
+/** GitHub logins: letters, digits and single hyphens, at most 39 characters. */
+const GITHUB_LOGIN = /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/
+
+function normalLogin(login: string) {
+  const normal = login.trim().toLowerCase()
+  if (!GITHUB_LOGIN.test(normal)) throw new TeamError(`"${login}" is not a GitHub login`)
+  return normal
+}
+
+/** Adds a login to a project, or changes its role when it is there already. */
+export async function inviteMember(
+  db: Database,
+  input: { projectId: string; login: string; role: Role },
+) {
+  const login = normalLogin(input.login)
+  const [row] = await db
+    .insert(projectMembers)
+    .values({ projectId: input.projectId, login, role: input.role })
+    .onConflictDoUpdate({
+      target: [projectMembers.projectId, projectMembers.login],
+      set: { role: input.role },
+    })
+    .returning()
+  return row!
+}
+
+export async function removeMember(db: Database, projectId: string, login: string) {
+  await db
+    .delete(projectMembers)
+    .where(
+      and(eq(projectMembers.projectId, projectId), eq(projectMembers.login, login.toLowerCase())),
+    )
+}
+
+export async function listMembers(db: Database, projectId: string) {
+  return db
+    .select()
+    .from(projectMembers)
+    .where(eq(projectMembers.projectId, projectId))
+    .orderBy(projectMembers.login)
+}
+
+/** The role of a login on a project, or null when it was not invited. */
+export async function roleIn(db: Database, projectId: string, login: string): Promise<Role | null> {
+  const [row] = await db
+    .select({ role: projectMembers.role })
+    .from(projectMembers)
+    .where(
+      and(eq(projectMembers.projectId, projectId), eq(projectMembers.login, login.toLowerCase())),
+    )
+  return row?.role ?? null
+}
+
+/** Each project a login was invited to, with its role there. */
+export async function memberRoles(db: Database, login: string) {
+  return db
+    .select({ projectId: projectMembers.projectId, role: projectMembers.role })
+    .from(projectMembers)
+    .where(eq(projectMembers.login, login.toLowerCase()))
+}
+
+/** The projects a login was invited to. */
+export async function memberProjects(db: Database, login: string): Promise<string[]> {
+  const rows = await db
+    .select({ projectId: projectMembers.projectId })
+    .from(projectMembers)
+    .where(eq(projectMembers.login, login.toLowerCase()))
+  return rows.map((r) => r.projectId)
+}
+
+/** The project a queue card belongs to, or null when there is no such card. */
+export async function projectOfDraft(db: Database, draftId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ projectId: drafts.projectId })
+    .from(drafts)
+    .where(eq(drafts.id, draftId))
+  return row?.projectId ?? null
+}
+
+export async function setProjectLanguage(
+  db: Database,
+  projectId: string,
+  language: ProjectLanguage,
+) {
+  const [row] = await db
+    .update(projects)
+    .set({ language })
+    .where(eq(projects.id, projectId))
+    .returning()
+  return row
+}
+
+/** The language of a project, English when the project is gone. */
+export async function projectLanguage(db: Database, projectId: string): Promise<ProjectLanguage> {
+  const [row] = await db
+    .select({ language: projects.language })
+    .from(projects)
+    .where(eq(projects.id, projectId))
+  return row?.language === 'pt-BR' ? 'pt-BR' : 'en'
+}

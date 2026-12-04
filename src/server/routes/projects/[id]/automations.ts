@@ -4,13 +4,13 @@ import { z } from 'zod'
 import { AGENTS } from '../../../automations/agents'
 import { AutomationError, listAutomations, saveAutomation } from '../../../automations/store'
 import { getDb } from '../../../db'
-import { ownerOnly } from '../../../panel/policy'
+import { ownerOnly, viewProject } from '../../../panel/policy'
 
 const params = z.object({ id: z.uuid() })
 
 /** The project's automations with their latest runs, and the agents an automation can run. */
 export const GET = route()
-  .policy(ownerOnly)
+  .policy(viewProject)
   .params(params)
   .handler(async ({ params }) => ({
     agents: Object.entries(AGENTS).map(([name, spec]) => ({

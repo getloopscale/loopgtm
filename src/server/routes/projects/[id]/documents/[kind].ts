@@ -2,7 +2,7 @@ import { route } from 'loopzero/server/define'
 import { z } from 'zod'
 
 import { getDb } from '../../../../db'
-import { ownerOnly } from '../../../../panel/policy'
+import { editProject } from '../../../../panel/policy'
 import { DOCUMENT_KINDS, type DocumentKind } from '../../../../strategy/kinds'
 import { editDocument } from '../../../../strategy/pg-documents'
 
@@ -10,7 +10,7 @@ const KINDS = DOCUMENT_KINDS.map((k) => k.kind) as [DocumentKind, ...DocumentKin
 
 /** Saves the owner's edit of one document. */
 export const PUT = route()
-  .policy(ownerOnly)
+  .policy(editProject)
   .params(z.object({ id: z.uuid(), kind: z.enum(KINDS) }))
   .body(z.object({ content: z.string().min(1).max(200_000) }))
   .handler(async ({ params, body }) => {

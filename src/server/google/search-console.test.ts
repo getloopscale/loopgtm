@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { GoogleNotConnectedError } from './oauth'
 import {
   searchConsoleDays,
+  searchConsoleQueryDays,
   searchConsoleSite,
   searchConsoleState,
   searchConsoleWeeks,
@@ -139,5 +140,34 @@ describe('the Search Console part of the analytics page', () => {
       state: 'failed',
       error: 'Google token request failed: invalid_grant',
     })
+  })
+})
+
+describe('the Google position of one keyword', () => {
+  it('asks for that exact query per day and reads clicks, impressions and position', async () => {
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      expect(url).toBe(`${SITES}/https%3A%2F%2Fwww.getloopscale.com%2F/searchAnalytics/query`)
+      expect(JSON.parse(String(init?.body))).toEqual({
+        startDate: '2026-11-30',
+        endDate: '2026-12-02',
+        dimensions: ['date'],
+        dimensionFilterGroups: [
+          { filters: [{ dimension: 'query', operator: 'equals', expression: 'deploy ai agent' }] },
+        ],
+        rowLimit: 1000,
+      })
+      return Response.json({
+        rows: [{ keys: ['2026-12-01'], clicks: 1, impressions: 12, position: 8.5 }],
+      })
+    })
+    const days = await searchConsoleQueryDays({
+      token: 'tok',
+      site: 'https://www.getloopscale.com/',
+      query: 'deploy ai agent',
+      from: '2026-11-30',
+      to: '2026-12-02',
+      fetch,
+    })
+    expect(days).toEqual([{ day: '2026-12-01', clicks: 1, impressions: 12, position: 8.5 }])
   })
 })

@@ -86,5 +86,15 @@ describe.skipIf(!url)('GEO tracking in Postgres', () => {
     expect(byEngine.c).toMatchObject({ error: 'c is down', domainCited: null })
     // One fix per prompt and run, however many engines missed the site.
     expect(fixes).toEqual(['where to host an AI agent'])
+    // Every question to an engine is a call the usage ledger counts, failed ones too.
+    const calls = await db
+      .select()
+      .from(schema.usageEvents)
+      .where(eq(schema.usageEvents.projectId, projectId))
+    expect(calls.map((c) => `${c.agent} ${c.kind} ${c.provider}`).sort()).toEqual([
+      'geo api a',
+      'geo api b',
+      'geo api c',
+    ])
   })
 })

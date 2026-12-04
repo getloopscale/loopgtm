@@ -38,3 +38,69 @@ describe('routes anyone can write to', () => {
     ])
   })
 })
+
+/** Each exported route of every file, with the policy it is built with. */
+function policies(): { file: string; method: string; policy: string }[] {
+  return routeFiles(ROUTES).flatMap((file) => {
+    const source = readFileSync(file, 'utf8')
+    return [
+      ...source.matchAll(
+        /export const (GET|POST|PUT|PATCH|DELETE) = route\(\)\s*\.policy\(([^)]+)\)/g,
+      ),
+    ].map((m) => ({ file: relative(ROUTES, file), method: m[1]!, policy: m[2]!.replace(/'/g, '') }))
+  })
+}
+
+/** Writes only the owner makes: they act in the owner's name or change who gets in. */
+const OWNER_WRITES = [
+  'POST projects.ts',
+  'POST panel/chatgpt.ts',
+  'PUT projects/[id]/automations.ts',
+  'PUT projects/[id]/members.ts',
+  'DELETE projects/[id]/members/[login].ts',
+  'PUT projects/[id]/language.ts',
+]
+
+describe('what a team member can reach', () => {
+  it('a viewer reads every screen of a project', () => {
+    const reads = policies().filter((r) => r.method === 'GET' && r.file.startsWith('projects/[id]'))
+    expect(reads.length).toBeGreaterThan(8)
+    for (const r of reads) expect(`${r.file} ${r.policy}`).toBe(`${r.file} viewProject`)
+  })
+
+  it('every write needs an editor of that project, or the owner', () => {
+    const writes = policies().filter((r) => r.method !== 'GET' && r.policy !== 'public')
+    expect(writes.length).toBeGreaterThan(15)
+    for (const r of writes) {
+      const key = `${r.method} ${r.file}`
+      const expected = OWNER_WRITES.includes(key)
+        ? 'ownerOnly'
+        : r.file.startsWith('queue/')
+          ? 'editCard'
+          : 'editProject'
+      expect(`${key} ${r.policy}`).toBe(`${key} ${expected}`)
+    }
+  })
+
+  it("the owner settings stay the owner's alone", () => {
+    const byFile = (file: string) =>
+      policies()
+        .filter((r) => r.file === file)
+        .map((r) => r.policy)
+    for (const file of [
+      'usage.ts',
+      'panel/chatgpt.ts',
+      'connect/google.ts',
+      'connect/google/callback.ts',
+      'connect/linkedin.ts',
+      'connect/linkedin/callback.ts',
+      'connections.ts',
+    ]) {
+      expect(byFile(file), file).not.toEqual([])
+      expect(
+        byFile(file).every((p) => p === 'ownerOnly'),
+        file,
+      ).toBe(true)
+    }
+  })
+})

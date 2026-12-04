@@ -9,7 +9,12 @@ const SNIPPET_CHARS = 400
 
 export async function listProjects(db: Database) {
   return db
-    .select({ id: projects.id, name: projects.name, siteUrl: projects.siteUrl })
+    .select({
+      id: projects.id,
+      name: projects.name,
+      siteUrl: projects.siteUrl,
+      language: projects.language,
+    })
     .from(projects)
     .orderBy(desc(projects.createdAt))
 }

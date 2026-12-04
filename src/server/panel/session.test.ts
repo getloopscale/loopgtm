@@ -4,7 +4,14 @@ import { randomBytes } from 'node:crypto'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { login, logoutHeaders, ownerFromNodeRequest, tokenMatches } from './session'
+import {
+  login,
+  logoutHeaders,
+  memberFromNodeRequest,
+  memberSessionHeaders,
+  ownerFromNodeRequest,
+  tokenMatches,
+} from './session'
 
 const TOKEN = 't'.repeat(40)
 const SECRET = 's'.repeat(40)
@@ -109,5 +116,21 @@ describe('the owner session', () => {
 
   it('is cleared by logging out', () => {
     expect(logoutHeaders(env).get('set-cookie')).toMatch(/loopgtm_panel=;|Max-Age=0|Expires=/i)
+  })
+})
+
+describe('a team member session', () => {
+  it('signs a member in as that GitHub login, never as the owner', async () => {
+    const headers = await memberSessionHeaders('Octo-Cat', env)
+    const cookie = cookieOf(headers!)
+    expect(await memberFromNodeRequest(nodeRequest(cookie), env)).toBe('octo-cat')
+    expect(await ownerFromNodeRequest(nodeRequest(cookie), env)).toBe(false)
+  })
+
+  it('reads no member from the owner cookie or a forged one', async () => {
+    const outcome = await login(TOKEN, 'client-member', env)
+    if (!outcome.ok) throw new Error('login failed')
+    expect(await memberFromNodeRequest(nodeRequest(cookieOf(outcome.headers)), env)).toBeNull()
+    expect(await memberFromNodeRequest(nodeRequest('loopgtm_panel=forged'), env)).toBeNull()
   })
 })

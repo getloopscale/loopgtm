@@ -60,11 +60,18 @@ export class CodeFixError extends Error {}
 
 export async function queueCodeFix(
   db: Database,
-  input: { source: FixSource; sourceId: string },
+  input: {
+    source: FixSource
+    sourceId: string
+    /** When asked from a project's page: the item must be that project's, or nothing is queued. */
+    projectId?: string
+  },
   enqueueJob: (fixId: string) => Promise<void> | void,
 ) {
   const found = await fixTask(db, input.source, input.sourceId)
-  if (!found) throw new CodeFixError(`No ${input.source} item ${input.sourceId} with a fix to make`)
+  if (!found || (input.projectId && found.projectId !== input.projectId)) {
+    throw new CodeFixError(`No ${input.source} item ${input.sourceId} with a fix to make`)
+  }
   const [row] = await db
     .insert(codeFixes)
     .values({ projectId: found.projectId, source: input.source, sourceId: input.sourceId })
@@ -92,6 +99,7 @@ export async function runCodeFixJob(
     if ('missing' in repo) throw new Error(repo.missing)
     const found = await fixTask(db, fix.source as FixSource, fix.sourceId)
     if (!found) throw new Error('The finding or answer is gone')
+    const ledger = { agent: 'coder', projectId: fix.projectId }
     const outcome = await runCodeFix({
       task: found.task,
       listFiles: () => listFiles(repo),
@@ -104,7 +112,8 @@ export async function runCodeFixJob(
               ctx.addIssue({ code: 'custom', message: `${p} is not in the list` })
           }
         })
-        return (await runForResult({ name: 'coder', system, message, schema, signal })).result.paths
+        return (await runForResult({ name: 'coder', system, message, schema, signal, ledger }))
+          .result.paths
       },
       writeEdits: async ({ system, message, check }) => {
         await extendLease(900)
@@ -115,6 +124,7 @@ export async function runCodeFixJob(
           })
         const run = await runForResult({
           name: 'coder',
+          ledger,
           system,
           message,
           schema,

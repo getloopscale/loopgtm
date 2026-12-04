@@ -21,6 +21,8 @@ const LOOPSCALE: ProjectView = {
   id: 'p1',
   name: 'LoopScale',
   siteUrl: 'https://www.getloopscale.com/',
+  language: 'en',
+  role: 'owner',
   createdAt: '2026-12-02T00:00:00Z',
 }
 const OTHER: ProjectView = { ...LOOPSCALE, id: 'p2', name: 'Other', siteUrl: 'https://o.test/' }

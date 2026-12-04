@@ -23,6 +23,7 @@ declare module 'loopzero/server/jobs' {
     'write-article': { articleId: string }
     'code-fix': { fixId: string }
     'geo-run': { projectId: string }
+    'track-ranks': { projectId: string }
     'audit-site': { projectId: string }
     'run-automation': { runId: string }
     'publish-draft': { draftId: string; version: number }

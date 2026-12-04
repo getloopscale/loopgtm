@@ -6,11 +6,23 @@ import { en } from './copy/en'
 
 describe('what the palette offers', () => {
   it('starts with the projects and names the key of each place', () => {
-    const [first, second, queue, calendar, seo, geo, analytics, automations, third, fourth] =
-      commands({
-        t: en,
-        dark: true,
-      })
+    const [
+      first,
+      second,
+      queue,
+      calendar,
+      seo,
+      geo,
+      analytics,
+      influencers,
+      videos,
+      automations,
+      third,
+      fourth,
+    ] = commands({
+      t: en,
+      dark: true,
+    })
     expect(first).toMatchObject({ id: 'go:/projects', label: en.places.projects, hint: 'G then P' })
     expect(second).toMatchObject({
       id: 'go:/strategy',
@@ -30,6 +42,12 @@ describe('what the palette offers', () => {
       label: en.places.analytics,
       hint: 'G then N',
     })
+    expect(influencers).toMatchObject({
+      id: 'go:/influencers',
+      label: en.places.influencers,
+      hint: 'G then I',
+    })
+    expect(videos).toMatchObject({ id: 'go:/videos', label: en.places.videos, hint: 'G then V' })
     expect(automations).toMatchObject({
       id: 'go:/automations',
       label: en.places.automations,
@@ -53,11 +71,13 @@ describe('what the palette offers', () => {
       '/automations',
       '/calendar',
       '/geo',
+      '/influencers',
       '/projects',
       '/queue',
       '/seo',
       '/setup',
       '/strategy',
+      '/videos',
     ])
   })
 
