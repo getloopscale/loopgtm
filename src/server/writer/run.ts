@@ -6,6 +6,7 @@ import { z } from 'zod'
 import type { TaskContext } from '../automations/tasks'
 import type { Database } from '../db'
 import { articles, documents, pages, projects } from '../db/schema'
+import { renderFigure } from '../images/figure'
 import { saveImage } from '../images/library'
 import { agentModel } from '../models/model'
 import { runForResult } from '../models/run'
@@ -13,6 +14,7 @@ import { backendEnqueuePublish } from '../queue/enqueue'
 import { addDraft, type EnqueuePublish } from '../queue/store'
 import { checkCitations } from '../strategy/citations'
 import { recordUsage } from '../usage/ledger'
+import { checkFigures, figureSchema, imagePathsOf, withoutFigureMarks } from './figures'
 import { contentIdeas } from './ideas'
 import { readPageText } from './read-page'
 import { writeArticle, type ArticleDraft } from './write-article'
@@ -54,7 +56,7 @@ export async function runWriteArticle(
         await extendLease(300)
         return readPageText(url, { fetch: (u) => screenedFetch(u, { signal }) })
       },
-      generate: async ({ system, message, refs }) => {
+      generate: async ({ system, message, refs, sourceBodies }) => {
         await extendLease(900)
         const schema = z
           .object({
@@ -63,10 +65,14 @@ export async function runWriteArticle(
             markdown: z.string().min(1),
             coverPrompt: z.string().min(10).max(600),
             coverAlt: z.string().min(5).max(200),
+            figures: z.array(figureSchema).max(8),
           })
           .superRefine((value, ctx) => {
-            for (const issue of checkCitations(value.markdown, refs)) {
+            for (const issue of checkCitations(withoutFigureMarks(value.markdown), refs)) {
               ctx.addIssue({ code: 'custom', path: ['markdown'], message: issue })
+            }
+            for (const issue of checkFigures(value.markdown, value.figures, sourceBodies)) {
+              ctx.addIssue({ code: 'custom', path: ['figures'], message: issue })
             }
           })
         const run = await runForResult({
@@ -98,12 +104,19 @@ export async function runWriteArticle(
                   'Keep every link exactly as it is, in the same places: each one is a cited source',
               })
             }
+            if (imagePathsOf(value.body).join(' ') !== imagePathsOf(draft.body).join(' ')) {
+              ctx.addIssue({
+                code: 'custom',
+                path: ['body'],
+                message: 'Keep every image and its path exactly where it is: each one is a figure',
+              })
+            }
           })
         const run = await runForResult({
           name: 'translator',
           ledger: { agent: 'writer', projectId: article.projectId },
           system:
-            'You translate a blog article from English to Brazilian Portuguese (pt-BR, never European Portuguese). Keep the Markdown, every link and every [[n]] mark exactly as they are. Plain, natural words; no em dashes. Finish by calling submit_result with title, description, body and coverAlt translated.',
+            'You translate a blog article from English to Brazilian Portuguese (pt-BR, never European Portuguese). Keep the Markdown, every link, every image path and every [[n]] mark exactly as they are; translate the alt text of each image and its caption. Plain, natural words; no em dashes. Finish by calling submit_result with title, description, body and coverAlt translated.',
           message: JSON.stringify(draft satisfies ArticleDraft),
           schema,
           signal,
@@ -131,6 +144,7 @@ export async function runWriteArticle(
         })
         return { bytes: image.image, mimeType: image.mimeType }
       },
+      drawFigure: (figure) => renderFigure(figure),
     })
     const cover = await saveImage(db, {
       projectId: article.projectId,
@@ -139,13 +153,27 @@ export async function runWriteArticle(
       prompt: written.cover.prompt,
       alt: written.versions.en.coverAlt,
     })
+    const figures = []
+    for (const figure of written.figures) {
+      figures.push(
+        await saveImage(db, {
+          projectId: article.projectId,
+          origin: 'generated',
+          bytes: figure.bytes,
+          alt: figure.alt,
+        }),
+      )
+    }
     const draft = await addDraft(db, enqueue, {
       projectId: article.projectId,
       agent: 'writer',
       channel: 'blog',
       title: written.versions.en.title,
       body: written.versions.en.body,
-      media: [{ url: `/api/images/${cover.id}`, alt: cover.alt ?? '' }],
+      media: [cover, ...figures].map((image) => ({
+        url: `/api/images/${image.id}`,
+        alt: image.alt ?? '',
+      })),
       rationale: `Answers "${article.topic}" on ${project?.siteUrl ?? 'the site'}, in English and Brazilian Portuguese.`,
       payload: { articleId },
     })
@@ -157,6 +185,7 @@ export async function runWriteArticle(
         versions: written.versions,
         sources: written.sources,
         coverImageId: cover.id,
+        figureImageIds: figures.map((f) => f.id),
         draftId: draft.id,
         finishedAt: new Date(),
       })

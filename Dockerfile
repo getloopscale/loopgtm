@@ -2,6 +2,11 @@
 # Node matches the version the pipeline pins.
 FROM node:22.12-bookworm-slim
 
+# Figures of blog articles are drawn as text by sharp; the slim image ships no font at all.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends fonts-dejavu-core fontconfig-config \
+ && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 ENV NODE_ENV=production
 

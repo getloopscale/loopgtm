@@ -36,6 +36,14 @@ export const blogPublisher: Publisher = async (card) => {
   const cover = await readImage(db, article.coverImageId)
   if (!cover)
     throw new PublishError('The cover image is gone', { created: false, retryable: false })
+  const figures: Uint8Array[] = []
+  for (const id of article.figureImageIds) {
+    const figure = await readImage(db, id)
+    if (!figure) {
+      throw new PublishError(`Figure image ${id} is gone`, { created: false, retryable: false })
+    }
+    figures.push(new Uint8Array(figure.file))
+  }
   const en = article.versions.en
   return {
     externalUrl: await openArticlePullRequest(
@@ -50,6 +58,7 @@ export const blogPublisher: Publisher = async (card) => {
         sources: article.sources,
       },
       await blogCover(new Uint8Array(cover.file)),
+      figures,
     ),
   }
 }

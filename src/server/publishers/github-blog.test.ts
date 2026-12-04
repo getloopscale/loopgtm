@@ -50,6 +50,40 @@ describe('articleFiles', () => {
     )
     expect(files[2]!.content).toEqual(new Uint8Array([1, 2]))
   })
+
+  it('adds each figure the bodies show, numbered after the slug, beside the cover', () => {
+    const withFigure = {
+      ...article,
+      versions: {
+        en: { ...article.versions.en, body: 'Body.\n\n![A tree](/blog/deploy-an-agent-1.webp)' },
+        'pt-br': {
+          ...article.versions['pt-br'],
+          body: 'Corpo.\n\n![Uma árvore](/blog/deploy-an-agent-1.webp)',
+        },
+      },
+    }
+    const files = articleFiles(withFigure, new Uint8Array([1]), [new Uint8Array([7])])
+    expect(files.map((f) => f.path)).toEqual([
+      'content/blog/en/deploy-an-agent.md',
+      'content/blog/pt-br/deploy-an-agent.md',
+      'public/blog/deploy-an-agent.webp',
+      'public/blog/deploy-an-agent-1.webp',
+    ])
+    expect(files[3]!.content).toEqual(new Uint8Array([7]))
+  })
+
+  it('refuses a figure that one language does not show, so no language ships without it', () => {
+    const missing = {
+      ...article,
+      versions: {
+        en: { ...article.versions.en, body: '![A tree](/blog/deploy-an-agent-1.webp)' },
+        'pt-br': article.versions['pt-br'],
+      },
+    }
+    expect(() => articleFiles(missing, new Uint8Array([1]), [new Uint8Array([7])])).toThrow(
+      'The pt-br version does not show /blog/deploy-an-agent-1.webp',
+    )
+  })
 })
 
 /** A fake of the parts of the GitHub REST API the publisher calls. */

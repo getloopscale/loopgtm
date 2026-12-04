@@ -399,6 +399,11 @@ export const articles = pgTable(
       .notNull()
       .default(sql`'[]'::jsonb`),
     coverImageId: uuid('cover_image_id').references(() => images.id, { onDelete: 'set null' }),
+    /** The figures of a technical article, in the order the bodies number them. */
+    figureImageIds: jsonb('figure_image_ids')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
     /** The approval queue card that publishes it. */
     draftId: uuid('draft_id'),
     error: text('error'),

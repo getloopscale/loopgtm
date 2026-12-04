@@ -7,6 +7,20 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Figures in technical articles: the writer adds the folder tree, terminal output or code a how-to
+  shows, each copied word for word from a cited source and refused otherwise. LoopGTM draws each
+  one as a WebP panel, the approval card shows them, and the pull request carries them in both
+  languages beside the cover
+
+### Changed
+
+- The writer writes a how-to or technical article for developers, with real paths, commands and
+  APIs, and keeps everyday words for other articles
+- The production image installs the DejaVu fonts, since the slim base ships none and figures are
+  drawn as text
+
 ## [0.2.0] - 2026-12-04
 
 ### Added
