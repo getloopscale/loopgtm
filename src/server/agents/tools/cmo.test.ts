@@ -107,6 +107,7 @@ describe('every agent task over MCP', () => {
       'track-ranks',
       'x-posts',
       'linkedin-posts',
+      'reddit-replies',
     ] as const) {
       await startTaskTool.handler({ projectId: PROJECT, task })
     }

@@ -335,6 +335,11 @@ export const en = {
       label: 'LinkedIn posts',
       about: 'Writes a founder post from the content strategy, in the brand voice, for approval.',
     },
+    reddit: {
+      label: 'Reddit replies',
+      about:
+        'Finds recent threads on the strategy topics and drafts replies that follow each subreddit rules and say you founded the product, for approval.',
+    },
   } as Record<string, { label: string; about: string }>,
   docs: {
     accounts: 'docs/ACCOUNTS.md',

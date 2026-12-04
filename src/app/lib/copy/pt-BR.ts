@@ -343,6 +343,11 @@ export const ptBR: Copy = {
       about:
         'Escreve um post do fundador a partir da estratégia de conteúdo, na voz da marca, para aprovação.',
     },
+    reddit: {
+      label: 'Respostas no Reddit',
+      about:
+        'Acha threads recentes sobre os temas da estratégia e rascunha respostas que seguem as regras de cada subreddit e dizem que você fundou o produto, para aprovação.',
+    },
   },
   docs: {
     accounts: 'docs/ACCOUNTS.md',

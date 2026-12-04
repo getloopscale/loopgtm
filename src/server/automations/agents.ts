@@ -1,5 +1,6 @@
 import { runAudit } from '../audit/run'
 import { runGeo } from '../geo/store'
+import { runCommunity } from '../reddit/community'
 import { runSocialDrafts } from '../social/drafts'
 import { runNextArticle } from '../writer/run'
 import { runCrawl, runWriteDocuments, type AgentTask } from './tasks'
@@ -28,6 +29,11 @@ export const AGENTS: Record<string, AgentSpec> = {
     label: 'LinkedIn posts',
     channels: ['linkedin'],
     run: (id, ctx) => runSocialDrafts(id, 'linkedin', ctx),
+  },
+  reddit: {
+    label: 'Reddit replies',
+    channels: ['reddit'],
+    run: (id, ctx) => runCommunity(id, ctx),
   },
 }
 
