@@ -444,6 +444,15 @@ export const ptBR: Copy = {
     unpriced: (n: number) => `${n} sem preço`,
     empty: 'Nenhuma chamada neste mês ainda.',
   },
+  connections: {
+    heading: 'Contas sociais',
+    lede: 'Os cards aprovados são publicados nestas contas no horário marcado. Nada sai sem passar pela fila de aprovação ou por uma automação que você ligou.',
+    connected: 'Conectada',
+    notConnected: 'Não conectada',
+    notConfigured: 'Faltam as chaves do app no servidor',
+    connect: (name: string) => `Conectar ${name}`,
+    reconnect: (name: string) => `Conectar ${name} de novo`,
+  },
   team: {
     heading: (project: string) => `Time e idioma de ${project}`,
     lede: 'Convide pessoas pelo login do GitHub. Um leitor vê todas as telas do projeto; um editor também roda os agentes e aprova os cards. Configurações, conexões e gastos continuam só seus.',

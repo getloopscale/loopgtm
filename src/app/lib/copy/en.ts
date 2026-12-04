@@ -437,6 +437,15 @@ export const en = {
     unpriced: (n: number) => `${n} with no price`,
     empty: 'No calls this month yet.',
   },
+  connections: {
+    heading: 'Social accounts',
+    lede: 'Approved cards publish to these accounts at their time. Nothing goes out without the approval queue or an automation you turned on.',
+    connected: 'Connected',
+    notConnected: 'Not connected',
+    notConfigured: 'App keys missing on the server',
+    connect: (name: string) => `Connect ${name}`,
+    reconnect: (name: string) => `Connect ${name} again`,
+  },
   team: {
     heading: (project: string) => `Team and language of ${project}`,
     lede: 'Invite people by GitHub login. A viewer reads every screen of the project; an editor also runs its agents and approves its cards. Settings, connections and spending stay yours.',

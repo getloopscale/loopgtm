@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 
 import type { ProjectView, SetupItem } from '../../shared/panel'
 import { ChatgptConnect } from '../components/ChatgptConnect'
+import { Connections } from './Connections'
 import { Team } from './Team'
 import { UsageMonth } from './UsageMonth'
 import { PageHeader, Pane, Quiet, Row, Rows, Surface, Workbench } from '../components/ui/Surface'
@@ -99,6 +100,7 @@ export default function SetupPage() {
               </Rows>
             </Surface>
             <UsageMonth month={new Date().toISOString().slice(0, 7)} />
+            <Connections />
             <Teams />
           </>
         ) : (
