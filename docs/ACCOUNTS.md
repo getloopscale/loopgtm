@@ -191,7 +191,17 @@ GEO_OPENROUTER_MODELS=
 
 ## Web search
 
-SearXNG runs in `compose.yaml` and needs no account; see `docs/ENVIRONMENT.md`.
+SearXNG runs in `compose.yaml` and needs no account; see `docs/ENVIRONMENT.md`. On a server its
+engines get blocked: on 2026-12-04 DuckDuckGo answered the production IP with a CAPTCHA and the Google
+engine ran out of its daily quota, so every search came back empty.
+
+For steady results, use Tavily. Its Researcher plan is free, with 1,000 credits a month and no card
+(read on tavily.com/pricing on 2026-12-04); one search costs about one credit.
+
+1. Sign up at app.tavily.com and copy the API key shown at the end of the onboarding. It is shown
+   once.
+2. In `.env`, set `LOOPZERO_SEARCH=tavily` and `TAVILY_API_KEY`. Without `LOOPZERO_SEARCH`, the
+   production compose keeps SearXNG.
 
 ## GitHub, for blog articles (module 11)
 
