@@ -147,10 +147,21 @@ export function filterChats(chats: Conversation[], filter: string): Conversation
   return words === '' ? chats : chats.filter((c) => c.title.toLowerCase().includes(words))
 }
 
+/** Up to two initials of a name: "Ada Lovelace" is AL, "owner" is OW. */
+export function initials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean)
+  const letters =
+    words.length > 1
+      ? `${words[0]![0]}${words[words.length - 1]![0]}`
+      : (words[0] ?? '').slice(0, 2)
+  return letters.toUpperCase()
+}
+
 /** The menu on the left: each part of LoopGTM, the way to a new conversation, and the saved chats. */
 export function Sidebar({
   onToggle,
   name,
+  picture = null,
   plan,
   onSignOut,
   startSearching = false,
@@ -158,6 +169,8 @@ export function Sidebar({
 }: {
   onToggle: () => void
   name: string
+  /** The photo from the sign in, served by `/api/panel/avatar`; the initials show without it. */
+  picture?: string | null
   plan: string
   onSignOut: () => void
   /** Open with the search box showing, when the owner came from the folded menu's search. */
@@ -295,7 +308,8 @@ export function Sidebar({
               className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/60"
             >
               <Avatar className="size-7 text-[11px]">
-                <Avatar.Fallback>{name.slice(0, 2).toUpperCase()}</Avatar.Fallback>
+                {picture ? <Avatar.Image src={picture} alt="" /> : null}
+                <Avatar.Fallback>{initials(name)}</Avatar.Fallback>
               </Avatar>
               <span className="min-w-0">
                 <span className="block truncate text-[13px] font-medium">{name}</span>

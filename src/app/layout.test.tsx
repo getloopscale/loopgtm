@@ -237,6 +237,23 @@ describe('the layout', () => {
     expect(screen.getByText(t.layout.loading)).toBeDefined()
   })
 
+  it('sends someone already signed in away from the login, to the app', async () => {
+    serve({ ...ready, 'GET /api/panel/me': { owner: true } })
+    renderAt('/login')
+    await waitFor(() => expect(screen.getByText('the chat')).toBeDefined())
+    expect(screen.queryByText('the login')).toBeNull()
+  })
+
+  it('shows the name the owner signed in with in the account menu', async () => {
+    serve({
+      ...ready,
+      'GET /api/panel/me': { owner: true, name: 'Ada Lovelace', picture: '/api/panel/avatar' },
+    })
+    renderAt('/projects')
+    const account = await screen.findByRole('button', { name: t.menu.account })
+    expect(account.textContent).toContain('Ada Lovelace')
+  })
+
   it('signs out through the server, with the header it asks for, and goes to the login', async () => {
     const calls = serve(ready)
     renderAt('/projects')

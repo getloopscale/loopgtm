@@ -24,7 +24,11 @@ function github(login: string | null, opts: { tokenError?: string } = {}) {
     }
     if (url === 'https://api.github.com/user') {
       expect(new Headers(init?.headers).get('authorization')).toBe('Bearer gho_x')
-      return Response.json({ login })
+      return Response.json({
+        login,
+        name: 'Octo Owner',
+        avatar_url: 'https://avatars.githubusercontent.com/u/1?v=4',
+      })
     }
     return new Response('no route', { status: 404 })
   })
@@ -94,6 +98,13 @@ describe('the GitHub login', () => {
     expect(location(res)).toBe('/')
     expect(cookies(res).some((c) => c.startsWith(`${COOKIE}=`) && !/Max-Age=0/.test(c))).toBe(true)
     expect(cookies(res).some((c) => c.startsWith(`${STATE_COOKIE}=;`))).toBe(true)
+    const session = cookies(res).find((c) => c.startsWith(`${COOKIE}=`))!
+    const { profileFromNodeRequest } = await import('./session')
+    const request = { headers: { cookie: session.split(';')[0] } } as never
+    expect(await profileFromNodeRequest(request, env)).toEqual({
+      name: 'Octo Owner',
+      picture: 'https://avatars.githubusercontent.com/u/1?v=4',
+    })
   })
 
   it('refuses an account that is not on the list', async () => {

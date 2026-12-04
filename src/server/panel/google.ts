@@ -81,7 +81,7 @@ async function googleEndpoints(discover: Discover) {
 
 type Deps = { env?: NodeJS.ProcessEnv; discover?: Discover }
 
-/** `GET /api/auth/google`: off to Google, asking only who the person is. */
+/** `GET /api/auth/google`: off to Google, asking only who the person is: email, name and photo. */
 export async function startGoogleLogin(deps: Deps = {}): Promise<Response> {
   const env = deps.env ?? process.env
   const found = googleSignInConfig(env)
@@ -100,7 +100,7 @@ export async function startGoogleLogin(deps: Deps = {}): Promise<Response> {
   url.searchParams.set('client_id', config.clientId)
   url.searchParams.set('redirect_uri', config.redirectUri)
   url.searchParams.set('response_type', 'code')
-  url.searchParams.set('scope', 'openid email')
+  url.searchParams.set('scope', 'openid email profile')
   url.searchParams.set('state', state)
   url.searchParams.set('nonce', nonce)
   url.searchParams.set('code_challenge', pkce.codeChallenge)
@@ -121,6 +121,8 @@ const Claims = z.object({
   nonce: z.string().optional(),
   email: z.string().optional(),
   email_verified: z.boolean().optional(),
+  name: z.string().optional(),
+  picture: z.string().optional(),
 })
 
 /**
@@ -207,7 +209,10 @@ export async function finishGoogleLogin(
     )
     return redirect('/login?error=google_not_allowed', headers)
   }
-  const session = await ownerSessionHeaders(env)
+  const session = await ownerSessionHeaders(env, {
+    name: claims.name || email,
+    picture: claims.picture || null,
+  })
   if (!session) return redirect('/login?error=google_not_configured', headers)
   for (const c of session.getSetCookie()) headers.append('set-cookie', c)
   return redirect('/', headers)

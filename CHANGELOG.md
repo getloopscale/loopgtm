@@ -20,6 +20,8 @@ All notable changes to LoopGTM are recorded here. The format follows
 - Sign in to the panel with Google: OpenID Connect with PKCE, state and nonce, through the
   existing Google OAuth client. Only a verified email listed in `GOOGLE_ALLOWED_EMAILS` gets in, as
   the owner (!59)
+- The account menu shows the name and photo of whoever signed in with Google or GitHub. The photo
+  is served by the panel itself, so the browser still loads no image from another site (!60)
 
 ### Changed
 
@@ -36,6 +38,8 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Fixed
 
+- Someone already signed in who opens `/login` is sent to the app instead of seeing the login form
+  inside the panel (!60)
 - An edit to a blog card in the approval queue reaches both languages: when the English title or
   body changed, the Portuguese version is translated again from it before the pull request opens
   (getloopscale/loopgtm#1)

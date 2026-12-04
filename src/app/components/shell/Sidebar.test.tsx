@@ -10,7 +10,7 @@ import { CopyProvider, LANGUAGE_KEY } from '../../lib/copy'
 import { en } from '../../lib/copy/en'
 import { STORAGE_KEY, upsertConversation, type Conversation } from '../../lib/conversations'
 
-import { filterChats, Sidebar } from './Sidebar'
+import { filterChats, initials, Sidebar } from './Sidebar'
 import type { SetupAttention } from './SetupCount'
 
 beforeEach(() => {
@@ -160,5 +160,14 @@ describe('filterChats', () => {
   it('keeps every chat for an empty search, and matches words in any case', () => {
     expect(filterChats(chats, '  ')).toBe(chats)
     expect(filterChats(chats, 'POST').map((c) => c.id)).toEqual(['b'])
+  })
+})
+
+describe('the initials in the account button', () => {
+  it('take the first and last name, or the first two letters of one word', () => {
+    expect(initials('Ada Lovelace')).toBe('AL')
+    expect(initials('Paulo Henrique Vieira Nascimento')).toBe('PN')
+    expect(initials('owner')).toBe('OW')
+    expect(initials('  ')).toBe('')
   })
 })

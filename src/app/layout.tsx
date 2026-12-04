@@ -122,7 +122,10 @@ function Shell() {
   const location = useLocation()
   const navigate = useNavigate()
   const onLogin = location.pathname === '/login'
-  const me = useResource<{ owner: boolean }>('/api/panel/me', { everyMs: 60_000 })
+  const me = useResource<{ owner: boolean; name?: string | null; picture?: string | null }>(
+    '/api/panel/me',
+    { everyMs: 60_000 },
+  )
   const setupNow = useSetup()
   // The cards that wait for the owner's decision, which is what the status bar and the tab title count.
   const queue = useResource<QueueEntry[]>('/api/queue', { everyMs: 30_000 })
@@ -149,6 +152,8 @@ function Shell() {
 
   useEffect(() => {
     if (me.data && !me.data.owner && !onLogin) void navigate('/login', { replace: true })
+    // Someone already signed in has nothing to do on the login, which would show inside the shell.
+    if (me.data?.owner && onLogin) void navigate('/', { replace: true })
   }, [me.data, onLogin, navigate])
 
   const signedIn = me.data?.owner === true
@@ -163,7 +168,7 @@ function Shell() {
 
   const waiting = signedIn ? waitingCards(queue.data) : 0
   useTabSigns(waiting)
-  const name = t.layout.ownerName
+  const name = me.data?.name || t.layout.ownerName
   const signOut = () =>
     void post('/api/panel/logout').then(() => {
       void me.reload()
@@ -179,6 +184,7 @@ function Shell() {
       }}
       startSearching={searchOnOpen}
       name={name}
+      picture={me.data?.picture ?? null}
       plan={t.layout.ownerRole}
       onSignOut={signOut}
       setup={setup}

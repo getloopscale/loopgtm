@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { finishGoogleLogin, googleSignInConfig, startGoogleLogin, STATE_COOKIE } from './google'
-import { COOKIE, ownerFromNodeRequest } from './session'
+import { COOKIE, ownerFromNodeRequest, profileFromNodeRequest } from './session'
 
 const env = {
   GOOGLE_OAUTH_CLIENT_ID: 'client-id.apps.googleusercontent.com',
@@ -82,7 +82,7 @@ describe('the Google sign in', () => {
     const q = url.searchParams
     expect(q.get('client_id')).toBe(env.GOOGLE_OAUTH_CLIENT_ID)
     expect(q.get('response_type')).toBe('code')
-    expect(q.get('scope')).toBe('openid email')
+    expect(q.get('scope')).toBe('openid email profile')
     expect(q.get('code_challenge_method')).toBe('S256')
     expect(q.get('code_challenge')).toMatch(/^[A-Za-z0-9_-]{43}$/)
     const cookie = res.headers.getSetCookie()[0]!
@@ -105,12 +105,20 @@ describe('the Google sign in', () => {
   })
 
   it('signs the owner in for a verified email on the list, whatever its case', async () => {
-    const fetch = google({ email: 'OWNER@example.com' })
+    const fetch = google({
+      email: 'OWNER@example.com',
+      name: 'Ada Lovelace',
+      picture: 'https://lh3.googleusercontent.com/a/photo=s96-c',
+    })
     const res = await finishGoogleLogin(callback(`code=the-code&state=${STATE}`), deps(fetch))
     expect(location(res)).toBe('/')
     const session = sessionOf(res)!
     const request = { headers: { cookie: session.split(';')[0] } } as never
     expect(await ownerFromNodeRequest(request, env)).toBe(true)
+    expect(await profileFromNodeRequest(request, env)).toEqual({
+      name: 'Ada Lovelace',
+      picture: 'https://lh3.googleusercontent.com/a/photo=s96-c',
+    })
   })
 
   it('refuses an email that is not on the list', async () => {
