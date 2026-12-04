@@ -117,6 +117,53 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
     expect(await readFile(join(dir, video.id, '16x9', 'shot-2.png'), 'utf8')).toBe('png')
   })
 
+  it('adds one generated clip only when the generator has room under the cap', async () => {
+    const video = await queueVideo(db, { projectId: project }, async () => {})
+    const make = vi.fn(async (_prompt: string, target: string) => writeFile(target, 'mp4'))
+    const generator = { available: async () => true, make }
+    const write = vi.fn(async (prompt: { system: string }, refs: string[]) => {
+      expect(prompt.system).toContain('GEN')
+      expect(refs).toEqual(['S1', 'S2'])
+      return {
+        ...script,
+        scenes: [
+          {
+            shot: 'GEN',
+            prompt: 'A laptop on a desk at night, its screen glowing, slow push in',
+            caption: 'Your agent is stuck here.',
+          },
+          script.scenes[0]!,
+        ],
+      }
+    })
+    await runMakeVideo(video.id, ctx(), { renderer: fakeRenderer(), write, dir, generator })
+    expect(make).toHaveBeenCalledTimes(1)
+    expect(make.mock.calls[0]![0]).toBe(
+      'A laptop on a desk at night, its screen glowing, slow push in',
+    )
+    for (const ratio of ['9x16', '1x1', '16x9']) {
+      expect(await readFile(join(dir, video.id, ratio, 'gen-1.mp4'), 'utf8')).toBe('mp4')
+      expect(await readFile(join(dir, video.id, ratio, 'index.html'), 'utf8')).toContain(
+        'src="gen-1.mp4"',
+      )
+    }
+  })
+
+  it('does not offer a generated clip when the generator is off', async () => {
+    const video = await queueVideo(db, { projectId: project }, async () => {})
+    const write = vi.fn(async (prompt: { system: string }) => {
+      expect(prompt.system).not.toContain('GEN')
+      return script
+    })
+    await runMakeVideo(video.id, ctx(), {
+      renderer: fakeRenderer(),
+      write,
+      dir,
+      generator: { off: 'FAL_KEY is not set' },
+    })
+    expect(write).toHaveBeenCalled()
+  })
+
   it('records why a video failed and leaves no ready file behind', async () => {
     const video = await queueVideo(db, { projectId: project }, async () => {})
     await expect(

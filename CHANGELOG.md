@@ -40,6 +40,10 @@ All notable changes to LoopGTM are recorded here. The format follows
   persona and renders it in 9:16, 1:1 and 16:9 with HyperFrames, in a new `renderer` service of the
   production compose file. The Videos page plays each video and offers the files to download; the
   chat and MCP start one with `make_video`, and Automations can schedule it. Nothing is posted (!47)
+- A generated clip in short videos: with `FAL_KEY` set, the video agent may ask fal.ai for one 5
+  second clip when no screenshot can show a scene. Each prompt is paid once per project, the cost
+  goes to the usage ledger, and no clip is asked for once the month would pass
+  `LOOPGTM_VIDEO_MONTHLY_USD` (US$20 by default) (!49)
 
 ### Fixed
 
