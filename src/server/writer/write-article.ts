@@ -31,6 +31,7 @@ Rules:
 - End every line that states a fact with the reference of its source, like [P3] or [S1]. Headings need none.
 - Never write a testimonial, a customer, a usage number or a result the sources do not state.
 - For a how-to or technical article, write for a developer: name the real files, folders, commands and APIs the sources show, with their full paths. For any other article, write for a reader with no technical background. Either way: everyday words, short paragraphs, a list where items are parallel. No em dashes.
+- Write only for the reader. Never leave a note for an editor or reviewer in the article (an editorial review, a to-do, a reminder to check something). When a source does not show a fact or a figure, leave it out.
 - A how-to or technical article shows what the reader will see. Add figures: the folder tree of the project, what the terminal prints, or the code to write, each copied word for word from one source and citing it in ref. Put [[figure:n]] alone on a line where figure n belongs, numbered from 1 in the order of the figures list. Give each a caption and alt text. Any other article has no figures.
 - Between 700 and 1500 words. Start with a "## " heading, not with the title.
 - coverPrompt describes a flat illustration for the cover, with no text in it; coverAlt describes it for a screen reader.

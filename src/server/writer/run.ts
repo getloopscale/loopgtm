@@ -14,19 +14,14 @@ import { backendEnqueuePublish } from '../queue/enqueue'
 import { addDraft, type EnqueuePublish } from '../queue/store'
 import { checkCitations } from '../strategy/citations'
 import { recordUsage } from '../usage/ledger'
-import { checkFigures, figureSchema, imagePathsOf, withoutFigureMarks } from './figures'
+import { checkFigures, figureSchema, withoutFigureMarks } from './figures'
 import { contentIdeas } from './ideas'
 import { readPageText } from './read-page'
-import { writeArticle, type ArticleDraft } from './write-article'
+import { checkReaderText } from './reader-text'
+import { translateArticle } from './translate'
+import { writeArticle } from './write-article'
 
 const SEARCH_RESULTS = 8
-
-const LINK = /\]\((https?:\/\/[^)\s]+)\)/g
-const linksOf = (md: string) =>
-  [...md.matchAll(LINK)]
-    .map((m) => m[1])
-    .sort()
-    .join(' ')
 
 /** Writes an article queued in the articles table, and puts it in the approval queue. */
 export async function runWriteArticle(
@@ -74,6 +69,9 @@ export async function runWriteArticle(
             for (const issue of checkFigures(value.markdown, value.figures, sourceBodies)) {
               ctx.addIssue({ code: 'custom', path: ['figures'], message: issue })
             }
+            for (const issue of checkReaderText(value.markdown)) {
+              ctx.addIssue({ code: 'custom', path: ['markdown'], message: issue })
+            }
           })
         const run = await runForResult({
           name: 'writer',
@@ -88,41 +86,7 @@ export async function runWriteArticle(
       },
       translate: async (draft) => {
         await extendLease(900)
-        const schema = z
-          .object({
-            title: z.string().min(5),
-            description: z.string().min(20),
-            body: z.string().min(1),
-            coverAlt: z.string().min(5),
-          })
-          .superRefine((value, ctx) => {
-            if (linksOf(value.body) !== linksOf(draft.body)) {
-              ctx.addIssue({
-                code: 'custom',
-                path: ['body'],
-                message:
-                  'Keep every link exactly as it is, in the same places: each one is a cited source',
-              })
-            }
-            if (imagePathsOf(value.body).join(' ') !== imagePathsOf(draft.body).join(' ')) {
-              ctx.addIssue({
-                code: 'custom',
-                path: ['body'],
-                message: 'Keep every image and its path exactly where it is: each one is a figure',
-              })
-            }
-          })
-        const run = await runForResult({
-          name: 'translator',
-          ledger: { agent: 'writer', projectId: article.projectId },
-          system:
-            'You translate a blog article from English to Brazilian Portuguese (pt-BR, never European Portuguese). Keep the Markdown, every link, every image path and every [[n]] mark exactly as they are; translate the alt text of each image and its caption. Plain, natural words; no em dashes. Finish by calling submit_result with title, description, body and coverAlt translated.',
-          message: JSON.stringify(draft satisfies ArticleDraft),
-          schema,
-          signal,
-          maxIterations: 8,
-        })
-        return run.result
+        return translateArticle(draft, { projectId: article.projectId, signal })
       },
       cover: async (prompt) => {
         await extendLease(300)

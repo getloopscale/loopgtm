@@ -5,12 +5,15 @@ import { articles } from '../db/schema'
 import { blogCover } from '../images/cover'
 import { readImage } from '../images/library'
 import { PublishError, type Publisher } from '../queue/publish'
+import { translateArticle } from '../writer/translate'
+import { publishedVersions } from './article-versions'
 import { siteRepo } from './github'
 import { openArticlePullRequest } from './github-blog'
 
 /**
  * Publishes a blog card as a pull request on the site's repository. The English text is the card's,
- * so an edit made in the queue is what goes out; the other language comes from the article.
+ * so an edit made in the queue is what goes out, and an edit makes the Portuguese version translated
+ * again from it (`publishedVersions`).
  */
 export const blogPublisher: Publisher = async (card) => {
   const repo = siteRepo()
@@ -45,16 +48,29 @@ export const blogPublisher: Publisher = async (card) => {
     figures.push(new Uint8Array(figure.file))
   }
   const en = article.versions.en
+  const pt = article.versions['pt-br']
+  if (!en || !pt) {
+    throw new PublishError(`Article ${articleId} lacks its English or Portuguese version`, {
+      created: false,
+      retryable: false,
+    })
+  }
+  const projectId = article.projectId
+  const versions = await publishedVersions(card, { en, 'pt-br': pt }, (draft) =>
+    translateArticle(draft, { projectId }),
+  ).catch((error: unknown) => {
+    throw new PublishError(
+      `Could not translate the edited article ${articleId} into Portuguese: ${error instanceof Error ? error.message : String(error)}`,
+      { created: false, retryable: true },
+    )
+  })
   return {
     externalUrl: await openArticlePullRequest(
       repo,
       {
         slug: article.slug,
         date: new Date().toISOString().slice(0, 10),
-        versions: {
-          ...article.versions,
-          ...(en ? { en: { ...en, title: card.title ?? en.title, body: card.body } } : {}),
-        },
+        versions,
         sources: article.sources,
       },
       await blogCover(new Uint8Array(cover.file)),
