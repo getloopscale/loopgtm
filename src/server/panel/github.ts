@@ -1,8 +1,8 @@
 /**
  * Sign in to the panel with GitHub (module 25). Plain OAuth: GitHub publishes no OIDC discovery for
  * user login. The accounts in `GITHUB_ALLOWED_LOGINS` get in as the one owner the panel has, and the
- * accounts the owner invited to a project (module 22) get in as members of those projects. The token in `LOOPGTM_PANEL_TOKEN` keeps working as a way in when GitHub is
- * down or not configured.
+ * accounts the owner invited to a project (module 22) get in as members of those projects. It is the
+ * only way into the panel.
  */
 import { generateOAuthState, verifyOAuthState } from 'loopzero/server/auth'
 

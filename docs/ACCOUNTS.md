@@ -23,8 +23,9 @@ GITHUB_ALLOWED_LOGINS=
 ```
 
 LoopGTM asks only for `read:user`, to learn the login. An account outside the list is sent back to
-the login page. Without these variables the panel token in `LOOPGTM_PANEL_TOKEN` is the only way in,
-and it keeps working after GitHub is set up.
+the login page. GitHub is the only way into the panel, so without these variables nobody can sign
+in. Turn on two-factor authentication on every GitHub account in the list: the panel trusts GitHub's
+check and asks for nothing else.
 
 ## Google Search Console, Analytics and PageSpeed (modules 8, 9, 20)
 

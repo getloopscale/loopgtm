@@ -3,19 +3,21 @@
 Configuration lives in `.env` (copy `.env.example`). `.env` is ignored by git, and a real value never
 goes into a commit.
 
-| Variable               | Required | What it does                                                                                                    |
-| ---------------------- | -------- | --------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`         | yes      | Postgres for data, the job queue and the cron lock. `docker compose up -d` runs one locally.                    |
-| `LOOPGTM_PANEL_TOKEN`  | yes      | What the owner types to sign in. At least 32 characters.                                                        |
-| `LOOPGTM_PANEL_SECRET` | yes      | Encrypts the session cookie. At least 32 characters.                                                            |
-| `LOOPZERO_AUTH_HOME`   | no       | Directory of the ChatGPT credential. Defaults to `~/.loopgtm`; a deploy points it at a volume.                  |
-| `LLM_MODEL`            | no       | Model id for the agents. Defaults to `openai-chatgpt/gpt-6.2-sol`.                                              |
-| `SEARXNG_SECRET`       | yes      | Secret of the local SearXNG container in `compose.yaml`.                                                        |
-| `LOOPZERO_SEARCH`      | no       | Web search for the competitors document: `searxng:http://localhost:54331`. Without it that document is blocked. |
-| `LOOPGTM_RENDERER_URL` | no       | The video render service. Defaults to `http://renderer:8090`, its name in the production compose file.          |
-| `LOOPGTM_VIDEOS_DIR`   | no       | Folder shared with the render service. Defaults to `storage/videos`.                                            |
-| `FAL_KEY`              | no       | A generated clip in a short video. Off without it; the price, model and month cap are in `docs/ACCOUNTS.md`.    |
-| `PAGESPEED_API_KEY`    | no       | Speed scores in the SEO audit. See `docs/ACCOUNTS.md`.                                                          |
+| Variable                     | Required | What it does                                                                                                    |
+| ---------------------------- | -------- | --------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`               | yes      | Postgres for data, the job queue and the cron lock. `docker compose up -d` runs one locally.                    |
+| `LOOPGTM_PANEL_SECRET`       | yes      | Encrypts the session cookie. At least 32 characters.                                                            |
+| `GITHUB_OAUTH_CLIENT_ID`     | yes      | The GitHub OAuth app the panel signs in with; GitHub is the only way in. See `docs/ACCOUNTS.md`.                |
+| `GITHUB_OAUTH_CLIENT_SECRET` | yes      | Secret of that OAuth app.                                                                                       |
+| `GITHUB_ALLOWED_LOGINS`      | yes      | GitHub logins, comma separated, that sign in as the owner.                                                      |
+| `LOOPZERO_AUTH_HOME`         | no       | Directory of the ChatGPT credential. Defaults to `~/.loopgtm`; a deploy points it at a volume.                  |
+| `LLM_MODEL`                  | no       | Model id for the agents. Defaults to `openai-chatgpt/gpt-6.2-sol`.                                              |
+| `SEARXNG_SECRET`             | yes      | Secret of the local SearXNG container in `compose.yaml`.                                                        |
+| `LOOPZERO_SEARCH`            | no       | Web search for the competitors document: `searxng:http://localhost:54331`. Without it that document is blocked. |
+| `LOOPGTM_RENDERER_URL`       | no       | The video render service. Defaults to `http://renderer:8090`, its name in the production compose file.          |
+| `LOOPGTM_VIDEOS_DIR`         | no       | Folder shared with the render service. Defaults to `storage/videos`.                                            |
+| `FAL_KEY`                    | no       | A generated clip in a short video. Off without it; the price, model and month cap are in `docs/ACCOUNTS.md`.    |
+| `PAGESPEED_API_KEY`          | no       | Speed scores in the SEO audit. See `docs/ACCOUNTS.md`.                                                          |
 
 ## Models
 
