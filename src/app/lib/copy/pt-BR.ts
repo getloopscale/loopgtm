@@ -80,12 +80,19 @@ export const ptBR: Copy = {
   login: {
     title: 'Entrar',
     github: 'Entrar com o GitHub',
-    githubErrors: {
+    google: 'Entrar com o Google',
+    signInErrors: {
       github_not_allowed: 'Esta conta do GitHub não está na lista de contas que podem entrar.',
       github_denied: 'O GitHub não autorizou a entrada.',
       github_state: 'A entrada expirou ou veio de outro navegador. Tente de novo.',
       github_failed: 'O GitHub não respondeu à entrada. Tente de novo.',
       github_not_configured: 'A entrada pelo GitHub não está configurada neste servidor.',
+      google_not_allowed:
+        'Esta conta do Google não está na lista de contas que podem entrar, ou o e-mail dela não foi verificado.',
+      google_denied: 'O Google não autorizou a entrada.',
+      google_state: 'A entrada expirou ou veio de outro navegador. Tente de novo.',
+      google_failed: 'O Google não concluiu a entrada. Tente de novo.',
+      google_not_configured: 'A entrada pelo Google não está configurada neste servidor.',
     },
   },
   errorPage: {
