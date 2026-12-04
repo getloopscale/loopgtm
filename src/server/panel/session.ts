@@ -4,10 +4,10 @@ import { createHash, timingSafeEqual } from 'node:crypto'
 import { createSessionManager, createSessionManagerWeb } from 'loopzero/server/auth'
 
 /**
- * Who the panel lets in, always through GitHub: its one owner, an account on the allow list, and the
- * team members the owner invited to a project (module 22), each by GitHub login. There is no
- * password or shared token: a secret typed into a form can leak, and GitHub adds its own two-factor
- * check.
+ * Who the panel lets in, always through GitHub or Google: its one owner, an account on an allow list,
+ * and the team members the owner invited to a project (module 22), each by GitHub login. There is no
+ * password or shared token: a secret typed into a form can leak, and each provider adds its own
+ * two-factor check.
  */
 export type PanelSession = { owner: true } | { member: string }
 

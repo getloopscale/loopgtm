@@ -7,9 +7,10 @@ goes into a commit.
 | ---------------------------- | -------- | --------------------------------------------------------------------------------------------------------------- |
 | `DATABASE_URL`               | yes      | Postgres for data, the job queue and the cron lock. `docker compose up -d` runs one locally.                    |
 | `LOOPGTM_PANEL_SECRET`       | yes      | Encrypts the session cookie. At least 32 characters.                                                            |
-| `GITHUB_OAUTH_CLIENT_ID`     | yes      | The GitHub OAuth app the panel signs in with; GitHub is the only way in. See `docs/ACCOUNTS.md`.                |
-| `GITHUB_OAUTH_CLIENT_SECRET` | yes      | Secret of that OAuth app.                                                                                       |
-| `GITHUB_ALLOWED_LOGINS`      | yes      | GitHub logins, comma separated, that sign in as the owner.                                                      |
+| `GITHUB_OAUTH_CLIENT_ID`     | one of   | The GitHub OAuth app the panel signs in with. GitHub or Google sign in is required. See `docs/ACCOUNTS.md`.     |
+| `GITHUB_OAUTH_CLIENT_SECRET` | one of   | Secret of that OAuth app.                                                                                       |
+| `GITHUB_ALLOWED_LOGINS`      | one of   | GitHub logins, comma separated, that sign in as the owner.                                                      |
+| `GOOGLE_ALLOWED_EMAILS`      | one of   | Verified Google emails, comma separated, that sign in as the owner, with the Google OAuth client.               |
 | `LOOPZERO_AUTH_HOME`         | no       | Directory of the ChatGPT credential. Defaults to `~/.loopgtm`; a deploy points it at a volume.                  |
 | `LLM_MODEL`                  | no       | Model id for the agents. Defaults to `openai-chatgpt/gpt-6.2-sol`.                                              |
 | `SEARXNG_SECRET`             | yes      | Secret of the local SearXNG container in `compose.yaml`.                                                        |

@@ -23,9 +23,27 @@ GITHUB_ALLOWED_LOGINS=
 ```
 
 LoopGTM asks only for `read:user`, to learn the login. An account outside the list is sent back to
-the login page. GitHub is the only way into the panel, so without these variables nobody can sign
-in. Turn on two-factor authentication on every GitHub account in the list: the panel trusts GitHub's
-check and asks for nothing else.
+the login page. GitHub and Google (next section) are the only ways into the panel, so set up at
+least one of them or nobody can sign in. Turn on two-factor authentication on every account in
+either list: the panel trusts the provider's check and asks for nothing else.
+
+## Sign in with Google
+
+Google sign in reuses the OAuth client of the Search Console connection below, so set that client up
+first. Then add this redirect URI to it, plus `http://localhost:3000/api/auth/google/callback` for
+local development:
+
+`https://<your-domain>/api/auth/google/callback`
+
+and list the Google accounts allowed in as the owner:
+
+```bash
+GOOGLE_ALLOWED_EMAILS=
+```
+
+LoopGTM asks only for `openid email`, with PKCE, a state and a nonce. A Google account gets in only
+when Google says its email is verified and the email is on the list. While the client's audience is
+in **Testing**, the account must also be one of its test users.
 
 ## Google Search Console, Analytics and PageSpeed (modules 8, 9, 20)
 

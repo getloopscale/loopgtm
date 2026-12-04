@@ -23,10 +23,13 @@ const mount = () =>
   )
 
 describe('the login page', () => {
-  it('offers GitHub as the only way in, with no token or password field', () => {
+  it('offers GitHub and Google as the ways in, with no token or password field', () => {
     window.localStorage.setItem(LANGUAGE_KEY, 'en')
     const { container } = mount()
     expect(screen.getByRole('link', { name: en.login.github })).toBeDefined()
+    expect(screen.getByRole('link', { name: en.login.google }).getAttribute('href')).toBe(
+      '/api/auth/google',
+    )
     expect(container.querySelector('input')).toBeNull()
     expect(screen.queryByRole('button')).toBeNull()
   })
@@ -51,7 +54,15 @@ describe('signing in with GitHub', () => {
     window.localStorage.setItem(LANGUAGE_KEY, 'en')
     window.history.replaceState(null, '', '/login?error=github_not_allowed')
     mount()
-    expect(screen.getByRole('alert').textContent).toBe(en.login.githubErrors.github_not_allowed)
+    expect(screen.getByRole('alert').textContent).toBe(en.login.signInErrors.github_not_allowed)
+    window.history.replaceState(null, '', '/login')
+  })
+
+  it('says why Google did not sign the owner in', () => {
+    window.localStorage.setItem(LANGUAGE_KEY, 'en')
+    window.history.replaceState(null, '', '/login?error=google_not_allowed')
+    mount()
+    expect(screen.getByRole('alert').textContent).toBe(en.login.signInErrors.google_not_allowed)
     window.history.replaceState(null, '', '/login')
   })
 

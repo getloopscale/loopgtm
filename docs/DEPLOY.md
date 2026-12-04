@@ -25,8 +25,8 @@ SEARXNG_SECRET=           # openssl rand -hex 32
 LOOPGTM_PANEL_SECRET=     # openssl rand -hex 32
 ```
 
-Add the GitHub sign in and the integration keys from `docs/ACCOUNTS.md` to the same file; without
-the GitHub sign in nobody can enter the panel. `DATABASE_URL` and
+Add the GitHub or Google sign in and the integration keys from `docs/ACCOUNTS.md` to the same file;
+without one of them nobody can enter the panel. `DATABASE_URL` and
 `LOOPZERO_SEARCH` are set by the compose file and must not be in `.env`. Then:
 
 ```bash

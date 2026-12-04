@@ -17,6 +17,10 @@ All notable changes to LoopGTM are recorded here. The format follows
   form, since Claude searches the web with Brave and Brave reads no sitemap; the GEO page says the
   same for every new page (!57)
 
+- Sign in to the panel with Google: OpenID Connect with PKCE, state and nonce, through the
+  existing Google OAuth client. Only a verified email listed in `GOOGLE_ALLOWED_EMAILS` gets in, as
+  the owner (!59)
+
 ### Changed
 
 - The writer writes a how-to or technical article for developers, with real paths, commands and
@@ -26,9 +30,9 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Removed
 
-- Signing in to the panel with `LOOPGTM_PANEL_TOKEN`: GitHub is now the only way in, so no shared
-  secret can be guessed or leaked from a login form. `POST /api/panel/login` is gone, and
-  `GITHUB_OAUTH_CLIENT_ID`, `GITHUB_OAUTH_CLIENT_SECRET` and `GITHUB_ALLOWED_LOGINS` are required (!58)
+- Signing in to the panel with `LOOPGTM_PANEL_TOKEN`: the panel is entered only through GitHub or
+  Google, so no shared secret can be guessed or leaked from a login form. `POST /api/panel/login`
+  is gone, and one of the two sign ins must be configured (!58)
 
 ### Fixed
 

@@ -4,20 +4,20 @@ import { useState } from 'react'
 import { useCopy } from '../lib/copy'
 import type { Copy } from '../lib/copy/en'
 
-type GithubError = keyof Copy['login']['githubErrors']
+type SignInError = keyof Copy['login']['signInErrors']
 
-/** The message for the `?error=` GitHub's callback sent the browser back with, if it is one we know. */
-function githubError(t: Copy): string | undefined {
+/** The message for the `?error=` a sign in callback sent the browser back with, if it is one we know. */
+function signInError(t: Copy): string | undefined {
   const code = new URLSearchParams(window.location.search).get('error') ?? ''
-  return Object.hasOwn(t.login.githubErrors, code)
-    ? t.login.githubErrors[code as GithubError]
+  return Object.hasOwn(t.login.signInErrors, code)
+    ? t.login.signInErrors[code as SignInError]
     : undefined
 }
 
-/** The panel is entered with GitHub only; there is no password or token to type here. */
+/** The panel is entered with GitHub or Google; there is no password or token to type here. */
 export default function LoginPage() {
   const { t } = useCopy()
-  const [error] = useState<string | undefined>(() => githubError(t))
+  const [error] = useState<string | undefined>(() => signInError(t))
 
   return (
     <div className="mx-auto mt-16 max-w-sm space-y-3">
@@ -27,6 +27,12 @@ export default function LoginPage() {
         className="inline-flex w-full items-center justify-center rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-muted"
       >
         {t.login.github}
+      </a>
+      <a
+        href="/api/auth/google"
+        className="inline-flex w-full items-center justify-center rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-muted"
+      >
+        {t.login.google}
       </a>
       {error ? (
         <p role="alert" className="text-sm text-destructive">

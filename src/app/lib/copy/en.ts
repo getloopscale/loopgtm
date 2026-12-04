@@ -77,12 +77,19 @@ export const en = {
   login: {
     title: 'Sign in',
     github: 'Sign in with GitHub',
-    githubErrors: {
+    google: 'Sign in with Google',
+    signInErrors: {
       github_not_allowed: 'This GitHub account is not on the list of accounts allowed in.',
       github_denied: 'GitHub did not authorize the sign in.',
       github_state: 'The sign in expired or came from another browser. Try again.',
       github_failed: 'GitHub did not answer the sign in. Try again.',
       github_not_configured: 'GitHub sign in is not set up on this server.',
+      google_not_allowed:
+        'This Google account is not on the list of accounts allowed in, or its email is not verified.',
+      google_denied: 'Google did not authorize the sign in.',
+      google_state: 'The sign in expired or came from another browser. Try again.',
+      google_failed: 'Google did not complete the sign in. Try again.',
+      google_not_configured: 'Google sign in is not set up on this server.',
     },
   },
   errorPage: {
