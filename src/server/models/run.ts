@@ -11,6 +11,7 @@ import { z } from 'zod'
 import { getDb } from '../db'
 import { recordUsage, usageOfRun } from '../usage/ledger'
 import { agentModel } from './model'
+import { settleRun, stoppingCapture } from './settle'
 
 /** Who a model call is for, so the usage ledger can add it up per agent and project. */
 export type Ledger = { agent: string; projectId: string | null }
@@ -59,18 +60,22 @@ export async function runForResult<T>(input: {
     maxIterations: input.maxIterations ?? 6,
   }).build()
   const { apiKey } = resolveProvider(compiled.model, { plugins: compiled.plugins })
-  const run = await runner.run(input.message, {
-    apiKey,
-    budget: input.budgetUsd ?? 2,
-    signal: input.signal,
-    sdkTools: [capture.tool],
-  })
-  await record(input.ledger, model, run)
+  const done = new AbortController()
+  const { result, run } = await settleRun(capture, () =>
+    runner.run(input.message, {
+      apiKey,
+      budget: input.budgetUsd ?? 2,
+      signal: input.signal ? AbortSignal.any([input.signal, done.signal]) : done.signal,
+      sdkTools: [stoppingCapture(capture, () => done.abort())],
+    }),
+  )
+  // A run stopped or failed after a valid answer reports no usage: the call counts with no tokens.
+  await record(input.ledger, model, run ?? { cost: 0, costUnknown: true, tokens: 0 })
   return {
-    result: capture.result(),
+    result,
     model,
-    cost: run.cost,
-    costUnknown: (run as { costUnknown?: boolean }).costUnknown === true,
+    cost: run?.cost ?? 0,
+    costUnknown: !run || (run as { costUnknown?: boolean }).costUnknown === true,
   }
 }
 

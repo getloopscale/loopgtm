@@ -39,6 +39,9 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Fixed
 
+- Every agent that returns a structured answer failed after the model began submitting its answer
+  again and again until it ran out of turns. The run now stops on the first valid answer and keeps
+  it (!45)
 - The writer reads only HTML pages up to 2 MB from its search results, so a huge PDF or text file in
   the results no longer runs the server out of memory (!33)
 - GEO asks Gemini to search the web before it answers; left to itself it answered buyer questions
