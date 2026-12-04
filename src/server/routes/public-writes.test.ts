@@ -92,8 +92,15 @@ describe('what a team member can reach', () => {
       'panel/chatgpt.ts',
       'connect/google.ts',
       'connect/google/callback.ts',
+      'connect/linkedin.ts',
+      'connect/linkedin/callback.ts',
+      'connections.ts',
     ]) {
-      expect(byFile(file).every((p) => p === 'ownerOnly')).toBe(true)
+      expect(byFile(file), file).not.toEqual([])
+      expect(
+        byFile(file).every((p) => p === 'ownerOnly'),
+        file,
+      ).toBe(true)
     }
   })
 })

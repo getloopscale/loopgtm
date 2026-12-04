@@ -20,6 +20,10 @@ All notable changes to LoopGTM are recorded here. The format follows
   runs its agents and decides its cards; settings, connections, spending and automations that
   publish on their own stay with the owner. Each project has a language, English or Brazilian
   Portuguese, which the interface, the strategy documents, the GEO fixes and the CMO chat follow (!39)
+- LinkedIn publishing: the owner connects a LinkedIn account from the Setup page, and approved cards
+  on the LinkedIn channel are posted to it at their time, with the post address stored on the card.
+  A refusal from LinkedIn fails the card without a second post; a server error or a dropped
+  connection sends it to "needs check" (!40)
 
 ### Fixed
 
