@@ -108,6 +108,7 @@ describe('every agent task over MCP', () => {
       'x-posts',
       'linkedin-posts',
       'reddit-replies',
+      'find-creators',
     ] as const) {
       await startTaskTool.handler({ projectId: PROJECT, task })
     }

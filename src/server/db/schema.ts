@@ -487,3 +487,54 @@ export const usageEvents = pgTable(
     index('usage_events_project_idx').on(t.projectId, t.at),
   ],
 )
+
+/**
+ * A creator the outreach agent found for a project (module 19), on X or LinkedIn. `sourceUrl` is the
+ * search result the row came from; contact details are not stored here.
+ */
+export const creators = pgTable(
+  'creators',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    platform: text('platform').$type<'x' | 'linkedin'>().notNull(),
+    /** The handle on X, or the profile slug on LinkedIn, in lower case. */
+    handle: text('handle').notNull(),
+    name: text('name'),
+    profileUrl: text('profile_url').notNull(),
+    /** Which persona they reach and why, in the agent's words. */
+    fit: text('fit').notNull(),
+    sourceUrl: text('source_url').notNull(),
+    foundAt: timestamp('found_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('creators_project_platform_handle').on(t.projectId, t.platform, t.handle)],
+)
+
+/** One campaign with one creator, moved from brief to paid by a person (module 19). */
+export const creatorCampaigns = pgTable(
+  'creator_campaigns',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    creatorId: uuid('creator_id')
+      .notNull()
+      .references(() => creators.id, { onDelete: 'cascade' }),
+    brief: text('brief').notNull(),
+    state: text('state')
+      .$type<'brief' | 'agreed' | 'published' | 'paid' | 'dropped'>()
+      .notNull()
+      .default('brief'),
+    /** The creator's post, once published. */
+    postUrl: text('post_url'),
+    /** What was agreed, in US dollars; the payment itself is made by a person, outside LoopGTM. */
+    feeUsd: doublePrecision('fee_usd'),
+    notes: text('notes'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('creator_campaigns_project_idx').on(t.projectId)],
+)

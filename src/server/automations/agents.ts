@@ -1,5 +1,6 @@
 import { runAudit } from '../audit/run'
 import { runGeo } from '../geo/store'
+import { runFindCreators } from '../influencers/find'
 import { runCommunity } from '../reddit/community'
 import { runSocialDrafts } from '../social/drafts'
 import { runNextArticle } from '../writer/run'
@@ -30,6 +31,7 @@ export const AGENTS: Record<string, AgentSpec> = {
     channels: ['linkedin'],
     run: (id, ctx) => runSocialDrafts(id, 'linkedin', ctx),
   },
+  influencers: { label: 'Creator list', channels: [], run: (id, ctx) => runFindCreators(id, ctx) },
   reddit: {
     label: 'Reddit replies',
     channels: ['reddit'],
