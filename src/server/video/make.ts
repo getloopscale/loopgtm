@@ -14,7 +14,15 @@ import type { TaskContext } from '../automations/tasks'
 import type { Database } from '../db'
 import { documents, projects, videos, type VideoVariant } from '../db/schema'
 import { runForResult } from '../models/run'
-import { RATIOS, buildComposition, scriptSchema, type Ratio, type VideoScript } from './composition'
+import {
+  GENERATED,
+  RATIOS,
+  buildComposition,
+  scriptSchema,
+  type Ratio,
+  type VideoScript,
+} from './composition'
+import { clipGeneratorFor, type ClipGenerator } from './generate'
 import { ratioFolder, rendererClient, type Renderer } from './renderer'
 
 const SHOTS = 5
@@ -44,9 +52,17 @@ export async function queueVideo(
 
 type Deps = {
   renderer?: Renderer
-  write?: (prompt: { system: string; message: string }, shotRefs: string[]) => Promise<VideoScript>
+  write?: (
+    prompt: { system: string; message: string },
+    shotRefs: string[],
+    opts: { generated: boolean },
+  ) => Promise<VideoScript>
   dir?: string
+  /** The paid clip; `{ off }` when it is not configured. */
+  generator?: ClipGenerator | { off: string }
 }
+
+const CLIP_FILE = 'gen-1.mp4'
 
 export async function runMakeVideo(
   videoId: string,
@@ -58,7 +74,11 @@ export async function runMakeVideo(
   const [project] = await db.select().from(projects).where(eq(projects.id, video.projectId))
   if (!project) throw new Error(`Project ${video.projectId} does not exist`)
   const renderer = deps.renderer ?? rendererClient({ signal })
-  const folder = join(deps.dir ?? videosDir(), video.id)
+  const root = deps.dir ?? videosDir()
+  const folder = join(root, video.id)
+  const generator =
+    deps.generator ??
+    clipGeneratorFor(db, project.id, { cacheDir: join(root, 'cache', project.id), signal })
 
   try {
     const docs = await db
@@ -87,6 +107,7 @@ export async function runMakeVideo(
     const shots = await renderer.shots(video.id, project.siteUrl, SHOTS)
     if (shots.length === 0) throw new Error(`No screenshot of ${project.siteUrl} showed any text`)
 
+    const generated = !('off' in generator) && (await generator.available())
     const language = project.language === 'pt-BR' ? 'Brazilian Portuguese' : 'English'
     const system = [
       'You are the video agent of LoopGTM. You write the script of a short vertical video for TikTok and Instagram Reels about the project, for one of its personas.',
@@ -95,6 +116,11 @@ export async function runMakeVideo(
       'Say only what the shot or the strategy documents show. Never invent a number, a customer, a price, a feature or a result.',
       'A highlight is a few words of its caption, copied exactly, that the video colours.',
       'Take the palette (ground, ink and accent as six digit hex codes) and the font family from the design guide when it names them; otherwise choose a dark ground, a light ink and one accent. Give "font" only when it is a Google Fonts family.',
+      ...(generated
+        ? [
+            `Only when no screenshot can show what a scene needs (a place, an object, a mood), that one scene may use the shot "${GENERATED}" with a "prompt" for a 5 second silent clip: describe the shot and the camera move, with no text, logo, interface or real person in it. It is paid, so use it at most once and only when it makes the story clearer.`,
+          ]
+        : []),
       `Write the hook, the captions and the close in ${language}.`,
       'Finish by calling submit_result with the script.',
     ].join('\n')
@@ -107,17 +133,19 @@ export async function runMakeVideo(
     const refs = shots.map((s) => s.ref)
     const write =
       deps.write ??
-      (async (prompt, shotRefs) => {
+      (async (prompt, shotRefs, opts) => {
         const run = await runForResult({
           name: 'video-script',
           ledger: { agent: 'video', projectId: project.id },
           ...prompt,
-          schema: scriptSchema(shotRefs),
+          schema: scriptSchema(shotRefs, opts),
           signal,
         })
         return run.result
       })
-    const script = scriptSchema(refs).parse(await write({ system, message }, refs))
+    const script = scriptSchema(refs, { generated }).parse(
+      await write({ system, message }, refs, { generated }),
+    )
     await db
       .update(videos)
       .set({
@@ -129,14 +157,30 @@ export async function runMakeVideo(
       })
       .where(eq(videos.id, video.id))
 
+    const clipScene = script.scenes.find((s) => s.shot === GENERATED)
+    if (clipScene && !('off' in generator)) {
+      await extendLease(LEASE_PER_RENDER_SECONDS * 2)
+      await generator.make(clipScene.prompt!, join(folder, CLIP_FILE))
+    }
+
     const siteHost = new URL(project.siteUrl).host.replace(/^www\./, '')
     const variants: VideoVariant[] = []
     for (const ratio of Object.keys(RATIOS) as Ratio[]) {
       const sub = join(folder, ratioFolder(ratio))
       await mkdir(sub, { recursive: true })
-      await writeFile(join(sub, 'index.html'), buildComposition({ script, shots, ratio, siteHost }))
+      await writeFile(
+        join(sub, 'index.html'),
+        buildComposition({
+          script,
+          shots,
+          ratio,
+          siteHost,
+          clip: clipScene ? CLIP_FILE : undefined,
+        }),
+      )
       for (const scene of script.scenes) {
-        const file = shots.find((s) => s.ref === scene.shot)!.file
+        const file =
+          scene.shot === GENERATED ? CLIP_FILE : shots.find((s) => s.ref === scene.shot)!.file
         await copyFile(join(folder, file), join(sub, file))
       }
       await extendLease(LEASE_PER_RENDER_SECONDS)

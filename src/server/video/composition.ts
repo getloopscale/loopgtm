@@ -23,8 +23,11 @@ const SHOT_ASPECT = 9 / 16
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'A colour is a six digit hex code like #c4e34f')
 
-export function scriptSchema(shotRefs: string[]) {
-  const refs = new Set(shotRefs)
+/** The shot ref of a scene that plays a generated clip instead of a screenshot. */
+export const GENERATED = 'GEN'
+
+export function scriptSchema(shotRefs: string[], opts: { generated?: boolean } = {}) {
+  const refs = new Set(opts.generated ? [...shotRefs, GENERATED] : shotRefs)
   return z.object({
     title: z.string().min(3).max(100),
     persona: z.string().min(3).max(200),
@@ -37,13 +40,21 @@ export function scriptSchema(shotRefs: string[]) {
             shot: z.string().refine((s) => refs.has(s), 'Use the ref of a captured shot'),
             caption: z.string().min(3).max(90),
             highlight: z.string().min(2).max(40).optional(),
+            /** What a generated clip shows; only for the GEN shot. */
+            prompt: z.string().min(20).max(400).optional(),
           })
           .refine((s) => !s.highlight || s.caption.includes(s.highlight), {
             message: 'The highlight is a part of its caption, copied exactly',
+          })
+          .refine((s) => (s.shot === GENERATED) === Boolean(s.prompt), {
+            message: 'A GEN scene needs a prompt, and only a GEN scene has one',
           }),
       )
       .min(1)
-      .max(4),
+      .max(4)
+      .refine((scenes) => scenes.filter((s) => s.shot === GENERATED).length <= 1, {
+        message: 'At most one scene is generated',
+      }),
     close: z.string().min(3).max(70),
     palette: z.object({ ground: hex, ink: hex, accent: hex }),
     font: z
@@ -131,6 +142,8 @@ export function buildComposition(input: {
   ratio: Ratio
   /** The host the closing card shows, taken from the project, never from the model. */
   siteHost: string
+  /** The generated clip's file, when a scene uses the GEN shot. */
+  clip?: string
 }) {
   const { script, ratio, siteHost } = input
   const { width, height } = RATIOS[ratio]
@@ -151,23 +164,31 @@ export function buildComposition(input: {
   const scenes = script.scenes
     .map((scene, i) => {
       const seg = at(`scene-${i + 1}`)
+      const media =
+        scene.shot === GENERATED
+          ? `<video id="clip-${i + 1}" src="${escapeHtml(input.clip ?? '')}" data-start="${seg.start}" data-duration="${seg.duration}" data-track-index="${20 + i}" muted playsinline></video>`
+          : `<img src="${escapeHtml(fileOf.get(scene.shot) ?? '')}" alt="" />`
       return `      <section id="scene-${i + 1}" class="scene clip" data-start="${seg.start}" data-duration="${seg.duration}" data-track-index="${i + 1}">
-        <div class="phone"><img src="${escapeHtml(fileOf.get(scene.shot) ?? '')}" alt="" /></div>
+        <div class="phone">${media}</div>
         <div class="caption">${captionHtml(scene.caption, scene.highlight)}</div>
       </section>`
     })
     .join('\n')
 
   const sceneMotion = script.scenes
-    .map((_, i) => {
+    .map((scene, i) => {
       const seg = at(`scene-${i + 1}`)
       const id = `#scene-${i + 1}`
       return [
         `      tl.from('${id} .phone', { y: 120, opacity: 0, duration: 0.6, ease: 'power3.out' }, ${seg.start})`,
-        `      tl.fromTo('${id} img', { scale: 1 }, { scale: 1.05, duration: ${seg.duration}, ease: 'none' }, ${seg.start})`,
+        scene.shot === GENERATED
+          ? ''
+          : `      tl.fromTo('${id} img', { scale: 1 }, { scale: 1.05, duration: ${seg.duration}, ease: 'none' }, ${seg.start})`,
         `      tl.from('${id} .caption', { opacity: 0, y: 30, duration: 0.4 }, ${tenth(seg.start + 0.3)})`,
         `      tl.to('${id}', { opacity: 0, duration: ${FADE_SECONDS} }, ${tenth(seg.start + seg.duration - FADE_SECONDS)})`,
-      ].join('\n')
+      ]
+        .filter(Boolean)
+        .join('\n')
     })
     .join('\n')
 
@@ -194,6 +215,7 @@ export function buildComposition(input: {
                height: ${Math.round(box.phone.height)}px; border-radius: 48px; overflow: hidden;
                border: 6px solid color-mix(in srgb, var(--ink) 18%, var(--ground)); background: #000;
                box-shadow: 0 40px 120px rgba(0, 0, 0, 0.45); }
+      .phone video { width: 100%; height: 100%; object-fit: cover; display: block; }
       .phone img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; transform-origin: 50% 0; }
       .caption { position: absolute; ${box.caption}; font-weight: 800; line-height: 1.18; letter-spacing: -0.02em; }
       .caption b { color: var(--accent); }

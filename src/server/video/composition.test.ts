@@ -111,3 +111,46 @@ describe('readable text over the background', () => {
     expect(readableInk('#f4f3ef', '#eeeeee')).toBe('#111111')
   })
 })
+
+describe('a generated shot', () => {
+  const withClip: VideoScript = {
+    ...script,
+    scenes: [
+      {
+        shot: 'GEN',
+        prompt: 'A laptop on a desk at night, its screen glowing, slow push in',
+        caption: 'Your agent is stuck here.',
+      },
+      script.scenes[0]!,
+    ],
+  }
+
+  it('is allowed only when generation is on, once per video, and needs a prompt', () => {
+    expect(scriptSchema(['S1', 'S2']).safeParse(withClip).success).toBe(false)
+    expect(scriptSchema(['S1', 'S2'], { generated: true }).safeParse(withClip).success).toBe(true)
+    const twice = { ...withClip, scenes: [withClip.scenes[0]!, withClip.scenes[0]!] }
+    expect(scriptSchema(['S1', 'S2'], { generated: true }).safeParse(twice).success).toBe(false)
+    const noPrompt = {
+      ...withClip,
+      scenes: [{ shot: 'GEN', caption: 'Your agent is stuck here.' }],
+    }
+    expect(scriptSchema(['S1', 'S2'], { generated: true }).safeParse(noPrompt).success).toBe(false)
+  })
+
+  it('plays the clip muted for the length of its scene', () => {
+    const html = buildComposition({
+      script: withClip,
+      shots,
+      ratio: '9:16',
+      siteHost: 'getloopscale.com',
+      clip: 'gen-1.mp4',
+    })
+    const scene = timeline(withClip).find((s) => s.id === 'scene-1')!
+    expect(html).toMatch(
+      new RegExp(
+        `<video id="clip-1" src="gen-1.mp4" data-start="${scene.start}" data-duration="${scene.duration}" data-track-index="\\d+" muted playsinline`,
+      ),
+    )
+    expect(html).not.toContain('src="undefined"')
+  })
+})
