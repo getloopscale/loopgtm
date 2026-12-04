@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { CHANNEL_RULES, socialPrompt, toDrafts, type SocialPost } from './drafts'
+import {
+  answerSchema,
+  CHANNEL_RULES,
+  socialPrompt,
+  toDrafts,
+  toItems,
+  type SocialPost,
+} from './drafts'
 
 const docs = {
   strategy: '# Content strategy\n\nPlan: weekly posts about deploying agents.',
@@ -60,5 +67,24 @@ describe('turning the agent answer into queue cards', () => {
     expect(() => toDrafts('linkedin', [{ posts: ['one', 'two'], rationale: 'r' }])).toThrow(
       /one post/,
     )
+  })
+})
+
+describe('the answer the model must give', () => {
+  it('asks LinkedIn for one post field per item, so a long post is never split in parts', () => {
+    const schema = answerSchema('linkedin')
+    const ok = schema.safeParse({ items: [{ post: 'One founder post.', rationale: 'r' }] })
+    expect(ok.success).toBe(true)
+    expect(ok.data && toItems('linkedin', ok.data)).toEqual([
+      { posts: ['One founder post.'], rationale: 'r' },
+    ])
+    expect(
+      socialPrompt({ channel: 'linkedin', ...docs, recent: [], language: 'en' }).system,
+    ).toContain('"post" (the whole text of the post, paragraphs separated by blank lines)')
+  })
+
+  it('asks X for the posts of each item, a single post or a thread', () => {
+    const ok = answerSchema('x').safeParse({ items: [{ posts: ['a', 'b'], rationale: 'r' }] })
+    expect(ok.success).toBe(true)
   })
 })

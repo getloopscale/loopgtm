@@ -50,7 +50,9 @@ export function socialPrompt(input: {
     '- No em dashes. Plain words; no hype the documents do not use.',
     '- Never write for Hacker News.',
     '- "rationale" names the item of the strategy each post comes from.',
-    'Finish by calling submit_result with "items": each item has "posts" (the text of the post, or of each post of a thread) and "rationale".',
+    input.channel === 'x'
+      ? 'Finish by calling submit_result with "items": each item has "posts" (the text of a single post, or of each post of a thread) and "rationale".'
+      : 'Finish by calling submit_result with "items": each item has "post" (the whole text of the post, paragraphs separated by blank lines) and "rationale".',
   ].join('\n')
   const message = [
     '## Content strategy',
@@ -96,21 +98,38 @@ export function toDrafts(channel: SocialChannel, items: SocialPost[]): SocialDra
   })
 }
 
-const answerSchema = (channel: SocialChannel) =>
-  z
-    .object({
-      items: z
-        .array(z.object({ posts: z.array(z.string().min(1)).min(1).max(5), rationale: z.string() }))
-        .min(1)
-        .max(POSTS_PER_RUN[channel]),
-    })
+const RATIONALE = z.string().min(1).max(400)
+
+/**
+ * What the model returns. A LinkedIn item is one `post` string. With an array, the first production
+ * run (2026-12-03) ran out of turns without passing the check; splitting the post in paragraphs is
+ * the likely cause, not a confirmed one.
+ */
+export function answerSchema(channel: SocialChannel) {
+  const item =
+    channel === 'x'
+      ? z.object({ posts: z.array(z.string().min(1)).min(1).max(5), rationale: RATIONALE })
+      : z.object({ post: z.string().min(1), rationale: RATIONALE })
+  return z
+    .object({ items: z.array(item).min(1).max(POSTS_PER_RUN[channel]) })
     .superRefine((value, ctx) => {
       try {
-        toDrafts(channel, value.items)
+        toDrafts(channel, toItems(channel, value))
       } catch (error) {
         ctx.addIssue({ code: 'custom', path: ['items'], message: (error as Error).message })
       }
     })
+}
+
+type Answer = { items: ({ posts: string[] } | { post: string })[] & { rationale: string }[] }
+
+/** The model's answer as posts, whatever its channel's shape. */
+export function toItems(_channel: SocialChannel, answer: { items: unknown[] }): SocialPost[] {
+  return (answer as Answer).items.map((item) => ({
+    posts: 'posts' in item ? item.posts : [item.post],
+    rationale: (item as unknown as { rationale: string }).rationale,
+  }))
+}
 
 type Generate = (prompt: { system: string; message: string }) => Promise<SocialPost[]>
 
@@ -166,9 +185,9 @@ export async function runSocialDrafts(
         message,
         schema: answerSchema(channel),
         signal,
-        maxIterations: 6,
+        maxIterations: 8,
       })
-      return run.result.items
+      return toItems(channel, run.result)
     })
   const cards = toDrafts(channel, await generate(prompt))
   for (const card of cards) {
