@@ -9,6 +9,10 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Added
 
+- Links to the project's site in a published social post carry `utm_source` with the channel,
+  `utm_medium=social`, `utm_campaign=loopgtm` and the card id in `utm_content`, so the sign ups a
+  post brings count under its channel. A link the owner already tagged stays as written, and the
+  length limit is checked on the tagged text (!69)
 - Publishing on X through the official API: a card goes out as one post or as a thread, after the
   owner connects X on the Setup page. When X does not answer, LoopGTM reads the account's recent
   posts to learn whether the post went out instead of sending it again, and a later attempt skips

@@ -4,6 +4,7 @@ import type { Database } from '../db'
 import { articles, automationRules, drafts, projects } from '../db/schema'
 import { postIssues } from '../../shared/limits'
 import { classifyPublishError } from './publish'
+import { tagLinks } from './utm'
 import {
   coveringRule,
   decide,
@@ -171,8 +172,18 @@ export async function publishDraft(
     }
     const gate = publishGate(asState(row), await rulesOf(tx as unknown as Database, row.projectId))
     if (!gate.allowed) return { done: { state: 'refused', reason: gate.reason } as const }
-    // Checked again here: text that does not fit never reaches the platform, whoever wrote it.
-    const issues = postIssues(row.channel, row.body)
+    // A social post carries links to the site tagged with its channel; the card keeps the text
+    // as written. The blog is the site itself, so its article goes untouched.
+    const [project] = await tx
+      .select({ siteUrl: projects.siteUrl })
+      .from(projects)
+      .where(eq(projects.id, row.projectId))
+    const body =
+      row.channel === 'blog' || !project
+        ? row.body
+        : tagLinks(row.body, { site: project.siteUrl, channel: row.channel, cardId: row.id })
+    // Checked again here, on the text the platform gets: text that does not fit never reaches it.
+    const issues = postIssues(row.channel, body)
     if (issues.length) {
       const reason = `The text does not fit ${row.channel}: ${issues.join('; ')}`
       await tx.update(drafts).set({ status: 'failed', error: reason }).where(eq(drafts.id, draftId))
@@ -187,7 +198,7 @@ export async function publishDraft(
       })
       .where(eq(drafts.id, draftId))
       .returning()
-    return { row: next! }
+    return { row: { ...next!, body } }
   })
   if (claimed.done) return claimed.done
   const row = claimed.row!

@@ -136,6 +136,37 @@ describe.skipIf(!url)('the approval queue in Postgres', () => {
     expect(await statusOf(long.id)).toMatchObject({ status: 'failed', publishAttempts: 0 })
   })
 
+  it('publishes links to the site tagged with the channel, and keeps the card text as written', async () => {
+    const site = (
+      await db.select().from(schema.projects).where(eq(schema.projects.id, projectId))
+    )[0]!.siteUrl
+    const draft = await card({ body: `Try ${site}pricing` })
+    await decideDraft(db, enqueue, draft.id, { action: 'approve' })
+    let body = ''
+    await publishDraft(db, draft.id, 1, async (c) => {
+      body = c.body
+      return { externalUrl: 'https://x.com/i/tagged' }
+    })
+    expect(body).toBe(
+      `Try ${site}pricing?utm_source=x&utm_medium=social&utm_campaign=loopgtm&utm_content=${draft.id}`,
+    )
+    expect((await statusOf(draft.id)).body).toBe(`Try ${site}pricing`)
+  })
+
+  it('checks the length of the tagged text, which is the text the platform gets', async () => {
+    const site = (
+      await db.select().from(schema.projects).where(eq(schema.projects.id, projectId))
+    )[0]!.siteUrl
+    const link = `${site}pricing`
+    const draft = await card({
+      agent: 'owner',
+      channel: 'linkedin',
+      body: `${'a'.repeat(3000 - link.length - 1)} ${link}`,
+    })
+    await decideDraft(db, enqueue, draft.id, { action: 'approve' })
+    expect(await publishDraft(db, draft.id, 1, ok)).toMatchObject({ state: 'failed' })
+  })
+
   it('publishes again under a new version once the owner says the post did not go out', async () => {
     const unsure = await card()
     await decideDraft(db, enqueue, unsure.id, { action: 'approve' })
