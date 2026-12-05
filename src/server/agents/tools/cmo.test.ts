@@ -121,6 +121,7 @@ describe('every agent task over MCP', () => {
       'track-ranks',
       'marketing-mix',
       'news',
+      'post-metrics',
       'x-posts',
       'linkedin-posts',
       'reddit-replies',

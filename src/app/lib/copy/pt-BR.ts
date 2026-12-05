@@ -496,6 +496,19 @@ export const ptBR: Copy = {
       'As notícias seguem os temas da estratégia de conteúdo. Escreva a estratégia primeiro.',
     error: 'Não deu certo',
   },
+  postMetrics: {
+    heading: 'Posts publicados',
+    lede: 'Como cada post foi na sua rede, lido toda manhã por 30 dias depois que sai. Os agentes do X e do LinkedIn veem esses números quando escrevem.',
+    table: 'Posts publicados',
+    post: 'Post',
+    channel: 'Canal',
+    impressions: 'Impressões',
+    engagements: 'Interações',
+    day: 'Lido em',
+    notSent: 'O X não enviou',
+    empty:
+      'Nenhum post publicado tem métricas ainda. Os posts do X são lidos toda manhã por 30 dias depois que saem; o LinkedIn não entrega a apps como este os números dos posts de uma pessoa.',
+  },
   ranks: {
     heading: 'Posição no Google',
     lede: 'Cada palavra-chave acompanhada como o Google mostra, pelo Search Console. Ela aparece quando o site recebe impressões nela.',
@@ -671,7 +684,7 @@ export const ptBR: Copy = {
     missing: (names: string) => `Defina ${names} no .env e reinicie o app.`,
     failed: 'Não foi possível ler o Cloudflare',
     howTo: 'Como conectar o Cloudflare',
-    notYet: 'O Google Analytics e as contas sociais ainda não aparecem nesta página.',
+    notYet: 'O Google Analytics ainda não aparece nesta página.',
     google: {
       heading: 'Busca no Google',
       clicks: 'Cliques',

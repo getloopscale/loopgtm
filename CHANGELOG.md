@@ -9,6 +9,10 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Added
 
+- Metrics of published X posts: every morning LoopGTM reads the impressions, likes, replies,
+  reposts, quotes and bookmarks of each X post of the last 30 days. The analytics page lists the
+  posts, most engaging first, and the X agent sees how its recent posts did when it writes. A count
+  X does not send stays empty instead of zero
 - News on your topics: every morning LoopGTM reads your RSS and Atom feeds, Hacker News and
   Reddit for stories on the topics of the content strategy, keeps each story once, and joins the
   same story told by different sources. The strategy page lists the week's stories with the
@@ -71,6 +75,9 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Fixed
 
+- Reading the X account's own posts asks for its fields as `tweet.fields` and, when X refuses that
+  name, once more as `post.fields`, since X's documentation uses both; the check after a lost
+  answer no longer depends on which one X accepts
 - The community agent leaves out a subreddit whose rules Reddit did not return, instead of
   answering it as if it had no rules, and names it in the run result (#2)
 - The analytics no longer fail over long ranges: visits are read from Cloudflare in windows it

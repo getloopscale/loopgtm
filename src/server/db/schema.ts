@@ -659,3 +659,25 @@ export const newsItems = pgTable(
     index('news_items_recent_idx').on(t.projectId, t.publishedAt),
   ],
 )
+
+/**
+ * What a published post showed on its platform on one day, read from the platform's API. A count
+ * the platform did not return is null, never zero.
+ */
+export const postMetrics = pgTable(
+  'post_metrics',
+  {
+    draftId: uuid('draft_id')
+      .notNull()
+      .references(() => drafts.id, { onDelete: 'cascade' }),
+    day: date('day', { mode: 'string' }).notNull(),
+    impressions: integer('impressions'),
+    likes: integer('likes'),
+    replies: integer('replies'),
+    reposts: integer('reposts'),
+    quotes: integer('quotes'),
+    bookmarks: integer('bookmarks'),
+    readAt: timestamp('read_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.draftId, t.day] })],
+)

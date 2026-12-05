@@ -487,6 +487,19 @@ export const en = {
     needsStrategy: 'The news follows the topics of the content strategy. Write it first.',
     error: 'That did not work',
   },
+  postMetrics: {
+    heading: 'Published posts',
+    lede: 'How each post did on its platform, read every morning for 30 days after it goes out. The X and LinkedIn agents see these numbers when they write.',
+    table: 'Published posts',
+    post: 'Post',
+    channel: 'Channel',
+    impressions: 'Impressions',
+    engagements: 'Engagements',
+    day: 'Read on',
+    notSent: 'Not sent by X',
+    empty:
+      "No published post has metrics yet. X posts are read every morning for 30 days after they go out; LinkedIn does not give apps like this one the numbers of a member's posts.",
+  },
   ranks: {
     heading: 'Google position',
     lede: 'Each tracked keyword as Google shows it, from Search Console. A keyword appears once the site gets impressions for it.',
@@ -662,7 +675,7 @@ export const en = {
     missing: (names: string) => `Set ${names} in .env and restart the app.`,
     failed: 'Cloudflare could not be read',
     howTo: 'How to connect Cloudflare',
-    notYet: 'Google Analytics and the social accounts are not on this page yet.',
+    notYet: 'Google Analytics is not on this page yet.',
     google: {
       heading: 'Google search',
       clicks: 'Clicks',

@@ -57,6 +57,22 @@ describe('the social drafter prompt', () => {
     expect(system).toContain('state no more about it than its title says')
   })
 
+  it('shows how the recent posts did, so the agent writes more of what worked', () => {
+    const { system, message } = socialPrompt({
+      channel: 'x',
+      ...docs,
+      recent: [],
+      language: 'en',
+      performance: [
+        { body: 'Ship agents\nfast', impressions: 900, engagements: 18 },
+        { body: 'Quiet post', impressions: null, engagements: null },
+      ],
+    })
+    expect(message).toContain('- 900 impressions, 18 engagements: Ship agents fast')
+    expect(message).toContain('- not measured: Quiet post')
+    expect(system).toContain('Lean toward the subjects and forms of the posts that did best')
+  })
+
   it('forbids made up proof and Hacker News', () => {
     const { system } = socialPrompt({ channel: 'x', ...docs, recent: [], language: 'en' })
     expect(system).toContain('Never invent a number, a customer, a testimonial or a result')

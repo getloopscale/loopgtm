@@ -537,3 +537,17 @@ export type NewsView = {
     lastReadAt: string | null
   }[]
 }
+
+/** The published posts block of the analytics page. */
+export type PostMetricsView = {
+  posts: {
+    draftId: string
+    channel: string
+    body: string
+    url: string
+    publishedAt: string
+    day: string
+    impressions: number | null
+    engagements: number | null
+  }[]
+}

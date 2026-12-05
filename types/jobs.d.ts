@@ -25,6 +25,7 @@ declare module 'loopzero/server/jobs' {
     'geo-run': { projectId: string }
     'track-ranks': { projectId: string }
     'read-news': { projectId: string }
+    'read-metrics': { day: string }
     'fit-marketing-mix': { projectId: string }
     'audit-site': { projectId: string }
     'run-automation': { runId: string }

@@ -20,10 +20,14 @@ import type { ProjectLanguage } from '../team/store'
 
 import { joinThread, postIssues } from '../../shared/limits'
 
+import { postsWithMetrics } from './metrics'
+
 export type SocialChannel = 'x' | 'linkedin'
 
 /** How many posts one daily run proposes. */
 const POSTS_PER_RUN: Record<SocialChannel, number> = { x: 2, linkedin: 1 }
+/** The measured posts the agent sees, most engaging first. */
+const PERFORMANCE_IN_PROMPT = 5
 /** The stories of the week the agent sees, most relevant first. */
 const NEWS_IN_PROMPT = 5
 /** The recent cards shown to the agent so it does not repeat itself. */
@@ -45,6 +49,8 @@ export function socialPrompt(input: {
   language: ProjectLanguage
   /** The week's stories on the project's topics, from the news agent. */
   news?: { title: string; url: string; sourceCount: number; confidence: string }[]
+  /** The channel's posts of the last 30 days with their latest metrics, most engaging first. */
+  performance?: { body: string; impressions: number | null; engagements: number | null }[]
 }) {
   const count = POSTS_PER_RUN[input.channel]
   const system = [
@@ -56,6 +62,7 @@ export function socialPrompt(input: {
     '- Do not repeat a topic or an opening of the recent posts.',
     '- No em dashes. Plain words; no hype the documents do not use.',
     '- Never write for Hacker News.',
+    '- Lean toward the subjects and forms of the posts that did best in "How your recent posts did", without copying them.',
     '- A post may react to an item of "News on your topics": link it and state no more about it than its title says; a single source item is reported, not confirmed, so say so.',
     '- "rationale" names the item of the strategy each post comes from.',
     ...(input.channel === 'linkedin'
@@ -83,6 +90,20 @@ export function socialPrompt(input: {
           )
           .join('\n')
       : 'None found.',
+    '',
+    '## How your recent posts did',
+    input.performance?.length
+      ? input.performance
+          .map((p) => {
+            const text = p.body.replace(/\s+/g, ' ').slice(0, 200)
+            const numbers =
+              p.impressions === null && p.engagements === null
+                ? 'not measured'
+                : `${p.impressions ?? 'unknown'} impressions, ${p.engagements ?? 'unknown'} engagements`
+            return `- ${numbers}: ${text}`
+          })
+          .join('\n')
+      : 'No measured post yet.',
     '',
     '## Recent posts on this channel',
     input.recent.length
@@ -213,6 +234,9 @@ export async function runSocialDrafts(
     recent: recent.map((r) => r.body.slice(0, 280)),
     language: project.language === 'pt-BR' ? 'pt-BR' : 'en',
     news: await topNews(db, projectId, now, NEWS_IN_PROMPT),
+    performance: (await postsWithMetrics(db, projectId, now))
+      .filter((p) => p.channel === channel)
+      .slice(0, PERFORMANCE_IN_PROMPT),
   })
   const generate: Generate =
     deps.generate ??
