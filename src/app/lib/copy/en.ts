@@ -655,6 +655,55 @@ export const en = {
         'The connected Google account has no verified Search Console property for this site.',
       failed: 'Search Console could not be read',
     },
+    mix: {
+      heading: 'Marketing mix',
+      lede: 'How many sign ups each channel brings, apart from the ones that would come anyway.',
+      loading: 'Loading…',
+      loadError: 'The marketing mix could not be read',
+      collecting: 'Still collecting history',
+      why: 'The model stays off until the history can carry it. Fitted on a few weeks, it would invent how much each channel brings. Marketing mix models usually ask for one to two years of weekly data.',
+      weeks: 'Weeks of history',
+      signups: 'Sign ups in those weeks',
+      of: (n: number, required: number) => `${n} of ${required}`,
+      channels: 'Channels',
+      channel: (channel: string, active: number, needed: number) =>
+        `${channel}: published in ${active} of the ${needed} weeks it needs, with quiet weeks between`,
+      enough: 'Enough',
+      notEnough: 'Not yet',
+      noChannel: 'No channel has published anything yet.',
+      refresh: 'Update now',
+      refreshing: 'Updating…',
+      queued:
+        'Queued. The history and the model update within a few minutes; this page updates by itself.',
+      refreshError: 'The update could not start',
+      waitingFit:
+        'The history is enough. The model is fitted every Monday, or now with the button.',
+      preliminary:
+        'Preliminary: less than a year of history, so the ranges are wide and can still move.',
+      base: 'Would come anyway',
+      fromChannels: 'Brought by the channels',
+      shareOf: (share: string) => `${share} of the sign ups`,
+      fit: 'Fit',
+      fitNote: (error: string) => `Off by ${error} sign ups a week on held out weeks`,
+      table: 'Sign ups by channel',
+      channelHead: 'Channel',
+      contribution: 'Sign ups brought',
+      range: '90% range',
+      share: 'Share',
+      carry: 'Carried into the next week',
+      marginal: 'One more item a week adds',
+      perWeek: (n: string) => `${n} a week`,
+      neverPaused:
+        'Never paused, so part of its effect looks like the base: this number may be low.',
+      plan: 'Simulate a weekly plan',
+      planLede:
+        'Items per week on each channel. The estimate is for after the plan has run for a few weeks.',
+      itemsPerWeek: (channel: string) => `Items per week on ${channel}`,
+      planResult: (expected: string, low: string, high: string) =>
+        `About ${expected} sign ups a week (90% range ${low} to ${high}).`,
+      caution:
+        'A model of the past shows association, not proof. To confirm a channel, pause it for a few weeks and see whether sign ups drop.',
+    },
   },
   geo: {
     heading: 'GEO',

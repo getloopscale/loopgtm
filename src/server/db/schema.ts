@@ -15,6 +15,8 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core'
 
+import type { MmmResultView } from '../../shared/panel'
+
 /** A site LoopGTM works on. A workspace holds several; every other table hangs from one. */
 export const projects = pgTable(
   'projects',
@@ -576,3 +578,38 @@ export const videos = pgTable(
   },
   (t) => [index('videos_project_idx').on(t.projectId, t.createdAt)],
 )
+
+/**
+ * One complete week (starting Monday, UTC) of a project's marketing history, for the marketing mix
+ * model: the sign ups and the items published per channel. Kept here because Cloudflare answers at
+ * most 13 weeks of visits per request and the model needs one to two years. `visits` and
+ * `searchClicks` are context for the page, not inputs of the model, and are null when the source
+ * was not configured or had no data for the week.
+ */
+export const marketingWeeks = pgTable(
+  'marketing_weeks',
+  {
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    week: date('week', { mode: 'string' }).notNull(),
+    signups: integer('signups').notNull(),
+    /** Items published per channel that week, `{ blog: 4, x: 2 }`. */
+    published: jsonb('published').$type<Record<string, number>>().notNull().default({}),
+    visits: integer('visits'),
+    searchClicks: integer('search_clicks'),
+    recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.week] })],
+)
+
+/** The last marketing mix model fitted for a project, refitted each week once the history allows. */
+export const marketingModels = pgTable('marketing_models', {
+  projectId: uuid('project_id')
+    .primaryKey()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  /** How many weeks of history the model was fitted on. */
+  weeks: integer('weeks').notNull(),
+  result: jsonb('result').$type<MmmResultView>().notNull(),
+  fittedAt: timestamp('fitted_at', { withTimezone: true }).notNull().defaultNow(),
+})

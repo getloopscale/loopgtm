@@ -663,6 +663,56 @@ export const ptBR: Copy = {
         'A conta Google conectada não tem uma propriedade verificada do Search Console para este site.',
       failed: 'Não foi possível ler o Search Console',
     },
+    mix: {
+      heading: 'Mix de marketing',
+      lede: 'Quantos cadastros cada canal traz, separados dos que viriam de qualquer jeito.',
+      loading: 'Carregando…',
+      loadError: 'Não foi possível ler o mix de marketing',
+      collecting: 'Ainda juntando histórico',
+      why: 'O modelo fica desligado até o histórico sustentar um ajuste. Com poucas semanas, ele inventaria quanto cada canal traz. Modelos de mix de marketing costumam pedir de um a dois anos de dados semanais.',
+      weeks: 'Semanas de histórico',
+      signups: 'Cadastros nessas semanas',
+      of: (n: number, required: number) => `${n} de ${required}`,
+      channels: 'Canais',
+      channel: (channel: string, active: number, needed: number) =>
+        `${channel}: publicou em ${active} das ${needed} semanas de que precisa, com semanas paradas entre elas`,
+      enough: 'Suficiente',
+      notEnough: 'Ainda não',
+      noChannel: 'Nenhum canal publicou nada ainda.',
+      refresh: 'Atualizar agora',
+      refreshing: 'Atualizando…',
+      queued:
+        'Na fila. O histórico e o modelo se atualizam em poucos minutos; esta página se atualiza sozinha.',
+      refreshError: 'Não foi possível começar a atualização',
+      waitingFit:
+        'O histórico já basta. O modelo é ajustado toda segunda-feira, ou agora pelo botão.',
+      preliminary:
+        'Preliminar: menos de um ano de histórico, então as faixas são largas e ainda podem mudar.',
+      base: 'Viriam de qualquer jeito',
+      fromChannels: 'Trazidos pelos canais',
+      shareOf: (share: string) => `${share} dos cadastros`,
+      fit: 'Ajuste',
+      fitNote: (error: string) =>
+        `Erra por ${error} cadastros por semana nas semanas deixadas de fora`,
+      table: 'Cadastros por canal',
+      channelHead: 'Canal',
+      contribution: 'Cadastros trazidos',
+      range: 'Faixa de 90%',
+      share: 'Parcela',
+      carry: 'Passa para a semana seguinte',
+      marginal: 'Um item a mais por semana traz',
+      perWeek: (n: string) => `${n} por semana`,
+      neverPaused:
+        'Nunca parou, então parte do efeito dele parece base: este número pode estar baixo.',
+      plan: 'Simular um plano semanal',
+      planLede:
+        'Itens por semana em cada canal. A estimativa vale depois que o plano rodar por algumas semanas.',
+      itemsPerWeek: (channel: string) => `Itens por semana em ${channel}`,
+      planResult: (expected: string, low: string, high: string) =>
+        `Cerca de ${expected} cadastros por semana (faixa de 90% de ${low} a ${high}).`,
+      caution:
+        'Um modelo do passado mostra associação, não prova. Para confirmar um canal, pause-o por algumas semanas e veja se os cadastros caem.',
+    },
   },
   geo: {
     heading: 'GEO',

@@ -3,6 +3,8 @@
  * because that is what JSON carries.
  */
 
+import type { MmmCurve } from './mmm'
+
 /** A site LoopGTM works on, as `GET /api/projects` lists it. */
 export type ProjectView = {
   id: string
@@ -450,4 +452,56 @@ export type VideoView = {
   error: string | null
   ratios: ('9:16' | '1:1' | '16:9')[]
   createdAt: string
+}
+
+/** Whether there is enough history to fit the marketing mix model, and what is still missing. */
+export type MmmReadinessView = {
+  /** Complete weeks in the history. */
+  weeks: number
+  /** Weeks the model needs before it shows anything. */
+  required: number
+  outcomeTotal: number
+  outcomeRequired: number
+  channels: { channel: string; activeWeeks: number; usable: boolean }[]
+  /** Weeks with items a channel needs before it enters the model. */
+  activeWeeksRequired: number
+  ready: boolean
+  /** Ready, but with less than a year of weeks: the page marks the result as preliminary. */
+  preliminary: boolean
+}
+
+/** One channel of the fitted model: its curve and what it added over the history. */
+export type MmmChannelView = MmmCurve & {
+  contribution: number
+  contributionLow: number
+  contributionHigh: number
+  /** Contribution divided by all the sign ups of the history. */
+  share: number
+  /** Sign ups per week one more item a week would add, at the recent pace. */
+  marginal: number
+  /** Items per week over the last weeks, the pace the marginal is measured at. */
+  recentPerWeek: number
+  /**
+   * The channel never went quiet long enough for its effect to fade, so part of it cannot be told
+   * apart from the base: its contribution may be underestimated.
+   */
+  neverPaused: boolean
+}
+
+export type MmmResultView = {
+  r2: number
+  /** Mean absolute error per week on held out blocks of weeks. */
+  holdoutError: number
+  baseTotal: number
+  outcomeTotal: number
+  base: number
+  baseDraws: number[]
+  channels: MmmChannelView[]
+  weeks: { week: string; outcome: number; fitted: number; base: number }[]
+}
+
+/** The marketing mix model of a project: sign ups explained by what each channel published. */
+export type MmmView = {
+  readiness: MmmReadinessView
+  result: MmmResultView | null
 }

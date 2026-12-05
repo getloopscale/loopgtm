@@ -9,6 +9,9 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Added
 
+- A marketing mix model on the analytics page: sign ups each channel brought, apart from the base,
+  with 90% ranges and a weekly plan to simulate. It stays off until the history holds enough weeks
+  and sign ups, and the history is recorded every Monday (!63)
 - Figures in technical articles: the writer adds the folder tree, terminal output or code a how-to
   shows, each copied word for word from a cited source and refused otherwise. LoopGTM draws each
   one as a WebP panel, the approval card shows them, and the pull request carries them in both
@@ -40,6 +43,8 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Fixed
 
+- The analytics no longer fail for more than 13 weeks: visits are read from Cloudflare in windows
+  it accepts (!63)
 - The login no longer leaves three 403 errors in the browser console: the panel reads the setup and
   the queue only after the sign in says it is the owner (!62)
 - Someone already signed in who opens `/login` is sent to the app instead of seeing the login form
