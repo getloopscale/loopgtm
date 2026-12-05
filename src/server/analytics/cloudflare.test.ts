@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { cloudflareConfig, fetchSignups, fetchVisits, weeklyReport, weekStart } from './cloudflare'
+import {
+  cloudflareConfig,
+  fetchSignups,
+  fetchVisits,
+  visitsKeptFrom,
+  weeklyReport,
+  weekStart,
+} from './cloudflare'
 
 const base = { token: 't', accountId: 'acc' }
 
@@ -176,6 +183,15 @@ describe('the weekly report', () => {
     expect(
       weeklyReport([], [{ day: '2026-12-01', source: 'x', signups: 1 }])[0].conversion,
     ).toBeNull()
+  })
+})
+
+describe('the visits Cloudflare keeps', () => {
+  it('start on the first Monday inside the 26 weeks it keeps', () => {
+    // 2026-12-05 minus 182 days is Saturday 2026-06-06.
+    expect(visitsKeptFrom('2026-12-05')).toBe('2026-06-08')
+    // When that day is a Monday, it is the start.
+    expect(visitsKeptFrom('2026-11-30')).toBe('2026-06-01')
   })
 })
 

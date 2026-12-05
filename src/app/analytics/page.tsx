@@ -34,8 +34,8 @@ function WeekRow({ week, published }: { week: AnalyticsWeekView; published: Publ
   return (
     <tr className={TABLE.row}>
       <td className={`${TABLE.td} font-mono`}>{week.week}</td>
-      <td className={TABLE.number}>{week.visits}</td>
-      <td className={TABLE.number}>{week.pageViews}</td>
+      <td className={TABLE.number}>{week.visits ?? t.analytics.notKept}</td>
+      <td className={TABLE.number}>{week.pageViews ?? t.analytics.notKept}</td>
       <td className={TABLE.number}>{week.signups}</td>
       <td className={TABLE.number}>{percent(week.conversion)}</td>
       <td className={TABLE.td}>{sources(week.bySource)}</td>

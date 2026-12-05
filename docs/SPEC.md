@@ -85,7 +85,7 @@ proves the code, not the module.
   (`src/server/mmm/`). It shows nothing until the history holds 26 weeks, 30 sign ups and a channel
   that published in at least 4 weeks with quiet weeks between, and it marks the result preliminary
   under 52 weeks. The history is recorded each Monday in `marketing_weeks`, because Cloudflare
-  answers at most 13 weeks of visits per request. With no paid media yet, the inputs are items
+  answers at most 13 weeks of visits per request and keeps them for about six months. With no paid media yet, the inputs are items
   published, not money spent.
 - **Where it runs (2026-12-03).** LoopGTM runs on a dedicated server of LoopScale's
   (https://gtm.getloopscale.com, `docs/DEPLOY.md`), not on the LoopScale platform.

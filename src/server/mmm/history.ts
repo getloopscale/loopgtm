@@ -44,6 +44,8 @@ export function assembleWeeks(
     signups: DaySignups[]
     published: WeekPublished[]
     visits: DayVisits[] | null
+    /** The first week Cloudflare still keeps visits for; earlier weeks get null. */
+    visitsFrom?: string
     search: SearchWeekView[] | null
   },
 ): RecordedWeek[] {
@@ -54,7 +56,7 @@ export function assembleWeeks(
         week,
         signups: 0,
         published: {},
-        visits: sources.visits ? 0 : null,
+        visits: sources.visits && (!sources.visitsFrom || week >= sources.visitsFrom) ? 0 : null,
         searchClicks: sources.search ? 0 : null,
       },
     ]),

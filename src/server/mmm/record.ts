@@ -5,6 +5,7 @@ import {
   cloudflareConfig,
   fetchSignups,
   fetchVisits,
+  visitsKeptFrom,
   type DayVisits,
 } from '../analytics/cloudflare'
 import { publishedByWeek } from '../analytics/published'
@@ -38,8 +39,13 @@ export async function recordHistory(db: Database, projectId: string, today: stri
   const published = await publishedByWeek(db, projectId, from)
 
   let visits: DayVisits[] | null = null
+  const visitsFrom = visitsKeptFrom(today)
   try {
-    visits = await fetchVisits({ ...cloudflare.config, from, to })
+    visits = await fetchVisits({
+      ...cloudflare.config,
+      from: from > visitsFrom ? from : visitsFrom,
+      to,
+    })
   } catch (error) {
     log('mmm.history.visits', { projectId, error: (error as Error).message })
   }
@@ -56,7 +62,7 @@ export async function recordHistory(db: Database, projectId: string, today: stri
     log('mmm.history.search_console', { projectId, error: state.error })
   }
 
-  const rows = assembleWeeks(weeks, { signups, published, visits, search })
+  const rows = assembleWeeks(weeks, { signups, published, visits, visitsFrom, search })
   await saveWeeks(db, projectId, rows)
   return rows.length
 }
