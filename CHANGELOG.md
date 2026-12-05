@@ -25,6 +25,8 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Changed
 
+- A new login page: what LoopGTM does and a picture of its approval queue beside the GitHub and
+  Google buttons, animated unless the system asks for less motion, and fitted to phones (!61)
 - The writer writes a how-to or technical article for developers, with real paths, commands and
   APIs, and keeps everyday words for other articles
 - The production image installs the DejaVu fonts, since the slim base ships none and figures are
