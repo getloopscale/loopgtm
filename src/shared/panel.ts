@@ -510,3 +510,30 @@ export type MmmView = {
   readiness: MmmReadinessView
   result: MmmResultView | null
 }
+
+/** A story of the week on the project's topics, with every source that carries it. */
+export type NewsStoryView = {
+  title: string
+  summary: string
+  url: string
+  sources: string[]
+  publishedAt: string
+  relevance: number
+  heat: number
+  sourceCount: number
+  confidence: 'confirmed' | 'single source'
+}
+
+/** The news block of the strategy page. */
+export type NewsView = {
+  strategyReady: boolean
+  stories: NewsStoryView[]
+  sources: {
+    id: string
+    kind: string
+    target: string
+    failures: number
+    lastError: string | null
+    lastReadAt: string | null
+  }[]
+}

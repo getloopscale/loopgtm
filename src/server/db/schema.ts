@@ -613,3 +613,49 @@ export const marketingModels = pgTable('marketing_models', {
   result: jsonb('result').$type<MmmResultView>().notNull(),
   fittedAt: timestamp('fitted_at', { withTimezone: true }).notNull().defaultNow(),
 })
+
+/**
+ * Where the news agent reads stories for a project: an RSS or Atom feed the owner added, or the
+ * Hacker News and Reddit searches over the strategy's topics. `failures` counts reads that failed
+ * in a row, so a broken source is reported instead of going quiet.
+ */
+export const newsSources = pgTable(
+  'news_sources',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    /** `rss`, `hn` or `reddit`. */
+    kind: text('kind').notNull(),
+    /** The feed address for `rss`; `topics` for a search over the strategy's topics. */
+    target: text('target').notNull(),
+    failures: integer('failures').notNull().default(0),
+    lastError: text('last_error'),
+    lastReadAt: timestamp('last_read_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('news_sources_project_target_idx').on(t.projectId, t.kind, t.target)],
+)
+
+/** One story the news agent read, by its canonical address, once per source and project. */
+export const newsItems = pgTable(
+  'news_items',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    url: text('url').notNull(),
+    title: text('title').notNull(),
+    summary: text('summary').notNull().default(''),
+    /** Where it was read: `hn`, `reddit` or `rss:<host of the feed>`. */
+    source: text('source').notNull(),
+    publishedAt: timestamp('published_at', { withTimezone: true }).notNull(),
+    firstSeenAt: timestamp('first_seen_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('news_items_project_source_url_idx').on(t.projectId, t.source, t.url),
+    index('news_items_recent_idx').on(t.projectId, t.publishedAt),
+  ],
+)

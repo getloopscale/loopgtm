@@ -12,6 +12,7 @@ import { documents, drafts, projects } from '../db/schema'
 import { saveImage, storageDir } from '../images/library'
 import { renderSlide, slideIssues, type Slide } from '../images/slide'
 import { runForResult } from '../models/run'
+import { topNews } from '../news/store'
 import { backendEnqueuePublish } from '../queue/enqueue'
 import { addDraft, type EnqueuePublish } from '../queue/store'
 import { languageName } from '../team/language'
@@ -23,6 +24,8 @@ export type SocialChannel = 'x' | 'linkedin'
 
 /** How many posts one daily run proposes. */
 const POSTS_PER_RUN: Record<SocialChannel, number> = { x: 2, linkedin: 1 }
+/** The stories of the week the agent sees, most relevant first. */
+const NEWS_IN_PROMPT = 5
 /** The recent cards shown to the agent so it does not repeat itself. */
 const RECENT_DAYS = 21
 
@@ -40,6 +43,8 @@ export function socialPrompt(input: {
   voice: string | null
   recent: string[]
   language: ProjectLanguage
+  /** The week's stories on the project's topics, from the news agent. */
+  news?: { title: string; url: string; sourceCount: number; confidence: string }[]
 }) {
   const count = POSTS_PER_RUN[input.channel]
   const system = [
@@ -51,6 +56,7 @@ export function socialPrompt(input: {
     '- Do not repeat a topic or an opening of the recent posts.',
     '- No em dashes. Plain words; no hype the documents do not use.',
     '- Never write for Hacker News.',
+    '- A post may react to an item of "News on your topics": link it and state no more about it than its title says; a single source item is reported, not confirmed, so say so.',
     '- "rationale" names the item of the strategy each post comes from.',
     ...(input.channel === 'linkedin'
       ? [
@@ -67,6 +73,16 @@ export function socialPrompt(input: {
     '',
     '## Brand voice',
     input.voice ?? 'Not written yet: use plain, direct words.',
+    '',
+    '## News on your topics this week',
+    input.news?.length
+      ? input.news
+          .map(
+            (n) =>
+              `- ${n.title}: ${n.url} (${n.confidence === 'confirmed' ? `confirmed by ${n.sourceCount} sources` : 'single source'})`,
+          )
+          .join('\n')
+      : 'None found.',
     '',
     '## Recent posts on this channel',
     input.recent.length
@@ -196,6 +212,7 @@ export async function runSocialDrafts(
     voice,
     recent: recent.map((r) => r.body.slice(0, 280)),
     language: project.language === 'pt-BR' ? 'pt-BR' : 'en',
+    news: await topNews(db, projectId, now, NEWS_IN_PROMPT),
   })
   const generate: Generate =
     deps.generate ??

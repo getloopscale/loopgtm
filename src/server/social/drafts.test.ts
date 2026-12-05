@@ -34,6 +34,29 @@ describe('the social drafter prompt', () => {
     expect(prompt.system).toContain('in English')
   })
 
+  it('lists the news of the week on the topics, with its link and how many sources confirm it', () => {
+    const { system, message } = socialPrompt({
+      channel: 'x',
+      ...docs,
+      recent: [],
+      language: 'en',
+      news: [
+        {
+          title: 'Agent runtime ships sandboxes',
+          url: 'https://news.example/runtime',
+          sourceCount: 2,
+          confidence: 'confirmed',
+        },
+        { title: 'Rumor', url: 'https://r.example', sourceCount: 1, confidence: 'single source' },
+      ],
+    })
+    expect(message).toContain(
+      '- Agent runtime ships sandboxes: https://news.example/runtime (confirmed by 2 sources)',
+    )
+    expect(message).toContain('- Rumor: https://r.example (single source)')
+    expect(system).toContain('state no more about it than its title says')
+  })
+
   it('forbids made up proof and Hacker News', () => {
     const { system } = socialPrompt({ channel: 'x', ...docs, recent: [], language: 'en' })
     expect(system).toContain('Never invent a number, a customer, a testimonial or a result')

@@ -1,5 +1,6 @@
 import { runAudit } from '../audit/run'
 import { runGeo } from '../geo/store'
+import { runNews } from '../news/store'
 import { runFindCreators } from '../influencers/find'
 import { runCommunity } from '../reddit/community'
 import { runSocialDrafts } from '../social/drafts'
@@ -25,6 +26,7 @@ export const AGENTS: Record<string, AgentSpec> = {
   strategy: { label: 'Strategy documents', channels: [], run: runWriteDocuments },
   'seo-audit': { label: 'SEO audit and speed', channels: [], run: runAudit },
   geo: { label: 'GEO tracking', channels: [], run: (id, ctx) => runGeo(id, ctx) },
+  news: { label: 'News on your topics', channels: [], run: (id, ctx) => runNews(id, ctx) },
   writer: { label: 'Blog writer', channels: ['blog'], run: runNextArticle },
   x: { label: 'X posts', channels: ['x'], run: (id, ctx) => runSocialDrafts(id, 'x', ctx) },
   linkedin: {

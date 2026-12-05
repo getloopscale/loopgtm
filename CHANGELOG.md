@@ -9,6 +9,12 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Added
 
+- News on your topics: every morning LoopGTM reads your RSS and Atom feeds, Hacker News and
+  Reddit for stories on the topics of the content strategy, keeps each story once, and joins the
+  same story told by different sources. The strategy page lists the week's stories with the
+  sources that confirm each one, and the X and LinkedIn agents may write about them, through the
+  approval queue. A source that fails five reads in a row is named in the run result and on the
+  page
 - LinkedIn posts with images: an approved card publishes its images with their alt text, one as a
   picture and two to twenty as a multi-image post. The LinkedIn agent adds a carousel of 3 to 8
   slides when a post walks through steps, a list or a comparison; each slide is drawn by code from

@@ -134,7 +134,7 @@ export const pendingCardsTool = tool('pending_cards')
 /** The tasks the chat can start. Each one is a job, so it runs after the answer and survives a restart. */
 export const startTaskTool = tool('start_task')
   .describe(
-    "Start an agent's task: crawl a project's site again, audit its SEO and speed, ask the AI assistants its GEO prompts, read the Google position of its tracked keywords, record its weekly marketing history and refit its marketing mix model, write its strategy documents (all six, or the kinds named), write new X or LinkedIn posts from the content strategy, draft replies to recent Reddit threads on its topics, or find creators on X and LinkedIn who reach its personas; posts and replies go to the approval queue.",
+    "Start an agent's task: crawl a project's site again, audit its SEO and speed, ask the AI assistants its GEO prompts, read the Google position of its tracked keywords, record its weekly marketing history and refit its marketing mix model, read the news on its topics from its feeds, Hacker News and Reddit, write its strategy documents (all six, or the kinds named), write new X or LinkedIn posts from the content strategy, draft replies to recent Reddit threads on its topics, or find creators on X and LinkedIn who reach its personas; posts and replies go to the approval queue.",
   )
   .input(
     z.object({
@@ -146,6 +146,7 @@ export const startTaskTool = tool('start_task')
         'geo',
         'track-ranks',
         'marketing-mix',
+        'news',
         'x-posts',
         'linkedin-posts',
         'reddit-replies',
@@ -166,19 +167,21 @@ export const startTaskTool = tool('start_task')
               ? await jobBackend().enqueue({ name: 'track-ranks', input: { projectId } })
               : task === 'marketing-mix'
                 ? await jobBackend().enqueue({ name: 'fit-marketing-mix', input: { projectId } })
-                : task === 'find-creators'
-                  ? await jobBackend().enqueue({ name: 'find-creators', input: { projectId } })
-                  : task === 'reddit-replies'
-                    ? await jobBackend().enqueue({ name: 'reddit-replies', input: { projectId } })
-                    : task === 'x-posts' || task === 'linkedin-posts'
-                      ? await jobBackend().enqueue({
-                          name: 'draft-social',
-                          input: { projectId, channel: task === 'x-posts' ? 'x' : 'linkedin' },
-                        })
-                      : await jobBackend().enqueue({
-                          name: 'write-documents',
-                          input: { projectId, kinds },
-                        })
+                : task === 'news'
+                  ? await jobBackend().enqueue({ name: 'read-news', input: { projectId } })
+                  : task === 'find-creators'
+                    ? await jobBackend().enqueue({ name: 'find-creators', input: { projectId } })
+                    : task === 'reddit-replies'
+                      ? await jobBackend().enqueue({ name: 'reddit-replies', input: { projectId } })
+                      : task === 'x-posts' || task === 'linkedin-posts'
+                        ? await jobBackend().enqueue({
+                            name: 'draft-social',
+                            input: { projectId, channel: task === 'x-posts' ? 'x' : 'linkedin' },
+                          })
+                        : await jobBackend().enqueue({
+                            name: 'write-documents',
+                            input: { projectId, kinds },
+                          })
     return `Started ${task} (job ${jobId}). It runs in the background; the result shows in the panel.`
   })
   .build()
