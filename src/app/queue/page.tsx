@@ -214,10 +214,37 @@ function WaitingCard({
 }
 
 /** A card whose publish failed or may have happened: what went wrong, said before anything else. */
-function AttentionCard({ entry }: { entry: QueueEntry }) {
+function AttentionCard({
+  entry,
+  onDecide,
+}: {
+  entry: QueueEntry
+  onDecide: (id: string, decision: QueueDecision) => Promise<void>
+}) {
   const { t } = useCopy()
   const { draft } = entry
   const check = draft.status === 'needs_check'
+  const [address, setAddress] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<string>()
+
+  async function act(decision: QueueDecision) {
+    setBusy(true)
+    setMessage(undefined)
+    try {
+      await onDecide(draft.id, decision)
+    } catch (e) {
+      setMessage(
+        e instanceof ApiError && e.status === 409
+          ? `${t.queue.conflict}: ${e.message}`
+          : e instanceof Error
+            ? e.message
+            : String(e),
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
   return (
     <li className={`space-y-3 px-4 py-3 ${check ? 'bg-warning/10' : ''}`}>
       <Alert
@@ -240,6 +267,40 @@ function AttentionCard({ entry }: { entry: QueueEntry }) {
       </div>
       <Meta entry={entry} />
       <Content draft={draft} />
+      {check ? (
+        <div className={`flex flex-wrap items-end gap-2 ${READABLE}`}>
+          <label className="min-w-56 flex-1 text-sm">
+            <span>{t.queue.postAddress}</span>
+            <Input
+              type="url"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              placeholder="https://"
+              className="mt-1 w-full"
+            />
+          </label>
+          <Button
+            size="sm"
+            disabled={busy || !/^https?:\/\/\S+$/.test(address.trim())}
+            onClick={() => void act({ action: 'confirm-published', url: address.trim() })}
+          >
+            {t.queue.wentOut}
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={busy}
+            onClick={() => void act({ action: 'confirm-not-published' })}
+          >
+            {t.queue.didNotGoOut}
+          </Button>
+        </div>
+      ) : null}
+      {message ? (
+        <p role="alert" className="text-sm text-destructive">
+          {message}
+        </p>
+      ) : null}
     </li>
   )
 }
@@ -358,7 +419,7 @@ export default function QueuePage() {
             >
               <ul className="divide-y divide-border">
                 {groups.attention.map((entry) => (
-                  <AttentionCard key={entry.draft.id} entry={entry} />
+                  <AttentionCard key={entry.draft.id} entry={entry} onDecide={decide} />
                 ))}
               </ul>
             </Surface>

@@ -28,12 +28,22 @@ export type AutomationRule = {
 }
 
 export type Decision =
-  { action: 'approve' } | { action: 'edit'; body: string } | { action: 'skip'; reason: string }
+  | { action: 'approve' }
+  | { action: 'edit'; body: string }
+  | { action: 'skip'; reason: string }
+  /** After checking the channel: the post is there, at this address. */
+  | { action: 'confirm-published'; url: string }
+  /** After checking the channel: the post is not there, so it can go out again. */
+  | { action: 'confirm-not-published' }
 
 export type DecisionResult =
   | { status: 'approved' | 'scheduled'; approvedBy: 'owner'; publishAt: Date }
   | { status: 'draft'; body: string; version: number }
   | { status: 'skipped'; skipReason: string }
+  | { status: 'published'; externalUrl: string; publishedAt: Date }
+  | { status: 'approved'; approvedBy: string; publishAt: Date; version: number }
+
+const CHECKS = new Set<Decision['action']>(['confirm-published', 'confirm-not-published'])
 
 /** Thrown for a decision the card cannot take in its current state. */
 export class DecisionError extends Error {
@@ -43,12 +53,34 @@ export class DecisionError extends Error {
   }
 }
 
-/** What the owner's decision on a waiting card changes. Only a card still in the queue can be decided. */
+/**
+ * What the owner's decision on a card changes. A waiting card can be approved, edited or skipped. A
+ * card in `needs_check` takes only what the owner found on the channel: published, with the post
+ * address, or not published, which sends it again under a new version so the earlier publish job
+ * can never run a second time.
+ */
 export function decide(draft: DraftState, decision: Decision, now: Date): DecisionResult {
-  if (draft.status !== 'draft') {
+  if (CHECKS.has(decision.action)) {
+    if (draft.status !== 'needs_check') {
+      throw new DecisionError(`The card is ${draft.status}, not waiting for a check of the channel`)
+    }
+  } else if (draft.status !== 'draft') {
     throw new DecisionError(`The card is ${draft.status}, not waiting for a decision`)
   }
   switch (decision.action) {
+    case 'confirm-published': {
+      if (!isWebAddress(decision.url)) {
+        throw new DecisionError(`The post address must be a web address, got ${decision.url}`)
+      }
+      return { status: 'published', externalUrl: decision.url, publishedAt: now }
+    }
+    case 'confirm-not-published':
+      return {
+        status: 'approved',
+        approvedBy: draft.approvedBy ?? 'owner',
+        publishAt: now,
+        version: draft.version + 1,
+      }
     case 'approve': {
       const later = draft.scheduledFor && draft.scheduledFor > now
       return {
@@ -64,6 +96,15 @@ export function decide(draft: DraftState, decision: Decision, now: Date): Decisi
       if (!reason) throw new DecisionError('Skipping a card needs a reason, which is kept with it')
       return { status: 'skipped', skipReason: reason }
     }
+  }
+}
+
+function isWebAddress(value: string): boolean {
+  try {
+    const { protocol } = new URL(value)
+    return protocol === 'https:' || protocol === 'http:'
+  } catch {
+    return false
   }
 }
 

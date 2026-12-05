@@ -304,6 +304,9 @@ export const en = {
     needsCheckTitle: 'Outcome unknown',
     needsCheckBody:
       'The publication may have happened; check the channel before anything else. Approving it again could post it twice.',
+    postAddress: 'Address of the post, if you found it',
+    wentOut: 'It went out',
+    didNotGoOut: 'It did not go out: send again',
     failedTitle: 'The publish failed',
     attempts: (n: number) => (n === 1 ? '1 attempt' : `${n} attempts`),
     conflict: 'This card changed in the meantime',

@@ -123,6 +123,40 @@ describe.skipIf(!url)('the approval queue in Postgres', () => {
     })
   })
 
+  it('publishes again under a new version once the owner says the post did not go out', async () => {
+    const unsure = await card()
+    await decideDraft(db, enqueue, unsure.id, { action: 'approve' })
+    await publishDraft(db, unsure.id, 1, async () => {
+      throw new Error('socket hang up')
+    })
+    const row = await decideDraft(db, enqueue, unsure.id, { action: 'confirm-not-published' })
+    expect(row).toMatchObject({ status: 'approved', version: 2, error: null })
+    expect(queued.at(-1)).toMatchObject({ draftId: unsure.id, version: 2 })
+    // The job queued for version 1 finds a newer card and leaves it alone.
+    expect(await publishDraft(db, unsure.id, 1, ok)).toMatchObject({ state: 'skipped' })
+    expect(await publishDraft(db, unsure.id, 2, ok)).toMatchObject({ state: 'published' })
+  })
+
+  it('keeps the address of a post the owner found on the channel, and queues nothing', async () => {
+    const unsure = await card()
+    await decideDraft(db, enqueue, unsure.id, { action: 'approve' })
+    await publishDraft(db, unsure.id, 1, async () => {
+      throw new Error('socket hang up')
+    })
+    const before = queued.length
+    const row = await decideDraft(db, enqueue, unsure.id, {
+      action: 'confirm-published',
+      url: 'https://x.com/getloopscale/status/9',
+    })
+    expect(row).toMatchObject({
+      status: 'published',
+      externalUrl: 'https://x.com/getloopscale/status/9',
+      error: null,
+    })
+    expect(row!.publishedAt).toBeInstanceOf(Date)
+    expect(queued.length).toBe(before)
+  })
+
   it('moves a scheduled card: the new time gets a publish job, the old one does nothing', async () => {
     const first = new Date(Date.now() + 3600_000)
     const draft = await card({ scheduledFor: first })

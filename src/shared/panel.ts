@@ -171,7 +171,11 @@ export type QueueEntry = {
 
 /** What the owner can do to a waiting card, as `POST /api/queue/:id` takes it. */
 export type QueueDecision =
-  { action: 'approve' } | { action: 'edit'; body: string } | { action: 'skip'; reason: string }
+  | { action: 'approve' }
+  | { action: 'edit'; body: string }
+  | { action: 'skip'; reason: string }
+  | { action: 'confirm-published'; url: string }
+  | { action: 'confirm-not-published' }
 
 /** The statuses a card can be moved from, as `POST /api/queue/:id/reschedule` accepts. */
 export const MOVABLE: readonly DraftStatus[] = ['draft', 'approved', 'scheduled']

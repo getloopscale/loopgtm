@@ -95,7 +95,23 @@ export async function decideDraft(
         ? { body: result.body, version: result.version }
         : result.status === 'skipped'
           ? { status: 'skipped', skipReason: result.skipReason, decidedAt: now }
-          : { status: result.status, approvedBy: result.approvedBy, decidedAt: now }
+          : result.status === 'published'
+            ? {
+                status: 'published',
+                externalUrl: result.externalUrl,
+                publishedAt: result.publishedAt,
+                error: null,
+                decidedAt: now,
+              }
+            : 'version' in result
+              ? {
+                  status: result.status,
+                  approvedBy: result.approvedBy,
+                  version: result.version,
+                  error: null,
+                  decidedAt: now,
+                }
+              : { status: result.status, approvedBy: result.approvedBy, decidedAt: now }
     const [next] = await tx.update(drafts).set(set).where(eq(drafts.id, draftId)).returning()
     return { row: next!, publishAt: 'publishAt' in result ? result.publishAt : undefined }
   })

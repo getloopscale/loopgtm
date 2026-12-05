@@ -310,6 +310,9 @@ export const ptBR: Copy = {
     needsCheckTitle: 'Resultado incerto',
     needsCheckBody:
       'A publicação pode ter acontecido; confira no canal antes de qualquer coisa. Aprovar de novo pode publicar duas vezes.',
+    postAddress: 'Endereço do post, se você o encontrou',
+    wentOut: 'Saiu',
+    didNotGoOut: 'Não saiu: enviar de novo',
     failedTitle: 'A publicação falhou',
     attempts: (n: number) => (n === 1 ? '1 tentativa' : `${n} tentativas`),
     conflict: 'Este card mudou enquanto isso',
