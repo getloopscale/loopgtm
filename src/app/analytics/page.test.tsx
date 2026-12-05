@@ -78,6 +78,37 @@ describe('the analytics page', () => {
     expect(screen.getByText(t.sampled)).toBeDefined()
   })
 
+  it('says visits were not kept for a week older than Cloudflare keeps, instead of a zero', async () => {
+    serve({
+      from: '2026-01-12',
+      cloudflare: {
+        state: 'ok',
+        weeks: [
+          {
+            week: '2026-01-12',
+            visits: null,
+            pageViews: null,
+            signups: 2,
+            bySource: { direct: 2 },
+            conversion: null,
+          },
+        ],
+      },
+      searchConsole: { state: 'not_connected' },
+      published: [],
+    })
+    mount()
+    const table = await screen.findByRole('table', { name: t.traffic })
+    const cells = within(within(table).getAllByRole('row')[1]!).getAllByRole('cell')
+    expect(cells.map((c) => c.textContent).slice(0, 5)).toEqual([
+      '2026-01-12',
+      t.notKept,
+      t.notKept,
+      '2',
+      '',
+    ])
+  })
+
   it('names the missing variables and links the setup steps when Cloudflare is not connected', async () => {
     serve({
       from: '2026-11-23',

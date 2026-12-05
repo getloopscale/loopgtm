@@ -34,6 +34,17 @@ describe('assembling the weeks', () => {
     ])
   })
 
+  it('has no visits for the weeks before Cloudflare keeps them', () => {
+    const rows = assembleWeeks(weeks, {
+      signups: [],
+      published: [],
+      visits: [{ day: '2026-11-24', pageViews: 3, visits: 2 }],
+      visitsFrom: '2026-11-23',
+      search: null,
+    })
+    expect(rows.map((r) => r.visits)).toEqual([null, 2])
+  })
+
   it('keeps every week, with nulls for a source that gave nothing, and drops days outside', () => {
     const rows = assembleWeeks(weeks, {
       signups: [{ day: '2026-12-01', source: 'direct', signups: 9 }],

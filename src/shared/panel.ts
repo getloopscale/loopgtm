@@ -359,11 +359,12 @@ export type GeoView = {
 /** One week of the site's traffic and sign ups (module 20). `week` is the Monday it starts on. */
 export type AnalyticsWeekView = {
   week: string
-  visits: number
-  pageViews: number
+  /** Null for a week older than Cloudflare keeps visits (about six months). */
+  visits: number | null
+  pageViews: number | null
   signups: number
   bySource: Record<string, number>
-  /** Sign ups divided by visits; null in a week without visits. */
+  /** Sign ups divided by visits; null in a week without visits or with visits no longer kept. */
   conversion: number | null
 }
 

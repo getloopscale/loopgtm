@@ -43,8 +43,8 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Fixed
 
-- The analytics no longer fail for more than 13 weeks: visits are read from Cloudflare in windows
-  it accepts (!63)
+- The analytics no longer fail over long ranges: visits are read from Cloudflare in windows it
+  accepts, and weeks older than the six months it keeps show "Not kept" instead of a zero (!63, !64)
 - The login no longer leaves three 403 errors in the browser console: the panel reads the setup and
   the queue only after the sign in says it is the owner (!62)
 - Someone already signed in who opens `/login` is sent to the app instead of seeing the login form
