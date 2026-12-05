@@ -16,7 +16,12 @@ import { settleRun, stoppingCapture } from './settle'
 /** Who a model call is for, so the usage ledger can add it up per agent and project. */
 export type Ledger = { agent: string; projectId: string | null }
 
-async function record(ledger: Ledger, model: string, run: Parameters<typeof usageOfRun>[0]) {
+/** Books one model run in the usage ledger. */
+export async function recordModelRun(
+  ledger: Ledger,
+  model: string,
+  run: Parameters<typeof usageOfRun>[0],
+) {
   const [provider = model, ...rest] = model.split('/')
   await recordUsage(getDb(), {
     ...ledger,
@@ -70,7 +75,7 @@ export async function runForResult<T>(input: {
     }),
   )
   // A run stopped or failed after a valid answer reports no usage: the call counts with no tokens.
-  await record(input.ledger, model, run ?? { cost: 0, costUnknown: true, tokens: 0 })
+  await recordModelRun(input.ledger, model, run ?? { cost: 0, costUnknown: true, tokens: 0 })
   return {
     result,
     model,
@@ -99,6 +104,6 @@ export async function runChatTurn(input: {
     sessionId: input.sessionId,
     signal: input.signal,
   })
-  await record(input.ledger, compiled.model ?? agentModel(), run)
+  await recordModelRun(input.ledger, compiled.model ?? agentModel(), run)
   return run.response
 }

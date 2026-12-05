@@ -8,6 +8,7 @@ describe('what the palette offers', () => {
   it('starts with the projects and names the key of each place', () => {
     const [
       first,
+      bots,
       second,
       queue,
       calendar,
@@ -24,6 +25,7 @@ describe('what the palette offers', () => {
       dark: true,
     })
     expect(first).toMatchObject({ id: 'go:/projects', label: en.places.projects, hint: 'G then P' })
+    expect(bots).toMatchObject({ id: 'go:/bots', label: en.places.bots, hint: 'G then B' })
     expect(second).toMatchObject({
       id: 'go:/strategy',
       label: en.places.strategy,
@@ -69,6 +71,7 @@ describe('what the palette offers', () => {
       '/',
       '/analytics',
       '/automations',
+      '/bots',
       '/calendar',
       '/geo',
       '/influencers',

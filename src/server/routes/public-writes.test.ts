@@ -55,6 +55,7 @@ const OWNER_WRITES = [
   'PUT projects/[id]/members.ts',
   'DELETE projects/[id]/members/[login].ts',
   'PUT projects/[id]/language.ts',
+  'POST projects/[id]/bots/[handle]/messages.ts',
 ]
 
 describe('what a team member can reach', () => {

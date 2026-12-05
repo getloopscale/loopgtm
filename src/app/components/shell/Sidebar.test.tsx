@@ -54,6 +54,7 @@ describe('the places of the menu', () => {
     )
     expect(links.map((l) => l.getAttribute('href'))).toEqual([
       '/projects',
+      '/bots',
       '/strategy',
       '/queue',
       '/calendar',

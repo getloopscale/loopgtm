@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Database } from '../db'
 import * as schema from '../db/schema'
 import { PRESET_BOTS } from './presets'
+import { askBot, BotNotFoundError, listMessages } from './conversation'
 import { BotError, listBots, updateBot } from './store'
 
 const url = process.env.DATABASE_URL
@@ -76,5 +77,87 @@ describe.skipIf(!url)('bots in Postgres', () => {
     await updateBot(db, a, 'gauge', { name: 'Gauge A' })
     const inB = (await listBots(db, b)).find((bot) => bot.handle === 'gauge')
     expect(inB?.name).toBe('Gauge')
+  })
+})
+
+describe.skipIf(!url)('talking to a bot', () => {
+  let pool: pg.Pool
+  let db: Database
+  let projectId: string
+
+  beforeAll(async () => {
+    pool = new pg.Pool({ connectionString: url })
+    db = drizzle(pool, { schema })
+    await migrate(db, { migrationsFolder: 'drizzle' })
+    const [row] = await db
+      .insert(schema.projects)
+      .values({ name: 'Talk', siteUrl: `https://talk-${Date.now()}.example/` })
+      .returning()
+    projectId = row!.id
+  })
+
+  afterAll(async () => {
+    await pool.end()
+  })
+
+  it('keeps the question and the answer in the bot conversation, in order', async () => {
+    const reply = await askBot(db, projectId, 'scout', 'What is new?', {
+      channel: 'app',
+      run: async ({ bot, message }) => `${bot.name} heard: ${message}`,
+    })
+    expect(reply).toBe('Scout heard: What is new?')
+    const messages = await listMessages(db, projectId, 'scout')
+    expect(messages.map((m) => [m.role, m.text])).toEqual([
+      ['owner', 'What is new?'],
+      ['bot', 'Scout heard: What is new?'],
+    ])
+  })
+
+  it('gives the bot its teammates and one session per bot and channel', async () => {
+    let seen: { teammates: readonly string[]; sessionId: string } | null = null
+    await askBot(db, projectId, 'quill', 'hi', {
+      channel: 'telegram',
+      run: async (input) => {
+        seen = input
+        return 'ok'
+      },
+    })
+    expect(seen!.teammates).toContain('scout')
+    expect(seen!.sessionId).toBe(`bot:${projectId}:quill:telegram`)
+  })
+
+  it('refuses a bot that is turned off, without running it', async () => {
+    await listBots(db, projectId)
+    await updateBot(db, projectId, 'pixel', { enabled: false })
+    let ran = false
+    await expect(
+      askBot(db, projectId, 'pixel', 'hi', {
+        channel: 'app',
+        run: async () => {
+          ran = true
+          return 'x'
+        },
+      }),
+    ).rejects.toThrow(/turned off/)
+    expect(ran).toBe(false)
+  })
+
+  it('keeps the question when the bot fails, and lets the failure through', async () => {
+    await expect(
+      askBot(db, projectId, 'gauge', 'numbers?', {
+        channel: 'app',
+        run: async () => {
+          throw new Error('model unavailable')
+        },
+      }),
+    ).rejects.toThrow('model unavailable')
+    const messages = await listMessages(db, projectId, 'gauge')
+    expect(messages.map((m) => m.text)).toEqual(['numbers?'])
+  })
+
+  it('says there is no such bot for an unknown handle', async () => {
+    await expect(
+      askBot(db, projectId, 'nobody', 'hi', { channel: 'app', run: async () => 'x' }),
+    ).rejects.toThrow(BotNotFoundError)
   })
 })

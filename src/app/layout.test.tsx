@@ -111,6 +111,7 @@ describe('the layout', () => {
     )
     expect(places.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
       [t.places.projects, '/projects'],
+      [t.places.bots, '/bots'],
       [t.places.strategy, '/strategy'],
       [t.places.queue, '/queue'],
       [t.places.calendar, '/calendar'],

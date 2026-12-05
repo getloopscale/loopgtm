@@ -712,3 +712,21 @@ export const bots = pgTable(
   },
   (t) => [uniqueIndex('bots_handle_idx').on(t.projectId, t.handle)],
 )
+
+/** One message of a conversation with a bot, kept so the interface can show it again. */
+export const botMessages = pgTable(
+  'bot_messages',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    botId: uuid('bot_id')
+      .notNull()
+      .references(() => bots.id, { onDelete: 'cascade' }),
+    /** `owner` or `bot`. */
+    role: text('role').notNull(),
+    /** Where it was said: `app` or `telegram`. */
+    channel: text('channel').notNull(),
+    text: text('text').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('bot_messages_bot_idx').on(t.botId, t.createdAt)],
+)
