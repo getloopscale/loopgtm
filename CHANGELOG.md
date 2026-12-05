@@ -9,6 +9,27 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Added
 
+- Metrics of published X posts: every morning LoopGTM reads the impressions, likes, replies,
+  reposts, quotes and bookmarks of each X post of the last 30 days. The analytics page lists the
+  posts, most engaging first, and the X agent sees how its recent posts did when it writes. A count
+  X does not send stays empty instead of zero
+- News on your topics: every morning LoopGTM reads your RSS and Atom feeds, Hacker News and
+  Reddit for stories on the topics of the content strategy, keeps each story once, and joins the
+  same story told by different sources. The strategy page lists the week's stories with the
+  sources that confirm each one, and the X and LinkedIn agents may write about them, through the
+  approval queue. A source that fails five reads in a row is named in the run result and on the
+  page
+- LinkedIn posts with images: an approved card publishes its images with their alt text, one as a
+  picture and two to twenty as a multi-image post. The LinkedIn agent adds a carousel of 3 to 8
+  slides when a post walks through steps, a list or a comparison; each slide is drawn by code from
+  the words the agent wrote, and a slide whose text does not fit is sent back to the agent
+- A card approved without a time of its own goes out at the first time on its channel at least
+  four hours from any other post there, so approving a batch spreads it over the day. Approvals at
+  the same moment take turns, and a time the owner set is kept
+- Links to the project's site in a published social post carry `utm_source` with the channel,
+  `utm_medium=social`, `utm_campaign=loopgtm` and the card id in `utm_content`, so the sign ups a
+  post brings count under its channel. A link the owner already tagged stays as written, and the
+  length limit is checked on the tagged text (!69)
 - Publishing on X through the official API: a card goes out as one post or as a thread, after the
   owner connects X on the Setup page. When X does not answer, LoopGTM reads the account's recent
   posts to learn whether the post went out instead of sending it again, and a later attempt skips
@@ -54,6 +75,12 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Fixed
 
+- Two video clips asked at the same time could both pass the monthly fal cap: the cost is now
+  booked under a lock before fal is asked, and given back only when fal refused the clip at
+  submission
+- Reading the X account's own posts asks for its fields as `tweet.fields` and, when X refuses that
+  name, once more as `post.fields`, since X's documentation uses both; the check after a lost
+  answer no longer depends on which one X accepts
 - The community agent leaves out a subreddit whose rules Reddit did not return, instead of
   answering it as if it had no rules, and names it in the run result (#2)
 - The analytics no longer fail over long ranges: visits are read from Cloudflare in windows it

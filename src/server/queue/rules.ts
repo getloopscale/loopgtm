@@ -53,6 +53,24 @@ export class DoesNotFitError extends Error {
   }
 }
 
+/**
+ * The least time between two posts on one channel. Approving a batch of cards then spreads them
+ * over the day instead of posting them in the same minute. A product choice, not a measured best.
+ */
+export const POST_GAP_MS = 4 * 3_600_000
+
+/**
+ * The first time from `now` that is at least `gap` away from every time in `taken`. A wide enough
+ * hole between two posts is used; otherwise the time moves past each post in the way.
+ */
+export function nextFreeSlot(taken: readonly Date[], now: Date, gap = POST_GAP_MS): Date {
+  let at = now.getTime()
+  for (const time of [...taken].map((d) => d.getTime()).sort((a, b) => a - b)) {
+    if (time > at - gap && time < at + gap) at = time + gap
+  }
+  return new Date(at)
+}
+
 const CHECKS = new Set<Decision['action']>(['confirm-published', 'confirm-not-published'])
 
 /** Thrown for a decision the card cannot take in its current state. */
@@ -64,12 +82,19 @@ export class DecisionError extends Error {
 }
 
 /**
- * What the owner's decision on a card changes. A waiting card can be approved, edited or skipped. A
+ * What the owner's decision on a card changes. A waiting card can be approved, edited or skipped;
+ * approved without a time of its own, it goes out at the first free time on its channel. A
  * card in `needs_check` takes only what the owner found on the channel: published, with the post
  * address, or not published, which sends it again under a new version so the earlier publish job
  * can never run a second time.
  */
-export function decide(draft: DraftState, decision: Decision, now: Date): DecisionResult {
+export function decide(
+  draft: DraftState,
+  decision: Decision,
+  now: Date,
+  /** When the other posts of the card's channel go out or went out, near `now`. */
+  taken: readonly Date[] = [],
+): DecisionResult {
   if (CHECKS.has(decision.action)) {
     if (draft.status !== 'needs_check') {
       throw new DecisionError(`The card is ${draft.status}, not waiting for a check of the channel`)
@@ -92,11 +117,15 @@ export function decide(draft: DraftState, decision: Decision, now: Date): Decisi
         version: draft.version + 1,
       }
     case 'approve': {
-      const later = draft.scheduledFor && draft.scheduledFor > now
+      // A time the owner set is kept; otherwise the card takes the first free time on its channel.
+      const at =
+        draft.scheduledFor && draft.scheduledFor > now
+          ? draft.scheduledFor
+          : nextFreeSlot(taken, now)
       return {
-        status: later ? 'scheduled' : 'approved',
+        status: at > now ? 'scheduled' : 'approved',
         approvedBy: 'owner',
-        publishAt: later ? draft.scheduledFor! : now,
+        publishAt: at,
       }
     }
     case 'edit': {

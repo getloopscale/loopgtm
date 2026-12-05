@@ -136,6 +136,49 @@ describe.skipIf(!url)('the approval queue in Postgres', () => {
     expect(await statusOf(long.id)).toMatchObject({ status: 'failed', publishAttempts: 0 })
   })
 
+  it('publishes links to the site tagged with the channel, and keeps the card text as written', async () => {
+    const site = (
+      await db.select().from(schema.projects).where(eq(schema.projects.id, projectId))
+    )[0]!.siteUrl
+    const draft = await card({ body: `Try ${site}pricing` })
+    await decideDraft(db, enqueue, draft.id, { action: 'approve' })
+    let body = ''
+    await publishDraft(db, draft.id, 1, async (c) => {
+      body = c.body
+      return { externalUrl: 'https://x.com/i/tagged' }
+    })
+    expect(body).toBe(
+      `Try ${site}pricing?utm_source=x&utm_medium=social&utm_campaign=loopgtm&utm_content=${draft.id}`,
+    )
+    expect((await statusOf(draft.id)).body).toBe(`Try ${site}pricing`)
+  })
+
+  it('checks the length of the tagged text, which is the text the platform gets', async () => {
+    const site = (
+      await db.select().from(schema.projects).where(eq(schema.projects.id, projectId))
+    )[0]!.siteUrl
+    const link = `${site}pricing`
+    const draft = await card({
+      agent: 'owner',
+      channel: 'linkedin',
+      body: `${'a'.repeat(3000 - link.length - 1)} ${link}`,
+    })
+    await decideDraft(db, enqueue, draft.id, { action: 'approve' })
+    expect(await publishDraft(db, draft.id, 1, ok)).toMatchObject({ state: 'failed' })
+  })
+
+  it('spreads cards approved together over their channel, and takes turns on the same channel', async () => {
+    const now = new Date('2030-01-01T12:00:00Z')
+    const cards = await Promise.all([1, 2, 3].map(() => card({ channel: 'slots', agent: 'slots' })))
+    const rows = await Promise.all(
+      cards.map((c) => decideDraft(db, enqueue, c.id, { action: 'approve' }, now)),
+    )
+    const times = rows.map((r) => (r!.status === 'approved' ? now : r!.scheduledFor!).getTime())
+    expect(times.sort()).toEqual([0, 4, 8].map((h) => now.getTime() + h * 3_600_000))
+    const late = rows.find((r) => r!.status === 'scheduled')!
+    expect(queued.find((q) => q.draftId === late.id)?.at).toEqual(late.scheduledFor)
+  })
+
   it('publishes again under a new version once the owner says the post did not go out', async () => {
     const unsure = await card()
     await decideDraft(db, enqueue, unsure.id, { action: 'approve' })

@@ -22,6 +22,8 @@ import { splitThread } from '../../shared/limits'
 import { cookieValue, publicOrigin, redirect, stateCookie } from '../oauth-state'
 import { PublishError, type Publisher } from '../queue/publish'
 
+import { ownPosts } from './x-posts'
+
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>
 type Deps = { env?: NodeJS.ProcessEnv; fetch?: Fetch; now?: () => number }
 
@@ -288,15 +290,15 @@ async function recentPosts(
   from: Date,
   fetch: Fetch,
 ): Promise<TimelinePost[] | undefined> {
-  const url = new URL(`${API}/users/${accountId}/tweets`)
-  url.searchParams.set('max_results', '100')
-  url.searchParams.set('start_time', from.toISOString())
-  url.searchParams.set('post.fields', 'created_at,referenced_tweets')
   try {
-    const res = await fetch(url.toString(), { headers: { authorization: `Bearer ${token}` } })
-    if (!res.ok) return undefined
-    const { data } = (await res.json()) as { data?: TimelinePost[] }
-    return [...(data ?? [])].reverse()
+    const posts = await ownPosts({
+      token,
+      accountId,
+      from,
+      fields: ['created_at', 'referenced_tweets'],
+      fetch,
+    })
+    return posts.reverse()
   } catch {
     return undefined
   }

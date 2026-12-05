@@ -9,6 +9,7 @@ import { ACCOUNTS_DOC } from '../lib/docs'
 import { useResource } from '../lib/live'
 
 import { MarketingMix } from './MarketingMix'
+import { PostMetrics } from './PostMetrics'
 
 /** How many weeks the page shows, counting the current one. */
 const WEEKS = 8
@@ -184,6 +185,7 @@ function ProjectAnalytics({ projectId }: { projectId: string }) {
       <Traffic view={analytics.data} />
       <GoogleSearch state={analytics.data.searchConsole} />
       <MarketingMix projectId={projectId} />
+      <PostMetrics projectId={projectId} />
       <Quiet>{t.analytics.notYet}</Quiet>
     </div>
   )

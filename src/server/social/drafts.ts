@@ -9,7 +9,10 @@ import { z } from 'zod'
 import type { TaskContext } from '../automations/tasks'
 import type { Database } from '../db'
 import { documents, drafts, projects } from '../db/schema'
+import { saveImage, storageDir } from '../images/library'
+import { renderSlide, slideIssues, type Slide } from '../images/slide'
 import { runForResult } from '../models/run'
+import { topNews } from '../news/store'
 import { backendEnqueuePublish } from '../queue/enqueue'
 import { addDraft, type EnqueuePublish } from '../queue/store'
 import { languageName } from '../team/language'
@@ -17,10 +20,16 @@ import type { ProjectLanguage } from '../team/store'
 
 import { joinThread, postIssues } from '../../shared/limits'
 
+import { postsWithMetrics } from './metrics'
+
 export type SocialChannel = 'x' | 'linkedin'
 
 /** How many posts one daily run proposes. */
 const POSTS_PER_RUN: Record<SocialChannel, number> = { x: 2, linkedin: 1 }
+/** The measured posts the agent sees, most engaging first. */
+const PERFORMANCE_IN_PROMPT = 5
+/** The stories of the week the agent sees, most relevant first. */
+const NEWS_IN_PROMPT = 5
 /** The recent cards shown to the agent so it does not repeat itself. */
 const RECENT_DAYS = 21
 
@@ -30,7 +39,7 @@ export const CHANNEL_RULES: Record<SocialChannel, string> = {
     "LinkedIn: each item is one post of at most 3000 characters, in the founder's first person, opening with a line that makes the reader stop. Short paragraphs. At most 3 hashtags at the end.",
 }
 
-export type SocialPost = { posts: string[]; rationale: string }
+export type SocialPost = { posts: string[]; slides?: Slide[]; rationale: string }
 
 export function socialPrompt(input: {
   channel: SocialChannel
@@ -38,6 +47,10 @@ export function socialPrompt(input: {
   voice: string | null
   recent: string[]
   language: ProjectLanguage
+  /** The week's stories on the project's topics, from the news agent. */
+  news?: { title: string; url: string; sourceCount: number; confidence: string }[]
+  /** The channel's posts of the last 30 days with their latest metrics, most engaging first. */
+  performance?: { body: string; impressions: number | null; engagements: number | null }[]
 }) {
   const count = POSTS_PER_RUN[input.channel]
   const system = [
@@ -49,10 +62,17 @@ export function socialPrompt(input: {
     '- Do not repeat a topic or an opening of the recent posts.',
     '- No em dashes. Plain words; no hype the documents do not use.',
     '- Never write for Hacker News.',
+    '- Lean toward the subjects and forms of the posts that did best in "How your recent posts did", without copying them.',
+    '- A post may react to an item of "News on your topics": link it and state no more about it than its title says; a single source item is reported, not confirmed, so say so.',
     '- "rationale" names the item of the strategy each post comes from.',
+    ...(input.channel === 'linkedin'
+      ? [
+          '- When a post walks through steps, a list or a comparison, add "slides": 3 to 8 slides of a carousel, each a "heading" and a short "body". The slide text is drawn exactly as you write it, so each slide must read on its own and must not copy the post word for word. Leave "slides" out otherwise.',
+        ]
+      : []),
     input.channel === 'x'
       ? 'Finish by calling submit_result with "items": each item has "posts" (the text of a single post, or of each post of a thread) and "rationale".'
-      : 'Finish by calling submit_result with "items": each item has "post" (the whole text of the post, paragraphs separated by blank lines) and "rationale".',
+      : 'Finish by calling submit_result with "items": each item has "post" (the whole text of the post, paragraphs separated by blank lines), "slides" when it has a carousel, and "rationale".',
   ].join('\n')
   const message = [
     '## Content strategy',
@@ -60,6 +80,30 @@ export function socialPrompt(input: {
     '',
     '## Brand voice',
     input.voice ?? 'Not written yet: use plain, direct words.',
+    '',
+    '## News on your topics this week',
+    input.news?.length
+      ? input.news
+          .map(
+            (n) =>
+              `- ${n.title}: ${n.url} (${n.confidence === 'confirmed' ? `confirmed by ${n.sourceCount} sources` : 'single source'})`,
+          )
+          .join('\n')
+      : 'None found.',
+    '',
+    '## How your recent posts did',
+    input.performance?.length
+      ? input.performance
+          .map((p) => {
+            const text = p.body.replace(/\s+/g, ' ').slice(0, 200)
+            const numbers =
+              p.impressions === null && p.engagements === null
+                ? 'not measured'
+                : `${p.impressions ?? 'unknown'} impressions, ${p.engagements ?? 'unknown'} engagements`
+            return `- ${numbers}: ${text}`
+          })
+          .join('\n')
+      : 'No measured post yet.',
     '',
     '## Recent posts on this channel',
     input.recent.length
@@ -73,6 +117,8 @@ export type SocialDraft = {
   channel: SocialChannel
   body: string
   payload: { thread: string[] }
+  /** The carousel of a LinkedIn post, drawn as images when the card is queued. */
+  slides?: Slide[]
   rationale: string
 }
 
@@ -83,12 +129,18 @@ export function toDrafts(channel: SocialChannel, items: SocialPost[]): SocialDra
       throw new Error('A LinkedIn item is one post, not a thread')
     }
     const body = joinThread(item.posts)
-    const issues = postIssues(channel, body)
+    const issues = [
+      ...postIssues(channel, body),
+      ...(item.slides ?? []).flatMap((slide, i) =>
+        slideIssues(slide).map((issue) => `Slide ${i + 1}: ${issue}`),
+      ),
+    ]
     if (issues.length) throw new Error(issues.join('; '))
     return {
       channel,
       body,
       payload: { thread: item.posts },
+      ...(item.slides ? { slides: item.slides } : {}),
       rationale: item.rationale,
     }
   })
@@ -105,7 +157,15 @@ export function answerSchema(channel: SocialChannel) {
   const item =
     channel === 'x'
       ? z.object({ posts: z.array(z.string().min(1)).min(1).max(5), rationale: RATIONALE })
-      : z.object({ post: z.string().min(1), rationale: RATIONALE })
+      : z.object({
+          post: z.string().min(1),
+          slides: z
+            .array(z.object({ heading: z.string().trim().min(1), body: z.string().trim().min(1) }))
+            .min(3)
+            .max(8)
+            .optional(),
+          rationale: RATIONALE,
+        })
   return z
     .object({ items: z.array(item).min(1).max(POSTS_PER_RUN[channel]) })
     .superRefine((value, ctx) => {
@@ -117,13 +177,16 @@ export function answerSchema(channel: SocialChannel) {
     })
 }
 
-type Answer = { items: ({ posts: string[] } | { post: string })[] & { rationale: string }[] }
+type Answer = {
+  items: (({ posts: string[] } | { post: string; slides?: Slide[] }) & { rationale: string })[]
+}
 
 /** The model's answer as posts, whatever its channel's shape. */
 export function toItems(_channel: SocialChannel, answer: { items: unknown[] }): SocialPost[] {
   return (answer as Answer).items.map((item) => ({
     posts: 'posts' in item ? item.posts : [item.post],
-    rationale: (item as unknown as { rationale: string }).rationale,
+    ...('slides' in item && item.slides ? { slides: item.slides } : {}),
+    rationale: item.rationale,
   }))
 }
 
@@ -142,7 +205,7 @@ export async function runSocialDrafts(
   projectId: string,
   channel: SocialChannel,
   { db, signal }: TaskContext,
-  deps: { generate?: Generate; enqueue?: EnqueuePublish; now?: Date } = {},
+  deps: { generate?: Generate; enqueue?: EnqueuePublish; now?: Date; storage?: string } = {},
 ): Promise<string> {
   const now = deps.now ?? new Date()
   const [project] = await db.select().from(projects).where(eq(projects.id, projectId))
@@ -170,6 +233,10 @@ export async function runSocialDrafts(
     voice,
     recent: recent.map((r) => r.body.slice(0, 280)),
     language: project.language === 'pt-BR' ? 'pt-BR' : 'en',
+    news: await topNews(db, projectId, now, NEWS_IN_PROMPT),
+    performance: (await postsWithMetrics(db, projectId, now))
+      .filter((p) => p.channel === channel)
+      .slice(0, PERFORMANCE_IN_PROMPT),
   })
   const generate: Generate =
     deps.generate ??
@@ -187,11 +254,27 @@ export async function runSocialDrafts(
     })
   const cards = toDrafts(channel, await generate(prompt))
   for (const card of cards) {
+    const media = []
+    for (const [i, slide] of (card.slides ?? []).entries()) {
+      const alt = `${slide.heading}. ${slide.body}`
+      const image = await saveImage(
+        db,
+        {
+          projectId,
+          origin: 'generated',
+          bytes: await renderSlide(slide, i + 1, card.slides!.length),
+          alt,
+        },
+        deps.storage ?? storageDir(),
+      )
+      media.push({ url: `/api/images/${image.id}`, alt })
+    }
     await addDraft(db, deps.enqueue ?? backendEnqueuePublish, {
       projectId,
       agent: channel,
       channel,
       body: card.body,
+      media,
       payload: card.payload,
       rationale: card.rationale,
     })
