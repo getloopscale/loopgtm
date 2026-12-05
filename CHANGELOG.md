@@ -9,6 +9,10 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Added
 
+- A conversation with each bot: the Bots page lists the team and opens a chat with the bot the
+  owner picks. The bot answers in its own voice with only its own tools, and the conversation is
+  kept per bot. `GET` and `POST /api/projects/:id/bots/:handle/messages` read and continue it; a bot
+  that is turned off refuses with 409, and nothing is published from the chat
 - A team of bots per project: Scout, Atlas, Compass, Quill, Pixel, Relay and Gauge, one for each
   stage from trends to measurement, each with a name, a role, a voice, instructions and the tools
   it may use. `GET /api/projects/:id/bots` lists the team and `PATCH /api/projects/:id/bots/:handle`

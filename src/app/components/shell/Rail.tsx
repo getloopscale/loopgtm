@@ -15,6 +15,7 @@ import {
   Search,
   Settings2,
   SquarePen,
+  Bot as BotIcon,
 } from 'lucide-react'
 import type { ComponentType, ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
@@ -138,6 +139,7 @@ export function Rail({
 
       <nav aria-label={t.menu.main} className="flex flex-col items-center gap-1 pt-3">
         <Place id="projects" to="/projects" icon={FolderKanban} label={t.places.projects} />
+        <Place id="bots" to="/bots" icon={BotIcon} label={t.places.bots} />
         <Place id="strategy" to="/strategy" icon={BookOpenText} label={t.places.strategy} />
         <Place id="queue" to="/queue" icon={Inbox} label={t.places.queue} />
         <Place id="calendar" to="/calendar" icon={CalendarDays} label={t.places.calendar} />

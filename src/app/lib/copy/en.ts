@@ -8,6 +8,7 @@ export const en = {
   },
   places: {
     projects: 'Projects',
+    bots: 'Bots',
     strategy: 'Strategy',
     queue: 'Approval queue',
     calendar: 'Calendar',
@@ -634,6 +635,22 @@ export const en = {
     },
     personSends:
       'LoopGTM never writes to a creator or pays one. You send every message and every payment, then record the step here.',
+  },
+  bots: {
+    heading: 'Bots',
+    lede: 'Your marketing team. Each bot has a name, a voice and its own tools; talk to any of them here.',
+    team: 'Team',
+    noProject: 'Add a project to meet its team.',
+    loading: 'Loading the team…',
+    loadError: 'The team could not be read',
+    off: 'Off',
+    conversation: (name: string) => `Conversation with ${name}`,
+    empty: (name: string) => `Nothing said to ${name} yet. Ask what it can do.`,
+    message: (name: string) => `Message to ${name}`,
+    send: 'Send',
+    thinking: (name: string) => `${name} is working on it…`,
+    sendError: 'The bot could not answer',
+    nothingPublished: 'No bot publishes. Posts, replies and articles go to the approval queue.',
   },
   videos: {
     heading: 'Videos',

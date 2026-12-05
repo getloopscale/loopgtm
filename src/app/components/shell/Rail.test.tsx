@@ -50,6 +50,7 @@ describe('the folded menu', () => {
       expect(screen.getByRole('button', { name })).toBeDefined()
     const places: [string, string][] = [
       [t.places.projects, '/projects'],
+      [t.places.bots, '/bots'],
       [t.places.strategy, '/strategy'],
       [t.places.queue, '/queue'],
       [t.places.calendar, '/calendar'],

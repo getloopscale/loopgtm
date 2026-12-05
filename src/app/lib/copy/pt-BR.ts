@@ -10,6 +10,7 @@ export const ptBR: Copy = {
   },
   places: {
     projects: 'Projetos',
+    bots: 'Bots',
     strategy: 'Estratégia',
     queue: 'Fila de aprovação',
     calendar: 'Calendário',
@@ -643,6 +644,23 @@ export const ptBR: Copy = {
     },
     personSends:
       'O LoopGTM nunca escreve nem paga a um criador. Você manda cada mensagem e cada pagamento e registra a etapa aqui.',
+  },
+  bots: {
+    heading: 'Bots',
+    lede: 'Seu time de marketing. Cada bot tem nome, voz e ferramentas próprias; converse com qualquer um aqui.',
+    team: 'Time',
+    noProject: 'Adicione um projeto para conhecer o time dele.',
+    loading: 'Carregando o time…',
+    loadError: 'Não foi possível ler o time',
+    off: 'Desligado',
+    conversation: (name: string) => `Conversa com ${name}`,
+    empty: (name: string) => `Nada dito a ${name} ainda. Pergunte o que ele faz.`,
+    message: (name: string) => `Mensagem para ${name}`,
+    send: 'Enviar',
+    thinking: (name: string) => `${name} está trabalhando nisso…`,
+    sendError: 'O bot não conseguiu responder',
+    nothingPublished:
+      'Nenhum bot publica. Posts, respostas e artigos vão para a fila de aprovação.',
   },
   videos: {
     heading: 'Vídeos',

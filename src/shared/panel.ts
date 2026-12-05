@@ -551,3 +551,29 @@ export type PostMetricsView = {
     engagements: number | null
   }[]
 }
+
+/** A bot of a project's team, as `GET /api/projects/:id/bots` lists it. */
+export type BotView = {
+  id: string
+  handle: string
+  name: string
+  stage: string
+  role: string
+  voice: string
+  instructions: string
+  tools: string[]
+  tasks: string[]
+  preset: boolean
+  enabled: boolean
+}
+
+export type BotsView = { bots: BotView[]; tools: string[] }
+
+/** One message of a conversation with a bot. */
+export type BotMessageView = {
+  id: string
+  role: 'owner' | 'bot'
+  channel: string
+  text: string
+  createdAt: string
+}

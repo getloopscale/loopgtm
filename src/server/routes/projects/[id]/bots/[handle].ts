@@ -27,7 +27,7 @@ export const PATCH = route()
       return row ?? Response.json({ error: 'not_found' }, { status: 404 })
     } catch (error) {
       if (error instanceof BotError) {
-        return Response.json({ error: error.message }, { status: 400 })
+        return Response.json({ error: 'invalid_bot', message: error.message }, { status: 400 })
       }
       throw error
     }

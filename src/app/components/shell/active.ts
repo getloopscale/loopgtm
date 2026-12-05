@@ -9,6 +9,7 @@ export const ACTIVE = 'bg-muted text-foreground font-medium'
 /** The places of the menu that lead to a page of their own. */
 export type Place =
   | 'projects'
+  | 'bots'
   | 'strategy'
   | 'queue'
   | 'calendar'
@@ -22,6 +23,7 @@ export type Place =
 
 const PLACES: readonly Place[] = [
   'projects',
+  'bots',
   'strategy',
   'queue',
   'calendar',

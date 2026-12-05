@@ -1,0 +1,107 @@
+import {
+  AgentBuilder,
+  AgentRunner,
+  compileAgentDefinition,
+  type HookHandlers,
+} from 'loopzero-agents'
+import { Provider } from 'loopzero-sdk'
+import { resolveProvider } from 'loopzero/server/agent'
+import { z } from 'zod'
+
+import { toolAuditHooks } from '../agents/hooks/tool-audit'
+import { CMO_TOOLS } from '../agents/tools/cmo'
+import { currentTimeTool } from '../agents/tools/current-time'
+import { agentModel } from '../models/model'
+import { recordModelRun, type Ledger } from '../models/run'
+import type { Bot } from './store'
+
+const ALL_TOOLS = [...CMO_TOOLS, currentTimeTool]
+
+type PreToolCall = NonNullable<HookHandlers['pre_tool_call']>
+
+/** The project a bot works for, as its prompt needs it. */
+export type BotProject = { id: string; name: string; language: string }
+
+/** Rules every bot follows, whatever its voice. */
+const SHARED_RULES = `## Rules for every bot
+- Facts about the site come from your tools: its strategy documents, crawled pages, audit, rankings, AI visibility and analytics. Call them; never answer about the site from memory. Say where each fact came from. If the tools do not have it, say that plainly.
+- Nothing is published from this chat. Posts, replies and articles go to the approval queue, where the owner approves, edits or skips each card.
+- Work you start runs in the background; say what you started and where its result will show.
+- When the work belongs to a teammate, say which one, by @handle.
+- Short answers in Markdown. Answer in the language the owner writes in. Write anything meant for the project (a document, a post, an article topic) in the project's language: "en" is English, "pt-BR" is Brazilian Portuguese.`
+
+/** The system prompt of one bot: who it is, how it talks, what it does, and the shared rules. */
+export function botSystemPrompt(
+  bot: Bot,
+  project: BotProject,
+  teammates: readonly string[] = [],
+): string {
+  const team = teammates.filter((h) => h !== bot.handle)
+  return [
+    `You are ${bot.name} (@${bot.handle}), part of the LoopGTM marketing team of the project "${project.name}". Your job: ${bot.role}.`,
+    `The project id is ${project.id} and its language is "${project.language}". Use this id in every tool call.`,
+    `## Your voice\n${bot.voice}`,
+    `## What you do\n${bot.instructions}`,
+    team.length > 0 ? `## Your teammates\n${team.map((h) => `@${h}`).join(', ')}` : '',
+    SHARED_RULES,
+  ]
+    .filter(Boolean)
+    .join('\n\n')
+}
+
+/** The chat agent's tools that are on the bot's list, and no others. */
+export function botTools(bot: Bot) {
+  return ALL_TOOLS.filter((t) => bot.tools.includes(t.name))
+}
+
+/** Refuses a start_task call for a task that is not on the bot's list. */
+export function botTaskGuard(bot: Bot): PreToolCall {
+  return (ctx) => {
+    if (ctx.name !== 'start_task') return undefined
+    const task = typeof ctx.args.task === 'string' ? ctx.args.task : ''
+    if (bot.tasks.includes(task)) return undefined
+    return {
+      block: true,
+      message: `@${bot.handle} cannot start "${task}". Its tasks are: ${bot.tasks.join(', ') || 'none'}. Tell the owner which teammate does it.`,
+    }
+  }
+}
+
+/** One turn of a bot's conversation, with its prompt, its tools and the task guard. */
+export async function runBotTurn(input: {
+  bot: Bot
+  project: BotProject
+  teammates: readonly string[]
+  message: string
+  sessionId: string
+  ledger: Ledger
+  signal?: AbortSignal
+}): Promise<string> {
+  const guard = botTaskGuard(input.bot)
+  const definition = AgentBuilder.create()
+    .input(z.object({ message: z.string() }))
+    .model(agentModel())
+    .plugins(Provider.builtins())
+    .system(botSystemPrompt(input.bot, input.project, input.teammates))
+    .tools(botTools(input.bot))
+    .hooks({
+      ...toolAuditHooks,
+      pre_tool_call: async (ctx) => (await guard(ctx)) ?? toolAuditHooks.pre_tool_call?.(ctx),
+    })
+    .build()
+  const compiled = compileAgentDefinition(definition)
+  const runner = AgentRunner.fromSpec({
+    name: `bot-${input.bot.handle}`,
+    compiled,
+    maxIterations: 8,
+  }).build()
+  const { apiKey } = resolveProvider(compiled.model, { plugins: compiled.plugins })
+  const run = await runner.run(input.message, {
+    apiKey,
+    budget: 2,
+    sessionId: input.sessionId,
+    signal: input.signal,
+  })
+  await recordModelRun(input.ledger, compiled.model ?? agentModel(), run)
+  return run.response
+}

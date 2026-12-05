@@ -18,6 +18,7 @@ import {
   Settings2,
   SquarePen,
   Trash2,
+  Bot as BotIcon,
 } from 'lucide-react'
 import { useState, type ComponentType, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
@@ -211,6 +212,7 @@ export function Sidebar({
         <nav aria-label={t.menu.main}>
           <Section title={t.menu.groups.workspace}>
             <Place id="projects" to="/projects" icon={FolderKanban} label={t.places.projects} />
+            <Place id="bots" to="/bots" icon={BotIcon} label={t.places.bots} />
             <Place id="strategy" to="/strategy" icon={BookOpenText} label={t.places.strategy} />
             <Place id="queue" to="/queue" icon={Inbox} label={t.places.queue} />
             <Place id="calendar" to="/calendar" icon={CalendarDays} label={t.places.calendar} />
