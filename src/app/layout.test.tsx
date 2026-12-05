@@ -1,15 +1,6 @@
 // Adapted from getloopscale/aifactory (Apache-2.0), src/app/layout.test.tsx. See NOTICE.
 // @vitest-environment jsdom
-import {
-  act,
-  cleanup,
-  configure,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -21,7 +12,6 @@ import { announceQueueChange } from './lib/queue'
 
 // The setup and the queue are read only once `/api/panel/me` named the owner, so what they show comes
 // two reads after the render; under a loaded test run that can take longer than the default second.
-configure({ asyncUtilTimeout: 3000 })
 
 // The expected text comes from the dictionary of the language the test runs in.
 let t = ptBR
