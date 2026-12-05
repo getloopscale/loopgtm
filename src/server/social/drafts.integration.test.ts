@@ -1,4 +1,8 @@
-import { eq } from 'drizzle-orm'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { eq, inArray } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import pg from 'pg'
@@ -61,6 +65,30 @@ describe.skipIf(!url)('the X and LinkedIn agents in Postgres', () => {
     ])
     expect(enqueue).not.toHaveBeenCalled()
     expect(generate.mock.calls[0]![0].system).toContain('Brazilian Portuguese')
+  })
+
+  it('draws the slides of a carousel and attaches them to the card in order', async () => {
+    const slides = [1, 2, 3].map((n) => ({ heading: `Passo ${n}`, body: `Faça a coisa ${n}.` }))
+    const generate = vi.fn(async () => [{ posts: ['Um carrossel.'], slides, rationale: 'r' }])
+    await runSocialDrafts(project, 'linkedin', ctx(), {
+      generate,
+      enqueue: vi.fn(),
+      storage: mkdtempSync(join(tmpdir(), 'slides-')),
+    })
+    const [card] = await db
+      .select()
+      .from(schema.drafts)
+      .where(eq(schema.drafts.body, 'Um carrossel.'))
+    expect(card!.media.map((m) => m.alt)).toEqual([
+      'Passo 1. Faça a coisa 1.',
+      'Passo 2. Faça a coisa 2.',
+      'Passo 3. Faça a coisa 3.',
+    ])
+    const ids = card!.media.map((m) => m.url.replace('/api/images/', ''))
+    const saved = await db.select().from(schema.images).where(inArray(schema.images.id, ids))
+    expect(saved.map((i) => [i.projectId, i.width, i.height])).toEqual(
+      ids.map(() => [project, 1080, 1080]),
+    )
   })
 
   it('shows the agent its recent posts on the channel', async () => {

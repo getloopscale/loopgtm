@@ -92,3 +92,29 @@ describe('the answer the model must give', () => {
     expect(ok.success).toBe(true)
   })
 })
+
+describe('a LinkedIn carousel', () => {
+  const slides = [1, 2, 3].map((n) => ({ heading: `Step ${n}`, body: `Do thing ${n}.` }))
+
+  it('takes 3 to 8 slides next to the post, and keeps them on the card', () => {
+    const ok = answerSchema('linkedin').safeParse({
+      items: [{ post: 'A post.', slides, rationale: 'r' }],
+    })
+    expect(ok.success).toBe(true)
+    expect(toDrafts('linkedin', toItems('linkedin', ok.data!))[0]!.slides).toEqual(slides)
+    expect(
+      answerSchema('linkedin').safeParse({
+        items: [{ post: 'A post.', slides: slides.slice(0, 2), rationale: 'r' }],
+      }).success,
+    ).toBe(false)
+  })
+
+  it('refuses a slide whose text does not fit, naming it', () => {
+    const long = [...slides, { heading: 'Long', body: 'word '.repeat(200).trim() }]
+    const result = answerSchema('linkedin').safeParse({
+      items: [{ post: 'A post.', slides: long, rationale: 'r' }],
+    })
+    expect(result.success).toBe(false)
+    expect(JSON.stringify(result.error!.issues)).toContain('Slide 4: The body')
+  })
+})

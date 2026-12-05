@@ -9,6 +9,8 @@ import { z } from 'zod'
 import type { TaskContext } from '../automations/tasks'
 import type { Database } from '../db'
 import { documents, drafts, projects } from '../db/schema'
+import { saveImage, storageDir } from '../images/library'
+import { renderSlide, slideIssues, type Slide } from '../images/slide'
 import { runForResult } from '../models/run'
 import { backendEnqueuePublish } from '../queue/enqueue'
 import { addDraft, type EnqueuePublish } from '../queue/store'
@@ -30,7 +32,7 @@ export const CHANNEL_RULES: Record<SocialChannel, string> = {
     "LinkedIn: each item is one post of at most 3000 characters, in the founder's first person, opening with a line that makes the reader stop. Short paragraphs. At most 3 hashtags at the end.",
 }
 
-export type SocialPost = { posts: string[]; rationale: string }
+export type SocialPost = { posts: string[]; slides?: Slide[]; rationale: string }
 
 export function socialPrompt(input: {
   channel: SocialChannel
@@ -50,9 +52,14 @@ export function socialPrompt(input: {
     '- No em dashes. Plain words; no hype the documents do not use.',
     '- Never write for Hacker News.',
     '- "rationale" names the item of the strategy each post comes from.',
+    ...(input.channel === 'linkedin'
+      ? [
+          '- When a post walks through steps, a list or a comparison, add "slides": 3 to 8 slides of a carousel, each a "heading" and a short "body". The slide text is drawn exactly as you write it, so each slide must read on its own and must not copy the post word for word. Leave "slides" out otherwise.',
+        ]
+      : []),
     input.channel === 'x'
       ? 'Finish by calling submit_result with "items": each item has "posts" (the text of a single post, or of each post of a thread) and "rationale".'
-      : 'Finish by calling submit_result with "items": each item has "post" (the whole text of the post, paragraphs separated by blank lines) and "rationale".',
+      : 'Finish by calling submit_result with "items": each item has "post" (the whole text of the post, paragraphs separated by blank lines), "slides" when it has a carousel, and "rationale".',
   ].join('\n')
   const message = [
     '## Content strategy',
@@ -73,6 +80,8 @@ export type SocialDraft = {
   channel: SocialChannel
   body: string
   payload: { thread: string[] }
+  /** The carousel of a LinkedIn post, drawn as images when the card is queued. */
+  slides?: Slide[]
   rationale: string
 }
 
@@ -83,12 +92,18 @@ export function toDrafts(channel: SocialChannel, items: SocialPost[]): SocialDra
       throw new Error('A LinkedIn item is one post, not a thread')
     }
     const body = joinThread(item.posts)
-    const issues = postIssues(channel, body)
+    const issues = [
+      ...postIssues(channel, body),
+      ...(item.slides ?? []).flatMap((slide, i) =>
+        slideIssues(slide).map((issue) => `Slide ${i + 1}: ${issue}`),
+      ),
+    ]
     if (issues.length) throw new Error(issues.join('; '))
     return {
       channel,
       body,
       payload: { thread: item.posts },
+      ...(item.slides ? { slides: item.slides } : {}),
       rationale: item.rationale,
     }
   })
@@ -105,7 +120,15 @@ export function answerSchema(channel: SocialChannel) {
   const item =
     channel === 'x'
       ? z.object({ posts: z.array(z.string().min(1)).min(1).max(5), rationale: RATIONALE })
-      : z.object({ post: z.string().min(1), rationale: RATIONALE })
+      : z.object({
+          post: z.string().min(1),
+          slides: z
+            .array(z.object({ heading: z.string().trim().min(1), body: z.string().trim().min(1) }))
+            .min(3)
+            .max(8)
+            .optional(),
+          rationale: RATIONALE,
+        })
   return z
     .object({ items: z.array(item).min(1).max(POSTS_PER_RUN[channel]) })
     .superRefine((value, ctx) => {
@@ -117,13 +140,16 @@ export function answerSchema(channel: SocialChannel) {
     })
 }
 
-type Answer = { items: ({ posts: string[] } | { post: string })[] & { rationale: string }[] }
+type Answer = {
+  items: (({ posts: string[] } | { post: string; slides?: Slide[] }) & { rationale: string })[]
+}
 
 /** The model's answer as posts, whatever its channel's shape. */
 export function toItems(_channel: SocialChannel, answer: { items: unknown[] }): SocialPost[] {
   return (answer as Answer).items.map((item) => ({
     posts: 'posts' in item ? item.posts : [item.post],
-    rationale: (item as unknown as { rationale: string }).rationale,
+    ...('slides' in item && item.slides ? { slides: item.slides } : {}),
+    rationale: item.rationale,
   }))
 }
 
@@ -142,7 +168,7 @@ export async function runSocialDrafts(
   projectId: string,
   channel: SocialChannel,
   { db, signal }: TaskContext,
-  deps: { generate?: Generate; enqueue?: EnqueuePublish; now?: Date } = {},
+  deps: { generate?: Generate; enqueue?: EnqueuePublish; now?: Date; storage?: string } = {},
 ): Promise<string> {
   const now = deps.now ?? new Date()
   const [project] = await db.select().from(projects).where(eq(projects.id, projectId))
@@ -187,11 +213,27 @@ export async function runSocialDrafts(
     })
   const cards = toDrafts(channel, await generate(prompt))
   for (const card of cards) {
+    const media = []
+    for (const [i, slide] of (card.slides ?? []).entries()) {
+      const alt = `${slide.heading}. ${slide.body}`
+      const image = await saveImage(
+        db,
+        {
+          projectId,
+          origin: 'generated',
+          bytes: await renderSlide(slide, i + 1, card.slides!.length),
+          alt,
+        },
+        deps.storage ?? storageDir(),
+      )
+      media.push({ url: `/api/images/${image.id}`, alt })
+    }
     await addDraft(db, deps.enqueue ?? backendEnqueuePublish, {
       projectId,
       agent: channel,
       channel,
       body: card.body,
+      media,
       payload: card.payload,
       rationale: card.rationale,
     })

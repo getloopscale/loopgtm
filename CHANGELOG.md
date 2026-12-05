@@ -9,6 +9,10 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Added
 
+- LinkedIn posts with images: an approved card publishes its images with their alt text, one as a
+  picture and two to twenty as a multi-image post. The LinkedIn agent adds a carousel of 3 to 8
+  slides when a post walks through steps, a list or a comparison; each slide is drawn by code from
+  the words the agent wrote, and a slide whose text does not fit is sent back to the agent
 - A card approved without a time of its own goes out at the first time on its channel at least
   four hours from any other post there, so approving a batch spreads it over the day. Approvals at
   the same moment take turns, and a time the owner set is kept
