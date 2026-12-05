@@ -7,10 +7,15 @@
 # - A push to `main` and a tag run the full suite again, on what was released.
 # - After the full suite passes on `develop`, `main` or a tag, the commit is copied to GitHub.
 #
+# Every job runs on the project runner tagged gtm-vps, which lives on the production host with one
+# job at a time, 1 CPU and 3 GB per job, no privileged mode and no access to the host's Docker. The
+# shared runners draw on a monthly compute quota that ran out, and this keeps the gate without it.
+#
 # The npm cache is keyed on the lockfile, so an unchanged lockfile skips the download. Node is pinned
 # to the version create-loopzero requires.
 default:
   image: node:22.12-bookworm
+  tags: [gtm-vps]
   interruptible: true
   cache:
     key:
