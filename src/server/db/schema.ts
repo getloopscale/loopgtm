@@ -681,3 +681,34 @@ export const postMetrics = pgTable(
   },
   (t) => [primaryKey({ columns: [t.draftId, t.day] })],
 )
+
+/**
+ * A member of a project's marketing team: a name, a voice and the tools it may use. Every project
+ * starts with the preset team (`bots/presets.ts`); the owner can change it.
+ */
+export const bots = pgTable(
+  'bots',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    /** What follows the @, unique in the project. */
+    handle: text('handle').notNull(),
+    name: text('name').notNull(),
+    /** One of the seven stages, or `custom`. */
+    stage: text('stage').notNull(),
+    role: text('role').notNull(),
+    voice: text('voice').notNull(),
+    instructions: text('instructions').notNull(),
+    tools: jsonb('tools').$type<string[]>().notNull(),
+    /** The start_task tasks it may start. */
+    tasks: jsonb('tasks').$type<string[]>().notNull(),
+    /** True for a bot that came with the project. */
+    preset: boolean('preset').notNull().default(false),
+    enabled: boolean('enabled').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('bots_handle_idx').on(t.projectId, t.handle)],
+)

@@ -9,6 +9,10 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Added
 
+- A team of bots per project: Scout, Atlas, Compass, Quill, Pixel, Relay and Gauge, one for each
+  stage from trends to measurement, each with a name, a role, a voice, instructions and the tools
+  it may use. `GET /api/projects/:id/bots` lists the team and `PATCH /api/projects/:id/bots/:handle`
+  changes a bot; a tool no bot has is refused, and none of the tools publishes
 - Metrics of published X posts: every morning LoopGTM reads the impressions, likes, replies,
   reposts, quotes and bookmarks of each X post of the last 30 days. The analytics page lists the
   posts, most engaging first, and the X agent sees how its recent posts did when it writes. A count
