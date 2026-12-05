@@ -32,6 +32,7 @@ export default defineJob('publish-draft', {
         body: card.body,
         media: card.media,
         payload: card.payload,
+        attempt: card.publishAttempts,
       })
     })
     if (outcome.state === 'retry') {

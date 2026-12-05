@@ -77,7 +77,9 @@ PAGESPEED_API_KEY=
 
 1. In the [X developer portal](https://developer.x.com/), create a project and an app.
 2. Under **User authentication settings**, turn on OAuth 2.0, type **Web App**, permissions
-   **Read and write**, callback `http://localhost:3000/api/connect/x/callback`.
+   **Read and write**, callback `http://localhost:3000/api/connect/x/callback`. In production add
+   the callback on the deployed domain too, for example
+   `https://gtm.getloopscale.com/api/connect/x/callback`.
 3. Put the OAuth 2.0 client in `.env`:
 
 ```bash
@@ -86,6 +88,13 @@ X_CLIENT_SECRET=
 ```
 
 Scopes: `tweet.read tweet.write users.read offline.access`.
+
+4. Buy credits at console.x.com, then open the Setup page and click **Connect X**. Approved cards on
+   the `x` channel then publish as that account, a thread as replies to its first post.
+
+When X does not answer a post, LoopGTM reads the account's posts of the last ten minutes to learn
+whether it went out, and a later attempt reads the last seven days so it skips the posts already
+there. Those reads also spend credits.
 
 Since late 2026 the X API is pay per use: you buy credits at [console.x.com](https://console.x.com/)
 and each call spends them, so posting costs money from the first post. Apps created on or after
