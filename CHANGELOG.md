@@ -43,6 +43,8 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Fixed
 
+- The community agent leaves out a subreddit whose rules Reddit did not return, instead of
+  answering it as if it had no rules, and names it in the run result (#2)
 - The analytics no longer fail over long ranges: visits are read from Cloudflare in windows it
   accepts, and weeks older than the six months it keeps show "Not kept" instead of a zero (!63, !64)
 - The login no longer leaves three 403 errors in the browser console: the panel reads the setup and

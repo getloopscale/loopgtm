@@ -126,11 +126,30 @@ export async function runCommunity(
   }
   const picked = [...threads.values()].slice(0, MAX_CANDIDATES)
   if (picked.length === 0) return 'No new open Reddit thread on the strategy topics this week.'
+  // A subreddit whose rules could not be read is left out: answering it as if it had no rules would
+  // let a link through where self promotion is forbidden.
   const rulesBySub = new Map<string, string[]>()
+  const unread: { subreddit: string; reason: string }[] = []
   for (const sub of new Set(picked.map((t) => t.subreddit))) {
-    rulesBySub.set(sub, await client.rules(sub).catch(() => []))
+    try {
+      rulesBySub.set(sub, await client.rules(sub))
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error)
+      console.error(
+        JSON.stringify({ level: 'error', msg: 'reddit.rules', projectId, subreddit: sub, reason }),
+      )
+      unread.push({ subreddit: sub, reason })
+    }
   }
-  const candidates: Candidate[] = picked.map((t) => ({ ...t, rules: rulesBySub.get(t.subreddit)! }))
+  const candidates: Candidate[] = picked.flatMap((t) => {
+    const rules = rulesBySub.get(t.subreddit)
+    return rules ? [{ ...t, rules }] : []
+  })
+  if (candidates.length === 0) {
+    throw new Error(
+      `No Reddit thread can be answered: ${unread.map((u) => `the rules of r/${u.subreddit} could not be read (${u.reason})`).join('; ')}`,
+    )
+  }
 
   const system = [
     `You are the community agent of LoopGTM, replying on Reddit as the founder of ${project.name}.`,
@@ -231,5 +250,7 @@ export async function runCommunity(
     })
     queued++
   }
-  return `Read ${candidates.length} Reddit threads and queued ${queued} ${queued === 1 ? 'reply' : 'replies'} for approval.`
+  const read = `Read ${candidates.length} Reddit ${candidates.length === 1 ? 'thread' : 'threads'} and queued ${queued} ${queued === 1 ? 'reply' : 'replies'} for approval.`
+  if (unread.length === 0) return read
+  return `${read} Left out ${unread.map((u) => `r/${u.subreddit}: its rules could not be read (${u.reason})`).join('; ')}.`
 }
