@@ -19,9 +19,12 @@ export function setupReport(
 }
 
 /** The setup report, kept fresh, with the two reads it is made of. */
-export function useSetup() {
-  const connection = useResource<ChatgptConnection>('/api/panel/chatgpt', { everyMs: 30_000 })
-  const projects = useResource<ProjectView[]>('/api/projects', { everyMs: 60_000 })
+export function useSetup({ enabled = true }: { enabled?: boolean } = {}) {
+  const connection = useResource<ChatgptConnection>('/api/panel/chatgpt', {
+    everyMs: 30_000,
+    enabled,
+  })
+  const projects = useResource<ProjectView[]>('/api/projects', { everyMs: 60_000, enabled })
   return {
     report: setupReport(connection.data, projects.data),
     projects: projects.data,

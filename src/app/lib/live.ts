@@ -37,7 +37,14 @@ function samePath<T>(loaded: Loaded<T>, path: string): Loaded<T> {
  */
 export function useResource<T>(
   path: string,
-  { everyMs = 10_000 }: { everyMs?: number } = {},
+  {
+    everyMs = 10_000,
+    enabled = true,
+  }: {
+    everyMs?: number
+    /** False holds the reads: nothing is asked and the timer stops until it turns true. */
+    enabled?: boolean
+  } = {},
 ): Resource<T> {
   // What was read is kept with the path it was read for, so a page whose path changed never shows the last one's.
   const [state, setState] = useState<Loaded<T>>({
@@ -80,13 +87,19 @@ export function useResource<T>(
       }
     }
     current.current = read
+    if (!enabled) {
+      current.current = () => Promise.resolve(false)
+      return () => {
+        alive = false
+      }
+    }
     void read()
     const timer = setInterval(() => void read(), everyMs)
     return () => {
       alive = false
       clearInterval(timer)
     }
-  }, [path, everyMs])
+  }, [path, everyMs, enabled])
 
   const kept = samePath(state, path)
   return { data: kept.data, error: kept.error, signedOut: kept.signedOut, reload, refresh }

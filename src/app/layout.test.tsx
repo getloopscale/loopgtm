@@ -1,6 +1,15 @@
 // Adapted from getloopscale/aifactory (Apache-2.0), src/app/layout.test.tsx. See NOTICE.
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  configure,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -9,6 +18,10 @@ import { LANGUAGE_KEY } from './lib/copy'
 import { en } from './lib/copy/en'
 import { ptBR } from './lib/copy/pt-BR'
 import { announceQueueChange } from './lib/queue'
+
+// The setup and the queue are read only once `/api/panel/me` named the owner, so what they show comes
+// two reads after the render; under a loaded test run that can take longer than the default second.
+configure({ asyncUtilTimeout: 3000 })
 
 // The expected text comes from the dictionary of the language the test runs in.
 let t = ptBR
@@ -235,6 +248,14 @@ describe('the layout', () => {
     )
     renderAt('/')
     expect(screen.getByText(t.layout.loading)).toBeDefined()
+  })
+
+  it('asks a visitor who is not signed in for nothing but who they are', async () => {
+    const calls = serve({ 'GET /api/panel/me': { owner: false } })
+    renderAt('/login')
+    await waitFor(() => expect(screen.getByText('the login')).toBeDefined())
+    await new Promise((settle) => setTimeout(settle, 50))
+    expect(calls.map((call) => call.url)).toEqual(['/api/panel/me'])
   })
 
   it('sends someone already signed in away from the login, to the app', async () => {

@@ -40,6 +40,8 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Fixed
 
+- The login no longer leaves three 403 errors in the browser console: the panel reads the setup and
+  the queue only after the sign in says it is the owner (!62)
 - Someone already signed in who opens `/login` is sent to the app instead of seeing the login form
   inside the panel (!60)
 - An edit to a blog card in the approval queue reaches both languages: when the English title or

@@ -126,9 +126,12 @@ function Shell() {
     '/api/panel/me',
     { everyMs: 60_000 },
   )
-  const setupNow = useSetup()
+  // Only the owner may read the setup and the queue: asking before the sign in is known, or for a
+  // visitor, would only collect refusals in the browser console.
+  const signedIn = me.data?.owner === true
+  const setupNow = useSetup({ enabled: signedIn })
   // The cards that wait for the owner's decision, which is what the status bar and the tab title count.
-  const queue = useResource<QueueEntry[]>('/api/queue', { everyMs: 30_000 })
+  const queue = useResource<QueueEntry[]>('/api/queue', { everyMs: 30_000, enabled: signedIn })
   const reloadQueue = queue.reload
   useEffect(() => {
     const again = () => void reloadQueue()
@@ -156,7 +159,6 @@ function Shell() {
     if (me.data?.owner && onLogin) void navigate('/', { replace: true })
   }, [me.data, onLogin, navigate])
 
-  const signedIn = me.data?.owner === true
   const [palette, setPalette] = useState(false)
   const openPalette = useCallback(() => setPalette(true), [])
   const goTo = useCallback((path: string) => void navigate(path), [navigate])
