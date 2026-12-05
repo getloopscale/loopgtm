@@ -61,3 +61,67 @@ body {
 .dark .shiki span {
   color: var(--shiki-dark) !important;
 }
+
+/*
+ * The login page's motion: the product picture rises in, card by card, and then drifts. Someone who
+ * asked the system for less motion sees it still.
+ */
+@keyframes login-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes login-drift {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+@keyframes login-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-primary) 45%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 6px color-mix(in oklab, var(--color-primary) 0%, transparent);
+  }
+}
+.login-rise {
+  animation: login-rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.login-drift {
+  animation: login-drift 7s ease-in-out infinite;
+}
+.login-glow {
+  animation: login-glow 2.4s ease-out infinite;
+}
+.login-grid {
+  background-image:
+    linear-gradient(
+      to right,
+      color-mix(in oklab, var(--color-border) 70%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in oklab, var(--color-border) 70%, transparent) 1px,
+      transparent 1px
+    );
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 80% 70% at 30% 40%, black 30%, transparent 100%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-rise,
+  .login-drift,
+  .login-glow {
+    animation: none;
+  }
+}

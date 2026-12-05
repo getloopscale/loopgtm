@@ -34,6 +34,17 @@ describe('the login page', () => {
     expect(screen.queryByRole('button')).toBeNull()
   })
 
+  it('says what LoopGTM is beside the sign in, with a picture of the queue', () => {
+    window.localStorage.setItem(LANGUAGE_KEY, 'en')
+    mount()
+    expect(screen.getByRole('heading', { level: 1, name: en.login.title })).toBeDefined()
+    expect(
+      screen.getByRole('heading', { level: 2, name: en.login.headline.replace(/-/g, '\u2011') }),
+    ).toBeDefined()
+    expect(screen.getByRole('img', { name: en.login.showcase })).toBeDefined()
+    for (const point of en.login.points) expect(screen.getByText(point)).toBeDefined()
+  })
+
   it('names the GitHub sign in in Portuguese', () => {
     window.localStorage.setItem(LANGUAGE_KEY, 'pt-BR')
     mount()
