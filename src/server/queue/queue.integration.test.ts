@@ -123,6 +123,19 @@ describe.skipIf(!url)('the approval queue in Postgres', () => {
     })
   })
 
+  it('fails a card whose text does not fit its channel before calling the platform', async () => {
+    const long = await card({ body: 'a'.repeat(281) })
+    await decideDraft(db, enqueue, long.id, { action: 'approve' })
+    const before = published.length
+    expect(await publishDraft(db, long.id, 1, ok)).toEqual({
+      state: 'failed',
+      reason:
+        'The text does not fit x: Post 1 of the X thread has 281 of 280 characters, as X counts them',
+    })
+    expect(published.length).toBe(before)
+    expect(await statusOf(long.id)).toMatchObject({ status: 'failed', publishAttempts: 0 })
+  })
+
   it('publishes again under a new version once the owner says the post did not go out', async () => {
     const unsure = await card()
     await decideDraft(db, enqueue, unsure.id, { action: 'approve' })

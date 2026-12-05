@@ -169,6 +169,37 @@ describe('the queue page', () => {
     )
   })
 
+  it('says while typing what no longer fits the channel, and holds the save until it does', async () => {
+    serve({ 'GET /api/queue': { body: [WAITING] } })
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: en.queue.edit }))
+    const box = screen.getByLabelText(en.queue.editor)
+    fireEvent.change(box, { target: { value: 'a'.repeat(281) } })
+    expect(
+      screen.getByText('Post 1 of the X thread has 281 of 280 characters, as X counts them'),
+    ).toBeDefined()
+    expect(screen.getByRole('button', { name: en.queue.save }).hasAttribute('disabled')).toBe(true)
+    fireEvent.change(box, { target: { value: 'a'.repeat(280) } })
+    expect(screen.queryByText(/as X counts them/)).toBeNull()
+    expect(screen.getByRole('button', { name: en.queue.save }).hasAttribute('disabled')).toBe(false)
+  })
+
+  it('shows the reason the server refused an edit, without claiming the card changed', async () => {
+    serve({
+      'GET /api/queue': { body: [WAITING] },
+      'POST /api/queue/w1': {
+        status: 422,
+        body: { error: 'invalid', message: 'The edit does not fit x: too long' },
+      },
+    })
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: en.queue.edit }))
+    fireEvent.change(screen.getByLabelText(en.queue.editor), { target: { value: 'Short' } })
+    fireEvent.click(screen.getByRole('button', { name: en.queue.save }))
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toBe('The edit does not fit x: too long')
+  })
+
   it('skips a card only with a reason', async () => {
     const calls = serve({
       'GET /api/queue': { body: [WAITING] },

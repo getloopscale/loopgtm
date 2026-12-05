@@ -2,11 +2,13 @@ import { and, asc, desc, eq, gte, inArray, lt, lte, or, sql } from 'drizzle-orm'
 
 import type { Database } from '../db'
 import { articles, automationRules, drafts, projects } from '../db/schema'
+import { postIssues } from '../../shared/limits'
 import { classifyPublishError } from './publish'
 import {
   coveringRule,
   decide,
   DecisionError,
+  DoesNotFitError,
   publishGate,
   reschedule,
   type Decision,
@@ -120,7 +122,7 @@ export async function decideDraft(
   return updated.row
 }
 
-export { DecisionError }
+export { DecisionError, DoesNotFitError }
 
 /** The queue: every card waiting for the owner, and the cards decided or published since `since`. */
 export async function listQueue(db: Database, since: Date) {
@@ -169,6 +171,13 @@ export async function publishDraft(
     }
     const gate = publishGate(asState(row), await rulesOf(tx as unknown as Database, row.projectId))
     if (!gate.allowed) return { done: { state: 'refused', reason: gate.reason } as const }
+    // Checked again here: text that does not fit never reaches the platform, whoever wrote it.
+    const issues = postIssues(row.channel, row.body)
+    if (issues.length) {
+      const reason = `The text does not fit ${row.channel}: ${issues.join('; ')}`
+      await tx.update(drafts).set({ status: 'failed', error: reason }).where(eq(drafts.id, draftId))
+      return { done: { state: 'failed', reason } as const }
+    }
     const [next] = await tx
       .update(drafts)
       .set({
