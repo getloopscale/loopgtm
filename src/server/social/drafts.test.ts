@@ -42,14 +42,14 @@ describe('the social drafter prompt', () => {
 })
 
 describe('turning the agent answer into queue cards', () => {
-  it('keeps an X thread as its posts, each within the limit, with the whole text as the body', () => {
+  it('keeps an X thread as its posts, with a line of three dashes between them in the body', () => {
     const posts: SocialPost[] = [
       { posts: ['First post', 'Second post'], rationale: 'From the plan on agent hosting' },
     ]
     expect(toDrafts('x', posts)).toEqual([
       {
         channel: 'x',
-        body: 'First post\n\nSecond post',
+        body: 'First post\n\n---\n\nSecond post',
         payload: { thread: ['First post', 'Second post'] },
         rationale: 'From the plan on agent hosting',
       },
@@ -58,6 +58,10 @@ describe('turning the agent answer into queue cards', () => {
 
   it('refuses an X post over 280 characters and a LinkedIn post over 3000', () => {
     expect(() => toDrafts('x', [{ posts: ['a'.repeat(281)], rationale: 'r' }])).toThrow(/280/)
+    // X counts an emoji as two characters: 141 of them do not fit.
+    expect(() => toDrafts('x', [{ posts: ['🚀'.repeat(141)], rationale: 'r' }])).toThrow(
+      /282 of 280/,
+    )
     expect(() => toDrafts('linkedin', [{ posts: ['a'.repeat(3001)], rationale: 'r' }])).toThrow(
       /3000/,
     )

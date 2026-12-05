@@ -31,6 +31,10 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Changed
 
+- What fits each channel is checked when a post is written, while the owner edits it (the queue
+  shows what is over and holds the save) and again before it is published. X posts are counted the
+  way X counts them, with a link as 23 characters and an emoji as 2, and the posts of an X thread
+  are separated by a line holding only `---` (!67)
 - A new login page: what LoopGTM does and a picture of its approval queue beside the GitHub and
   Google buttons, animated unless the system asks for less motion, and fitted to phones (!61)
 - The writer writes a how-to or technical article for developers, with real paths, commands and

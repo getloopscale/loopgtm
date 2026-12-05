@@ -1,3 +1,5 @@
+import { postIssues } from '../../shared/limits'
+
 /** Where a card is. `needs_check` means a publish may or may not have reached the platform. */
 export type DraftStatus =
   | 'draft'
@@ -42,6 +44,14 @@ export type DecisionResult =
   | { status: 'skipped'; skipReason: string }
   | { status: 'published'; externalUrl: string; publishedAt: Date }
   | { status: 'approved'; approvedBy: string; publishAt: Date; version: number }
+
+/** Thrown for an edit whose text no longer fits the card's channel; the message says what is over. */
+export class DoesNotFitError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'DoesNotFitError'
+  }
+}
 
 const CHECKS = new Set<Decision['action']>(['confirm-published', 'confirm-not-published'])
 
@@ -89,8 +99,13 @@ export function decide(draft: DraftState, decision: Decision, now: Date): Decisi
         publishAt: later ? draft.scheduledFor! : now,
       }
     }
-    case 'edit':
+    case 'edit': {
+      const issues = postIssues(draft.channel, decision.body)
+      if (issues.length) {
+        throw new DoesNotFitError(`The edit does not fit ${draft.channel}: ${issues.join('; ')}`)
+      }
       return { status: 'draft', body: decision.body, version: draft.version + 1 }
+    }
     case 'skip': {
       const reason = decision.reason.trim()
       if (!reason) throw new DecisionError('Skipping a card needs a reason, which is kept with it')

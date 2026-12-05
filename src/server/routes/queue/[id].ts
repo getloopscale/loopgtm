@@ -3,7 +3,13 @@ import { z } from 'zod'
 
 import { getDb } from '../../db'
 import { editCard } from '../../panel/policy'
-import { decideDraft, DecisionError, delayUntil, publishKey } from '../../queue/store'
+import {
+  decideDraft,
+  DecisionError,
+  delayUntil,
+  DoesNotFitError,
+  publishKey,
+} from '../../queue/store'
 
 const decision = z.discriminatedUnion('action', [
   z.object({ action: z.literal('approve') }),
@@ -37,6 +43,9 @@ export const POST = route()
       )
       return row ?? Response.json({ error: 'not_found' }, { status: 404 })
     } catch (error) {
+      if (error instanceof DoesNotFitError) {
+        return Response.json({ error: 'invalid', message: error.message }, { status: 422 })
+      }
       if (error instanceof DecisionError) {
         return Response.json({ error: 'conflict', message: error.message }, { status: 409 })
       }

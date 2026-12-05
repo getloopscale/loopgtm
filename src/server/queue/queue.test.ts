@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   coveringRule,
   decide,
+  DoesNotFitError,
   publishGate,
   reschedule,
   type AutomationRule,
@@ -55,6 +56,18 @@ describe('decide', () => {
       status: 'skipped',
       skipReason: 'Off brand',
     })
+  })
+
+  it('refuses an edit that no longer fits the channel, saying what is over', () => {
+    expect(() => decide(draft(), { action: 'edit', body: 'a'.repeat(281) }, now)).toThrow(
+      DoesNotFitError,
+    )
+    expect(() => decide(draft(), { action: 'edit', body: 'a'.repeat(281) }, now)).toThrow(
+      'The edit does not fit x: Post 1 of the X thread has 281 of 280 characters, as X counts them',
+    )
+    expect(() =>
+      decide(draft({ channel: 'linkedin' }), { action: 'edit', body: 'One\n---\nTwo' }, now),
+    ).toThrow(/one post, not a thread/)
   })
 
   it('refuses to decide a card that is no longer waiting', () => {

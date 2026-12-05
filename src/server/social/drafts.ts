@@ -15,10 +15,10 @@ import { addDraft, type EnqueuePublish } from '../queue/store'
 import { languageName } from '../team/language'
 import type { ProjectLanguage } from '../team/store'
 
+import { joinThread, postIssues } from '../../shared/limits'
+
 export type SocialChannel = 'x' | 'linkedin'
 
-/** The longest post each platform accepts, in characters. */
-const MAX_CHARS: Record<SocialChannel, number> = { x: 280, linkedin: 3000 }
 /** How many posts one daily run proposes. */
 const POSTS_PER_RUN: Record<SocialChannel, number> = { x: 2, linkedin: 1 }
 /** The recent cards shown to the agent so it does not repeat itself. */
@@ -82,16 +82,12 @@ export function toDrafts(channel: SocialChannel, items: SocialPost[]): SocialDra
     if (channel === 'linkedin' && item.posts.length !== 1) {
       throw new Error('A LinkedIn item is one post, not a thread')
     }
-    for (const post of item.posts) {
-      if (post.length > MAX_CHARS[channel]) {
-        throw new Error(
-          `A ${channel} post has ${post.length} characters; the limit is ${MAX_CHARS[channel]}`,
-        )
-      }
-    }
+    const body = joinThread(item.posts)
+    const issues = postIssues(channel, body)
+    if (issues.length) throw new Error(issues.join('; '))
     return {
       channel,
-      body: item.posts.join('\n\n'),
+      body,
       payload: { thread: item.posts },
       rationale: item.rationale,
     }

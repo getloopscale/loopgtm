@@ -3,6 +3,7 @@ import { CheckCheck, CircleAlert, ExternalLink, Inbox } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 
 import { BRAVE_SUBMIT_URL } from '../../shared/brave'
+import { postIssues } from '../../shared/limits'
 import type { DraftView, QueueDecision, QueueEntry } from '../../shared/panel'
 import { ChannelTag, StatusBadge } from '../components/drafts'
 import { PageHeader, Quiet, READABLE, STACK, Surface } from '../components/ui/Surface'
@@ -125,15 +126,24 @@ function WaitingCard({
     void act({ action: 'skip', reason: reason.trim() })
   }
 
+  // The same check the server runs, so the owner sees what is over before saving.
+  const issues = mode === 'edit' ? postIssues(draft.channel, body) : []
   const editor =
     mode === 'edit' ? (
-      <Textarea
-        aria-label={t.queue.editor}
-        value={body}
-        onChange={(e) => setBody(e.target.value)}
-        rows={Math.min(14, Math.max(4, body.split('\n').length + 1))}
-        className="w-full"
-      />
+      <div className="space-y-1">
+        <Textarea
+          aria-label={t.queue.editor}
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          rows={Math.min(14, Math.max(4, body.split('\n').length + 1))}
+          className="w-full"
+        />
+        {issues.map((issue) => (
+          <p key={issue} className="text-sm text-destructive">
+            {issue}
+          </p>
+        ))}
+      </div>
     ) : undefined
 
   return (
@@ -167,7 +177,7 @@ function WaitingCard({
         <div className="flex flex-wrap gap-2">
           <Button
             size="sm"
-            disabled={busy || !body.trim() || body === draft.body}
+            disabled={busy || !body.trim() || body === draft.body || issues.length > 0}
             onClick={() => void act({ action: 'edit', body })}
           >
             {t.queue.save}
