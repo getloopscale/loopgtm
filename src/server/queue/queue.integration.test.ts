@@ -167,6 +167,18 @@ describe.skipIf(!url)('the approval queue in Postgres', () => {
     expect(await publishDraft(db, draft.id, 1, ok)).toMatchObject({ state: 'failed' })
   })
 
+  it('spreads cards approved together over their channel, and takes turns on the same channel', async () => {
+    const now = new Date('2030-01-01T12:00:00Z')
+    const cards = await Promise.all([1, 2, 3].map(() => card({ channel: 'slots', agent: 'slots' })))
+    const rows = await Promise.all(
+      cards.map((c) => decideDraft(db, enqueue, c.id, { action: 'approve' }, now)),
+    )
+    const times = rows.map((r) => (r!.status === 'approved' ? now : r!.scheduledFor!).getTime())
+    expect(times.sort()).toEqual([0, 4, 8].map((h) => now.getTime() + h * 3_600_000))
+    const late = rows.find((r) => r!.status === 'scheduled')!
+    expect(queued.find((q) => q.draftId === late.id)?.at).toEqual(late.scheduledFor)
+  })
+
   it('publishes again under a new version once the owner says the post did not go out', async () => {
     const unsure = await card()
     await decideDraft(db, enqueue, unsure.id, { action: 'approve' })

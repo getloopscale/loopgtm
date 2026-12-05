@@ -9,6 +9,9 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Added
 
+- A card approved without a time of its own goes out at the first time on its channel at least
+  four hours from any other post there, so approving a batch spreads it over the day. Approvals at
+  the same moment take turns, and a time the owner set is kept
 - Links to the project's site in a published social post carry `utm_source` with the channel,
   `utm_medium=social`, `utm_campaign=loopgtm` and the card id in `utm_content`, so the sign ups a
   post brings count under its channel. A link the owner already tagged stays as written, and the

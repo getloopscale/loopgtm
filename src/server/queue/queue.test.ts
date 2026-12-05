@@ -4,6 +4,8 @@ import {
   coveringRule,
   decide,
   DoesNotFitError,
+  nextFreeSlot,
+  POST_GAP_MS,
   publishGate,
   reschedule,
   type AutomationRule,
@@ -42,6 +44,16 @@ describe('decide', () => {
       status: 'scheduled',
       approvedBy: 'owner',
       publishAt: later,
+    })
+  })
+
+  it('approving a draft without a date waits for the first free time on its channel', () => {
+    const hour = 3_600_000
+    const taken = [new Date(now.getTime() - hour)]
+    expect(decide(draft(), { action: 'approve' }, now, taken)).toEqual({
+      status: 'scheduled',
+      approvedBy: 'owner',
+      publishAt: new Date(now.getTime() + 3 * hour),
     })
   })
 
@@ -193,5 +205,22 @@ describe('reschedule', () => {
     for (const status of ['published', 'publishing', 'skipped'] as const) {
       expect(() => reschedule(draft({ status }), at, now)).toThrow(/cannot move/)
     }
+  })
+})
+
+describe('the next free time on a channel', () => {
+  const at = (hours: number) => new Date(now.getTime() + hours * 3_600_000)
+
+  it('is now when no post of the channel is near', () => {
+    expect(POST_GAP_MS).toBe(4 * 3_600_000)
+    expect(nextFreeSlot([at(-4), at(4)], now)).toEqual(now)
+  })
+
+  it('is the gap after the post that is too close, and skips every post in the way', () => {
+    expect(nextFreeSlot([at(5), at(-1), at(2)], now)).toEqual(at(9))
+  })
+
+  it('takes a hole between two posts when the hole is wide enough', () => {
+    expect(nextFreeSlot([at(-1), at(7)], now)).toEqual(at(3))
   })
 })

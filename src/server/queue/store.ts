@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, lt, lte, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, lt, lte, ne, or, sql } from 'drizzle-orm'
 
 import type { Database } from '../db'
 import { articles, automationRules, drafts, projects } from '../db/schema'
@@ -10,6 +10,7 @@ import {
   decide,
   DecisionError,
   DoesNotFitError,
+  POST_GAP_MS,
   publishGate,
   reschedule,
   type Decision,
@@ -81,6 +82,37 @@ export async function addDraft(
   return row
 }
 
+/**
+ * When the other posts of the card's channel go out or went out, within a gap of `now`. The blog
+ * is left out: an article opens a pull request on the site, not a post in a feed. A transaction
+ * lock on the project and channel makes two approvals at once take turns, so they cannot both
+ * take the same free time.
+ */
+async function takenTimes(
+  tx: Database,
+  card: { id: string; projectId: string; channel: string },
+  now: Date,
+): Promise<Date[]> {
+  if (card.channel === 'blog') return []
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtext(${`publish-slot:${card.projectId}:${card.channel}`}))`,
+  )
+  const at = sql`coalesce(${drafts.publishedAt}, ${drafts.scheduledFor}, ${drafts.decidedAt})`
+  const rows = await tx
+    .select({ at: at.mapWith((v: string | Date) => new Date(v)) })
+    .from(drafts)
+    .where(
+      and(
+        eq(drafts.projectId, card.projectId),
+        eq(drafts.channel, card.channel),
+        ne(drafts.id, card.id),
+        inArray(drafts.status, ['approved', 'scheduled', 'publishing', 'published']),
+        gte(at, new Date(now.getTime() - POST_GAP_MS)),
+      ),
+    )
+  return rows.map((r) => r.at)
+}
+
 /** Applies the owner's decision to one card, under a row lock, and queues its publish when approved. */
 export async function decideDraft(
   db: Database,
@@ -92,7 +124,9 @@ export async function decideDraft(
   const updated = await db.transaction(async (tx) => {
     const [row] = await tx.select().from(drafts).where(eq(drafts.id, draftId)).for('update')
     if (!row) return undefined
-    const result = decide(asState(row), decision, now)
+    const taken =
+      decision.action === 'approve' ? await takenTimes(tx as unknown as Database, row, now) : []
+    const result = decide(asState(row), decision, now, taken)
     const set =
       result.status === 'draft'
         ? { body: result.body, version: result.version }
@@ -114,7 +148,12 @@ export async function decideDraft(
                   error: null,
                   decidedAt: now,
                 }
-              : { status: result.status, approvedBy: result.approvedBy, decidedAt: now }
+              : {
+                  status: result.status,
+                  approvedBy: result.approvedBy,
+                  decidedAt: now,
+                  ...(result.status === 'scheduled' ? { scheduledFor: result.publishAt } : {}),
+                }
     const [next] = await tx.update(drafts).set(set).where(eq(drafts.id, draftId)).returning()
     return { row: next!, publishAt: 'publishAt' in result ? result.publishAt : undefined }
   })
