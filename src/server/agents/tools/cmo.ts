@@ -131,6 +131,24 @@ export const pendingCardsTool = tool('pending_cards')
   .execute(async () => JSON.stringify(await pendingCards(getDb())))
   .build()
 
+/** Every task start_task can start; a bot may be limited to some of them. */
+export const START_TASKS = [
+  'crawl',
+  'write-documents',
+  'seo-audit',
+  'geo',
+  'track-ranks',
+  'marketing-mix',
+  'news',
+  'post-metrics',
+  'x-posts',
+  'linkedin-posts',
+  'reddit-replies',
+  'find-creators',
+] as const
+
+export type StartTask = (typeof START_TASKS)[number]
+
 /** The tasks the chat can start. Each one is a job, so it runs after the answer and survives a restart. */
 export const startTaskTool = tool('start_task')
   .describe(
@@ -139,20 +157,7 @@ export const startTaskTool = tool('start_task')
   .input(
     z.object({
       projectId,
-      task: z.enum([
-        'crawl',
-        'write-documents',
-        'seo-audit',
-        'geo',
-        'track-ranks',
-        'marketing-mix',
-        'news',
-        'post-metrics',
-        'x-posts',
-        'linkedin-posts',
-        'reddit-replies',
-        'find-creators',
-      ]),
+      task: z.enum(START_TASKS),
       kinds: z.array(z.enum(KINDS)).min(1).optional(),
     }),
   )
