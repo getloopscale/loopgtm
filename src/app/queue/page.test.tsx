@@ -232,6 +232,47 @@ describe('the queue page', () => {
     expect(screen.queryByRole('button', { name: en.queue.approve })).toBeNull()
   })
 
+  it('records that a post in doubt went out, with its address', async () => {
+    const unsure = entry(draft('n1', 'needs_check', { approvedBy: 'owner', publishAttempts: 1 }))
+    const calls = serve({
+      'GET /api/queue': { body: [unsure] },
+      'POST /api/queue/n1': { body: { ...unsure.draft, status: 'published' } },
+    })
+    mount()
+    const card = within(await section(en.queue.attention))
+    fireEvent.change(card.getByLabelText(en.queue.postAddress), {
+      target: { value: 'https://x.com/getloopscale/status/1' },
+    })
+    fireEvent.click(card.getByRole('button', { name: en.queue.wentOut }))
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === 'POST')).toMatchObject({
+        url: '/api/queue/n1',
+        body: JSON.stringify({
+          action: 'confirm-published',
+          url: 'https://x.com/getloopscale/status/1',
+        }),
+      }),
+    )
+  })
+
+  it('sends a post in doubt again once the owner says it did not go out', async () => {
+    const unsure = entry(draft('n1', 'needs_check', { approvedBy: 'owner', publishAttempts: 1 }))
+    const calls = serve({
+      'GET /api/queue': { body: [unsure] },
+      'POST /api/queue/n1': { body: { ...unsure.draft, status: 'approved', version: 2 } },
+    })
+    mount()
+    const card = within(await section(en.queue.attention))
+    expect(card.getByRole('button', { name: en.queue.wentOut }).hasAttribute('disabled')).toBe(true)
+    fireEvent.click(card.getByRole('button', { name: en.queue.didNotGoOut }))
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === 'POST')).toMatchObject({
+        url: '/api/queue/n1',
+        body: JSON.stringify({ action: 'confirm-not-published' }),
+      }),
+    )
+  })
+
   it('shows who approved each decided card, the skip reason, and the link to what went out', async () => {
     serve({
       'GET /api/queue': {

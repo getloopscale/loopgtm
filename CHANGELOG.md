@@ -9,6 +9,9 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Added
 
+- A card whose publish may have happened now takes what the owner found on the channel: "It went
+  out", with the post address, or "It did not go out", which sends it again under a new version so
+  the earlier publish can never run twice (#3)
 - A marketing mix model on the analytics page: sign ups each channel brought, apart from the base,
   with 90% ranges and a weekly plan to simulate. It stays off until the history holds enough weeks
   and sign ups, and the history is recorded every Monday (!63)

@@ -62,6 +62,43 @@ describe('decide', () => {
       expect(() => decide(draft({ status }), { action: 'approve' }, now)).toThrow(/not waiting/)
     }
   })
+
+  it('records what the owner found on the channel for a card that may have been published', () => {
+    const unsure = draft({ status: 'needs_check', approvedBy: 'owner', version: 3 })
+    expect(
+      decide(
+        unsure,
+        { action: 'confirm-published', url: 'https://x.com/getloopscale/status/1' },
+        now,
+      ),
+    ).toEqual({
+      status: 'published',
+      externalUrl: 'https://x.com/getloopscale/status/1',
+      publishedAt: now,
+    })
+    expect(decide(unsure, { action: 'confirm-not-published' }, now)).toEqual({
+      status: 'approved',
+      approvedBy: 'owner',
+      publishAt: now,
+      version: 4,
+    })
+  })
+
+  it('takes a channel check only for a card that is waiting for one, and only a web address', () => {
+    expect(() => decide(draft(), { action: 'confirm-not-published' }, now)).toThrow(
+      /not waiting for a check/,
+    )
+    expect(() =>
+      decide(
+        draft({ status: 'needs_check', approvedBy: 'owner' }),
+        { action: 'confirm-published', url: 'javascript:alert(1)' },
+        now,
+      ),
+    ).toThrow(/web address/)
+    expect(() =>
+      decide(draft({ status: 'needs_check', approvedBy: 'owner' }), { action: 'approve' }, now),
+    ).toThrow(/not waiting for a decision/)
+  })
 })
 
 describe('the publish gate', () => {
