@@ -75,6 +75,9 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Fixed
 
+- Two video clips asked at the same time could both pass the monthly fal cap: the cost is now
+  booked under a lock before fal is asked, and given back only when fal refused the clip at
+  submission
 - Reading the X account's own posts asks for its fields as `tweet.fields` and, when X refuses that
   name, once more as `post.fields`, since X's documentation uses both; the check after a lost
   answer no longer depends on which one X accepts
