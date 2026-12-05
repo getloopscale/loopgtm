@@ -9,6 +9,10 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Added
 
+- Publishing on X through the official API: a card goes out as one post or as a thread, after the
+  owner connects X on the Setup page. When X does not answer, LoopGTM reads the account's recent
+  posts to learn whether the post went out instead of sending it again, and a later attempt skips
+  the posts of a thread already there (!68)
 - A card whose publish may have happened now takes what the owner found on the channel: "It went
   out", with the post address, or "It did not go out", which sends it again under a new version so
   the earlier publish can never run twice (#3)

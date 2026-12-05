@@ -5,13 +5,13 @@ import { useCopy } from '../lib/copy'
 import { useResource } from '../lib/live'
 
 type Connection = {
-  platform: 'linkedin'
+  platform: 'linkedin' | 'x'
   configured: boolean
   connected: boolean
   connectPath: string
 }
 
-const NAMES: Record<Connection['platform'], string> = { linkedin: 'LinkedIn' }
+const NAMES: Record<Connection['platform'], string> = { linkedin: 'LinkedIn', x: 'X' }
 
 /** The social accounts approved cards publish to, and a way to connect each one. */
 export function Connections() {

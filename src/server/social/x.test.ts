@@ -1,0 +1,343 @@
+import { createHash } from 'node:crypto'
+import { mkdtempSync, rmSync, statSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { authFilePath, persistOAuthTokens, readStoredOAuth } from 'loopzero-agents/auth'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+
+import { joinThread } from '../../shared/limits'
+import { PublishError } from '../queue/publish'
+
+import {
+  finishXConnect,
+  startXConnect,
+  X_STATE_COOKIE,
+  X_STORE,
+  xAccessToken,
+  xConnected,
+  xPublisher,
+} from './x'
+
+type Fetch = (url: string, init?: RequestInit) => Promise<Response>
+type Call = { url: string; init?: RequestInit }
+
+const NOW = Date.parse('2026-12-05T12:00:00Z')
+let home: string
+let env: NodeJS.ProcessEnv
+beforeEach(() => {
+  home = mkdtempSync(join(tmpdir(), 'x-'))
+  env = {
+    X_CLIENT_ID: 'client',
+    X_CLIENT_SECRET: 'secret',
+    LOOPGTM_DOMAIN: 'gtm.example',
+    LOOPZERO_AUTH_HOME: home,
+  }
+})
+afterEach(() => rmSync(home, { recursive: true, force: true }))
+
+const basic = `Basic ${Buffer.from('client:secret').toString('base64')}`
+const bodyOf = (call: Call) => JSON.parse(String(call.init?.body)) as Record<string, unknown>
+const form = (call: Call) => new URLSearchParams(String(call.init?.body))
+const header = (call: Call, name: string) => new Headers(call.init?.headers).get(name)
+
+function connected(over: { expires?: number; refresh?: string } = {}) {
+  persistOAuthTokens(
+    'x',
+    {
+      access: 'access-1',
+      refresh: over.refresh ?? 'refresh-1',
+      expires: over.expires ?? NOW + 3_600_000,
+      accountId: '42',
+    },
+    X_STORE,
+    env,
+  )
+}
+
+describe('connecting the X account', () => {
+  it('sends the owner to X with PKCE, the scopes to post and read, and a state cookie', () => {
+    const start = startXConnect(env)
+    const url = new URL(start.headers.get('location')!)
+    expect(`${url.origin}${url.pathname}`).toBe('https://x.com/i/oauth2/authorize')
+    expect(url.searchParams.get('client_id')).toBe('client')
+    expect(url.searchParams.get('redirect_uri')).toBe('https://gtm.example/api/connect/x/callback')
+    expect(url.searchParams.get('scope')).toBe('tweet.read tweet.write users.read offline.access')
+    expect(url.searchParams.get('code_challenge_method')).toBe('S256')
+    const cookie = start.headers.get('set-cookie')!
+    expect(cookie).toContain(`${X_STATE_COOKIE}=`)
+    expect(cookie).toContain('Path=/api/connect/x/callback')
+    expect(cookie).toContain('HttpOnly')
+    // The verifier stays in the cookie; X only ever sees its hash.
+    const [state, verifier] = cookie.split(';')[0]!.split('=')[1]!.split('.')
+    expect(url.searchParams.get('state')).toBe(state)
+    expect(url.searchParams.get('code_challenge')).toBe(
+      createHash('sha256').update(verifier!).digest('base64url'),
+    )
+  })
+
+  it('trades the code with the verifier and the app secret, and keeps the tokens 0600', async () => {
+    const start = startXConnect(env)
+    const pair = start.headers.get('set-cookie')!.split(';')[0]!.split('=')[1]!
+    const [state, verifier] = pair.split('.')
+    const calls: Call[] = []
+    const fetch: Fetch = async (url, init) => {
+      calls.push({ url, init })
+      return url.endsWith('/2/oauth2/token')
+        ? Response.json({ access_token: 'a', refresh_token: 'r', expires_in: 7200 })
+        : Response.json({ data: { id: '42', username: 'getloopscale' } })
+    }
+    const done = await finishXConnect(
+      new Request(`https://gtm.example/api/connect/x/callback?code=abc&state=${state}`, {
+        headers: { cookie: `${X_STATE_COOKIE}=${pair}` },
+      }),
+      { env, fetch, now: () => NOW },
+    )
+    expect(done.headers.get('location')).toBe('/setup?x=connected')
+    expect(calls[0]!.url).toBe('https://api.x.com/2/oauth2/token')
+    expect(header(calls[0]!, 'authorization')).toBe(basic)
+    expect(Object.fromEntries(form(calls[0]!))).toEqual({
+      grant_type: 'authorization_code',
+      code: 'abc',
+      redirect_uri: 'https://gtm.example/api/connect/x/callback',
+      code_verifier: verifier,
+      client_id: 'client',
+    })
+    expect(calls[1]!.url).toBe('https://api.x.com/2/users/me')
+    expect(readStoredOAuth(X_STORE, env)).toMatchObject({
+      access: 'a',
+      refresh: 'r',
+      expires: NOW + 7_200_000,
+      account_id: '42',
+    })
+    expect(statSync(authFilePath(X_STORE, env)).mode & 0o777).toBe(0o600)
+    expect(xConnected(env)).toBe(true)
+  })
+
+  it('refuses a callback whose state does not match the cookie, and keeps nothing', async () => {
+    const done = await finishXConnect(
+      new Request('https://gtm.example/api/connect/x/callback?code=abc&state=forged', {
+        headers: { cookie: `${X_STATE_COOKIE}=other.verifier` },
+      }),
+      { env, fetch: async () => Response.json({}) },
+    )
+    expect(done.headers.get('location')).toBe('/setup?x=state')
+    expect(xConnected(env)).toBe(false)
+  })
+})
+
+describe('the X access token', () => {
+  it('is refreshed with the app secret when it is about to expire, and kept with the new pair', async () => {
+    connected({ expires: NOW + 30_000 })
+    const calls: Call[] = []
+    const token = await xAccessToken({
+      env,
+      now: () => NOW,
+      fetch: async (url, init) => {
+        calls.push({ url, init })
+        return Response.json({
+          access_token: 'access-2',
+          refresh_token: 'refresh-2',
+          expires_in: 7200,
+        })
+      },
+    })
+    expect(token).toBe('access-2')
+    expect(header(calls[0]!, 'authorization')).toBe(basic)
+    expect(Object.fromEntries(form(calls[0]!))).toEqual({
+      grant_type: 'refresh_token',
+      refresh_token: 'refresh-1',
+      client_id: 'client',
+    })
+    expect(readStoredOAuth(X_STORE, env)).toMatchObject({
+      access: 'access-2',
+      refresh: 'refresh-2',
+      account_id: '42',
+    })
+  })
+
+  it('refreshes once when two calls need it at the same time, since a refresh token works once', async () => {
+    connected({ expires: NOW - 1 })
+    let refreshes = 0
+    const fetch: Fetch = async () => {
+      refreshes++
+      await new Promise((resolve) => setTimeout(resolve, 10))
+      return Response.json({
+        access_token: 'access-2',
+        refresh_token: 'refresh-2',
+        expires_in: 7200,
+      })
+    }
+    const tokens = await Promise.all([
+      xAccessToken({ env, now: () => NOW, fetch }),
+      xAccessToken({ env, now: () => NOW, fetch }),
+    ])
+    expect(tokens).toEqual(['access-2', 'access-2'])
+    expect(refreshes).toBe(1)
+  })
+})
+
+/** X as the publisher sees it: `posts` answers each create in order; the timeline is `timeline`. */
+function x(opts: {
+  posts: (() => Response | Promise<Response>)[]
+  timeline?: () => Response | Promise<Response>
+}) {
+  const calls: Call[] = []
+  let n = 0
+  const fetch: Fetch = async (url, init) => {
+    calls.push({ url, init })
+    if (url === 'https://api.x.com/2/tweets') return opts.posts[n++]!()
+    if (url.startsWith('https://api.x.com/2/users/42/tweets')) {
+      return opts.timeline ? opts.timeline() : Response.json({ meta: { result_count: 0 } })
+    }
+    throw new Error(`unexpected call ${url}`)
+  }
+  return {
+    calls,
+    fetch,
+    creates: () => calls.filter((c) => c.url === 'https://api.x.com/2/tweets'),
+  }
+}
+const created =
+  (id: string, text = 'text') =>
+  () =>
+    Response.json({ data: { id, text, edit_history_tweet_ids: [id] } }, { status: 201 })
+const card = (body: string, attempt = 1) => ({ id: 'c1', title: null, body, media: [], attempt })
+const failure = (fetch: Fetch, body: string, attempt = 1) =>
+  xPublisher({ env, fetch, now: () => NOW })(card(body, attempt)).catch((e: unknown) => e)
+
+describe('publishing on X', () => {
+  beforeEach(() => connected())
+
+  it('posts a single post as the owner and links it', async () => {
+    const api = x({ posts: [created('100')] })
+    const out = await xPublisher({ env, fetch: api.fetch, now: () => NOW })(
+      card('Hello from LoopGTM'),
+    )
+    expect(out).toEqual({ externalUrl: 'https://x.com/i/status/100' })
+    expect(header(api.calls[0]!, 'authorization')).toBe('Bearer access-1')
+    expect(bodyOf(api.calls[0]!)).toEqual({ text: 'Hello from LoopGTM' })
+  })
+
+  it('posts a thread as replies, each to the one before, and links the first post', async () => {
+    const api = x({ posts: [created('100'), created('101'), created('102')] })
+    const out = await xPublisher({ env, fetch: api.fetch, now: () => NOW })(
+      card(joinThread(['One', 'Two', 'Three'])),
+    )
+    expect(out).toEqual({ externalUrl: 'https://x.com/i/status/100' })
+    expect(api.creates().map(bodyOf)).toEqual([
+      { text: 'One' },
+      { text: 'Two', reply: { in_reply_to_tweet_id: '100' } },
+      { text: 'Three', reply: { in_reply_to_tweet_id: '101' } },
+    ])
+  })
+
+  it('says a refused first post created nothing, and that a rate limit can be tried again', async () => {
+    const limited = await failure(
+      x({ posts: [() => Response.json({ title: 'Too Many Requests' }, { status: 429 })] }).fetch,
+      'Hi',
+    )
+    expect(limited).toBeInstanceOf(PublishError)
+    expect(limited).toMatchObject({ created: false, retryable: true })
+    const refused = await failure(
+      x({ posts: [() => Response.json({ detail: 'Forbidden' }, { status: 403 })] }).fetch,
+      'Hi',
+    )
+    expect(refused).toMatchObject({ created: false, retryable: false })
+    expect((refused as Error).message).toContain('X refused post 1 of 1: HTTP 403')
+  })
+
+  it('asks to connect again when X refuses the token, without trying to post twice', async () => {
+    const api = x({ posts: [() => Response.json({ title: 'Unauthorized' }, { status: 401 })] })
+    const error = await failure(api.fetch, 'Hi')
+    expect(error).toMatchObject({ created: false, retryable: false })
+    expect((error as Error).message).toContain('connect X again on the Setup page')
+    expect(api.creates()).toHaveLength(1)
+  })
+
+  it('looks at its own recent posts after a timeout, and goes on when the post is there', async () => {
+    const api = x({
+      posts: [
+        () => {
+          throw new Error('socket hang up')
+        },
+        created('101'),
+      ],
+      timeline: () =>
+        Response.json({
+          data: [
+            { id: '100', text: 'One, see https://t.co/abc', created_at: '2026-12-05T12:00:01Z' },
+          ],
+        }),
+    })
+    const out = await xPublisher({ env, fetch: api.fetch, now: () => NOW })(
+      card(joinThread(['One, see https://www.getloopscale.com/pricing', 'Two'])),
+    )
+    expect(out).toEqual({ externalUrl: 'https://x.com/i/status/100' })
+    expect(api.creates().map(bodyOf)[1]).toEqual({
+      text: 'Two',
+      reply: { in_reply_to_tweet_id: '100' },
+    })
+    const lookup = api.calls.find((c) => c.url.includes('/users/42/tweets'))!
+    expect(new URL(lookup.url).searchParams.get('start_time')).toBe('2026-12-05T11:50:00.000Z')
+  })
+
+  it('says nothing was created when the timeout left no post on the account', async () => {
+    const error = await failure(
+      x({
+        posts: [() => new Response('upstream', { status: 503 })],
+        timeline: () => Response.json({ meta: { result_count: 0 } }),
+      }).fetch,
+      'Hi',
+    )
+    expect(error).toMatchObject({ created: false, retryable: true })
+  })
+
+  it('leaves the card for a check when the account cannot be read after a timeout', async () => {
+    const error = await failure(
+      x({
+        posts: [() => new Response('upstream', { status: 503 })],
+        timeline: () => new Response('down', { status: 503 }),
+      }).fetch,
+      'Hi',
+    )
+    expect(error).toMatchObject({ created: 'unknown' })
+  })
+
+  it('names the posts already out when a thread stops halfway, and leaves the card for a check', async () => {
+    const error = await failure(
+      x({
+        posts: [created('100'), () => Response.json({ detail: 'Forbidden' }, { status: 403 })],
+      }).fetch,
+      joinThread(['One', 'Two']),
+    )
+    expect(error).toMatchObject({ created: 'unknown' })
+    expect((error as Error).message).toBe(
+      'X refused post 2 of 2: HTTP 403 {"detail":"Forbidden"}. Already out: https://x.com/i/status/100',
+    )
+  })
+
+  it('on a second attempt, skips the posts already on the account and finishes the thread', async () => {
+    const api = x({
+      posts: [created('101')],
+      timeline: () =>
+        Response.json({ data: [{ id: '100', text: 'One', created_at: '2026-12-05T11:59:00Z' }] }),
+    })
+    const out = await xPublisher({ env, fetch: api.fetch, now: () => NOW })(
+      card(joinThread(['One', 'Two']), 2),
+    )
+    expect(out).toEqual({ externalUrl: 'https://x.com/i/status/100' })
+    expect(api.creates().map(bodyOf)).toEqual([
+      { text: 'Two', reply: { in_reply_to_tweet_id: '100' } },
+    ])
+  })
+
+  it('says X is not connected before calling anything', async () => {
+    rmSync(home, { recursive: true, force: true })
+    const api = x({ posts: [] })
+    const error = await failure(api.fetch, 'Hi')
+    expect(error).toMatchObject({ created: false, retryable: false })
+    expect((error as Error).message).toBe('X is not connected: connect it on the Setup page')
+    expect(api.calls).toHaveLength(0)
+  })
+})

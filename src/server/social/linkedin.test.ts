@@ -55,7 +55,7 @@ function api(post: () => Response | Promise<Response>) {
   return { calls, fetch }
 }
 
-const card = { id: 'c1', title: null, body: 'Hello from LoopGTM', media: [] }
+const card = { id: 'c1', title: null, body: 'Hello from LoopGTM', media: [], attempt: 1 }
 const failure = (fetch: Fetch) => linkedinPublisher({ env, fetch })(card).catch((e: unknown) => e)
 
 describe('connecting LinkedIn', () => {
