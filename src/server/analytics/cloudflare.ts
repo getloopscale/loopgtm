@@ -67,8 +67,48 @@ const VISITS_QUERY = `query ($account: String!, $site: String!, $from: Date!, $t
   }
 }`
 
-/** Page views and visits per day, from `from` to `to` inclusive. */
+/**
+ * Web Analytics refuses a range wider than 13 weeks and 2 days (93 days), so a longer one is asked
+ * for in consecutive windows of this many days.
+ */
+const VISITS_WINDOW_DAYS = 91
+
+/** Consecutive `YYYY-MM-DD` windows of at most `days` days that cover `from` to `to` inclusive. */
+function windowsOf(from: string, to: string, days: number): { from: string; to: string }[] {
+  const out: { from: string; to: string }[] = []
+  const first = Date.parse(`${from}T00:00:00Z`)
+  const end = Date.parse(`${to}T00:00:00Z`)
+  if (Number.isNaN(first) || Number.isNaN(end)) {
+    throw new Error(`Visits range is not two YYYY-MM-DD days: ${from}..${to}`)
+  }
+  for (let start = first; start <= end; start += days * 86_400_000) {
+    const last = Math.min(start + (days - 1) * 86_400_000, end)
+    out.push({
+      from: new Date(start).toISOString().slice(0, 10),
+      to: new Date(last).toISOString().slice(0, 10),
+    })
+  }
+  return out
+}
+
+/** Page views and visits per day, from `from` to `to` inclusive, however wide the range. */
 export async function fetchVisits(opts: {
+  token: string
+  accountId: string
+  siteTag: string
+  from: string
+  to: string
+  fetch?: Fetch
+}): Promise<DayVisits[]> {
+  const rows: DayVisits[] = []
+  for (const window of windowsOf(opts.from, opts.to, VISITS_WINDOW_DAYS)) {
+    rows.push(...(await fetchVisitsWindow({ ...opts, ...window })))
+  }
+  return rows.sort((a, b) => a.day.localeCompare(b.day))
+}
+
+/** One request to Web Analytics, for a range Cloudflare accepts. */
+async function fetchVisitsWindow(opts: {
   token: string
   accountId: string
   siteTag: string

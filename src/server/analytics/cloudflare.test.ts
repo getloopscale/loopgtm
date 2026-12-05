@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { cloudflareConfig, fetchSignups, fetchVisits, weeklyReport, weekStart } from './cloudflare'
 
@@ -48,16 +48,61 @@ describe('visits from Cloudflare Web Analytics', () => {
     ])
   })
 
+  it('splits a range wider than Cloudflare allows into windows of at most 91 days', async () => {
+    const windows: { from: string; to: string }[] = []
+    const rows = await fetchVisits({
+      ...base,
+      siteTag: 'site',
+      from: '2025-12-08',
+      to: '2026-12-05',
+      fetch: async (_url, init) => {
+        const { from, to } = JSON.parse(String(init?.body)).variables
+        windows.push({ from, to })
+        return Response.json({
+          data: {
+            viewer: {
+              accounts: [
+                {
+                  rumPageloadEventsAdaptiveGroups: [
+                    { count: 2, sum: { visits: 1 }, dimensions: { date: to } },
+                  ],
+                },
+              ],
+            },
+          },
+        })
+      },
+    })
+    const days = (w: { from: string; to: string }) =>
+      (Date.parse(w.to) - Date.parse(w.from)) / 86_400_000 + 1
+    expect(windows.length).toBeGreaterThan(1)
+    expect(windows.every((w) => days(w) <= 91)).toBe(true)
+    expect(windows[0]!.from).toBe('2025-12-08')
+    expect(windows.at(-1)!.to).toBe('2026-12-05')
+    for (let i = 1; i < windows.length; i++) {
+      expect(Date.parse(windows[i]!.from) - Date.parse(windows[i - 1]!.to)).toBe(86_400_000)
+    }
+    expect(rows.map((r) => r.day)).toEqual(windows.map((w) => w.to))
+  })
+
   it('fails with the error the API returns', async () => {
     await expect(
       fetchVisits({
         ...base,
         siteTag: 's',
-        from: 'a',
-        to: 'b',
+        from: '2026-11-30',
+        to: '2026-12-03',
         fetch: async () => Response.json({ data: null, errors: [{ message: 'not authorized' }] }),
       }),
     ).rejects.toThrow(/Cloudflare Web Analytics query failed: not authorized/)
+  })
+
+  it('refuses a range that is not two days, before asking Cloudflare', async () => {
+    const fetch = vi.fn()
+    await expect(fetchVisits({ ...base, siteTag: 's', from: 'a', to: 'b', fetch })).rejects.toThrow(
+      /not two YYYY-MM-DD days: a\.\.b/,
+    )
+    expect(fetch).not.toHaveBeenCalled()
   })
 })
 

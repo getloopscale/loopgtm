@@ -80,6 +80,13 @@ proves the code, not the module.
 - **No Google Analytics (2026-12-03).** getloopscale.com carries no Google Analytics tag, and the
   owner chose not to add one: it would set Google cookies on every visitor and need a consent
   banner. Module 20 reads traffic from Cloudflare Web Analytics and Search Console.
+- **Marketing mix model (2026-12-05).** Module 20 fits a marketing mix model on weekly sign ups
+  and the items each channel published, with adstock, saturation and bootstrap ranges
+  (`src/server/mmm/`). It shows nothing until the history holds 26 weeks, 30 sign ups and a channel
+  that published in at least 4 weeks with quiet weeks between, and it marks the result preliminary
+  under 52 weeks. The history is recorded each Monday in `marketing_weeks`, because Cloudflare
+  answers at most 13 weeks of visits per request. With no paid media yet, the inputs are items
+  published, not money spent.
 - **Where it runs (2026-12-03).** LoopGTM runs on a dedicated server of LoopScale's
   (https://gtm.getloopscale.com, `docs/DEPLOY.md`), not on the LoopScale platform.
 

@@ -119,6 +119,7 @@ describe('every agent task over MCP', () => {
       'seo-audit',
       'geo',
       'track-ranks',
+      'marketing-mix',
       'x-posts',
       'linkedin-posts',
       'reddit-replies',
