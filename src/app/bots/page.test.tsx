@@ -98,6 +98,11 @@ function serve(
       return opts.readRefused
         ? Response.json({ message: 'only the owner can do this' }, { status: 403 })
         : Response.json({ read: true })
+    const w = /^\/api\/projects\/p1\/bots\/([a-z]+)\/welcome$/.exec(url)
+    if (w && init?.method === 'POST')
+      return Response.json({
+        reply: `Hi, I am ${w[1]}. What should I watch first?\n\n\`\`\`choices\nPricing\nProduct news\n\`\`\``,
+      })
     const m = /^\/api\/projects\/p1\/bots\/([a-z]+)\/messages$/.exec(url)
     if (m && !init?.method) return Response.json({ messages: opts.messages?.[m[1]!] ?? [] })
     if (m && init?.method === 'POST')
@@ -106,6 +111,11 @@ function serve(
   })
   vi.stubGlobal('fetch', fetch)
   return fetch
+}
+
+/** One message of a conversation sent in the app. */
+function message(id: string, role: 'owner' | 'bot', text: string): BotMessageView {
+  return { id, role, channel: 'app', fromHandle: null, text, createdAt: '' }
 }
 
 /** The body of the first request sent to `url` with `method`, read as JSON. */
@@ -163,6 +173,22 @@ describe('the bots page', () => {
     mount()
     const team = await screen.findByRole('list', { name: t.team })
     expect(within(team).getByText('Yes: Gojent fits the developer persona.')).toBeTruthy()
+  })
+
+  it('leaves the answers a bot offered out of its preview', async () => {
+    const quill = {
+      ...TEAM[1]!,
+      lastMessage: {
+        role: 'bot' as const,
+        text: 'Which day suits you?\n```choices\nMonday\nFriday\n```',
+        createdAt: new Date().toISOString(),
+      },
+    }
+    serve({ team: [TEAM[0]!, quill] })
+    mount()
+    const team = await screen.findByRole('list', { name: t.team })
+    expect(within(team).getByText('Which day suits you?')).toBeTruthy()
+    expect(within(team).queryByText(/Monday/)).toBeNull()
   })
 
   it('marks the open conversation as read', async () => {
@@ -279,6 +305,57 @@ describe('the bots page', () => {
     expect(await screen.findByText('scout says hi')).toBeTruthy()
   })
 
+  it('sends the answer the owner clicks among those the bot offered', async () => {
+    const fetch = serve({
+      messages: {
+        scout: [
+          message(
+            'm1',
+            'bot',
+            'What should I watch first?\n\n```choices\nPricing\nA) Product news\n```',
+          ),
+        ],
+      },
+    })
+    mount()
+    const answers = await screen.findByRole('group', { name: t.answers('Scout') })
+    expect(await screen.findByText('What should I watch first?')).toBeTruthy()
+    expect(screen.queryByText(/```choices/)).toBeNull()
+    fireEvent.click(within(answers).getByRole('button', { name: /Product news/ }))
+    await waitFor(() =>
+      expect(sentBody(fetch, '/api/projects/p1/bots/scout/messages', 'POST')).toEqual({
+        message: 'Product news',
+      }),
+    )
+    await waitFor(() =>
+      expect(screen.queryByRole('group', { name: t.answers('Scout') })).toBeNull(),
+    )
+  })
+
+  it('puts the cursor in the message box when none of the offered answers fits', async () => {
+    serve({
+      messages: { scout: [message('m1', 'bot', 'How often?\n```choices\nDaily\nWeekly\n```')] },
+    })
+    mount()
+    const answers = await screen.findByRole('group', { name: t.answers('Scout') })
+    fireEvent.click(within(answers).getByRole('button', { name: t.somethingElse }))
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: t.message('Scout') }))
+  })
+
+  it('offers no answers to click on a message the owner already answered', async () => {
+    serve({
+      messages: {
+        scout: [
+          message('m1', 'bot', 'How often?\n```choices\nDaily\nWeekly\n```'),
+          message('m2', 'owner', 'Weekly'),
+        ],
+      },
+    })
+    mount()
+    await screen.findByText('How often?')
+    expect(screen.queryByRole('group', { name: t.answers('Scout') })).toBeNull()
+  })
+
   it('says why the bot could not answer', async () => {
     serve({
       reply: Response.json({ error: 'bot_off', message: '@scout is turned off' }, { status: 409 }),
@@ -390,6 +467,34 @@ describe('the bots page', () => {
       name: 'Rivals',
       look: { shape: 'scout', color: 'sky' },
     })
+  })
+
+  it('has a new bot greet the owner first, with no message from the owner before it', async () => {
+    const lens = { ...bot('rivals', 'Rivals', 'Watches your competitors'), preset: false }
+    const fetch = serve({ created: lens })
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: t.newBot }))
+    const sheet = await screen.findByRole('dialog', { name: t.newBot })
+    fireEvent.click(within(sheet).getByRole('button', { name: /Lens/ }))
+    fireEvent.change(within(sheet).getByRole('textbox', { name: t.name }), {
+      target: { value: 'Rivals' },
+    })
+    fireEvent.click(within(sheet).getByRole('button', { name: t.addToTeam('Rivals') }))
+    const log = await screen.findByRole('log', { name: t.conversation('Rivals') })
+    expect(await within(log).findByText('Hi, I am rivals. What should I watch first?')).toBeTruthy()
+    expect(await screen.findByRole('group', { name: t.answers('Rivals') })).toBeTruthy()
+    const welcomes = fetch.mock.calls.filter(
+      ([url, init]) => url === '/api/projects/p1/bots/rivals/welcome' && init?.method === 'POST',
+    )
+    expect(welcomes).toHaveLength(1)
+    expect(sentBody(fetch, '/api/projects/p1/bots/rivals/messages', 'POST')).toBeUndefined()
+  })
+
+  it('does not greet when the owner opens a bot that was not just created', async () => {
+    const fetch = serve()
+    mount()
+    await screen.findByRole('log', { name: t.conversation('Scout') })
+    expect(fetch.mock.calls.some(([url]) => String(url).endsWith('/welcome'))).toBe(false)
   })
 
   it('makes a bot of the owner with the name, face and job the owner gave it', async () => {

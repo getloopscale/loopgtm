@@ -53,6 +53,11 @@ export async function askBot(
     /** The teammate that handed the task, on a hand-off. */
     fromHandle?: string
     depth?: number
+    /**
+     * A greeting: the bot runs on `message` without keeping it, so the conversation shows only the
+     * answer, and only while the conversation is still empty.
+     */
+    welcome?: boolean
   },
 ): Promise<string> {
   const team = await listBots(db, projectId)
@@ -81,13 +86,18 @@ export async function askBot(
     role: m.role === 'bot' ? ('bot' as const) : ('owner' as const),
   }))
 
-  await db.insert(botMessages).values({
-    botId: bot.id,
-    role: 'owner',
-    channel: opts.channel,
-    fromHandle: opts.fromHandle ?? null,
-    text: message,
-  })
+  if (opts.welcome && earlier.length > 0) {
+    throw new BotError(`@${handle} has greeted the owner already`)
+  }
+  if (!opts.welcome) {
+    await db.insert(botMessages).values({
+      botId: bot.id,
+      role: 'owner',
+      channel: opts.channel,
+      fromHandle: opts.fromHandle ?? null,
+      text: message,
+    })
+  }
   const run: BotRun =
     opts.run ??
     ((input) =>
@@ -128,4 +138,21 @@ export async function listMessages(db: Database, projectId: string, handle: stri
     .orderBy(desc(botMessages.createdAt), desc(botMessages.id))
     .limit(MESSAGES_SHOWN)
   return rows.reverse()
+}
+
+/** What a new bot is told when the owner opens it for the first time; the owner never sees it. */
+export const WELCOME_PROMPT =
+  'The owner just created you and opened this conversation. Greet them, say in one sentence what you can do, then ask your first question to learn your job, with choices.'
+
+/**
+ * Lets a new bot open its conversation: it greets the owner and starts learning its job. It runs
+ * once, on an empty conversation; after that the owner talks first.
+ */
+export function welcomeBot(
+  db: Database,
+  projectId: string,
+  handle: string,
+  opts: { run?: BotRun; signal?: AbortSignal } = {},
+): Promise<string> {
+  return askBot(db, projectId, handle, WELCOME_PROMPT, { ...opts, channel: 'app', welcome: true })
 }

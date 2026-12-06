@@ -58,6 +58,7 @@ const OWNER_WRITES = [
   'POST projects/[id]/bots.ts',
   'DELETE projects/[id]/bots/[handle].ts',
   'POST projects/[id]/bots/[handle]/messages.ts',
+  'POST projects/[id]/bots/[handle]/welcome.ts',
   'POST projects/[id]/bots/[handle]/read.ts',
   'POST projects/[id]/bots/[handle]/routines.ts',
   'PATCH projects/[id]/bots/[handle]/routines/[routineId].ts',

@@ -10,6 +10,7 @@ import type {
   BotsView,
   BotView,
 } from '../../shared/panel'
+import { splitChoices } from '../../shared/choices'
 import { addressedBot } from '../../shared/handles'
 import { ProjectScope } from '../components/ProjectScope'
 import { ScheduleFields } from '../components/ScheduleFields'
@@ -34,7 +35,10 @@ const ROUTINE_KINDS: readonly PresetKind[] = ['daily', 'weekdays', 'weekly', 'cu
 
 /** The first line of a message, without markdown marks or link addresses, for the team list. */
 function previewOf(text: string) {
-  const line = text.split('\n').find((l) => l.trim() !== '') ?? ''
+  const line =
+    splitChoices(text)
+      .body.split('\n')
+      .find((l) => l.trim() !== '') ?? ''
   return line
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/[#*_`>[\]]/g, '')
@@ -127,6 +131,7 @@ function Conversation({
   working,
   onWorking,
   firstMessage,
+  welcome,
   onAddressed,
   onRead,
   onDeleted,
@@ -140,6 +145,8 @@ function Conversation({
   onWorking: (handle: string, working: boolean) => void
   /** A message for this bot typed in another bot's box (`@scout ...`), sent when it opens. */
   firstMessage?: string
+  /** The bot was just created: it opens the conversation by greeting the owner. */
+  welcome?: boolean
   onAddressed: (handle: string, text: string) => void
   onRead: () => Promise<void>
   onDeleted: () => Promise<void>
@@ -154,15 +161,21 @@ function Conversation({
   const [tab, setTab] = useState<'chat' | 'routines' | 'profile'>('chat')
   const [text, setText] = useState('')
   const [pending, setPending] = useState<string>()
-  // The last exchange, shown until the next read of the conversation carries it.
-  const [last, setLast] = useState<{ owner: string; reply: string; before: number }>()
+  // A new bot writing its greeting, which no message of the owner comes before.
+  const [greeting, setGreeting] = useState(false)
+  // The last exchange, shown until the next read of the conversation carries it. A greeting has
+  // no owner message.
+  const [last, setLast] = useState<{ owner?: string; reply: string; before: number }>()
   // How much of the newest answer shows while it is being written out, and the mood after it.
   const [typed, setTyped] = useState<number>()
   const [happy, setHappy] = useState(false)
   const [error, setError] = useState<string>()
   const messages = history.data?.messages ?? []
   const sentFirst = useRef(false)
+  const greeted = useRef(false)
   const log = useRef<HTMLDivElement>(null)
+  const composer = useRef<HTMLTextAreaElement>(null)
+  const busy = pending !== undefined || greeting
 
   function ask(message: string) {
     const before = messages.length
@@ -184,6 +197,31 @@ function Conversation({
     })()
   }
 
+  // A bot the owner just created speaks first, once, while its conversation is still empty.
+  useEffect(() => {
+    if (!welcome || greeted.current || !history.data || messages.length > 0) return
+    greeted.current = true
+    setGreeting(true)
+    setError(undefined)
+    onWorking(bot.handle, true)
+    void (async () => {
+      try {
+        const { reply } = await post<{ reply: string }>(`${base}/bots/${bot.handle}/welcome`)
+        setLast({ reply, before: 0 })
+        if (!prefersStill()) setTyped(0)
+      } catch (e) {
+        // Greeted already, in another tab: the conversation shows that greeting.
+        if (!(e instanceof ApiError && e.status === 409)) {
+          setError(e instanceof Error ? e.message : String(e))
+        }
+      } finally {
+        setGreeting(false)
+        onWorking(bot.handle, false)
+        await history.reload()
+      }
+    })()
+  }, [welcome, history.data])
+
   useEffect(() => {
     if (!firstMessage || sentFirst.current) return
     sentFirst.current = true
@@ -194,7 +232,7 @@ function Conversation({
   // The newest answer is written out letter by letter, then the bot is pleased for a moment.
   useEffect(() => {
     if (typed === undefined || !last) return
-    const total = last.reply.length
+    const total = splitChoices(last.reply).body.length
     if (typed >= total) {
       setTyped(undefined)
       setHappy(true)
@@ -249,12 +287,12 @@ function Conversation({
   useEffect(() => {
     const el = log.current
     if (el && stuck.current) el.scrollTop = el.scrollHeight
-  }, [messages.length, pending, typed, last])
+  }, [messages.length, pending, greeting, typed, last])
 
   function send(event: FormEvent) {
     event.preventDefault()
     const message = text.trim()
-    if (!message || pending) return
+    if (!message || busy) return
     // What the owner just sent is worth seeing, wherever the log was scrolled.
     stuck.current = true
     setText('')
@@ -270,18 +308,29 @@ function Conversation({
     ask(message)
   }
 
+  /** Sends an answer the bot offered, as if the owner had typed it. */
+  function answer(choice: string) {
+    if (busy) return
+    stuck.current = true
+    ask(choice)
+  }
+
   const shown: BotMessageView[] =
-    last && messages.length < last.before + 2
+    last && messages.length < last.before + (last.owner === undefined ? 1 : 2)
       ? [
           ...messages,
-          {
-            id: 'last-owner',
-            role: 'owner',
-            channel: 'app',
-            fromHandle: null,
-            text: last.owner,
-            createdAt: '',
-          },
+          ...(last.owner === undefined
+            ? []
+            : [
+                {
+                  id: 'last-owner',
+                  role: 'owner' as const,
+                  channel: 'app',
+                  fromHandle: null,
+                  text: last.owner,
+                  createdAt: '',
+                },
+              ]),
           {
             id: 'last-bot',
             role: 'bot',
@@ -295,12 +344,14 @@ function Conversation({
   const writing = typed !== undefined && last !== undefined
   const visible = writing
     ? shown.map((m, i) =>
-        i === shown.length - 1 && m.role === 'bot' ? { ...m, text: last.reply.slice(0, typed) } : m,
+        i === shown.length - 1 && m.role === 'bot'
+          ? { ...m, text: splitChoices(last.reply).body.slice(0, typed) }
+          : m,
       )
     : shown
   const mood: MascotMood = !bot.enabled
     ? 'asleep'
-    : pending || working
+    : busy || working
       ? 'thinking'
       : writing
         ? 'writing'
@@ -312,6 +363,12 @@ function Conversation({
   const teammate = (handle: string) => team.find((b) => b.handle === handle)
   const ink = mascotLook(bot).color
   const ownBubble = { background: ink, color: '#0E0E10' }
+  // The answers the newest message offers, once it is written out and while nobody is waiting.
+  const newest = visible.at(-1)
+  const offered =
+    newest?.role === 'bot' && !writing && !busy && bot.enabled
+      ? splitChoices(newest.text).choices
+      : []
 
   return (
     <Surface label={c.conversation(bot.name)} fill className="h-full">
@@ -365,7 +422,7 @@ function Conversation({
           >
             <div ref={content} className="flex flex-col gap-4">
               {history.error ? <Quiet>{history.error}</Quiet> : null}
-              {history.data && visible.length === 0 && !pending ? (
+              {history.data && visible.length === 0 && !busy ? (
                 <Quiet>{bot.enabled ? c.empty(bot.name) : c.asleep(bot.name)}</Quiet>
               ) : null}
               {visible.map((m) =>
@@ -390,11 +447,49 @@ function Conversation({
                   <div key={m.id} className="flex max-w-[92%] items-start gap-2.5">
                     <Mascot bot={bot} size={28} still className="mt-0.5 shrink-0" />
                     <div className="min-w-0 flex-1">
-                      <Markdown source={m.text} />
+                      <Markdown source={splitChoices(m.text).body} />
                     </div>
                   </div>
                 ),
               )}
+              {offered.length > 0 ? (
+                <div
+                  role="group"
+                  aria-label={c.answers(bot.name)}
+                  className="flex flex-col items-start gap-1.5 pl-[2.375rem]"
+                >
+                  {offered.map((choice, i) => (
+                    <button
+                      key={choice}
+                      type="button"
+                      onClick={() => answer(choice)}
+                      className="flex max-w-full items-start gap-2 rounded-xl border border-border bg-background px-3 py-1.5 text-left text-sm hover:bg-muted"
+                    >
+                      <span
+                        aria-hidden
+                        className="font-mono text-xs leading-5 font-semibold"
+                        style={{ color: ink }}
+                      >
+                        {String.fromCharCode(65 + i)}
+                      </span>
+                      <span>{choice}</span>
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => composer.current?.focus()}
+                    className="rounded-xl px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted"
+                  >
+                    {c.somethingElse}
+                  </button>
+                </div>
+              ) : null}
+              {greeting ? (
+                <div className="flex items-center gap-2.5">
+                  <Mascot bot={bot} size={28} mood="thinking" className="shrink-0" />
+                  <Quiet role="status">{c.thinking(bot.name)}</Quiet>
+                </div>
+              ) : null}
               {pending ? (
                 <>
                   <div
@@ -422,6 +517,7 @@ function Conversation({
               className="flex items-end gap-2 rounded-2xl border border-border bg-background p-1.5 pl-3"
             >
               <textarea
+                ref={composer}
                 aria-label={c.message(bot.name)}
                 placeholder={c.composer(bot.name)}
                 value={text}
@@ -436,7 +532,7 @@ function Conversation({
               <Button
                 type="submit"
                 size="sm"
-                disabled={!!pending || !bot.enabled}
+                disabled={busy || !bot.enabled}
                 aria-label={c.send}
                 className="rounded-full"
               >
@@ -652,6 +748,8 @@ function ProjectBots({ projectId }: { projectId: string }) {
   const phone = useWidth() === 'compact'
   const [open, setOpen] = useState<string>()
   const [adding, setAdding] = useState(false)
+  // The bot just created, which greets the owner when its conversation opens.
+  const [created, setCreated] = useState<string>()
   // The bots working on an answer now, so the team list shows them thinking.
   const [working, setWorking] = useState<Record<string, boolean>>({})
   // A message typed in one bot's box for another (`@quill ...`), sent when that bot opens.
@@ -706,6 +804,7 @@ function ProjectBots({ projectId }: { projectId: string }) {
       working={!!working[current.handle]}
       onWorking={(handle, busy) => setWorking((w) => ({ ...w, [handle]: busy }))}
       firstMessage={handed?.handle === current.handle ? handed.text : undefined}
+      welcome={created === current.handle}
       onAddressed={(handle, text) => {
         setHanded({ handle, text, id: Date.now() })
         setOpen(handle)
@@ -737,6 +836,7 @@ function ProjectBots({ projectId }: { projectId: string }) {
           onCreated={async (handle) => {
             await team.reload()
             setAdding(false)
+            setCreated(handle)
             setOpen(handle)
           }}
         />

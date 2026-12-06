@@ -58,6 +58,19 @@ describe('the prompt of a bot', () => {
   it('tells the bot which teammates it has', () => {
     expect(botSystemPrompt(bot('quill'), project, ['scout', 'atlas'])).toContain('@scout')
   })
+
+  it('shows the bot how to offer answers the owner can click, in the app', () => {
+    expect(botSystemPrompt(bot('scout'), project, [], 'app')).toContain('```choices')
+  })
+
+  it('keeps the answers to click out of Telegram and of routines, where they cannot be clicked', () => {
+    expect(botSystemPrompt(bot('scout'), project, [], 'telegram')).not.toContain('```choices')
+    expect(botSystemPrompt(bot('scout'), project, [], 'routine')).not.toContain('```choices')
+  })
+
+  it('tells the bot to keep its profile with update_my_profile as it learns its job', () => {
+    expect(botSystemPrompt(bot('scout'), project, [], 'app')).toContain('update_my_profile')
+  })
 })
 
 describe('the tools of a bot', () => {
@@ -89,6 +102,20 @@ describe('the tools of a bot', () => {
   it('do not let a teammate create routines for the owner', () => {
     expect(turnTools(bot('quill'), 'handoff', 1).map((t) => t.name)).not.toContain(
       'schedule_routine',
+    )
+  })
+
+  it('let a bot change its own role, voice and instructions while the owner talks to it', () => {
+    expect(turnTools(bot('scout'), 'app', 0).map((t) => t.name)).toContain('update_my_profile')
+    expect(turnTools(bot('scout'), 'telegram', 0).map((t) => t.name)).toContain('update_my_profile')
+  })
+
+  it('do not let a teammate or a routine change a bot profile', () => {
+    expect(turnTools(bot('scout'), 'handoff', 1).map((t) => t.name)).not.toContain(
+      'update_my_profile',
+    )
+    expect(turnTools(bot('scout'), 'routine', 0).map((t) => t.name)).not.toContain(
+      'update_my_profile',
     )
   })
 
