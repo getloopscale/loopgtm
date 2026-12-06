@@ -14,6 +14,9 @@ goes into a commit.
 | `LOOPZERO_AUTH_HOME`         | no       | Directory of the ChatGPT credential. Defaults to `~/.loopgtm`; a deploy points it at a volume.                                                         |
 | `LLM_MODEL`                  | no       | Model id for the agents. Defaults to `openai-chatgpt/gpt-6.2-sol`.                                                                                     |
 | `LLM_FALLBACK_MODEL`         | no       | Model a bot moves to when the main one hits a usage limit. Defaults to `google/gemini-flash-latest` when `GEMINI_API_KEY` is set; `none` turns it off. |
+| `XAI_API_KEY`                | no       | xAI key for Scout's `search_x` (X search through `x_search`). Without it the tool says it is not set up.                                               |
+| `XAI_MONTHLY_USD`            | no       | Month cap for X searches, in US$. Defaults to 10.                                                                                                      |
+| `XAI_SEARCH_MODEL`           | no       | Grok model for X searches. Defaults to `grok-4.3`.                                                                                                     |
 | `SEARXNG_SECRET`             | yes      | Secret of the local SearXNG container in `compose.yaml`.                                                                                               |
 | `LOOPZERO_SEARCH`            | no       | Web search for the competitors document: `searxng:http://localhost:54331`. Without it that document is blocked.                                        |
 | `LOOPGTM_RENDERER_URL`       | no       | The video render service. Defaults to `http://renderer:8090`, its name in the production compose file.                                                 |

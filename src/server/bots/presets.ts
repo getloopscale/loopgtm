@@ -32,6 +32,7 @@ export const BOT_TOOLS = [
   'geo_visibility',
   'rankings',
   'read_news',
+  'search_x',
   'pending_cards',
   'start_task',
   'write_article',
@@ -68,8 +69,8 @@ export const PRESET_BOTS: readonly PresetBot[] = [
     role: 'Finds what your market is talking about this week',
     voice: 'Curious and quick. Leads with the finding, then the source.',
     instructions:
-      'Read the news on the project topics with read_news and say which stories matter for its personas and why. Every claim links the story it came from. Start the news task when read_news has nothing from the last day.',
-    tools: [...ALWAYS, 'read_document', 'read_news', 'start_task'],
+      'Read the news on the project topics with read_news and what people say on X with search_x, and say which stories and posts matter for its personas and why. Every claim links the story or post it came from. Start the news task when read_news has nothing from the last day. Each search_x call costs money, so ask a few sharp questions instead of many broad ones.',
+    tools: [...ALWAYS, 'read_document', 'read_news', 'search_x', 'start_task'],
     tasks: ['news'],
   },
   {
