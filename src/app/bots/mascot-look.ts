@@ -1,7 +1,10 @@
+import { BOT_COLORS, BOT_SHAPES, type BotColor, type BotLook } from '../../shared/bot-look'
+
 /**
  * The faces of the bots. Each preset bot has a shape that hints at its job (Scout's antenna, Quill's
  * drop of ink, Gauge's needle); the color says the stage it serves. A bot the owner made gets one of
- * the same shapes and its stage's color, picked from its handle so it never changes.
+ * the same shapes and its stage's color, picked from its handle so it never changes, until the owner
+ * picks a face for it.
  *
  * Paths are drawn on a 64 by 64 box. `accent` is the part drawn in a line (antenna, meridian,
  * needle); `crest` is a filled part above the body. `eyeY` is where the eyes sit.
@@ -43,25 +46,21 @@ export const MASCOT_SHAPES = {
 
 export type MascotShape = keyof typeof MASCOT_SHAPES
 
-/** The color of each stage, and the darker line drawn on it. */
-const STAGE_COLORS: Record<string, { color: string; line: string }> = {
-  trends: { color: '#4C8DFF', line: '#2F5FBF' },
-  research: { color: '#2BB8A6', line: '#17786C' },
-  strategy: { color: '#F2A93B', line: '#A96F17' },
-  content: { color: '#9B7BFF', line: '#6447C9' },
-  visual: { color: '#FF6FA8', line: '#B83A6D' },
-  publishing: { color: '#FF8A3D', line: '#B5551A' },
-  measurement: { color: '#59C36A', line: '#2F8A3E' },
+/** The color of each stage. */
+const STAGE_COLORS: Record<string, BotColor> = {
+  trends: 'blue',
+  research: 'teal',
+  strategy: 'amber',
+  content: 'violet',
+  visual: 'pink',
+  publishing: 'orange',
+  measurement: 'green',
 }
 
 /** For a bot with a stage outside the seven: picked from its handle. */
-const SPARE_COLORS = [
-  { color: '#E5C640', line: '#9C8418' },
-  { color: '#5BC8E8', line: '#2A8AA6' },
-  { color: '#C77DDB', line: '#8A4A9C' },
-]
+const SPARE_COLORS: readonly BotColor[] = ['yellow', 'sky', 'plum']
 
-const SHAPE_NAMES = Object.keys(MASCOT_SHAPES) as MascotShape[]
+const SHAPE_NAMES: readonly MascotShape[] = BOT_SHAPES
 
 function hash(text: string) {
   let h = 0
@@ -71,17 +70,31 @@ function hash(text: string) {
 
 export type MascotLook = {
   shape: MascotShape
+  /** The name of the color, as a picked face stores it. */
+  colorName: BotColor
   color: string
   line: string
   /** Whether the crest and accent of the shape are drawn: only the preset bot owns them. */
   accessory: boolean
 }
 
-/** How a bot looks: its own shape when it is a preset bot, else one picked from its handle. */
-export function mascotLook(bot: { handle: string; stage: string; preset: boolean }): MascotLook {
+/**
+ * How a bot looks: the face the owner picked, else its own shape when it is a preset bot, else one
+ * picked from its handle, in the color of its stage.
+ */
+export function mascotLook(bot: {
+  handle: string
+  stage: string
+  preset: boolean
+  look?: BotLook | null
+}): MascotLook {
+  if (bot.look) {
+    const { shape, color } = bot.look
+    return { shape, colorName: color, ...BOT_COLORS[color], accessory: true }
+  }
   const h = hash(bot.handle)
   const own = bot.preset && bot.handle in MASCOT_SHAPES
   const shape = own ? (bot.handle as MascotShape) : SHAPE_NAMES[h % SHAPE_NAMES.length]!
-  const colors = STAGE_COLORS[bot.stage] ?? SPARE_COLORS[(h >>> 8) % SPARE_COLORS.length]!
-  return { shape, ...colors, accessory: own }
+  const color = STAGE_COLORS[bot.stage] ?? SPARE_COLORS[(h >>> 8) % SPARE_COLORS.length]!
+  return { shape, colorName: color, ...BOT_COLORS[color], accessory: own }
 }

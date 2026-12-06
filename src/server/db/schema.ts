@@ -15,6 +15,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core'
 
+import type { BotLook } from '../../shared/bot-look'
 import type { MmmResultView } from '../../shared/panel'
 
 /** A site LoopGTM works on. A workspace holds several; every other table hangs from one. */
@@ -708,6 +709,8 @@ export const bots = pgTable(
     /** True for a bot that came with the project. */
     preset: boolean('preset').notNull().default(false),
     enabled: boolean('enabled').notNull().default(true),
+    /** The face the owner picked; null draws the face its handle and stage give it. */
+    look: jsonb('look').$type<BotLook>(),
     /** When the owner last opened the conversation: later replies count as unread. */
     lastReadAt: timestamp('last_read_at', { withTimezone: true }).notNull().defaultNow(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

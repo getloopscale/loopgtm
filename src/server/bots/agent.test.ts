@@ -19,6 +19,7 @@ function bot(handle: string, change: Partial<Bot> = {}): Bot {
     tasks: [...preset.tasks],
     preset: true,
     enabled: true,
+    look: null,
     lastReadAt: new Date(),
     createdAt: new Date(),
     updatedAt: new Date(),

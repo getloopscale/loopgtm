@@ -3,6 +3,7 @@
  * because that is what JSON carries.
  */
 
+import type { BotLook } from './bot-look'
 import type { MmmCurve } from './mmm'
 
 /** A site LoopGTM works on, as `GET /api/projects` lists it. */
@@ -563,13 +564,18 @@ export type BotView = {
   tasks: string[]
   preset: boolean
   enabled: boolean
+  /** The face the owner picked; null draws the one its handle and stage give it. */
+  look: BotLook | null
   /** The newest message of its conversation, from any channel. */
   lastMessage: { role: 'owner' | 'bot'; text: string; createdAt: string } | null
   /** Its replies since the owner last opened the conversation. */
   unread: number
 }
 
-export type BotsView = { bots: BotView[]; tools: string[] }
+/** A teammate the New bot window suggests, with its job written already. */
+export type BotTemplateView = { id: string; name: string; role: string; look: BotLook }
+
+export type BotsView = { bots: BotView[]; tools: string[]; templates: BotTemplateView[] }
 
 /** One message of a conversation with a bot. */
 export type BotMessageView = {

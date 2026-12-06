@@ -9,6 +9,13 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Added
 
+- A new way to add a bot: the "+" beside the team opens a window with six suggested teammates
+  (Lens, Echo, Herald, Beacon, Tally and Scope) whose job is written already, or a bot the owner
+  describes. Either way the owner names it and picks its face from seven shapes and ten colors,
+  and the face springs into each new shape while picking (!83)
+- A Profile tab in each conversation to change a bot's name, face, role, voice and what it does
+  (!83)
+
 - Mascots for the bots: each bot on the Bots page has an animated face drawn in SVG, with a shape
   that hints at its job and the color of its stage. It breathes, blinks and glances around, looks
   up while the bot works on an answer, reads along while the answer appears, and follows the
@@ -96,6 +103,10 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Changed
 
+- The Bots page fits the window: the page no longer scrolls, the team list and the conversation
+  scroll on their own, and the message box stays at the bottom. On a phone the team list and the
+  conversation take turns, with a way back to the team. Your messages show in the bot's color
+  (!83)
 - What fits each channel is checked when a post is written, while the owner edits it (the queue
   shows what is over and holds the save) and again before it is published. X posts are counted the
   way X counts them, with a link as 23 characters and an emoji as 2, and the posts of an X thread
@@ -109,6 +120,8 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Removed
 
+- The description box under the team list; describing a bot now happens in the New bot window
+  (!83)
 - Signing in to the panel with `LOOPGTM_PANEL_TOKEN`: the panel is entered only through GitHub or
   Google, so no shared secret can be guessed or leaked from a login form. `POST /api/panel/login`
   is gone, and one of the two sign ins must be configured (!58)

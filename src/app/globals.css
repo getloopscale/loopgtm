@@ -301,6 +301,23 @@ body {
 .mascot-still {
   animation: none !important;
 }
+/* A face the owner just changed in the picker springs into its new shape. */
+.mascot .mascot-morph {
+  animation: mascot-morph 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+@keyframes mascot-morph {
+  0% {
+    transform: scale(0.55) rotate(-14deg);
+    opacity: 0.35;
+  }
+  60% {
+    transform: scale(1.08) rotate(3deg);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .mascot *,
   .mascot {
