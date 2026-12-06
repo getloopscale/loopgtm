@@ -672,6 +672,16 @@ export const ptBR: Copy = {
     paused: 'Pausada',
     fromRoutine: 'Rotina',
     from: (handle: string) => `De @${handle}`,
+    newBot: 'Novo bot',
+    describeBot: 'Descreva o bot que você quer',
+    describeHint:
+      'O que ele faz, para quem e como fala. O LoopGTM escolhe o nome, as ferramentas e as tarefas; nenhum bot publica.',
+    createBot: 'Criar bot',
+    creating: 'Montando o bot…',
+    createError: 'Não foi possível criar o bot',
+    deleteBot: 'Excluir bot',
+    confirmDelete: (name: string) => `Excluir ${name} e a conversa`,
+    deleteError: 'Não foi possível excluir o bot',
     routineError: 'Não foi possível mudar a rotina',
   },
   videos: {

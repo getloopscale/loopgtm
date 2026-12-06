@@ -60,11 +60,20 @@ function serve(
     messages?: Record<string, BotMessageView[]>
     reply?: Response
     routines?: BotRoutineView[]
+    team?: BotView[]
+    created?: BotView
   } = {},
 ) {
+  let team = opts.team ?? TEAM
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     if (url === '/api/projects') return Response.json([PROJECT])
-    if (url === '/api/projects/p1/bots') return Response.json({ bots: TEAM, tools: [] })
+    if (url === '/api/projects/p1/bots' && init?.method === 'POST') {
+      team = [...team, opts.created!]
+      return Response.json(opts.created, { status: 201 })
+    }
+    if (url === '/api/projects/p1/bots') return Response.json({ bots: team, tools: [] })
+    if (/^\/api\/projects\/p1\/bots\/[a-z]+$/.test(url) && init?.method === 'DELETE')
+      return Response.json({ deleted: true })
     if (url === '/api/projects/p1/bots/scout/routines' && !init?.method)
       return Response.json({ routines: opts.routines ?? [] })
     if (url.startsWith('/api/projects/p1/bots/scout/routines') && init?.method)
@@ -253,5 +262,41 @@ describe('the bots page', () => {
     mount()
     const log = await screen.findByRole('log', { name: t.conversation('Scout') })
     await waitFor(() => expect(within(log).getByText(t.from('quill'))).toBeTruthy())
+  })
+
+  it('creates a bot from a description and opens its conversation', async () => {
+    const sage = { ...bot('sage', 'Sage', 'Answers questions on Reddit'), preset: false }
+    const fetch = serve({ created: sage })
+    mount()
+    fireEvent.change(await screen.findByRole('textbox', { name: t.describeBot }), {
+      target: { value: 'Someone who answers developer questions on Reddit' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: t.createBot }))
+    await screen.findByRole('log', { name: t.conversation('Sage') })
+    const post = fetch.mock.calls.find(
+      ([url, init]) => url === '/api/projects/p1/bots' && init?.method === 'POST',
+    )
+    expect(JSON.parse(String(post![1]!.body))).toEqual({
+      description: 'Someone who answers developer questions on Reddit',
+    })
+  })
+
+  it('offers to delete only a bot the owner created', async () => {
+    const sage = { ...bot('sage', 'Sage', 'Answers questions on Reddit'), preset: false }
+    const fetch = serve({ team: [...TEAM, sage] })
+    mount()
+    await screen.findByRole('log', { name: t.conversation('Scout') })
+    expect(screen.queryByRole('button', { name: t.deleteBot })).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: /Sage/ }))
+    fireEvent.click(await screen.findByRole('button', { name: t.deleteBot }))
+    expect(fetch.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false)
+    fireEvent.click(await screen.findByRole('button', { name: t.confirmDelete('Sage') }))
+    await waitFor(() =>
+      expect(
+        fetch.mock.calls.some(
+          ([url, init]) => url === '/api/projects/p1/bots/sage' && init?.method === 'DELETE',
+        ),
+      ).toBe(true),
+    )
   })
 })

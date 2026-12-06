@@ -662,6 +662,16 @@ export const en = {
     paused: 'Paused',
     fromRoutine: 'Routine',
     from: (handle: string) => `From @${handle}`,
+    newBot: 'New bot',
+    describeBot: 'Describe the bot you want',
+    describeHint:
+      'What it does, for whom and how it talks. LoopGTM picks its name, tools and tasks; no bot publishes.',
+    createBot: 'Create bot',
+    creating: 'Designing the bot…',
+    createError: 'The bot could not be created',
+    deleteBot: 'Delete bot',
+    confirmDelete: (name: string) => `Delete ${name} and its conversation`,
+    deleteError: 'The bot could not be deleted',
     routineError: 'The routine could not be changed',
   },
   videos: {

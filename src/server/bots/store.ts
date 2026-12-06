@@ -2,7 +2,11 @@ import { and, asc, eq, sql } from 'drizzle-orm'
 
 import type { Database } from '../db'
 import { bots } from '../db/schema'
-import { BOT_TOOLS, PRESET_BOTS } from './presets'
+import { START_TASKS } from '../agents/tools/cmo'
+import { BOT_HANDLE, BOT_STAGES, BOT_TOOLS, PRESET_BOTS } from './presets'
+
+/** Bots one project may have, preset ones included: each one can run a model on a schedule. */
+export const MAX_BOTS = 20
 
 /** The project has no bot with that handle. */
 export class BotNotFoundError extends Error {
@@ -97,4 +101,79 @@ export async function updateBot(
     .where(and(eq(bots.projectId, projectId), eq(bots.handle, handle)))
     .returning()
   return row ?? null
+}
+
+/** A bot the owner adds to the team. */
+export type NewBot = {
+  handle: string
+  name: string
+  stage: string
+  role: string
+  voice: string
+  instructions: string
+  tools: string[]
+  tasks: string[]
+}
+
+/**
+ * Adds a bot the owner designed to the team. Its tools and tasks must be ones the team has, and it
+ * gets start_task exactly when it has tasks to start.
+ */
+export async function createBot(db: Database, projectId: string, input: NewBot): Promise<Bot> {
+  const handle = input.handle.trim().toLowerCase()
+  if (!BOT_HANDLE.test(handle)) {
+    throw new BotError(
+      `The handle "${input.handle}" must start with a letter and use 2 to 24 lowercase letters, digits or dashes`,
+    )
+  }
+  if (!(BOT_STAGES as readonly string[]).includes(input.stage)) {
+    throw new BotError(
+      `There is no stage called "${input.stage}". Use one of: ${BOT_STAGES.join(', ')}`,
+    )
+  }
+  const unknownTasks = input.tasks.filter((t) => !(START_TASKS as readonly string[]).includes(t))
+  if (unknownTasks.length > 0) {
+    throw new BotError(`There is no task called ${unknownTasks.map((t) => `"${t}"`).join(', ')}`)
+  }
+  checkChange(input)
+  for (const field of ['name', 'role', 'voice', 'instructions'] as const) {
+    if (input[field].trim() === '') throw new BotError(`The ${field} cannot be blank`)
+  }
+  const team = await listBots(db, projectId)
+  if (team.some((b) => b.handle === handle)) throw new BotError(`The team already has @${handle}`)
+  if (team.length >= MAX_BOTS) throw new BotError(`A team has at most ${MAX_BOTS} bots`)
+  const others = [...new Set(input.tools)].filter((t) => t !== 'start_task')
+  const [row] = await db
+    .insert(bots)
+    .values({
+      projectId,
+      handle,
+      name: input.name.trim(),
+      stage: input.stage,
+      role: input.role.trim(),
+      voice: input.voice.trim(),
+      instructions: input.instructions.trim(),
+      tools: input.tasks.length > 0 ? [...others, 'start_task'] : others,
+      tasks: [...new Set(input.tasks)],
+      preset: false,
+    })
+    .onConflictDoNothing({ target: [bots.projectId, bots.handle] })
+    .returning()
+  if (!row) throw new BotError(`The team already has @${handle}`)
+  return row
+}
+
+/**
+ * Deletes a bot the owner created, with its conversation and routines. A preset bot is part of every
+ * team and is turned off instead. False when the project has no bot with that handle.
+ */
+export async function deleteBot(db: Database, projectId: string, handle: string) {
+  const [bot] = await db
+    .select()
+    .from(bots)
+    .where(and(eq(bots.projectId, projectId), eq(bots.handle, handle)))
+  if (!bot) return false
+  if (bot.preset) throw new BotError(`@${handle} comes with every team; turn it off instead`)
+  await db.delete(bots).where(eq(bots.id, bot.id))
+  return true
 }

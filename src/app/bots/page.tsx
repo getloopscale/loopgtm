@@ -1,5 +1,5 @@
 import { Alert, Badge, Button } from '@getloopscale/ui'
-import { Bot as BotIcon, CalendarClock, Send } from 'lucide-react'
+import { Bot as BotIcon, CalendarClock, Send, Sparkles } from 'lucide-react'
 import { Markdown } from 'loopzero-ui/markdown'
 import { useState, type FormEvent } from 'react'
 
@@ -49,7 +49,15 @@ function TeamMember({ bot, open, onOpen }: { bot: BotView; open: boolean; onOpen
 }
 
 /** The conversation with one bot, and the box to write to it. */
-function Conversation({ base, bot }: { base: string; bot: BotView }) {
+function Conversation({
+  base,
+  bot,
+  onDeleted,
+}: {
+  base: string
+  bot: BotView
+  onDeleted: () => Promise<void>
+}) {
   const { t } = useCopy()
   const c = t.bots
   const path = `${base}/bots/${bot.handle}/messages`
@@ -105,7 +113,13 @@ function Conversation({ base, bot }: { base: string; bot: BotView }) {
         ]
       : messages
   return (
-    <Surface title={bot.name} icon={BotIcon} lede={bot.voice} padded>
+    <Surface
+      title={bot.name}
+      icon={BotIcon}
+      lede={bot.voice}
+      action={bot.preset ? undefined : <DeleteBot base={base} bot={bot} onDeleted={onDeleted} />}
+      padded
+    >
       <div role="log" aria-label={c.conversation(bot.name)} className="flex flex-col gap-3">
         {history.error ? <Quiet>{history.error}</Quiet> : null}
         {history.data && shown.length === 0 && !pending ? <Quiet>{c.empty(bot.name)}</Quiet> : null}
@@ -163,6 +177,109 @@ function Conversation({ base, bot }: { base: string; bot: BotView }) {
       </form>
       <p className="text-xs text-muted-foreground">{c.nothingPublished}</p>
     </Surface>
+  )
+}
+
+/** Deletes a bot the owner created, after a second click that names what goes with it. */
+function DeleteBot({
+  base,
+  bot,
+  onDeleted,
+}: {
+  base: string
+  bot: BotView
+  onDeleted: () => Promise<void>
+}) {
+  const { t } = useCopy()
+  const c = t.bots
+  const [confirming, setConfirming] = useState(false)
+  const [error, setError] = useState<string>()
+  async function remove() {
+    try {
+      await del(`${base}/bots/${bot.handle}`)
+      await onDeleted()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }
+  return (
+    <span className="flex items-center gap-2">
+      {error ? (
+        <span role="alert" className="text-xs text-destructive">
+          {c.deleteError}: {error}
+        </span>
+      ) : null}
+      {confirming ? (
+        <Button size="sm" variant="destructive" onClick={() => void remove()}>
+          {c.confirmDelete(bot.name)}
+        </Button>
+      ) : (
+        <Button size="sm" variant="ghost" onClick={() => setConfirming(true)}>
+          {c.deleteBot}
+        </Button>
+      )}
+    </span>
+  )
+}
+
+/** The owner describes a bot; a model designs it and it joins the team. */
+function NewBot({
+  base,
+  onCreated,
+}: {
+  base: string
+  onCreated: (handle: string) => Promise<void>
+}) {
+  const { t } = useCopy()
+  const c = t.bots
+  const [description, setDescription] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
+  async function create(event: FormEvent) {
+    event.preventDefault()
+    if (description.trim().length < 10) return
+    setBusy(true)
+    setError(undefined)
+    try {
+      const bot = await post<BotView>(`${base}/bots`, { description: description.trim() })
+      setDescription('')
+      await onCreated(bot.handle)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <form onSubmit={create} className="space-y-2 border-t border-border p-3">
+      <label className="block space-y-1 text-sm">
+        <span className="flex items-center gap-1.5 font-medium">
+          <Sparkles aria-hidden className="size-3.5" />
+          {c.newBot}
+        </span>
+        <textarea
+          aria-label={c.describeBot}
+          aria-describedby="new-bot-hint"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          rows={3}
+          maxLength={2000}
+          className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+        />
+      </label>
+      <p id="new-bot-hint" className="text-xs text-muted-foreground">
+        {c.describeHint}
+      </p>
+      {error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {c.createError}: {error}
+        </p>
+      ) : null}
+      {busy ? <Quiet role="status">{c.creating}</Quiet> : null}
+      <Button type="submit" size="sm" disabled={busy}>
+        {c.createBot}
+      </Button>
+    </form>
   )
 }
 
@@ -345,10 +462,25 @@ function ProjectBots({ projectId }: { projectId: string }) {
             />
           ))}
         </ul>
+        <NewBot
+          base={base}
+          onCreated={async (handle) => {
+            await team.reload()
+            setOpen(handle)
+          }}
+        />
       </Surface>
       {current ? (
         <div className="flex min-w-0 flex-col gap-4">
-          <Conversation key={current.handle} base={base} bot={current} />
+          <Conversation
+            key={current.handle}
+            base={base}
+            bot={current}
+            onDeleted={async () => {
+              setOpen(undefined)
+              await team.reload()
+            }}
+          />
           <Routines key={`routines-${current.handle}`} base={base} bot={current} />
         </div>
       ) : null}

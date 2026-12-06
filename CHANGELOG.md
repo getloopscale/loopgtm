@@ -9,6 +9,10 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Added
 
+- New bots from a description: the owner describes the bot on the Bots page, a model proposes its
+  name, handle, stage, role, voice, instructions, tools and tasks, and the team checks them before
+  saving. A team has at most 20 bots, and a bot the owner created can be deleted with its
+  conversation and routines; a preset bot is turned off instead (!75)
 - Hand-offs between bots: a bot hands a task that belongs to a teammate with the `hand_off` tool,
   and the teammate answers in its own conversation, marked with who asked. A chain stops after
   three hand-offs, a bot that is turned off is refused, and a hand-off never creates a routine
