@@ -11,7 +11,7 @@ import { z } from 'zod'
 import { toolAuditHooks } from '../agents/hooks/tool-audit'
 import { CMO_TOOLS } from '../agents/tools/cmo'
 import { currentTimeTool } from '../agents/tools/current-time'
-import { agentModel } from '../models/model'
+import { modelChoices, withModelFallback, type ModelChoice } from '../models/fallback'
 import { recordModelRun, type Ledger } from '../models/run'
 import type { BotChannel } from './conversation'
 import type { Bot } from './store'
@@ -84,7 +84,11 @@ export function botTaskGuard(bot: Bot): PreToolCall {
   }
 }
 
-/** One turn of a bot's conversation, with its prompt, its tools and the task guard. */
+/**
+ * One turn of a bot's conversation, with its prompt, its tools and the task guard. When the main
+ * model hits a usage limit before the bot called any tool, the turn runs again on the reserve
+ * model, and the usage ledger books the model that answered.
+ */
 export async function runBotTurn(input: {
   bot: Bot
   project: BotProject
@@ -95,32 +99,63 @@ export async function runBotTurn(input: {
   depth: number
   ledger: Ledger
   signal?: AbortSignal
+  choices?: readonly ModelChoice[]
 }): Promise<string> {
   const guard = botTaskGuard(input.bot)
-  const definition = AgentBuilder.create()
-    .input(z.object({ message: z.string() }))
-    .model(agentModel())
-    .plugins(Provider.builtins())
-    .system(botSystemPrompt(input.bot, input.project, input.teammates))
-    .tools(turnTools(input.bot, input.channel, input.depth))
-    .hooks({
-      ...toolAuditHooks,
-      pre_tool_call: async (ctx) => (await guard(ctx)) ?? toolAuditHooks.pre_tool_call?.(ctx),
+  const choices = input.choices ?? modelChoices()
+  let toolCalls = 0
+  const turn = async (choice: ModelChoice) => {
+    toolCalls = 0
+    const definition = AgentBuilder.create()
+      .input(z.object({ message: z.string() }))
+      .model(choice.model)
+      .plugins(Provider.builtins())
+      .system(botSystemPrompt(input.bot, input.project, input.teammates))
+      .tools(turnTools(input.bot, input.channel, input.depth))
+      .hooks({
+        ...toolAuditHooks,
+        pre_tool_call: async (ctx) => {
+          toolCalls++
+          return (await guard(ctx)) ?? toolAuditHooks.pre_tool_call?.(ctx)
+        },
+      })
+      .build()
+    const compiled = compileAgentDefinition(definition)
+    const runner = AgentRunner.fromSpec({
+      name: `bot-${input.bot.handle}`,
+      compiled,
+      maxIterations: 8,
+    }).build()
+    const apiKey =
+      choice.apiKey ?? resolveProvider(compiled.model, { plugins: compiled.plugins }).apiKey
+    return runner.run(input.message, {
+      apiKey,
+      budget: 2,
+      // A session keeps the model it started on, so the reserve runs in a session of its own: that
+      // turn does not see the model's earlier turns, while the conversation the owner reads stays
+      // whole in bot_messages.
+      sessionId:
+        choice.model === choices[0]!.model ? input.sessionId : `${input.sessionId}:${choice.model}`,
+      signal: input.signal,
     })
-    .build()
-  const compiled = compileAgentDefinition(definition)
-  const runner = AgentRunner.fromSpec({
-    name: `bot-${input.bot.handle}`,
-    compiled,
-    maxIterations: 8,
-  }).build()
-  const { apiKey } = resolveProvider(compiled.model, { plugins: compiled.plugins })
-  const run = await runner.run(input.message, {
-    apiKey,
-    budget: 2,
-    sessionId: input.sessionId,
-    signal: input.signal,
+  }
+  const {
+    value: run,
+    model,
+    fellBackFrom,
+  } = await withModelFallback(choices, turn, {
+    toolWasCalled: () => toolCalls > 0,
   })
-  await recordModelRun(input.ledger, compiled.model ?? agentModel(), run)
+  if (fellBackFrom) {
+    console.warn(
+      JSON.stringify({
+        event: 'model_fallback',
+        agent: `bot:${input.bot.handle}`,
+        from: fellBackFrom,
+        to: model,
+      }),
+    )
+  }
+  await recordModelRun(input.ledger, model, run)
   return run.response
 }
