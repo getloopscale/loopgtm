@@ -47,6 +47,18 @@ vi.mock('../../writer/run', () => ({
   }),
 }))
 
+vi.mock('../../news/store', () => ({
+  topNews: vi.fn(async () => [
+    {
+      title: 'Agent hosting gets cheaper',
+      summary: 'Prices fell.',
+      url: 'https://news.example/a',
+      sources: ['Hacker News'],
+      publishedAt: new Date('2026-12-05T10:00:00Z'),
+    },
+  ]),
+}))
+
 vi.mock('../../video/make', () => ({
   queueVideo: vi.fn(async (_db: unknown, _input: unknown, job: (id: string) => unknown) => {
     await job('video-1')
@@ -60,6 +72,7 @@ const {
   fixTool,
   makeVideoTool,
   rankingsTool,
+  readNewsTool,
   startTaskTool,
   writeArticleTool,
 } = await import('./cmo')
@@ -80,6 +93,21 @@ describe('rank tracking from the chat', () => {
   it('starts the rank tracking job', async () => {
     await startTaskTool.handler({ projectId: PROJECT, task: 'track-ranks' })
     expect(enqueue).toHaveBeenCalledWith({ name: 'track-ranks', input: { projectId: PROJECT } })
+  })
+})
+
+describe('the news from the chat', () => {
+  it("reads the week's top stories with their address and sources", async () => {
+    const answer = JSON.parse(String(await readNewsTool.handler({ projectId: PROJECT })))
+    expect(answer).toEqual([
+      {
+        title: 'Agent hosting gets cheaper',
+        summary: 'Prices fell.',
+        url: 'https://news.example/a',
+        sources: ['Hacker News'],
+        publishedAt: '2026-12-05T10:00:00.000Z',
+      },
+    ])
   })
 })
 

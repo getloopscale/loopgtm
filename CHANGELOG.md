@@ -90,6 +90,8 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Fixed
 
+- Scout can read the news it collects: the new `read_news` tool gives the week's top stories on
+  the project topics, and existing teams get it on their preset Scout (!73)
 - Two video clips asked at the same time could both pass the monthly fal cap: the cost is now
   booked under a lock before fal is asked, and given back only when fal refused the clip at
   submission
