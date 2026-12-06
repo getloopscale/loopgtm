@@ -73,6 +73,28 @@ describe('the prompt of a bot', () => {
   })
 })
 
+describe('the prompt of a bot in a Telegram group', () => {
+  it('tells it that several people talk there and to keep answers short', () => {
+    const prompt = botSystemPrompt(bot('gauge'), project, [], 'group')
+    expect(prompt).toContain('## Talking in a group')
+    expect(prompt).toContain('Keep answers short')
+  })
+
+  it('leaves the group rules out of every other channel', () => {
+    for (const channel of ['app', 'telegram', 'routine', 'handoff'] as const) {
+      expect(botSystemPrompt(bot('gauge'), project, [], channel)).not.toContain(
+        'Talking in a group',
+      )
+    }
+  })
+
+  it('leaves out the profile rules and the answers to click, which a group cannot use', () => {
+    const prompt = botSystemPrompt(bot('gauge'), project, [], 'group')
+    expect(prompt).not.toContain('## Keeping your profile')
+    expect(prompt).not.toContain('```choices')
+  })
+})
+
 describe('the tools of a bot', () => {
   it('are exactly the ones on its list', () => {
     const relay = bot('relay')
@@ -123,6 +145,15 @@ describe('the tools of a bot', () => {
     const names = turnTools(bot('relay'), 'routine', 0).map((t) => t.name)
     expect(names).not.toContain('schedule_routine')
     expect(names).not.toContain('list_routines')
+  })
+})
+
+describe('the tools of a bot in a Telegram group', () => {
+  it('leave out routines and the profile, which only the owner changes, in the app', () => {
+    const names = turnTools(bot('gauge'), 'group', 0).map((t) => t.name)
+    expect(names).not.toContain('schedule_routine')
+    expect(names).not.toContain('update_my_profile')
+    expect(names).toContain('hand_off')
   })
 })
 
@@ -181,5 +212,25 @@ describe('the message of one turn', () => {
       'next',
     )
     expect(text.length).toBeLessThan(3_000)
+  })
+
+  it('names who wrote each message in a group, and who asks now', () => {
+    const text = turnMessage(
+      [
+        {
+          role: 'owner',
+          channel: 'group',
+          fromHandle: null,
+          author: 'Ana',
+          text: 'Numbers for X?',
+        },
+        { role: 'bot', channel: 'group', fromHandle: null, author: null, text: '120 visits.' },
+      ],
+      'And LinkedIn?',
+      'Bruno',
+    )
+    expect(text).toContain('Ana (group): Numbers for X?')
+    expect(text).toContain('You: 120 visits.')
+    expect(text.endsWith('New message:\nBruno (group): And LinkedIn?')).toBe(true)
   })
 })

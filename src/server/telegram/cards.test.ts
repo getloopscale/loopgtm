@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { DecisionError } from '../queue/store'
-import { readTelegramButton, sendTelegram } from './bot'
+import { fakeBotApi } from './fake-bot-api'
+import { telegramTransport } from './transport'
 import { cardMessage, parseButton, pressButton, type ButtonPress } from './cards'
 import { telegramWebhook } from './webhook'
 
@@ -27,11 +28,11 @@ describe('a queue card on Telegram', () => {
   it('has an Approve and a Skip button that name the card', () => {
     const { buttons } = cardMessage(card)
     expect(buttons).toEqual([
-      { text: 'Approve', data: `approve:${card.id}` },
-      { text: 'Skip', data: `skip:${card.id}` },
+      [
+        { label: 'Approve', action: { kind: 'callback', data: `approve:${card.id}` } },
+        { label: 'Skip', action: { kind: 'callback', data: `skip:${card.id}` } },
+      ],
     ])
-    // Telegram refuses callback data over 64 bytes.
-    for (const b of buttons) expect(new TextEncoder().encode(b.data).length).toBeLessThanOrEqual(64)
   })
 
   it('fits a long article in one Telegram message', () => {
@@ -46,35 +47,7 @@ describe('a queue card on Telegram', () => {
   })
 })
 
-describe('reading a button press', () => {
-  it('reads who pressed which button on which message', () => {
-    expect(
-      readTelegramButton({
-        update_id: 11,
-        callback_query: {
-          id: 'cb1',
-          from: { id: 42 },
-          message: { message_id: 5, chat: { id: 42 } },
-          data: `approve:${card.id}`,
-        },
-      }),
-    ).toEqual({
-      updateId: 11,
-      callbackId: 'cb1',
-      fromId: 42,
-      chatId: 42,
-      messageId: 5,
-      data: `approve:${card.id}`,
-    })
-  })
-
-  it('ignores a text message and a press without data', () => {
-    expect(readTelegramButton({ update_id: 1, message: { text: 'hi' } })).toBeNull()
-    expect(
-      readTelegramButton({ update_id: 1, callback_query: { id: 'c', from: { id: 1 } } }),
-    ).toBeNull()
-  })
-
+describe('the data of a card button', () => {
   it('knows the two buttons and nothing else', () => {
     expect(parseButton(`approve:${card.id}`)).toEqual({ action: 'approve', cardId: card.id })
     expect(parseButton(`skip:${card.id}`)).toEqual({ action: 'skip', cardId: card.id })
@@ -151,22 +124,24 @@ describe('pressing a button', () => {
   })
 })
 
-describe('the Bot API calls for cards', () => {
-  it('sends the buttons under the message', async () => {
-    const bodies: Record<string, unknown>[] = []
-    await sendTelegram({
-      token: 't',
-      chatId: 42,
-      text: 'card',
-      buttons: [{ text: 'Approve', data: 'approve:1' }],
-      fetch: async (_url, init) => (
-        bodies.push(JSON.parse(String(init?.body))),
-        Response.json({ ok: true })
-      ),
-    })
-    expect(bodies[0]?.reply_markup).toEqual({
-      inline_keyboard: [[{ text: 'Approve', callback_data: 'approve:1' }]],
-    })
+describe('a card sent to Telegram', () => {
+  it('goes out with its two buttons under it, each within the 64 bytes of callback data', async () => {
+    const api = await fakeBotApi()
+    try {
+      const transport = telegramTransport('1:t', { apiBase: api.apiBase })
+      const { text, buttons } = cardMessage(card)
+      await transport.send({ chatId: 42 }, text, { buttons })
+      expect(api.of('sendMessage')[0]?.reply_markup).toEqual({
+        inline_keyboard: [
+          [
+            { text: 'Approve', callback_data: `approve:${card.id}` },
+            { text: 'Skip', callback_data: `skip:${card.id}` },
+          ],
+        ],
+      })
+    } finally {
+      await api.close()
+    }
   })
 })
 
@@ -182,8 +157,9 @@ describe('the webhook with buttons', () => {
           update_id: 12,
           callback_query: {
             id: 'cb',
-            from: { id: 42 },
-            message: { message_id: 3, chat: { id: 42 } },
+            chat_instance: 'c',
+            from: { id: 42, is_bot: false, first_name: 'Paulo' },
+            message: { message_id: 3, date: 0, chat: { id: 42, type: 'private' } },
             data: 'skip:x',
           },
         }),

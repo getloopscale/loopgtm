@@ -54,6 +54,12 @@ Not now
 - Learn your job one question at a time: what to focus on first, which sources or competitors matter, and how often the owner wants to hear from you. Save each answer with update_my_profile as you go.
 - When you know enough, propose one routine that does your job on the cadence the owner chose, as a question with choices. Save it with schedule_routine only after the owner says yes, then say when it first runs.`
 
+/** Rules for a Telegram group, where several people talk to the team and see every answer. */
+const GROUP_RULES = `## Talking in a group
+- You are answering in a Telegram group linked to this project. Several people talk there; each message says who wrote it. Answer the person who asked, by name when it helps.
+- Keep answers short: a few lines, Markdown that Telegram shows (bold, italics, links, lists). No tables.
+- Only this project is yours to talk about. Your profile and routines change only in the LoopGTM app, so when someone asks for that, say the owner can do it there.`
+
 /**
  * The system prompt of one bot: who it is, how it talks, what it does, the shared rules, and the
  * rules of the channel the turn comes from. Only the app shows answers the owner can click.
@@ -74,6 +80,7 @@ export function botSystemPrompt(
     SHARED_RULES,
     ownerTalks(channel) ? OWNER_RULES : '',
     channel === 'app' ? APP_RULES : '',
+    channel === 'group' ? GROUP_RULES : '',
   ]
     .filter(Boolean)
     .join('\n\n')
@@ -121,12 +128,18 @@ const HISTORY_MESSAGE_CHARS = 1_500
 function speaker(m: HistoryMessage) {
   if (m.role === 'bot') return 'You'
   if (m.fromHandle) return `@${m.fromHandle} (hand-off)`
+  if (m.author) return `${m.author} (group)`
   return `Owner (${m.channel})`
 }
 
 /** The text of one turn: the conversation so far, when there is one, then the new message. */
-export function turnMessage(history: readonly HistoryMessage[], message: string): string {
-  if (history.length === 0) return message
+export function turnMessage(
+  history: readonly HistoryMessage[],
+  message: string,
+  author?: string,
+): string {
+  const asked = author ? `${author} (group): ${message}` : message
+  if (history.length === 0) return asked
   const lines = history.map((m) => {
     const text =
       m.text.length > HISTORY_MESSAGE_CHARS
@@ -140,7 +153,7 @@ export function turnMessage(history: readonly HistoryMessage[], message: string)
     ...lines,
     '',
     'New message:',
-    message,
+    asked,
   ].join('\n')
 }
 
@@ -157,6 +170,8 @@ export async function runBotTurn(input: {
   history: readonly HistoryMessage[]
   channel: BotChannel
   depth: number
+  /** Who asked, in a Telegram group. */
+  author?: string
   ledger: Ledger
   signal?: AbortSignal
   choices?: readonly ModelChoice[]
@@ -190,7 +205,7 @@ export async function runBotTurn(input: {
       choice.apiKey ?? resolveProvider(compiled.model, { plugins: compiled.plugins }).apiKey
     // Each turn starts a fresh session: the conversation comes from bot_messages, so it survives a
     // restart and the reserve model reads the same thread.
-    return runner.run(turnMessage(input.history, input.message), {
+    return runner.run(turnMessage(input.history, input.message, input.author), {
       apiKey,
       budget: 2,
       signal: input.signal,

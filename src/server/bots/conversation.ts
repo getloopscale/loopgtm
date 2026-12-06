@@ -1,4 +1,4 @@
-import { and, desc, eq } from 'drizzle-orm'
+import { and, desc, eq, isNull } from 'drizzle-orm'
 
 import type { Database } from '../db'
 import { botMessages, bots, projects } from '../db/schema'
@@ -18,11 +18,16 @@ export type HistoryMessage = {
   role: 'owner' | 'bot'
   channel: string
   fromHandle: string | null
+  /** Who wrote it in a group; null for the owner. */
+  author?: string | null
   text: string
 }
 
-/** Where a message came from: the app, Telegram, a routine on its schedule, or a teammate. */
-export type BotChannel = 'app' | 'telegram' | 'routine' | 'handoff'
+/**
+ * Where a message came from: the app, the owner's private Telegram chat, a Telegram group, a
+ * routine on its schedule, or a teammate.
+ */
+export type BotChannel = 'app' | 'telegram' | 'group' | 'routine' | 'handoff'
 
 export type BotRun = (input: {
   bot: Bot
@@ -34,7 +39,29 @@ export type BotRun = (input: {
   channel: BotChannel
   /** Hand-offs already made in this chain: 0 when the owner or a routine asked. */
   depth: number
+  /** Who asked, in a Telegram group. */
+  author?: string
 }) => Promise<string>
+
+/** Options of one question to a bot. */
+export type AskOptions = {
+  channel: BotChannel
+  run?: BotRun
+  signal?: AbortSignal
+  /** The teammate that handed the task, on a hand-off. */
+  fromHandle?: string
+  depth?: number
+  /**
+   * A greeting: the bot runs on `message` without keeping it, so the conversation shows only the
+   * answer, and only while the conversation is still empty.
+   */
+  welcome?: boolean
+  /**
+   * A Telegram group the question was asked in: the bot reads and adds to that group's thread
+   * only, and keeps who asked. Without it, the owner's own conversation.
+   */
+  chat?: { key: string; author: string }
+}
 
 /**
  * Asks one bot something and returns its answer. The bot reads its conversation so far from the
@@ -46,20 +73,19 @@ export async function askBot(
   projectId: string,
   handle: string,
   message: string,
-  opts: {
-    channel: BotChannel
-    run?: BotRun
-    signal?: AbortSignal
-    /** The teammate that handed the task, on a hand-off. */
-    fromHandle?: string
-    depth?: number
-    /**
-     * A greeting: the bot runs on `message` without keeping it, so the conversation shows only the
-     * answer, and only while the conversation is still empty.
-     */
-    welcome?: boolean
-  },
+  opts: AskOptions,
 ): Promise<string> {
+  return (await askBotForReply(db, projectId, handle, message, opts)).reply
+}
+
+/** {@link askBot}, also returning the stored answer's id, which a Telegram message id is tied to. */
+export async function askBotForReply(
+  db: Database,
+  projectId: string,
+  handle: string,
+  message: string,
+  opts: AskOptions,
+): Promise<{ reply: string; replyId: string; bot: Bot }> {
   const team = await listBots(db, projectId)
   const bot = team.find((b) => b.handle === handle)
   if (!bot) throw new BotNotFoundError(projectId, handle)
@@ -70,15 +96,22 @@ export async function askBot(
     .where(eq(projects.id, projectId))
   if (!project) throw new BotNotFoundError(projectId, handle)
 
+  const chatKey = opts.chat?.key ?? null
   const earlier = await db
     .select({
       role: botMessages.role,
       channel: botMessages.channel,
       fromHandle: botMessages.fromHandle,
+      author: botMessages.author,
       text: botMessages.text,
     })
     .from(botMessages)
-    .where(eq(botMessages.botId, bot.id))
+    .where(
+      and(
+        eq(botMessages.botId, bot.id),
+        chatKey === null ? isNull(botMessages.chatKey) : eq(botMessages.chatKey, chatKey),
+      ),
+    )
     .orderBy(desc(botMessages.createdAt), desc(botMessages.id))
     .limit(HISTORY_READ)
   const history = earlier.reverse().map((m) => ({
@@ -95,6 +128,8 @@ export async function askBot(
       role: 'owner',
       channel: opts.channel,
       fromHandle: opts.fromHandle ?? null,
+      chatKey,
+      author: opts.chat?.author ?? null,
       text: message,
     })
   }
@@ -114,11 +149,43 @@ export async function askBot(
     history,
     channel: opts.channel,
     depth: opts.depth ?? 0,
+    ...(opts.chat ? { author: opts.chat.author } : {}),
   })
-  await db
+  const [stored] = await db
     .insert(botMessages)
-    .values({ botId: bot.id, role: 'bot', channel: opts.channel, text: reply })
-  return reply
+    .values({ botId: bot.id, role: 'bot', channel: opts.channel, chatKey, text: reply })
+    .returning({ id: botMessages.id })
+  return { reply, replyId: stored!.id, bot }
+}
+
+/** Ties a bot's stored answer to the Telegram message that carried it into a group. */
+export async function noteTelegramMessage(db: Database, replyId: string, messageId: number) {
+  await db
+    .update(botMessages)
+    .set({ telegramMessageId: messageId })
+    .where(eq(botMessages.id, replyId))
+}
+
+/** The bot whose answer a group message replies to, or null when it replies to something else. */
+export async function botOfMessage(
+  db: Database,
+  projectId: string,
+  chatKey: string,
+  messageId: number,
+): Promise<string | null> {
+  const [row] = await db
+    .select({ handle: bots.handle })
+    .from(botMessages)
+    .innerJoin(bots, eq(bots.id, botMessages.botId))
+    .where(
+      and(
+        eq(bots.projectId, projectId),
+        eq(botMessages.chatKey, chatKey),
+        eq(botMessages.telegramMessageId, messageId),
+      ),
+    )
+    .limit(1)
+  return row?.handle ?? null
 }
 
 /** The latest messages of a bot's conversation, oldest first. */
@@ -134,7 +201,7 @@ export async function listMessages(db: Database, projectId: string, handle: stri
     })
     .from(botMessages)
     .innerJoin(bots, eq(bots.id, botMessages.botId))
-    .where(and(eq(bots.projectId, projectId), eq(bots.handle, handle)))
+    .where(and(eq(bots.projectId, projectId), eq(bots.handle, handle), isNull(botMessages.chatKey)))
     .orderBy(desc(botMessages.createdAt), desc(botMessages.id))
     .limit(MESSAGES_SHOWN)
   return rows.reverse()

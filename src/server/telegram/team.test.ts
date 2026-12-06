@@ -23,7 +23,14 @@ describe('a message addressed to one bot', () => {
 })
 
 describe('answering a message addressed to a bot', () => {
-  const message = { updateId: 1, chatId: 42, fromId: 42, text: '@quill draft a post' }
+  const message = {
+    updateId: 1,
+    chatId: 42,
+    chatType: 'private' as const,
+    messageId: 1,
+    fromId: 42,
+    text: '@quill draft a post',
+  }
 
   it('asks that bot, not the CMO, and says which bot answered', async () => {
     const sent: string[] = []

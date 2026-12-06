@@ -2,14 +2,14 @@ import { handleChannelWebhook } from 'loopzero/server/agent'
 import { telegram } from 'loopzero/server/webhook'
 
 import {
-  readTelegramButton,
-  readTelegramMessage,
+  readButtonUpdate,
+  readMessageUpdate,
   type ButtonPress,
   type TelegramMessage,
-} from './bot'
+} from './updates'
 
 /**
- * Telegram's delivery to the CMO chat and the bots. LoopZero checks the `secret_token` given to `setWebhook`;
+ * Telegram's delivery to the CMO chat, the bots and the linked groups. LoopZero checks the `secret_token` given to `setWebhook`;
  * a text message is then queued for the `telegram-reply` job, a press on a card's button for the
  * `telegram-button` job, and Telegram gets its 200 at once, so a slow answer never makes it deliver
  * the update again.
@@ -34,9 +34,9 @@ export async function telegramWebhook(
     {
       validators: { telegram: telegram({ secretToken: deps.secret }) },
       onMessage: ({ payload }) => {
-        const message = readTelegramMessage(payload)
+        const message = readMessageUpdate(payload)
         if (message) deps.enqueue(message)
-        const press = readTelegramButton(payload)
+        const press = readButtonUpdate(payload)
         if (press) deps.enqueueButton(press)
       },
     },
