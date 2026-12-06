@@ -188,6 +188,28 @@ export async function botOfMessage(
   return row?.handle ?? null
 }
 
+/** The teammate that last answered in a chat's conversation, or null when none did. */
+export async function lastBotInChat(
+  db: Database,
+  projectId: string,
+  chatKey: string,
+): Promise<string | null> {
+  const [row] = await db
+    .select({ handle: bots.handle })
+    .from(botMessages)
+    .innerJoin(bots, eq(bots.id, botMessages.botId))
+    .where(
+      and(
+        eq(bots.projectId, projectId),
+        eq(botMessages.chatKey, chatKey),
+        eq(botMessages.role, 'bot'),
+      ),
+    )
+    .orderBy(desc(botMessages.createdAt))
+    .limit(1)
+  return row?.handle ?? null
+}
+
 /** The latest messages of a bot's conversation, oldest first. */
 export async function listMessages(db: Database, projectId: string, handle: string) {
   const rows = await db

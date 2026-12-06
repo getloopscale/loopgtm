@@ -39,6 +39,15 @@ export type TelegramGroupsView = {
 /** A one-time link that adds the bot to a group and links that group to the project. */
 export type TelegramInviteView = { url: string; expiresAt: string }
 
+/** The Slack workspaces whose members talk to a project's bots. */
+export type SlackWorkspacesView = {
+  /** False while the server has no Slack app credentials: no workspace can add the app then. */
+  configured: boolean
+  /** Where the owner starts adding the app to a workspace for this project. */
+  connectPath: string
+  workspaces: { teamId: string; name: string; installedAt: string }[]
+}
+
 /** One page of a project's sitemap, as the last crawl that reached it saw it. */
 export type PageView = {
   id: string

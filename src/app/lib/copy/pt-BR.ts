@@ -589,6 +589,33 @@ export const ptBR: Copy = {
     confirmYes: 'Desvincular',
     confirmNo: 'Manter',
   },
+  slack: {
+    heading: (project: string) => `Workspaces do Slack de ${project}`,
+    lede: 'Seu time responde num canal quando alguém menciona @LoopGTM, e continua na thread. Cada colega aparece com nome e rosto próprios.',
+    notConfigured:
+      'O app do Slack ainda não está configurado neste servidor. Defina SLACK_CLIENT_ID, SLACK_CLIENT_SECRET e SLACK_SIGNING_SECRET e volte aqui para adicioná-lo a um workspace.',
+    table: 'Workspaces conectados',
+    workspace: 'Workspace',
+    connected: 'Conectado em',
+    actions: 'Ações',
+    empty: 'Nenhum workspace conectado ainda.',
+    add: 'Adicionar ao Slack',
+    how: 'O Slack pergunta qual workspace e o que o app pode fazer; depois convide @LoopGTM para um canal com /invite.',
+    outcome: {
+      connected: 'Conectado. Convide @LoopGTM para um canal e mencione-o lá.',
+      denied: 'O Slack não autorizou o app, então nada mudou.',
+      failed:
+        'Não foi possível conectar o workspace. Tente de novo; o log do servidor diz o motivo.',
+      state:
+        'Essa resposta do Slack não bate com uma instalação começada aqui. Comece de novo por esta página.',
+      not_configured: 'O app do Slack ainda não está configurado neste servidor.',
+    },
+    disconnect: 'Desconectar',
+    disconnectWorkspace: (name: string) => `Desconectar ${name}`,
+    confirm: (name: string) => `Desconectar ${name}? O time para de responder lá.`,
+    confirmYes: 'Desconectar',
+    confirmNo: 'Manter',
+  },
   seo: {
     heading: 'Auditoria de SEO',
     lede: 'O que um buscador vê em cada página do site, e a mudança que corrige cada problema.',

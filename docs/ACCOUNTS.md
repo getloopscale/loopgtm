@@ -200,6 +200,71 @@ and the group's conversations follow it, so there is nothing to link again.
 People in a linked group can run the project's bots, so link only groups whose members you trust.
 Profiles and routines change only in the app.
 
+## Slack
+
+One Slack app serves every workspace: each project's Setup page has an "Add to Slack" button, and
+the workspace that adds the app is linked to that project. Create the app once at
+[api.slack.com/apps](https://api.slack.com/apps) with "From a manifest", using LoopGTM's domain:
+
+```yaml
+display_information:
+  name: LoopGTM
+features:
+  bot_user:
+    display_name: LoopGTM
+    always_online: true
+oauth_config:
+  redirect_urls:
+    - https://<your-domain>/api/connect/slack/callback
+  scopes:
+    bot:
+      - chat:write
+      - chat:write.customize
+      - reactions:write
+      - channels:history
+      - groups:history
+      - im:history
+      - users:read
+settings:
+  event_subscriptions:
+    request_url: https://<your-domain>/api/channels/slack
+    bot_events:
+      - message.channels
+      - message.groups
+      - message.im
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false
+```
+
+Then copy three values from the app's Basic Information page:
+
+```bash
+SLACK_CLIENT_ID=
+SLACK_CLIENT_SECRET=
+SLACK_SIGNING_SECRET=
+```
+
+Slack checks the events address with a signed request before it saves it, so the deploy with these
+values has to be up first. A delivery without a valid signature gets 401. To let people outside your
+own workspace add the app, turn on "Manage Distribution" in the app.
+
+Each workspace's bot token goes to `<LOOPZERO_AUTH_HOME>/.loopzero/slack/`, one 0600 file per
+workspace, and never to the database. Disconnecting a workspace in Setup blanks its token; the app
+stays in the workspace until someone removes it there.
+
+In a workspace, invite the app to a channel (`/invite @LoopGTM`). The team answers a message that
+mentions `@LoopGTM`, in a thread on that message, and goes on answering in that thread without a
+mention. A thread no teammate answered in, and the rest of the channel, run no model. Naming a
+teammate after the mention picks who answers (`@LoopGTM @gauge numbers for last week`); with no
+name, the teammate that last answered in the thread goes on, and a new thread goes to the teammate
+a short model call picks. A direct message to the app is one conversation. Each teammate posts
+under its own name and face (the `chat:write.customize` scope); the face is a PNG at
+`/api/avatars/<shape>-<color>-<0|1>.png`, public so Slack can fetch it.
+
+People in a connected workspace can run the project's bots, so connect only workspaces whose
+members you trust.
+
 ## xAI (module 26, Scout)
 
 Scout reads what people say on X with xAI's `x_search` tool. In the [xAI console](https://console.x.ai),

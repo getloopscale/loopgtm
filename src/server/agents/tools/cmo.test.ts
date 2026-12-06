@@ -143,6 +143,7 @@ describe('every agent task over MCP', () => {
     'publish-draft',
     'run-automation',
     'run-routine',
+    'slack-reply',
     'telegram-button',
     'telegram-migrate',
     'telegram-reply',

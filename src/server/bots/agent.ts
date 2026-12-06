@@ -56,8 +56,8 @@ Not now
 
 /** Rules for a Telegram group, where several people talk to the team and see every answer. */
 const GROUP_RULES = `## Talking in a group
-- You are answering in a Telegram group linked to this project. Several people talk there; each message says who wrote it. Answer the person who asked, by name when it helps.
-- Keep answers short: a few lines, Markdown that Telegram shows (bold, italics, links, lists). No tables.
+- You are answering in a group chat linked to this project (a Telegram group or a Slack channel). Several people talk there; each message says who wrote it. Answer the person who asked, by name when it helps.
+- Keep answers short: a few lines, Markdown that chat apps show (bold, italics, links, lists). No tables.
 - Only this project is yours to talk about. Your profile and routines change only in the LoopGTM app, so when someone asks for that, say the owner can do it there.`
 
 /**
