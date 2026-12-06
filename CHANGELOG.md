@@ -9,6 +9,9 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Added
 
+- A reserve model for the bots: when the main model answers with a usage limit (HTTP 429, a spent
+  quota) before the bot called any tool, the turn runs again on `LLM_FALLBACK_MODEL`, by default
+  Gemini when `GEMINI_API_KEY` is set. The usage page books the model that answered (!77)
 - The bots on Telegram: a message that starts with a bot's handle (`@quill draft a post`) goes to
   that bot instead of the CMO, and every new card of the approval queue reaches the owner's chat
   with Approve and Skip buttons. A press from anyone but the owner decides nothing, and a card
