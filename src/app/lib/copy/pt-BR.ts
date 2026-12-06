@@ -655,6 +655,8 @@ export const ptBR: Copy = {
     message: (name: string) => `Mensagem para ${name}`,
     send: 'Enviar',
     thinking: (name: string) => `${name} está trabalhando nisso…`,
+    answers: (name: string) => `Respostas que ${name} sugere`,
+    somethingElse: 'Outra coisa…',
     sendError: 'O bot não conseguiu responder',
     nothingPublished:
       'Nenhum bot publica. Posts, respostas e artigos vão para a fila de aprovação.',

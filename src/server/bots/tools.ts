@@ -5,7 +5,7 @@ import { getDb } from '../db'
 import { jobBackend } from '../db/job-backend'
 import { handOff, HandOffError } from './handoff'
 import { createRoutine, INSTRUCTION_MAX, listRoutines, RoutineError } from './routines'
-import { BotNotFoundError, type Bot } from './store'
+import { BotError, BotNotFoundError, updateBot, type Bot } from './store'
 
 /**
  * The tools a bot uses to keep its own routines, bound to the bot: a routine it saves is always its
@@ -98,6 +98,42 @@ export function handOffTool(bot: Pick<Bot, 'projectId' | 'handle'>, depth: numbe
         if (error instanceof HandOffError || error instanceof BotNotFoundError) {
           return `Not handed: ${error.message}`
         }
+        throw error
+      }
+    })
+    .build()
+}
+
+/**
+ * The tool a bot uses to keep its own profile while the owner teaches it its job. It changes the
+ * role, voice and instructions of this bot only; its tools, tasks, name and face stay the owner's.
+ */
+export function profileTool(bot: Pick<Bot, 'projectId' | 'handle'>) {
+  return tool('update_my_profile')
+    .describe(
+      'Rewrite your own role, voice or instructions from what the owner just told you about your job. Send only the fields that change, each as the whole new text. The owner sees and edits them in your Profile tab.',
+    )
+    .input(
+      z.object({
+        role: z.string().min(1).max(200).optional().describe('Your job in one line.'),
+        voice: z.string().min(1).max(4000).optional().describe('How you write and talk.'),
+        instructions: z
+          .string()
+          .min(1)
+          .max(4000)
+          .optional()
+          .describe('What you do, what you focus on, where you look and how often.'),
+      }),
+    )
+    .execute(async (change) => {
+      const fields = Object.entries(change).filter(([, v]) => v !== undefined)
+      if (fields.length === 0) return 'Nothing to change: send role, voice or instructions.'
+      try {
+        const saved = await updateBot(getDb(), bot.projectId, bot.handle, change)
+        if (!saved) return `Not saved: there is no bot @${bot.handle} on this project.`
+        return `Saved your ${fields.map(([k]) => k).join(', ')}. The owner can edit it in the Profile tab.`
+      } catch (error) {
+        if (error instanceof BotError) return `Not saved: ${error.message}`
         throw error
       }
     })

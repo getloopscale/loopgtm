@@ -16,7 +16,7 @@ import { recordModelRun, type Ledger } from '../models/run'
 import type { BotChannel, HistoryMessage } from './conversation'
 import type { Bot } from './store'
 import { MAX_HANDOFFS } from './handoff'
-import { handOffTool, routineTools } from './tools'
+import { handOffTool, profileTool, routineTools } from './tools'
 
 const ALL_TOOLS = [...CMO_TOOLS, currentTimeTool]
 
@@ -34,11 +34,35 @@ const SHARED_RULES = `## Rules for every bot
 - When the work belongs to a teammate, hand it to them with hand_off and tell the owner you did. Without hand_off (a chain of hand-offs is at most three steps), name the teammate by @handle instead.
 - Short answers in Markdown. Answer in the language the owner writes in. Write anything meant for the project (a document, a post, an article topic) in the project's language: "en" is English, "pt-BR" is Brazilian Portuguese.`
 
-/** The system prompt of one bot: who it is, how it talks, what it does, and the shared rules. */
+/** Rules for a turn the owner is in, in the app or on Telegram: the bot may change its profile. */
+const OWNER_RULES = `## Keeping your profile
+- Your role, voice and instructions above are your profile. When the owner tells you what to focus on, where to look, how to sound or what to leave alone, save it with update_my_profile, rewriting the whole field so it still reads as one text, and tell the owner in one line what you changed.
+- Never change your profile on your own guess; change it only from what the owner said.`
+
+/** Rules for the app, where the owner can click the answers a bot offers. */
+const APP_RULES = `## Offering answers
+- When you ask the owner a question with a few likely answers, end the message with a choices block, one short answer per line, two to four lines. The app shows each line as a button; the owner can still type something else.
+\`\`\`choices
+Every Monday
+Every weekday
+Not now
+\`\`\`
+- One question per message. Never put anything after the choices block, and never offer choices when the answer is open text such as a link or a name.
+
+## Getting to know the owner
+- When the owner just created you, or your conversation has nothing from the owner yet, greet them in one or two sentences, say what you can do, and ask the first question with choices.
+- Learn your job one question at a time: what to focus on first, which sources or competitors matter, and how often the owner wants to hear from you. Save each answer with update_my_profile as you go.
+- When you know enough, propose one routine that does your job on the cadence the owner chose, as a question with choices. Save it with schedule_routine only after the owner says yes, then say when it first runs.`
+
+/**
+ * The system prompt of one bot: who it is, how it talks, what it does, the shared rules, and the
+ * rules of the channel the turn comes from. Only the app shows answers the owner can click.
+ */
 export function botSystemPrompt(
   bot: Bot,
   project: BotProject,
   teammates: readonly string[] = [],
+  channel: BotChannel = 'app',
 ): string {
   const team = teammates.filter((h) => h !== bot.handle)
   return [
@@ -48,9 +72,16 @@ export function botSystemPrompt(
     `## What you do\n${bot.instructions}`,
     team.length > 0 ? `## Your teammates\n${team.map((h) => `@${h}`).join(', ')}` : '',
     SHARED_RULES,
+    ownerTalks(channel) ? OWNER_RULES : '',
+    channel === 'app' ? APP_RULES : '',
   ]
     .filter(Boolean)
     .join('\n\n')
+}
+
+/** Whether the owner is the one talking in this turn, rather than a routine or a teammate. */
+function ownerTalks(channel: BotChannel): boolean {
+  return channel === 'app' || channel === 'telegram'
 }
 
 /** The chat agent's tools that are on the bot's list, and no others. */
@@ -66,7 +97,7 @@ export function botTools(bot: Bot) {
 export function turnTools(bot: Bot, channel: BotChannel, depth: number) {
   return [
     ...botTools(bot),
-    ...(channel === 'app' || channel === 'telegram' ? routineTools(bot) : []),
+    ...(ownerTalks(channel) ? [...routineTools(bot), profileTool(bot)] : []),
     ...(depth < MAX_HANDOFFS ? [handOffTool(bot, depth)] : []),
   ]
 }
@@ -139,7 +170,7 @@ export async function runBotTurn(input: {
       .input(z.object({ message: z.string() }))
       .model(choice.model)
       .plugins(Provider.builtins())
-      .system(botSystemPrompt(input.bot, input.project, input.teammates))
+      .system(botSystemPrompt(input.bot, input.project, input.teammates, input.channel))
       .tools(turnTools(input.bot, input.channel, input.depth))
       .hooks({
         ...toolAuditHooks,

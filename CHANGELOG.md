@@ -15,6 +15,10 @@ All notable changes to LoopGTM are recorded here. The format follows
   and the face springs into each new shape while picking (!83)
 - A Profile tab in each conversation to change a bot's name, face, role, voice and what it does
   (!83)
+- A new bot greets the owner first and learns its job by asking one question at a time, with
+  answers the owner can click (or type something else). It saves what it learns to its own role,
+  voice and instructions with the `update_my_profile` tool, in the app and on Telegram, and
+  proposes a routine that it saves only after the owner says yes (!85)
 
 - Mascots for the bots: each bot on the Bots page has an animated face drawn in SVG, with a shape
   that hints at its job and the color of its stage. It breathes, blinks and glances around, looks

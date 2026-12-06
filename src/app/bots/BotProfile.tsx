@@ -59,7 +59,7 @@ export function BotProfile({
       <form
         onSubmit={save}
         onChange={() => setSaved(false)}
-        className="grid gap-5 p-4 @2xl:grid-cols-[18rem_minmax(0,1fr)]"
+        className="grid gap-5 p-4 @2xl:grid-cols-[19rem_minmax(0,1fr)]"
       >
         <div className="flex flex-col items-center gap-4">
           <div className="flex size-32 items-center justify-center rounded-full bg-muted/60">
