@@ -1,14 +1,30 @@
 import { Alert, Badge, Button } from '@getloopscale/ui'
-import { Bot as BotIcon, Send } from 'lucide-react'
+import { Bot as BotIcon, CalendarClock, Send } from 'lucide-react'
 import { Markdown } from 'loopzero-ui/markdown'
 import { useState, type FormEvent } from 'react'
 
-import type { BotMessageView, BotsView, BotView } from '../../shared/panel'
+import type {
+  BotMessageView,
+  BotRoutineView,
+  BotRoutinesView,
+  BotsView,
+  BotView,
+} from '../../shared/panel'
 import { ProjectScope } from '../components/ProjectScope'
+import { ScheduleFields } from '../components/ScheduleFields'
 import { PageHeader, Quiet, STACK, Surface } from '../components/ui/Surface'
-import { post } from '../lib/api'
+import { del, patch, post } from '../lib/api'
 import { useCopy } from '../lib/copy'
 import { useResource } from '../lib/live'
+import {
+  browserTimeZone,
+  cronOf,
+  describeSchedule,
+  type Preset,
+  type PresetKind,
+} from '../lib/schedule'
+
+const ROUTINE_KINDS: readonly PresetKind[] = ['daily', 'weekdays', 'weekly', 'custom']
 
 /** One bot in the team list: its name, handle and role, marked when its conversation is open. */
 function TeamMember({ bot, open, onOpen }: { bot: BotView; open: boolean; onOpen: () => void }) {
@@ -88,6 +104,11 @@ function Conversation({ base, bot }: { base: string; bot: BotView }) {
                 : 'max-w-[90%]'
             }
           >
+            {m.role === 'owner' && m.channel === 'routine' ? (
+              <Badge variant="outline" className="mb-1">
+                {c.fromRoutine}
+              </Badge>
+            ) : null}
             {m.role === 'owner' ? m.text : <Markdown source={m.text} />}
           </div>
         ))}
@@ -126,6 +147,157 @@ function Conversation({ base, bot }: { base: string; bot: BotView }) {
   )
 }
 
+/** One routine: what it asks, when, and its controls. */
+function RoutineRow({
+  routine,
+  path,
+  onChanged,
+  onError,
+}: {
+  routine: BotRoutineView
+  path: string
+  onChanged: () => Promise<void>
+  onError: (message: string) => void
+}) {
+  const { t, language } = useCopy()
+  const c = t.bots
+  const last = routine.runs[0]
+  async function act(action: () => Promise<unknown>) {
+    try {
+      await action()
+    } catch (e) {
+      onError(e instanceof Error ? e.message : String(e))
+    }
+    await onChanged()
+  }
+  return (
+    <li className="space-y-1.5 px-4 py-3 text-sm">
+      <p className="whitespace-pre-wrap">{routine.instruction}</p>
+      <p className="text-xs text-muted-foreground">
+        {describeSchedule(routine.schedule, t, language)} · {routine.timezone}
+        {routine.enabled ? null : ` · ${c.paused}`}
+      </p>
+      {last ? (
+        <p className="text-xs text-muted-foreground">
+          <Badge variant="outline" className="mr-1">
+            {t.automations.runState[last.state]}
+          </Badge>
+          {last.error ?? null}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap gap-2 pt-1">
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => void act(() => post(`${path}/${routine.id}/test`))}
+        >
+          {c.test}
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() =>
+            void act(() => patch(`${path}/${routine.id}`, { enabled: !routine.enabled }))
+          }
+        >
+          {routine.enabled ? c.pause : c.resume}
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => void act(() => del(`${path}/${routine.id}`))}
+        >
+          {c.remove}
+        </Button>
+      </div>
+    </li>
+  )
+}
+
+/** What one bot does by itself on a schedule, and the form to give it more. */
+function Routines({ base, bot }: { base: string; bot: BotView }) {
+  const { t } = useCopy()
+  const c = t.bots
+  const path = `${base}/bots/${bot.handle}/routines`
+  const list = useResource<BotRoutinesView>(path)
+  const [instruction, setInstruction] = useState('')
+  const [preset, setPreset] = useState<Preset>({ kind: 'daily', time: '09:00' })
+  const [timezone, setTimezone] = useState(browserTimeZone)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
+
+  async function add(event: FormEvent) {
+    event.preventDefault()
+    const schedule = cronOf(preset)
+    if (!instruction.trim() || !schedule) return
+    setBusy(true)
+    setError(undefined)
+    try {
+      await post(path, { instruction: instruction.trim(), schedule, timezone: timezone.trim() })
+      setInstruction('')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+      await list.reload()
+    }
+  }
+
+  const routines = list.data?.routines ?? []
+  const id = `routine-${bot.handle}`
+  return (
+    <Surface title={c.routines} icon={CalendarClock} lede={c.routinesLede(bot.name)}>
+      {list.error ? <Quiet>{list.error}</Quiet> : null}
+      {list.data && routines.length === 0 ? <Quiet>{c.noRoutines(bot.name)}</Quiet> : null}
+      {routines.length > 0 ? (
+        <ul aria-label={c.routines} className="divide-y divide-border">
+          {routines.map((r) => (
+            <RoutineRow
+              key={r.id}
+              routine={r}
+              path={path}
+              onChanged={list.reload}
+              onError={setError}
+            />
+          ))}
+        </ul>
+      ) : null}
+      {error ? (
+        <p role="alert" className="px-4 text-sm text-destructive">
+          {c.routineError}: {error}
+        </p>
+      ) : null}
+      <form onSubmit={add} className="space-y-3 border-t border-border bg-muted/30 px-4 py-3">
+        <label className="block space-y-1 text-sm">
+          <span className="text-muted-foreground">{c.instruction}</span>
+          <textarea
+            value={instruction}
+            onChange={(e) => setInstruction(e.target.value)}
+            rows={2}
+            maxLength={2000}
+            aria-describedby={`${id}-hint`}
+            className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+          />
+        </label>
+        <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+          {c.instructionHint}
+        </p>
+        <ScheduleFields
+          id={id}
+          preset={preset}
+          onPreset={setPreset}
+          timezone={timezone}
+          onTimezone={setTimezone}
+          kinds={ROUTINE_KINDS}
+        />
+        <Button type="submit" size="sm" disabled={busy || !bot.enabled}>
+          {c.addRoutine}
+        </Button>
+      </form>
+    </Surface>
+  )
+}
+
 function ProjectBots({ projectId }: { projectId: string }) {
   const { t } = useCopy()
   const base = `/api/projects/${projectId}`
@@ -155,7 +327,12 @@ function ProjectBots({ projectId }: { projectId: string }) {
           ))}
         </ul>
       </Surface>
-      {current ? <Conversation key={current.handle} base={base} bot={current} /> : null}
+      {current ? (
+        <div className="flex min-w-0 flex-col gap-4">
+          <Conversation key={current.handle} base={base} bot={current} />
+          <Routines key={`routines-${current.handle}`} base={base} bot={current} />
+        </div>
+      ) : null}
     </div>
   )
 }

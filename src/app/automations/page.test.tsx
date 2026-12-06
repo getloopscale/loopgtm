@@ -7,7 +7,8 @@ import type { AutomationView, AutomationsView } from '../../shared/panel'
 import { CopyProvider, LANGUAGE_KEY } from '../lib/copy'
 import { en } from '../lib/copy/en'
 
-import AutomationsPage, { describeSchedule, slotsOf } from './page'
+import { describeSchedule } from '../lib/schedule'
+import AutomationsPage, { slotsOf } from './page'
 
 beforeEach(() => window.localStorage.setItem(LANGUAGE_KEY, 'en'))
 afterEach(() => {
@@ -30,7 +31,6 @@ const automation = (over: Partial<AutomationView> = {}): AutomationView => ({
   channel: 'none',
   schedule: '0 * * * *',
   timezone: 'America/Sao_Paulo',
-  publishWithoutApproval: false,
   enabled: false,
   lastFiredAt: null,
   createdAt: '2026-12-03T11:00:00Z',
@@ -168,7 +168,6 @@ describe('the automations page', () => {
           channel: 'none',
           schedule: '0 * * * *',
           timezone: 'America/Sao_Paulo',
-          publishWithoutApproval: false,
           enabled: true,
         }),
         csrf: '1',
@@ -198,7 +197,6 @@ describe('the automations page', () => {
         channel: 'none',
         schedule: '15 8 * * 1-5',
         timezone: 'America/Sao_Paulo',
-        publishWithoutApproval: false,
         enabled: true,
       }),
     )
@@ -226,18 +224,18 @@ describe('the automations page', () => {
     expect(crawler.getByRole('form')).toBeDefined()
   })
 
-  it('offers to publish without approval only to an agent that posts, and says why', async () => {
+  it('says that what an automation writes waits in the approval queue', async () => {
     serve({
       'GET /api/projects': { body: [PROJECT] },
-      [`GET ${PATH}`]: { body: view([]) },
+      [`GET ${PATH}`]: {
+        body: { agents: [{ name: 'x', label: 'X posts', channels: ['x'] }], automations: [] },
+      },
     })
     mount()
-    const crawler = within(await card(en.agents.crawler!.label))
-    fireEvent.click(crawler.getByRole('button', { name: en.automations.edit }))
-    const box = crawler.getByLabelText(en.automations.publish) as HTMLInputElement
-    expect(box.disabled).toBe(true)
-    expect(box.getAttribute('aria-describedby')).toBeTruthy()
-    expect(crawler.getByText(en.automations.publishNoChannel)).toBeDefined()
+    const x = within(await card(en.agents.x!.label))
+    fireEvent.click(x.getByRole('button', { name: en.automations.edit }))
+    expect(x.queryByRole('checkbox', { name: /approval/i })).toBeNull()
+    expect(x.getByText(en.automations.queueNote)).toBeDefined()
   })
 
   it('says when there is no project to automate', async () => {

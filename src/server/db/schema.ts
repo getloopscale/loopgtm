@@ -182,7 +182,7 @@ export const drafts = pgTable(
   ],
 )
 
-/** Per agent and channel, whether its drafts publish without a person approving each one. */
+/** Per agent and channel, when the agent runs by itself. What it writes waits in the approval queue. */
 export const automationRules = pgTable(
   'automation_rules',
   {
@@ -192,7 +192,6 @@ export const automationRules = pgTable(
       .references(() => projects.id, { onDelete: 'cascade' }),
     agent: text('agent').notNull(),
     channel: text('channel').notNull(),
-    publishWithoutApproval: boolean('publish_without_approval').notNull().default(false),
     enabled: boolean('enabled').notNull().default(true),
     /** A five field cron expression; null means the agent only runs when asked. */
     schedule: text('schedule'),
@@ -729,4 +728,48 @@ export const botMessages = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('bot_messages_bot_idx').on(t.botId, t.createdAt)],
+)
+
+/** A bot's routine: an instruction it runs on a schedule, as if the owner had sent it. */
+export const botRoutines = pgTable(
+  'bot_routines',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    botId: uuid('bot_id')
+      .notNull()
+      .references(() => bots.id, { onDelete: 'cascade' }),
+    instruction: text('instruction').notNull(),
+    /** A five field cron expression, at most once an hour. */
+    schedule: text('schedule').notNull(),
+    timezone: text('timezone').notNull().default('UTC'),
+    enabled: boolean('enabled').notNull().default(true),
+    /** The last fire time already dispatched, so a fire time runs once. */
+    lastFiredAt: timestamp('last_fired_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('bot_routines_bot_idx').on(t.botId)],
+)
+
+/** One run of a routine, on its schedule or as a test, and its result. */
+export const botRoutineRuns = pgTable(
+  'bot_routine_runs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    routineId: uuid('routine_id')
+      .notNull()
+      .references(() => botRoutines.id, { onDelete: 'cascade' }),
+    scheduledFor: timestamp('scheduled_for', { withTimezone: true }).notNull(),
+    /** schedule or test. */
+    trigger: text('trigger').notNull().default('schedule'),
+    /** queued, running, done or failed. */
+    state: text('state').notNull().default('queued'),
+    result: text('result'),
+    error: text('error'),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('bot_routine_runs_fire_idx').on(t.routineId, t.scheduledFor),
+    index('bot_routine_runs_recent_idx').on(t.routineId, t.scheduledFor),
+  ],
 )

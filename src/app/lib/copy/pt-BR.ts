@@ -431,10 +431,7 @@ export const ptBR: Copy = {
     timezone: 'Fuso horário',
     timezoneHint: 'Um nome IANA, como America/Sao_Paulo. Começa com o fuso deste navegador.',
     enabled: 'Roda na agenda',
-    publish: 'Publicar sem aprovação',
-    publishNoChannel:
-      'Este agente não publica nada, então não há rascunho para aprovar. A chave vale para agentes que escrevem posts, que chegam nos módulos 14 a 16.',
-    publishHint: 'Os rascunhos dele pulam a fila de aprovação e saem no horário.',
+    queueNote: 'O que ele escreve espera na fila de aprovação. Nada sai antes de você aprovar.',
     describe: {
       manual: 'Só quando você pedir',
       daily: (time: string) => `Todo dia às ${time}`,
@@ -543,7 +540,7 @@ export const ptBR: Copy = {
   },
   connections: {
     heading: 'Contas sociais',
-    lede: 'Os cards aprovados são publicados nestas contas no horário marcado. Nada sai sem passar pela fila de aprovação ou por uma automação que você ligou.',
+    lede: 'Os cards aprovados são publicados nestas contas no horário marcado. Nada sai antes de você aprovar na fila de aprovação.',
     connected: 'Conectada',
     notConnected: 'Não conectada',
     notConfigured: 'Faltam as chaves do app no servidor',
@@ -661,6 +658,20 @@ export const ptBR: Copy = {
     sendError: 'O bot não conseguiu responder',
     nothingPublished:
       'Nenhum bot publica. Posts, respostas e artigos vão para a fila de aprovação.',
+    routines: 'Rotinas',
+    routinesLede: (name: string) =>
+      `O que ${name} faz sozinho, no horário marcado. Cada resposta aparece na conversa. Você também pode pedir para ${name} no chat.`,
+    noRoutines: (name: string) => `${name} ainda não tem rotinas.`,
+    instruction: 'Instrução',
+    instructionHint: 'Escreva como você pediria no chat. No máximo uma vez por hora.',
+    addRoutine: 'Adicionar rotina',
+    test: 'Rodar agora',
+    pause: 'Pausar',
+    resume: 'Retomar',
+    remove: 'Excluir',
+    paused: 'Pausada',
+    fromRoutine: 'Rotina',
+    routineError: 'Não foi possível mudar a rotina',
   },
   videos: {
     heading: 'Vídeos',

@@ -423,10 +423,7 @@ export const en = {
     timezone: 'Time zone',
     timezoneHint: 'An IANA name, such as America/Sao_Paulo. It starts as the one of this browser.',
     enabled: 'Runs on its schedule',
-    publish: 'Publish without approval',
-    publishNoChannel:
-      'This agent posts nothing, so there is no draft to approve. The switch matters for agents that write posts, which arrive in modules 14 to 16.',
-    publishHint: 'Its drafts skip the approval queue and go out at their time.',
+    queueNote: 'What it writes waits in the approval queue. Nothing goes out until you approve it.',
     describe: {
       manual: 'Only when you ask',
       daily: (time: string) => `Every day at ${time}`,
@@ -534,7 +531,7 @@ export const en = {
   },
   connections: {
     heading: 'Social accounts',
-    lede: 'Approved cards publish to these accounts at their time. Nothing goes out without the approval queue or an automation you turned on.',
+    lede: 'Approved cards publish to these accounts at their time. Nothing goes out until you approve it in the approval queue.',
     connected: 'Connected',
     notConnected: 'Not connected',
     notConfigured: 'App keys missing on the server',
@@ -651,6 +648,20 @@ export const en = {
     thinking: (name: string) => `${name} is working on it…`,
     sendError: 'The bot could not answer',
     nothingPublished: 'No bot publishes. Posts, replies and articles go to the approval queue.',
+    routines: 'Routines',
+    routinesLede: (name: string) =>
+      `What ${name} does by itself, on a schedule. Each answer shows in the conversation. You can also ask ${name} in the chat.`,
+    noRoutines: (name: string) => `${name} has no routines yet.`,
+    instruction: 'Instruction',
+    instructionHint: 'Write it as you would ask in the chat. At most once an hour.',
+    addRoutine: 'Add routine',
+    test: 'Run now',
+    pause: 'Pause',
+    resume: 'Resume',
+    remove: 'Delete',
+    paused: 'Paused',
+    fromRoutine: 'Routine',
+    routineError: 'The routine could not be changed',
   },
   videos: {
     heading: 'Videos',

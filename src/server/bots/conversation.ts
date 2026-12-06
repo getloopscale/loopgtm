@@ -3,20 +3,15 @@ import { and, desc, eq } from 'drizzle-orm'
 import type { Database } from '../db'
 import { botMessages, bots, projects } from '../db/schema'
 import { runBotTurn, type BotProject } from './agent'
-import { BotError, listBots, type Bot } from './store'
+import { BotError, BotNotFoundError, listBots, type Bot } from './store'
+
+export { BotNotFoundError }
 
 /** Messages shown when a conversation is opened. */
 const MESSAGES_SHOWN = 100
 
-export type BotChannel = 'app' | 'telegram'
-
-/** The project has no bot with that handle. */
-export class BotNotFoundError extends Error {
-  constructor(projectId: string, handle: string) {
-    super(`Project ${projectId} has no bot "@${handle}"`)
-    this.name = 'BotNotFoundError'
-  }
-}
+/** Where a message came from: the app, Telegram, or a routine running on its schedule. */
+export type BotChannel = 'app' | 'telegram' | 'routine'
 
 export type BotRun = (input: {
   bot: Bot
@@ -24,6 +19,7 @@ export type BotRun = (input: {
   teammates: readonly string[]
   message: string
   sessionId: string
+  channel: BotChannel
 }) => Promise<string>
 
 /**
@@ -64,6 +60,7 @@ export async function askBot(
     teammates: team.filter((b) => b.enabled).map((b) => b.handle),
     message,
     sessionId: `bot:${projectId}:${handle}:${opts.channel}`,
+    channel: opts.channel,
   })
   await db
     .insert(botMessages)

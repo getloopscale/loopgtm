@@ -13,8 +13,7 @@ import { saveImage, storageDir } from '../images/library'
 import { renderSlide, slideIssues, type Slide } from '../images/slide'
 import { runForResult } from '../models/run'
 import { topNews } from '../news/store'
-import { backendEnqueuePublish } from '../queue/enqueue'
-import { addDraft, type EnqueuePublish } from '../queue/store'
+import { addDraft } from '../queue/store'
 import { languageName } from '../team/language'
 import type { ProjectLanguage } from '../team/store'
 
@@ -205,7 +204,7 @@ export async function runSocialDrafts(
   projectId: string,
   channel: SocialChannel,
   { db, signal }: TaskContext,
-  deps: { generate?: Generate; enqueue?: EnqueuePublish; now?: Date; storage?: string } = {},
+  deps: { generate?: Generate; now?: Date; storage?: string } = {},
 ): Promise<string> {
   const now = deps.now ?? new Date()
   const [project] = await db.select().from(projects).where(eq(projects.id, projectId))
@@ -269,7 +268,7 @@ export async function runSocialDrafts(
       )
       media.push({ url: `/api/images/${image.id}`, alt })
     }
-    await addDraft(db, deps.enqueue ?? backendEnqueuePublish, {
+    await addDraft(db, {
       projectId,
       agent: channel,
       channel,

@@ -1,0 +1,178 @@
+import { eq } from 'drizzle-orm'
+import { drizzle } from 'drizzle-orm/node-postgres'
+import { migrate } from 'drizzle-orm/node-postgres/migrator'
+import pg from 'pg'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+
+import type { Database } from '../db'
+import * as schema from '../db/schema'
+import { BotNotFoundError, listMessages, type BotRun } from './conversation'
+import {
+  createRoutine,
+  deleteRoutine,
+  dispatchDueRoutines,
+  listRoutines,
+  RoutineError,
+  testRoutine,
+  updateRoutine,
+} from './routines'
+import { runRoutine } from './routine-run'
+import { updateBot } from './store'
+
+const url = process.env.DATABASE_URL
+
+describe.skipIf(!url)('bot routines in Postgres', () => {
+  let pool: pg.Pool
+  let db: Database
+  let projectId: string
+  let otherId: string
+  const daily = {
+    instruction: 'Send me the three news stories that matter today.',
+    schedule: '0 9 * * *',
+    timezone: 'UTC',
+  }
+
+  beforeAll(async () => {
+    pool = new pg.Pool({ connectionString: url })
+    db = drizzle(pool, { schema })
+    await migrate(db, { migrationsFolder: 'drizzle' })
+    const rows = await db
+      .insert(schema.projects)
+      .values([
+        { name: 'Routines', siteUrl: `https://routines-${Date.now()}.example/` },
+        { name: 'Other', siteUrl: `https://routines-other-${Date.now()}.example/` },
+      ])
+      .returning()
+    projectId = rows[0]!.id
+    otherId = rows[1]!.id
+  })
+
+  afterAll(async () => {
+    if (projectId) await db.delete(schema.projects).where(eq(schema.projects.id, projectId))
+    if (otherId) await db.delete(schema.projects).where(eq(schema.projects.id, otherId))
+    await pool?.end()
+  })
+
+  it('keeps a routine on the bot it was given to', async () => {
+    const routine = await createRoutine(db, projectId, 'scout', daily)
+    const listed = await listRoutines(db, projectId, 'scout')
+    expect(listed.map((r) => [r.id, r.instruction, r.schedule, r.enabled])).toContainEqual([
+      routine.id,
+      daily.instruction,
+      '0 9 * * *',
+      true,
+    ])
+    expect(await listRoutines(db, projectId, 'quill')).toEqual([])
+  })
+
+  it('refuses a blank instruction and a schedule more often than once an hour', async () => {
+    await expect(
+      createRoutine(db, projectId, 'scout', { ...daily, instruction: '  ' }),
+    ).rejects.toThrow(RoutineError)
+    await expect(
+      createRoutine(db, projectId, 'scout', { ...daily, schedule: '*/5 * * * *' }),
+    ).rejects.toThrow(/at most once an hour/)
+  })
+
+  it('says there is no such bot for an unknown handle', async () => {
+    await expect(createRoutine(db, projectId, 'ghost', daily)).rejects.toThrow(BotNotFoundError)
+  })
+
+  it('queues a routine once per fire time, starting after it was saved', async () => {
+    const saved = new Date('2026-12-05T08:30:00Z')
+    const routine = await createRoutine(
+      db,
+      otherId,
+      'gauge',
+      { ...daily, instruction: 'Weekly numbers' },
+      saved,
+    )
+    const queued: string[] = []
+    const enqueue = (runId: string) => {
+      queued.push(runId)
+    }
+    const runsOf = async () => (await listRoutines(db, otherId, 'gauge'))[0]!.runs
+    await dispatchDueRoutines(db, enqueue, new Date('2026-12-05T08:59:00Z'))
+    expect(await runsOf()).toEqual([])
+    await dispatchDueRoutines(db, enqueue, new Date('2026-12-05T09:00:30Z'))
+    await dispatchDueRoutines(db, enqueue, new Date('2026-12-05T09:01:00Z'))
+    const runs = await runsOf()
+    expect(runs.map((r) => [r.trigger, r.state])).toEqual([['schedule', 'queued']])
+    expect(queued.filter((id) => id === runs[0]!.id)).toHaveLength(1)
+    expect((await listRoutines(db, otherId, 'gauge'))[0]!.id).toBe(routine.id)
+  })
+
+  it('does not queue the routine of a bot that is turned off, or a paused routine', async () => {
+    await createRoutine(db, otherId, 'pixel', daily, new Date('2026-12-05T08:00:00Z'))
+    const paused = await createRoutine(
+      db,
+      otherId,
+      'relay',
+      daily,
+      new Date('2026-12-05T08:00:00Z'),
+    )
+    await updateRoutine(db, otherId, 'relay', paused.id, { enabled: false })
+    await updateBot(db, otherId, 'pixel', { enabled: false })
+    await dispatchDueRoutines(db, () => {}, new Date('2026-12-05T09:00:30Z'))
+    const routines = [
+      ...(await listRoutines(db, otherId, 'pixel')),
+      ...(await listRoutines(db, otherId, 'relay')),
+    ]
+    expect(routines.flatMap((r) => r.runs)).toEqual([])
+  })
+
+  it('runs the instruction as a message to the bot and keeps the answer', async () => {
+    const routine = await createRoutine(db, projectId, 'scout', {
+      ...daily,
+      instruction: 'What happened in agent hosting today?',
+    })
+    const run: BotRun = vi.fn(
+      async ({ message, sessionId }) => `Answer to "${message}" in ${sessionId}`,
+    )
+    const runId = await testRoutine(db, projectId, 'scout', routine.id, () => {})
+    await runRoutine(db, runId, { run })
+    const [listed] = (await listRoutines(db, projectId, 'scout')).filter((r) => r.id === routine.id)
+    expect(listed?.runs[0]).toMatchObject({ trigger: 'test', state: 'done' })
+    expect(listed?.runs[0]?.result).toBe(
+      `Answer to "What happened in agent hosting today?" in bot:${projectId}:scout:routine`,
+    )
+    const messages = await listMessages(db, projectId, 'scout')
+    expect(messages.slice(-2).map((m) => [m.role, m.channel])).toEqual([
+      ['owner', 'routine'],
+      ['bot', 'routine'],
+    ])
+  })
+
+  it('records a failed run instead of throwing', async () => {
+    const routine = await createRoutine(db, projectId, 'atlas', daily)
+    const runId = await testRoutine(db, projectId, 'atlas', routine.id, () => {})
+    await runRoutine(db, runId, {
+      run: async () => {
+        throw new Error('model quota reached')
+      },
+    })
+    const [listed] = await listRoutines(db, projectId, 'atlas')
+    expect(listed?.runs[0]).toMatchObject({ state: 'failed', error: 'model quota reached' })
+  })
+
+  it('refuses a test while a run of the same routine waits or runs', async () => {
+    const routine = await createRoutine(db, projectId, 'compass', daily)
+    await testRoutine(db, projectId, 'compass', routine.id, () => {})
+    await expect(testRoutine(db, projectId, 'compass', routine.id, () => {})).rejects.toThrow(
+      /already/,
+    )
+  })
+
+  it('changes and deletes only a routine of the bot and project named', async () => {
+    const routine = await createRoutine(db, projectId, 'quill', daily)
+    expect(await updateRoutine(db, otherId, 'quill', routine.id, { enabled: false })).toBeNull()
+    expect(await updateRoutine(db, projectId, 'scout', routine.id, { enabled: false })).toBeNull()
+    const changed = await updateRoutine(db, projectId, 'quill', routine.id, {
+      schedule: '30 8 * * 1-5',
+    })
+    expect(changed?.schedule).toBe('30 8 * * 1-5')
+    expect(await deleteRoutine(db, otherId, 'quill', routine.id)).toBe(false)
+    expect(await deleteRoutine(db, projectId, 'quill', routine.id)).toBe(true)
+    expect(await listRoutines(db, projectId, 'quill')).toEqual([])
+  })
+})

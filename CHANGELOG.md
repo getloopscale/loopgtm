@@ -9,14 +9,19 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Added
 
+- Routines for each bot: the owner gives a bot an instruction to run on a schedule (every day,
+  weekdays, one day a week or a cron expression, at most once an hour), from the Bots page or by
+  asking the bot in the chat. Each answer is kept in the bot's conversation, and a routine can be
+  run once now, paused or deleted. A routine never publishes: what it writes goes to the approval
+  queue (!72)
 - A conversation with each bot: the Bots page lists the team and opens a chat with the bot the
   owner picks. The bot answers in its own voice with only its own tools, and the conversation is
   kept per bot. `GET` and `POST /api/projects/:id/bots/:handle/messages` read and continue it; a bot
-  that is turned off refuses with 409, and nothing is published from the chat
+  that is turned off refuses with 409, and nothing is published from the chat (!71)
 - A team of bots per project: Scout, Atlas, Compass, Quill, Pixel, Relay and Gauge, one for each
   stage from trends to measurement, each with a name, a role, a voice, instructions and the tools
   it may use. `GET /api/projects/:id/bots` lists the team and `PATCH /api/projects/:id/bots/:handle`
-  changes a bot; a tool no bot has is refused, and none of the tools publishes
+  changes a bot; a tool no bot has is refused, and none of the tools publishes (!70)
 - Metrics of published X posts: every morning LoopGTM reads the impressions, likes, replies,
   reposts, quotes and bookmarks of each X post of the last 30 days. The analytics page lists the
   posts, most engaging first, and the X agent sees how its recent posts did when it writes. A count
@@ -80,6 +85,8 @@ All notable changes to LoopGTM are recorded here. The format follows
 - Signing in to the panel with `LOOPGTM_PANEL_TOKEN`: the panel is entered only through GitHub or
   Google, so no shared secret can be guessed or leaked from a login form. `POST /api/panel/login`
   is gone, and one of the two sign ins must be configured (!58)
+- Publishing without approval: an automation can no longer approve its own drafts. Every card
+  waits in the approval queue until a person approves it (!72)
 
 ### Fixed
 

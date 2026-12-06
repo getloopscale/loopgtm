@@ -134,6 +134,20 @@
       "when": 1796513927880,
       "tag": "0018_bot_messages",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796516883853,
+      "tag": "0019_drop_publish_without_approval",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796517114316,
+      "tag": "0020_bot_routines",
+      "breakpoints": true
     }
   ]
 }

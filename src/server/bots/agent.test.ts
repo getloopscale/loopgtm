@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { botSystemPrompt, botTaskGuard, botTools } from './agent'
+import { botSystemPrompt, botTaskGuard, botTools, turnTools } from './agent'
 import { PRESET_BOTS } from './presets'
 import type { Bot } from './store'
 
@@ -45,6 +45,10 @@ describe('the prompt of a bot', () => {
     expect(botSystemPrompt(bot('quill'), project)).toMatch(/Nothing is published/)
   })
 
+  it('tells the bot to save what the owner asks on a schedule as a routine', () => {
+    expect(botSystemPrompt(bot('scout'), project)).toContain('schedule_routine')
+  })
+
   it('tells the bot which teammates it has', () => {
     expect(botSystemPrompt(bot('quill'), project, ['scout', 'atlas'])).toContain('@scout')
   })
@@ -63,6 +67,17 @@ describe('the tools of a bot', () => {
   it('leave out a tool the owner took away', () => {
     const atlas = bot('atlas', { tools: ['list_projects', 'search_pages'] })
     expect(botTools(atlas).map((t) => t.name)).not.toContain('start_task')
+  })
+
+  it('let any bot give itself a routine from a conversation', () => {
+    const names = turnTools(bot('relay'), 'app').map((t) => t.name)
+    expect(names).toEqual(expect.arrayContaining(['schedule_routine', 'list_routines']))
+  })
+
+  it('do not let a routine that is running create more routines', () => {
+    const names = turnTools(bot('relay'), 'routine').map((t) => t.name)
+    expect(names).not.toContain('schedule_routine')
+    expect(names).not.toContain('list_routines')
   })
 })
 

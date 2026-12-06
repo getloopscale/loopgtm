@@ -11,8 +11,7 @@ import type { TaskContext } from '../automations/tasks'
 import type { Database } from '../db'
 import { documents, drafts, projects } from '../db/schema'
 import { runForResult } from '../models/run'
-import { backendEnqueuePublish } from '../queue/enqueue'
-import { addDraft, type EnqueuePublish } from '../queue/store'
+import { addDraft } from '../queue/store'
 import { languageName } from '../team/language'
 import type { ProjectLanguage } from '../team/store'
 import { redditClient, type RedditClient, type RedditThread } from './client'
@@ -63,7 +62,6 @@ type Deps = {
     prompt: { system: string; message: string },
     candidates: Candidate[],
   ) => Promise<{ threadId: string; reply: string; why: string }[]>
-  enqueue?: EnqueuePublish
 }
 
 async function readyDocument(db: Database, projectId: string, kind: string) {
@@ -234,7 +232,7 @@ export async function runCommunity(
     const issues = replyIssues(r.reply, { site: project.siteUrl, rules: thread.rules })
     if (issues.length)
       throw new Error(`A reply for ${thread.url} breaks a rule: ${issues.join('; ')}`)
-    await addDraft(db, deps.enqueue ?? backendEnqueuePublish, {
+    await addDraft(db, {
       projectId,
       agent: 'reddit',
       channel: 'reddit',

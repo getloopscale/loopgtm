@@ -16,17 +16,9 @@ export type DraftState = {
   agent: string
   channel: string
   scheduledFor: Date | null
-  /** `owner`, or `automation:<rule id>` when a rule published it without a person. */
+  /** Who approved the card: always a person (`owner`). Older cards may say `automation:<rule id>`. */
   approvedBy: string | null
   version: number
-}
-
-export type AutomationRule = {
-  id: string
-  agent: string
-  channel: string
-  publishWithoutApproval: boolean
-  enabled: boolean
 }
 
 export type Decision =
@@ -152,35 +144,18 @@ function isWebAddress(value: string): boolean {
   }
 }
 
-/** The enabled rule that lets this agent publish on this channel without a person, if any. */
-export function coveringRule(
-  draft: Pick<DraftState, 'agent' | 'channel'>,
-  rules: readonly AutomationRule[],
-): AutomationRule | undefined {
-  return rules.find(
-    (r) =>
-      r.enabled &&
-      r.publishWithoutApproval &&
-      r.agent === draft.agent &&
-      r.channel === draft.channel,
-  )
-}
-
 /**
- * The one check before anything reaches an external service: the card was approved, or an enabled
- * rule covers its agent and channel. A skipped, published or failed card never passes.
+ * The one check before anything reaches an external service: a person approved the card. A card
+ * waiting for a decision, skipped, published or failed never passes.
  */
 export function publishGate(
   draft: DraftState,
-  rules: readonly AutomationRule[],
 ): { allowed: true; by: string } | { allowed: false; reason: string } {
   if (['approved', 'scheduled', 'publishing'].includes(draft.status) && draft.approvedBy) {
     return { allowed: true, by: draft.approvedBy }
   }
   if (draft.status === 'draft') {
-    const rule = coveringRule(draft, rules)
-    if (rule) return { allowed: true, by: `automation:${rule.id}` }
-    return { allowed: false, reason: 'the card is not approved and no automation rule covers it' }
+    return { allowed: false, reason: 'the card is waiting for a person to approve it' }
   }
   return { allowed: false, reason: `the card is ${draft.status}` }
 }

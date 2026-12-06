@@ -10,8 +10,7 @@ import { renderFigure } from '../images/figure'
 import { saveImage } from '../images/library'
 import { agentModel } from '../models/model'
 import { runForResult } from '../models/run'
-import { backendEnqueuePublish } from '../queue/enqueue'
-import { addDraft, type EnqueuePublish } from '../queue/store'
+import { addDraft } from '../queue/store'
 import { checkCitations } from '../strategy/citations'
 import { recordUsage } from '../usage/ledger'
 import { checkFigures, figureSchema, withoutFigureMarks } from './figures'
@@ -24,11 +23,7 @@ import { writeArticle } from './write-article'
 const SEARCH_RESULTS = 8
 
 /** Writes an article queued in the articles table, and puts it in the approval queue. */
-export async function runWriteArticle(
-  articleId: string,
-  { db, signal, extendLease }: TaskContext,
-  enqueue: EnqueuePublish = backendEnqueuePublish,
-) {
+export async function runWriteArticle(articleId: string, { db, signal, extendLease }: TaskContext) {
   const [article] = await db.select().from(articles).where(eq(articles.id, articleId))
   if (!article) throw new Error(`Article ${articleId} does not exist`)
   const [project] = await db.select().from(projects).where(eq(projects.id, article.projectId))
@@ -128,7 +123,7 @@ export async function runWriteArticle(
         }),
       )
     }
-    const draft = await addDraft(db, enqueue, {
+    const draft = await addDraft(db, {
       projectId: article.projectId,
       agent: 'writer',
       channel: 'blog',

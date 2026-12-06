@@ -55,15 +55,13 @@ describe.skipIf(!url)('the X and LinkedIn agents in Postgres', () => {
     const generate = vi.fn(async (_prompt: { system: string; message: string }) => [
       { posts: ['Agentes precisam de um lugar para rodar.'], rationale: 'Plan: agent hosting' },
     ])
-    const enqueue = vi.fn()
-    expect(await runSocialDrafts(project, 'linkedin', ctx(), { generate, enqueue })).toBe(
+    expect(await runSocialDrafts(project, 'linkedin', ctx(), { generate })).toBe(
       'Queued 1 LinkedIn post for approval.',
     )
     const cards = await db.select().from(schema.drafts).where(eq(schema.drafts.projectId, project))
     expect(cards.map((c) => [c.agent, c.channel, c.status, c.body])).toEqual([
       ['linkedin', 'linkedin', 'draft', 'Agentes precisam de um lugar para rodar.'],
     ])
-    expect(enqueue).not.toHaveBeenCalled()
     expect(generate.mock.calls[0]![0].system).toContain('Brazilian Portuguese')
   })
 
@@ -72,7 +70,6 @@ describe.skipIf(!url)('the X and LinkedIn agents in Postgres', () => {
     const generate = vi.fn(async () => [{ posts: ['Um carrossel.'], slides, rationale: 'r' }])
     await runSocialDrafts(project, 'linkedin', ctx(), {
       generate,
-      enqueue: vi.fn(),
       storage: mkdtempSync(join(tmpdir(), 'slides-')),
     })
     const [card] = await db
@@ -95,13 +92,13 @@ describe.skipIf(!url)('the X and LinkedIn agents in Postgres', () => {
     const generate = vi.fn(async (_prompt: { system: string; message: string }) => [
       { posts: ['Outro post.'], rationale: 'r' },
     ])
-    await runSocialDrafts(project, 'linkedin', ctx(), { generate, enqueue: vi.fn() })
+    await runSocialDrafts(project, 'linkedin', ctx(), { generate })
     expect(generate.mock.calls[0]![0].message).toContain('Agentes precisam de um lugar para rodar.')
   })
 
   it('refuses to write without a content strategy', async () => {
-    await expect(
-      runSocialDrafts(bare, 'x', ctx(), { generate: vi.fn(), enqueue: vi.fn() }),
-    ).rejects.toThrow('content strategy is not written yet')
+    await expect(runSocialDrafts(bare, 'x', ctx(), { generate: vi.fn() })).rejects.toThrow(
+      'content strategy is not written yet',
+    )
   })
 })

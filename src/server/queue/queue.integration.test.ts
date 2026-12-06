@@ -31,8 +31,8 @@ describe.skipIf(!url)('the approval queue in Postgres', () => {
     published.push(card.id)
     return { externalUrl: `https://x.com/i/${card.id}` }
   }
-  const card = (over: Partial<Parameters<typeof addDraft>[2]> = {}) =>
-    addDraft(db, enqueue, { projectId, agent: 'x', channel: 'x', body: 'Hello', ...over })
+  const card = (over: Partial<Parameters<typeof addDraft>[1]> = {}) =>
+    addDraft(db, { projectId, agent: 'x', channel: 'x', body: 'Hello', ...over })
   const statusOf = async (id: string) =>
     (await db.select().from(schema.drafts).where(eq(schema.drafts.id, id)))[0]!
 
@@ -90,17 +90,18 @@ describe.skipIf(!url)('the approval queue in Postgres', () => {
     expect(body).toBe('Edited')
   })
 
-  it('approves a card by itself when an automation rule covers its agent and channel', async () => {
+  it('keeps a new card waiting for the owner even when its agent runs on a schedule', async () => {
     await db.insert(schema.automationRules).values({
       projectId,
       agent: 'linkedin',
       channel: 'linkedin',
-      publishWithoutApproval: true,
+      schedule: '0 9 * * *',
     })
+    const before = queued.length
     const draft = await card({ agent: 'linkedin', channel: 'linkedin' })
-    expect(draft.status).toBe('approved')
-    expect(draft.approvedBy).toMatch(/^automation:/)
-    expect(queued.at(-1)?.draftId).toBe(draft.id)
+    expect(draft.status).toBe('draft')
+    expect(draft.approvedBy).toBeNull()
+    expect(queued.length).toBe(before)
   })
 
   it('retries once when nothing was created, and asks for a check when it may have been', async () => {

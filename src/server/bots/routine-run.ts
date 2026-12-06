@@ -1,0 +1,49 @@
+import { and, eq } from 'drizzle-orm'
+
+import type { Database } from '../db'
+import { botRoutineRuns, botRoutines, bots } from '../db/schema'
+import { askBot, type BotRun } from './conversation'
+
+/**
+ * Runs one queued run: the instruction goes to the bot as a message on the routine channel, and
+ * the answer is kept in the run and in the bot's conversation. A failure is recorded, not thrown:
+ * the run called a model, and running it again is the owner's call.
+ */
+export async function runRoutine(
+  db: Database,
+  runId: string,
+  opts: { run?: BotRun; signal?: AbortSignal } = {},
+) {
+  const [claimed] = await db
+    .update(botRoutineRuns)
+    .set({ state: 'running', startedAt: new Date() })
+    .where(and(eq(botRoutineRuns.id, runId), eq(botRoutineRuns.state, 'queued')))
+    .returning()
+  if (!claimed) return
+  try {
+    const [row] = await db
+      .select({ routine: botRoutines, bot: bots })
+      .from(botRoutines)
+      .innerJoin(bots, eq(bots.id, botRoutines.botId))
+      .where(eq(botRoutines.id, claimed.routineId))
+    if (!row) throw new Error('The routine was deleted')
+    const result = await askBot(db, row.bot.projectId, row.bot.handle, row.routine.instruction, {
+      channel: 'routine',
+      run: opts.run,
+      signal: opts.signal,
+    })
+    await db
+      .update(botRoutineRuns)
+      .set({ state: 'done', result, finishedAt: new Date() })
+      .where(eq(botRoutineRuns.id, runId))
+  } catch (error) {
+    await db
+      .update(botRoutineRuns)
+      .set({
+        state: 'failed',
+        error: error instanceof Error ? error.message : String(error),
+        finishedAt: new Date(),
+      })
+      .where(eq(botRoutineRuns.id, runId))
+  }
+}

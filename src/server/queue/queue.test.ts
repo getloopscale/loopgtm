@@ -1,14 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  coveringRule,
   decide,
   DoesNotFitError,
   nextFreeSlot,
   POST_GAP_MS,
   publishGate,
   reschedule,
-  type AutomationRule,
   type DraftState,
 } from './rules'
 import { classifyPublishError, PublishError } from './publish'
@@ -21,14 +19,6 @@ const draft = (over: Partial<DraftState> = {}): DraftState => ({
   scheduledFor: null,
   approvedBy: null,
   version: 1,
-  ...over,
-})
-const rule = (over: Partial<AutomationRule> = {}): AutomationRule => ({
-  id: 'r1',
-  agent: 'x',
-  channel: 'x',
-  publishWithoutApproval: true,
-  enabled: true,
   ...over,
 })
 
@@ -128,31 +118,22 @@ describe('decide', () => {
 
 describe('the publish gate', () => {
   it('lets an approved card through and records who approved it', () => {
-    expect(publishGate(draft({ status: 'approved', approvedBy: 'owner' }), [])).toEqual({
+    expect(publishGate(draft({ status: 'approved', approvedBy: 'owner' }))).toEqual({
       allowed: true,
       by: 'owner',
     })
   })
 
-  it('lets a draft through only when an enabled rule for its agent and channel covers it', () => {
-    expect(publishGate(draft(), [rule()])).toEqual({ allowed: true, by: 'automation:r1' })
-    expect(publishGate(draft(), [rule({ enabled: false })]).allowed).toBe(false)
-    expect(publishGate(draft(), [rule({ publishWithoutApproval: false })]).allowed).toBe(false)
-    expect(publishGate(draft(), [rule({ channel: 'linkedin' })]).allowed).toBe(false)
+  it('keeps a card no person approved out of every channel', () => {
+    expect(publishGate(draft())).toEqual({
+      allowed: false,
+      reason: 'the card is waiting for a person to approve it',
+    })
   })
 
-  it('never lets a skipped or published card through, whatever the rules say', () => {
-    expect(publishGate(draft({ status: 'skipped' }), [rule()]).allowed).toBe(false)
-    expect(publishGate(draft({ status: 'published' }), [rule()]).allowed).toBe(false)
-  })
-
-  it('finds the rule that covers a new draft', () => {
-    expect(
-      coveringRule({ agent: 'x', channel: 'x' }, [
-        rule({ id: 'a', enabled: false }),
-        rule({ id: 'b' }),
-      ])?.id,
-    ).toBe('b')
+  it('never lets a skipped or published card through', () => {
+    expect(publishGate(draft({ status: 'skipped' })).allowed).toBe(false)
+    expect(publishGate(draft({ status: 'published' })).allowed).toBe(false)
   })
 })
 
