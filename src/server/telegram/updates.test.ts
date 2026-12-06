@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { readButtonUpdate, readMessageUpdate, telegramMessageSchema } from './updates'
+import {
+  readButtonUpdate,
+  readMessageUpdate,
+  readMigrationUpdate,
+  telegramMessageSchema,
+} from './updates'
 
 const privateUpdate = (from: number, text: string) => ({
   update_id: 7,
@@ -102,6 +107,35 @@ describe('reading a message from a webhook update', () => {
   it('reads a job queued before groups as a private message', () => {
     const old = telegramMessageSchema.parse({ updateId: 1, chatId: 42, fromId: 42, text: 'hi' })
     expect(old.chatType).toBe('private')
+  })
+})
+
+describe('reading a group that became a supergroup', () => {
+  const service = (chat: { id: number; type: string }, fields: Record<string, number>) => ({
+    update_id: 20,
+    message: { message_id: 1, date: 0, from: { id: 5, is_bot: false }, chat, ...fields },
+  })
+
+  it('reads the new chat from the notice Telegram posts in the old group', () => {
+    const update = service({ id: -555, type: 'group' }, { migrate_to_chat_id: -100555 })
+    expect(readMigrationUpdate(update)).toEqual({
+      updateId: 20,
+      fromChatId: -555,
+      toChatId: -100555,
+    })
+  })
+
+  it('reads the old chat from the notice Telegram posts in the new supergroup', () => {
+    const update = service({ id: -100555, type: 'supergroup' }, { migrate_from_chat_id: -555 })
+    expect(readMigrationUpdate(update)).toEqual({
+      updateId: 20,
+      fromChatId: -555,
+      toChatId: -100555,
+    })
+  })
+
+  it('reads no migration from a text message', () => {
+    expect(readMigrationUpdate(privateUpdate(42, 'hi'))).toBeNull()
   })
 })
 

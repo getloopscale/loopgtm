@@ -136,13 +136,15 @@ describe('the analytics tool of the CMO', () => {
 
 describe('every agent task over MCP', () => {
   // Jobs that are not an agent's task: they publish an approved card, run what an automation
-  // already chose, answer a chat message or apply a button pressed on Telegram.
+  // already chose, answer a chat message, apply a button pressed on Telegram or follow a Telegram
+  // group that became a supergroup.
   const NOT_AGENT_TASKS = [
     'bot-handoff',
     'publish-draft',
     'run-automation',
     'run-routine',
     'telegram-button',
+    'telegram-migrate',
     'telegram-reply',
   ]
 

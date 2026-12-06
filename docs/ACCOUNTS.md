@@ -191,6 +191,11 @@ its own conversation, apart from the owner's.
 Telegram's privacy mode, on by default, delivers commands and replies to a bot but not a plain
 mention. Turn it off with BotFather (`/setprivacy`, then Disable) or make the bot an admin of the
 group; either way the bot reads every message of the group and answers only the ones for it.
+Telegram applies the change to a group as soon as it is made; the bot does not need to be added
+again.
+
+Turning on topics makes Telegram move a group to a new supergroup with another chat id. The link
+and the group's conversations follow it, so there is nothing to link again.
 
 People in a linked group can run the project's bots, so link only groups whose members you trust.
 Profiles and routines change only in the app.
