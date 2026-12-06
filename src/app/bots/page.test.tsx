@@ -131,6 +131,21 @@ describe('the bots page', () => {
     expect(within(team).getByLabelText(t.unread(2))).toBeTruthy()
   })
 
+  it('shows the words of a link in the preview, not its address', async () => {
+    const compass = {
+      ...TEAM[1]!,
+      lastMessage: {
+        role: 'bot' as const,
+        text: 'Yes: [Gojent](https://gojent.com/) fits the developer persona.',
+        createdAt: new Date().toISOString(),
+      },
+    }
+    serve({ team: [TEAM[0]!, compass] })
+    mount()
+    const team = await screen.findByRole('list', { name: t.team })
+    expect(within(team).getByText('Yes: Gojent fits the developer persona.')).toBeTruthy()
+  })
+
   it('marks the open conversation as read', async () => {
     const fetch = serve()
     mount()

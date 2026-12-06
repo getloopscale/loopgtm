@@ -28,10 +28,11 @@ import { Mascot, type MascotMood } from './Mascot'
 
 const ROUTINE_KINDS: readonly PresetKind[] = ['daily', 'weekdays', 'weekly', 'custom']
 
-/** The first line of a message, without markdown marks, for the team list. */
+/** The first line of a message, without markdown marks or link addresses, for the team list. */
 function previewOf(text: string) {
   const line = text.split('\n').find((l) => l.trim() !== '') ?? ''
   return line
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/[#*_`>[\]]/g, '')
     .replace(/\s+/g, ' ')
     .trim()
