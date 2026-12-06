@@ -25,6 +25,7 @@ function bot(handle: string, name: string, role: string): BotView {
     tasks: [],
     preset: true,
     enabled: true,
+    look: null,
     lastMessage: null,
     unread: 0,
   }
@@ -33,6 +34,15 @@ function bot(handle: string, name: string, role: string): BotView {
 const TEAM = [
   bot('scout', 'Scout', 'Finds what your market is talking about'),
   bot('quill', 'Quill', 'Writes the posts'),
+]
+
+const TEMPLATES = [
+  {
+    id: 'lens',
+    name: 'Lens',
+    role: 'Watches your competitors',
+    look: { shape: 'scout' as const, color: 'sky' as const },
+  },
 ]
 
 beforeEach(() => window.localStorage.setItem(LANGUAGE_KEY, 'en'))
@@ -74,7 +84,10 @@ function serve(
       team = [...team, opts.created!]
       return Response.json(opts.created, { status: 201 })
     }
-    if (url === '/api/projects/p1/bots') return Response.json({ bots: team, tools: [] })
+    if (url === '/api/projects/p1/bots')
+      return Response.json({ bots: team, tools: [], templates: TEMPLATES })
+    if (/^\/api\/projects\/p1\/bots\/[a-z]+$/.test(url) && init?.method === 'PATCH')
+      return Response.json({ ...team[0], ...JSON.parse(String(init.body)) })
     if (/^\/api\/projects\/p1\/bots\/[a-z]+$/.test(url) && init?.method === 'DELETE')
       return Response.json({ deleted: true })
     if (url === '/api/projects/p1/bots/scout/routines' && !init?.method)
@@ -93,6 +106,12 @@ function serve(
   })
   vi.stubGlobal('fetch', fetch)
   return fetch
+}
+
+/** The body of the first request sent to `url` with `method`, read as JSON. */
+function sentBody(fetch: ReturnType<typeof serve>, url: string, method: string): unknown {
+  const call = fetch.mock.calls.find(([u, init]) => u === url && init?.method === method)
+  return call ? JSON.parse(String(call[1]!.body)) : undefined
 }
 
 const mount = () =>
@@ -353,20 +372,81 @@ describe('the bots page', () => {
     await waitFor(() => expect(within(log).getByText(t.from('quill'))).toBeTruthy())
   })
 
-  it('creates a bot from a description and opens its conversation', async () => {
+  it('adds a suggested teammate under the name the owner gives it, and opens its conversation', async () => {
+    const lens = { ...bot('rivals', 'Rivals', 'Watches your competitors'), preset: false }
+    const fetch = serve({ created: lens })
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: t.newBot }))
+    const sheet = await screen.findByRole('dialog', { name: t.newBot })
+    fireEvent.click(within(sheet).getByRole('button', { name: /Lens/ }))
+    fireEvent.change(within(sheet).getByRole('textbox', { name: t.name }), {
+      target: { value: 'Rivals' },
+    })
+    fireEvent.click(within(sheet).getByRole('button', { name: t.addToTeam('Rivals') }))
+    await screen.findByRole('log', { name: t.conversation('Rivals') })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(sentBody(fetch, '/api/projects/p1/bots', 'POST')).toEqual({
+      template: 'lens',
+      name: 'Rivals',
+      look: { shape: 'scout', color: 'sky' },
+    })
+  })
+
+  it('makes a bot of the owner with the name, face and job the owner gave it', async () => {
     const sage = { ...bot('sage', 'Sage', 'Answers questions on Reddit'), preset: false }
     const fetch = serve({ created: sage })
     mount()
-    fireEvent.change(await screen.findByRole('textbox', { name: t.describeBot }), {
+    fireEvent.click(await screen.findByRole('button', { name: t.newBot }))
+    const sheet = await screen.findByRole('dialog', { name: t.newBot })
+    const add = () => within(sheet).getByRole('button', { name: /^Add/ })
+    fireEvent.change(within(sheet).getByRole('textbox', { name: t.name }), {
+      target: { value: 'Sage' },
+    })
+    expect(add()).toHaveProperty('disabled', true)
+    fireEvent.click(within(sheet).getByRole('radio', { name: t.shapeOf('Gauge') }))
+    fireEvent.click(within(sheet).getByRole('radio', { name: t.colorNames.sky }))
+    fireEvent.change(within(sheet).getByRole('textbox', { name: t.whatItDoes }), {
       target: { value: 'Someone who answers developer questions on Reddit' },
     })
-    fireEvent.click(screen.getByRole('button', { name: t.createBot }))
+    fireEvent.click(add())
     await screen.findByRole('log', { name: t.conversation('Sage') })
-    const post = fetch.mock.calls.find(
-      ([url, init]) => url === '/api/projects/p1/bots' && init?.method === 'POST',
-    )
-    expect(JSON.parse(String(post![1]!.body))).toEqual({
+    expect(sentBody(fetch, '/api/projects/p1/bots', 'POST')).toEqual({
       description: 'Someone who answers developer questions on Reddit',
+      name: 'Sage',
+      look: { shape: 'gauge', color: 'sky' },
+    })
+  })
+
+  it('closes the New bot window with Escape without adding anyone', async () => {
+    const fetch = serve()
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: t.newBot }))
+    const sheet = await screen.findByRole('dialog', { name: t.newBot })
+    fireEvent.keyDown(sheet, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(sentBody(fetch, '/api/projects/p1/bots', 'POST')).toBeUndefined()
+  })
+
+  it('saves the name, role and face the owner changes in the profile', async () => {
+    const fetch = serve()
+    mount()
+    await screen.findByRole('log', { name: t.conversation('Scout') })
+    fireEvent.click(screen.getByRole('tab', { name: t.profile }))
+    fireEvent.change(await screen.findByRole('textbox', { name: t.name }), {
+      target: { value: 'Scouty' },
+    })
+    fireEvent.change(screen.getByRole('textbox', { name: t.role }), {
+      target: { value: 'Finds the news' },
+    })
+    fireEvent.click(screen.getByRole('radio', { name: t.colorNames.pink }))
+    fireEvent.click(screen.getByRole('button', { name: t.save }))
+    await screen.findByText(t.saved)
+    expect(sentBody(fetch, '/api/projects/p1/bots/scout', 'PATCH')).toEqual({
+      name: 'Scouty',
+      role: 'Finds the news',
+      voice: 'Curious.',
+      instructions: 'Read the news.',
+      look: { shape: 'scout', color: 'pink' },
     })
   })
 

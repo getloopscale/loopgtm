@@ -1,5 +1,6 @@
 import { useEffect, useRef, type CSSProperties } from 'react'
 
+import type { BotLook } from '../../shared/bot-look'
 import { MASCOT_SHAPES, mascotLook } from './mascot-look'
 
 /**
@@ -31,7 +32,8 @@ function rhythm(handle: string) {
 /**
  * A bot's face, drawn in SVG and moved with CSS. `still` draws it without motion, for the small
  * faces beside each message; `followPointer` turns its eyes toward the pointer. Motion stops when
- * the system asks for reduced motion.
+ * the system asks for reduced motion. `morph` makes a new shape or color spring in, for the picker
+ * where the owner chooses the face.
  */
 export function Mascot({
   bot,
@@ -39,13 +41,15 @@ export function Mascot({
   mood = 'idle',
   still = false,
   followPointer = false,
+  morph = false,
   className = '',
 }: {
-  bot: { handle: string; stage: string; preset: boolean }
+  bot: { handle: string; stage: string; preset: boolean; look?: BotLook | null }
   size: number
   mood?: MascotMood
   still?: boolean
   followPointer?: boolean
+  morph?: boolean
   className?: string
 }) {
   const look = mascotLook(bot)
@@ -101,52 +105,63 @@ export function Mascot({
       className={`mascot ${still ? 'mascot-still' : ''} ${className}`}
       style={style}
     >
-      <g className="mascot-body">
-        <path d={shape.body} fill={color} stroke={color} strokeWidth={4} strokeLinejoin="round" />
-        {look.accessory && shape.crest ? (
-          <path
-            d={shape.crest}
-            fill={color}
-            stroke={color}
-            strokeWidth={2}
-            strokeLinejoin="round"
-          />
-        ) : null}
-        {look.accessory && shape.accent ? (
-          <path d={shape.accent} fill="none" stroke={line} strokeWidth={3} strokeLinecap="round" />
-        ) : null}
-        <g ref={gaze} className="mascot-gaze">
-          <g className="mascot-look">
-            {asleep ? (
-              <path
-                d={`M21 ${y}h7 M36 ${y}h7`}
-                stroke={EYE}
-                strokeWidth={3}
-                strokeLinecap="round"
-              />
-            ) : mood === 'happy' ? (
-              <path
-                d={`M21.5 ${y + 1}q3.5 -5 7 0 M35.5 ${y + 1}q3.5 -5 7 0`}
-                fill="none"
-                stroke={EYE}
-                strokeWidth={3}
-                strokeLinecap="round"
-              />
-            ) : (
-              <g className="mascot-eyes">
-                <path d={eyes} fill={EYE} />
-                <path d={shine} fill="#FFFFFF" />
-              </g>
-            )}
-            {asleep ? null : (
-              <path
-                d={mood === 'thinking' ? `M30 ${y + 8}h4` : `M28.5 ${y + 7}q3.5 3 7 0`}
-                fill="none"
-                stroke={EYE}
-                strokeWidth={2.4}
-                strokeLinecap="round"
-              />
-            )}
+      <g
+        key={morph ? `${look.shape}-${color}` : undefined}
+        className={morph ? 'mascot-morph' : undefined}
+      >
+        <g className="mascot-body">
+          <path d={shape.body} fill={color} stroke={color} strokeWidth={4} strokeLinejoin="round" />
+          {look.accessory && shape.crest ? (
+            <path
+              d={shape.crest}
+              fill={color}
+              stroke={color}
+              strokeWidth={2}
+              strokeLinejoin="round"
+            />
+          ) : null}
+          {look.accessory && shape.accent ? (
+            <path
+              d={shape.accent}
+              fill="none"
+              stroke={line}
+              strokeWidth={3}
+              strokeLinecap="round"
+            />
+          ) : null}
+          <g ref={gaze} className="mascot-gaze">
+            <g className="mascot-look">
+              {asleep ? (
+                <path
+                  d={`M21 ${y}h7 M36 ${y}h7`}
+                  stroke={EYE}
+                  strokeWidth={3}
+                  strokeLinecap="round"
+                />
+              ) : mood === 'happy' ? (
+                <path
+                  d={`M21.5 ${y + 1}q3.5 -5 7 0 M35.5 ${y + 1}q3.5 -5 7 0`}
+                  fill="none"
+                  stroke={EYE}
+                  strokeWidth={3}
+                  strokeLinecap="round"
+                />
+              ) : (
+                <g className="mascot-eyes">
+                  <path d={eyes} fill={EYE} />
+                  <path d={shine} fill="#FFFFFF" />
+                </g>
+              )}
+              {asleep ? null : (
+                <path
+                  d={mood === 'thinking' ? `M30 ${y + 8}h4` : `M28.5 ${y + 7}q3.5 3 7 0`}
+                  fill="none"
+                  stroke={EYE}
+                  strokeWidth={2.4}
+                  strokeLinecap="round"
+                />
+              )}
+            </g>
           </g>
         </g>
       </g>

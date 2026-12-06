@@ -3,7 +3,9 @@ import { and, asc, eq, sql } from 'drizzle-orm'
 import type { Database } from '../db'
 import { bots } from '../db/schema'
 import { START_TASKS } from '../agents/tools/cmo'
+import type { BotLook } from '../../shared/bot-look'
 import { BOT_HANDLE, BOT_STAGES, BOT_TOOLS, PRESET_BOTS } from './presets'
+import { findTemplate } from './templates'
 
 /** Bots one project may have, preset ones included: each one can run a model on a schedule. */
 export const MAX_BOTS = 20
@@ -33,6 +35,8 @@ export type BotChange = {
   instructions?: string
   tools?: string[]
   enabled?: boolean
+  /** The face the owner picked; null goes back to the one its handle and stage give it. */
+  look?: BotLook | null
 }
 
 /** Adds the preset bots a project does not have yet. A bot the owner edited is left as it is. */
@@ -113,6 +117,7 @@ export type NewBot = {
   instructions: string
   tools: string[]
   tasks: string[]
+  look?: BotLook | null
 }
 
 /**
@@ -155,12 +160,67 @@ export async function createBot(db: Database, projectId: string, input: NewBot):
       instructions: input.instructions.trim(),
       tools: input.tasks.length > 0 ? [...others, 'start_task'] : others,
       tasks: [...new Set(input.tasks)],
+      look: input.look ?? null,
       preset: false,
     })
     .onConflictDoNothing({ target: [bots.projectId, bots.handle] })
     .returning()
   if (!row) throw new BotError(`The team already has @${handle}`)
   return row
+}
+
+/**
+ * The handle a bot named `name` gets: the name in lowercase with dashes, made free in the team by a
+ * number at the end when another bot has it.
+ */
+export function handleFor(name: string, taken: readonly string[]): string {
+  const base =
+    name
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^[^a-z]+/, '')
+      .replace(/-+$/, '')
+      .slice(0, 20)
+      .replace(/-+$/, '') || 'bot'
+  const start = base.length >= 2 ? base : `${base}-bot`
+  const used = new Set(taken)
+  if (!used.has(start)) return start
+  for (let i = 2; ; i++) {
+    const next = `${start}-${i}`
+    if (!used.has(next)) return next
+  }
+}
+
+/**
+ * Adds one of the teammates the New bot window suggests, with its job written already, under the
+ * name and face the owner picked or the suggested ones.
+ */
+export async function createFromTemplate(
+  db: Database,
+  projectId: string,
+  templateId: string,
+  pick: { name?: string; look?: BotLook },
+): Promise<Bot> {
+  const template = findTemplate(templateId)
+  if (!template) throw new BotError(`There is no suggested teammate called "${templateId}"`)
+  const name = pick.name?.trim() || template.name
+  const team = await listBots(db, projectId)
+  return createBot(db, projectId, {
+    handle: handleFor(
+      name,
+      team.map((b) => b.handle),
+    ),
+    name,
+    stage: template.stage,
+    role: template.role,
+    voice: template.voice,
+    instructions: template.instructions,
+    tools: [...template.tools],
+    tasks: [...template.tasks],
+    look: pick.look ?? template.look,
+  })
 }
 
 /**

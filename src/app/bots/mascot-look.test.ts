@@ -44,4 +44,19 @@ describe('the look of a bot', () => {
     const look = mascotLook({ handle: 'scout', stage: 'trends', preset: false })
     expect(look.accessory).toBe(false)
   })
+  it('draws the face the owner picked, whatever the handle and stage', () => {
+    const look = mascotLook({
+      handle: 'ellis',
+      stage: 'content',
+      preset: false,
+      look: { shape: 'gauge', color: 'sky' },
+    })
+    expect(look).toEqual({
+      shape: 'gauge',
+      colorName: 'sky',
+      color: '#5BC8E8',
+      line: '#2A8AA6',
+      accessory: true,
+    })
+  })
 })

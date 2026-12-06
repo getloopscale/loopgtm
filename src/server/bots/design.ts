@@ -4,8 +4,9 @@ import { CMO_TOOLS, START_TASKS } from '../agents/tools/cmo'
 import { currentTimeTool } from '../agents/tools/current-time'
 import type { Database } from '../db'
 import { runForResult } from '../models/run'
+import type { BotLook } from '../../shared/bot-look'
 import { BOT_STAGES, BOT_TOOLS } from './presets'
-import { createBot, listBots, type Bot } from './store'
+import { createBot, handleFor, listBots, type Bot } from './store'
 
 /** What the model proposes for a new bot; the store checks it again before saving. */
 export const botDesignSchema = z.object({
@@ -49,9 +50,10 @@ export async function designBot(
   db: Database,
   projectId: string,
   description: string,
-  opts: { generate?: Generate; signal?: AbortSignal } = {},
+  opts: { generate?: Generate; signal?: AbortSignal; name?: string; look?: BotLook } = {},
 ): Promise<Bot> {
   const team = await listBots(db, projectId)
+  const name = opts.name?.trim()
   const generate: Generate =
     opts.generate ??
     (async ({ system, message }) =>
@@ -67,7 +69,18 @@ export async function designBot(
       ).result)
   const design = await generate({
     system: designPrompt(team),
-    message: `The owner wants this bot:\n\n${description.trim()}`,
+    message: name
+      ? `The owner wants this bot, named ${name}:\n\n${description.trim()}`
+      : `The owner wants this bot:\n\n${description.trim()}`,
   })
-  return createBot(db, projectId, design)
+  if (!name) return createBot(db, projectId, { ...design, look: opts.look ?? null })
+  return createBot(db, projectId, {
+    ...design,
+    name,
+    handle: handleFor(
+      name,
+      team.map((b) => b.handle),
+    ),
+    look: opts.look ?? null,
+  })
 }
