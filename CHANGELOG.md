@@ -9,6 +9,13 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Added
 
+- Slack: one LoopGTM app for every workspace. Each project's Setup page has an "Add to Slack" button
+  that links the workspace to the project, lists the connected workspaces and disconnects one after
+  a confirmation. In a channel the team answers a mention of `@LoopGTM` in a thread on that message
+  and goes on in the thread without a mention; a direct message to the app is one conversation.
+  Naming a teammate (`@quill`) picks who answers, the teammate that last answered in the thread goes
+  on, and a short model call picks one for a new thread. The app reacts with 👀 when it starts, and
+  each teammate posts under its own name and face, served as a PNG from `/api/avatars` (!91)
 - Telegram groups: the owner links a group to a project with a one-time invite link from the app
   (`POST /api/projects/:id/telegram/invites`, valid for one hour), lists the linked groups and
   unlinks one. In a linked group the bot answers when someone mentions it or replies to it. A

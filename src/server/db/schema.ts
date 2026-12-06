@@ -781,6 +781,23 @@ export const telegramInvites = pgTable('telegram_invites', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 })
 
+/**
+ * A Slack workspace that added the LoopGTM app from a project's Setup block, whose members can talk
+ * to that project's bots. The workspace's bot token is a secret and lives in the credential store,
+ * not here.
+ */
+export const slackWorkspaces = pgTable('slack_workspaces', {
+  /** Slack's id of the workspace (`team_id`). */
+  teamId: text('team_id').primaryKey(),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  /** The app's bot user in this workspace, which people mention as `<@id>`. */
+  botUserId: text('bot_user_id').notNull(),
+  installedAt: timestamp('installed_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
 /** A bot's routine: an instruction it runs on a schedule, as if the owner had sent it. */
 export const botRoutines = pgTable(
   'bot_routines',

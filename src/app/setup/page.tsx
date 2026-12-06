@@ -7,6 +7,7 @@ import type { ProjectView, SetupItem } from '../../shared/panel'
 import { ChatgptConnect } from '../components/ChatgptConnect'
 import { Connections } from './Connections'
 import { Team } from './Team'
+import { SlackWorkspaces } from './SlackWorkspaces'
 import { TelegramGroups } from './TelegramGroups'
 import { UsageMonth } from './UsageMonth'
 import { PageHeader, Pane, Quiet, Row, Rows, Surface, Workbench } from '../components/ui/Surface'
@@ -44,7 +45,7 @@ function SetupRow({ item, onChanged }: { item: SetupItem; onChanged: () => void 
 }
 
 /** What LoopGTM still needs before it can work, with the way to fix each part. */
-/** The team, language and Telegram groups of each project the owner has. */
+/** The team, language, Telegram groups and Slack workspaces of each project the owner has. */
 function Teams() {
   const projects = useResource<ProjectView[]>('/api/projects', { everyMs: 60_000 })
   return (
@@ -54,6 +55,7 @@ function Teams() {
         .map((p) => (
           <Fragment key={p.id}>
             <TelegramGroups project={p} />
+            <SlackWorkspaces project={p} />
             <Team project={p} />
           </Fragment>
         ))}

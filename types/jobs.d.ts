@@ -33,6 +33,7 @@ declare module 'loopzero/server/jobs' {
     'bot-handoff': { projectId: string; from: string; to: string; task: string; depth: number }
     'publish-draft': { draftId: string; version: number }
     'telegram-reply': import('../src/server/telegram/updates').TelegramMessage
+    'slack-reply': import('../src/server/slack/webhook').SlackMessage
     'telegram-button': import('../src/server/telegram/updates').ButtonPress
     'telegram-migrate': import('../src/server/telegram/updates').ChatMigration
     'write-documents': {

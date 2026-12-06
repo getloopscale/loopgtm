@@ -28,10 +28,14 @@ function publicWriteRoutes(): string[] {
 }
 
 describe('routes anyone can write to', () => {
-  it('are only the two that loopzero.config.ts allows, each with its own check', () => {
+  it('are only the three that loopzero.config.ts allows, each with its own check', () => {
     // A new entry here means a new open endpoint on the public address: give it a real policy,
     // or add it to the comment on `allowUnauthenticatedWrites` with the check that guards it.
-    expect(publicWriteRoutes()).toEqual(['channels/telegram.ts', 'panel/logout.ts'])
+    expect(publicWriteRoutes()).toEqual([
+      'channels/slack.ts',
+      'channels/telegram.ts',
+      'panel/logout.ts',
+    ])
   })
 })
 
@@ -66,6 +70,7 @@ const OWNER_WRITES = [
   'POST projects/[id]/bots/[handle]/routines/[routineId]/test.ts',
   'POST projects/[id]/telegram/invites.ts',
   'DELETE projects/[id]/telegram/groups/[chatId].ts',
+  'DELETE projects/[id]/slack/workspaces/[teamId].ts',
 ]
 
 describe('what a team member can reach', () => {

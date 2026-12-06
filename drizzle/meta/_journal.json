@@ -204,6 +204,13 @@
       "when": 1796580065776,
       "tag": "0028_message_id_per_platform",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796585038282,
+      "tag": "0029_slack_workspaces",
+      "breakpoints": true
     }
   ]
 }
