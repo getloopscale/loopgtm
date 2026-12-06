@@ -110,7 +110,7 @@ describe.skipIf(!url)('a bot on its reserve model', () => {
       project: { id: projectId, name: 'Fallback', language: 'en' },
       teammates: [],
       message: 'Say hello.',
-      sessionId: `fallback-test-${Date.now()}`,
+      history: [],
       channel: 'app',
       depth: 0,
       ledger: { agent: 'bot:fallback-test', projectId },

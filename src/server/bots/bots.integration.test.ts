@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Database } from '../db'
 import * as schema from '../db/schema'
 import { PRESET_BOTS } from './presets'
-import { askBot, BotNotFoundError, listMessages } from './conversation'
+import { askBot, BotNotFoundError, listMessages, type BotRun } from './conversation'
 import { BotError, listBots, updateBot } from './store'
 
 const url = process.env.DATABASE_URL
@@ -113,9 +113,13 @@ describe.skipIf(!url)('talking to a bot', () => {
     ])
   })
 
-  it('gives the bot its teammates and one session per bot and channel', async () => {
-    let seen: { teammates: readonly string[]; sessionId: string } | null = null
-    await askBot(db, projectId, 'quill', 'hi', {
+  it('gives the bot its teammates and the conversation so far, from every channel', async () => {
+    await askBot(db, projectId, 'quill', 'Draft a post on the launch', {
+      channel: 'app',
+      run: async () => 'Here is the draft.',
+    })
+    let seen: Parameters<BotRun>[0] | null = null
+    await askBot(db, projectId, 'quill', 'Make it shorter', {
       channel: 'telegram',
       run: async (input) => {
         seen = input
@@ -123,7 +127,11 @@ describe.skipIf(!url)('talking to a bot', () => {
       },
     })
     expect(seen!.teammates).toContain('scout')
-    expect(seen!.sessionId).toBe(`bot:${projectId}:quill:telegram`)
+    expect(seen!.history.map((m) => [m.role, m.channel, m.text])).toEqual([
+      ['owner', 'app', 'Draft a post on the launch'],
+      ['bot', 'app', 'Here is the draft.'],
+    ])
+    expect(seen!.message).toBe('Make it shorter')
   })
 
   it('refuses a bot that is turned off, without running it', async () => {

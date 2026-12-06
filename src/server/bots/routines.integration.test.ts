@@ -127,14 +127,14 @@ describe.skipIf(!url)('bot routines in Postgres', () => {
       instruction: 'What happened in agent hosting today?',
     })
     const run: BotRun = vi.fn(
-      async ({ message, sessionId }) => `Answer to "${message}" in ${sessionId}`,
+      async ({ message, channel }) => `Answer to "${message}" on ${channel}`,
     )
     const runId = await testRoutine(db, projectId, 'scout', routine.id, () => {})
     await runRoutine(db, runId, { run })
     const [listed] = (await listRoutines(db, projectId, 'scout')).filter((r) => r.id === routine.id)
     expect(listed?.runs[0]).toMatchObject({ trigger: 'test', state: 'done' })
     expect(listed?.runs[0]?.result).toBe(
-      `Answer to "What happened in agent hosting today?" in bot:${projectId}:scout:routine`,
+      'Answer to "What happened in agent hosting today?" on routine',
     )
     const messages = await listMessages(db, projectId, 'scout')
     expect(messages.slice(-2).map((m) => [m.role, m.channel])).toEqual([
