@@ -671,6 +671,7 @@ export const ptBR: Copy = {
     remove: 'Excluir',
     paused: 'Pausada',
     fromRoutine: 'Rotina',
+    from: (handle: string) => `De @${handle}`,
     routineError: 'Não foi possível mudar a rotina',
   },
   videos: {

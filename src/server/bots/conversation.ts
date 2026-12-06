@@ -10,8 +10,8 @@ export { BotNotFoundError }
 /** Messages shown when a conversation is opened. */
 const MESSAGES_SHOWN = 100
 
-/** Where a message came from: the app, Telegram, or a routine running on its schedule. */
-export type BotChannel = 'app' | 'telegram' | 'routine'
+/** Where a message came from: the app, Telegram, a routine on its schedule, or a teammate. */
+export type BotChannel = 'app' | 'telegram' | 'routine' | 'handoff'
 
 export type BotRun = (input: {
   bot: Bot
@@ -20,6 +20,8 @@ export type BotRun = (input: {
   message: string
   sessionId: string
   channel: BotChannel
+  /** Hand-offs already made in this chain: 0 when the owner or a routine asked. */
+  depth: number
 }) => Promise<string>
 
 /**
@@ -31,7 +33,14 @@ export async function askBot(
   projectId: string,
   handle: string,
   message: string,
-  opts: { channel: BotChannel; run?: BotRun; signal?: AbortSignal },
+  opts: {
+    channel: BotChannel
+    run?: BotRun
+    signal?: AbortSignal
+    /** The teammate that handed the task, on a hand-off. */
+    fromHandle?: string
+    depth?: number
+  },
 ): Promise<string> {
   const team = await listBots(db, projectId)
   const bot = team.find((b) => b.handle === handle)
@@ -43,9 +52,13 @@ export async function askBot(
     .where(eq(projects.id, projectId))
   if (!project) throw new BotNotFoundError(projectId, handle)
 
-  await db
-    .insert(botMessages)
-    .values({ botId: bot.id, role: 'owner', channel: opts.channel, text: message })
+  await db.insert(botMessages).values({
+    botId: bot.id,
+    role: 'owner',
+    channel: opts.channel,
+    fromHandle: opts.fromHandle ?? null,
+    text: message,
+  })
   const run: BotRun =
     opts.run ??
     ((input) =>
@@ -61,6 +74,7 @@ export async function askBot(
     message,
     sessionId: `bot:${projectId}:${handle}:${opts.channel}`,
     channel: opts.channel,
+    depth: opts.depth ?? 0,
   })
   await db
     .insert(botMessages)
@@ -75,6 +89,7 @@ export async function listMessages(db: Database, projectId: string, handle: stri
       id: botMessages.id,
       role: botMessages.role,
       channel: botMessages.channel,
+      fromHandle: botMessages.fromHandle,
       text: botMessages.text,
       createdAt: botMessages.createdAt,
     })

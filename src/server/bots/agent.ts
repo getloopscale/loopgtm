@@ -15,7 +15,8 @@ import { agentModel } from '../models/model'
 import { recordModelRun, type Ledger } from '../models/run'
 import type { BotChannel } from './conversation'
 import type { Bot } from './store'
-import { routineTools } from './tools'
+import { MAX_HANDOFFS } from './handoff'
+import { handOffTool, routineTools } from './tools'
 
 const ALL_TOOLS = [...CMO_TOOLS, currentTimeTool]
 
@@ -30,7 +31,7 @@ const SHARED_RULES = `## Rules for every bot
 - Nothing is published from this chat. Posts, replies and articles go to the approval queue, where the owner approves, edits or skips each card.
 - Work you start runs in the background; say what you started and where its result will show.
 - When the owner asks for something on a schedule (every morning, each Monday), save it as a routine with schedule_routine, then say when it runs. Ask for their time zone if you do not know it.
-- When the work belongs to a teammate, say which one, by @handle.
+- When the work belongs to a teammate, hand it to them with hand_off and tell the owner you did. Without hand_off (a chain of hand-offs is at most three steps), name the teammate by @handle instead.
 - Short answers in Markdown. Answer in the language the owner writes in. Write anything meant for the project (a document, a post, an article topic) in the project's language: "en" is English, "pt-BR" is Brazilian Portuguese.`
 
 /** The system prompt of one bot: who it is, how it talks, what it does, and the shared rules. */
@@ -58,11 +59,16 @@ export function botTools(bot: Bot) {
 }
 
 /**
- * The tools of one turn: the bot's own, plus its routine tools when the owner is talking. A turn
- * that a routine runs gets no routine tools, so a routine never schedules more routines.
+ * The tools of one turn: the bot's own, its routine tools when the owner is talking (in the app or
+ * on Telegram), and hand_off while the chain of hand-offs is below its limit. Only the owner
+ * schedules recurring work: a routine or a teammate's hand-off never creates a routine.
  */
-export function turnTools(bot: Bot, channel: BotChannel) {
-  return channel === 'routine' ? botTools(bot) : [...botTools(bot), ...routineTools(bot)]
+export function turnTools(bot: Bot, channel: BotChannel, depth: number) {
+  return [
+    ...botTools(bot),
+    ...(channel === 'app' || channel === 'telegram' ? routineTools(bot) : []),
+    ...(depth < MAX_HANDOFFS ? [handOffTool(bot, depth)] : []),
+  ]
 }
 
 /** Refuses a start_task call for a task that is not on the bot's list. */
@@ -86,6 +92,7 @@ export async function runBotTurn(input: {
   message: string
   sessionId: string
   channel: BotChannel
+  depth: number
   ledger: Ledger
   signal?: AbortSignal
 }): Promise<string> {
@@ -95,7 +102,7 @@ export async function runBotTurn(input: {
     .model(agentModel())
     .plugins(Provider.builtins())
     .system(botSystemPrompt(input.bot, input.project, input.teammates))
-    .tools(turnTools(input.bot, input.channel))
+    .tools(turnTools(input.bot, input.channel, input.depth))
     .hooks({
       ...toolAuditHooks,
       pre_tool_call: async (ctx) => (await guard(ctx)) ?? toolAuditHooks.pre_tool_call?.(ctx),

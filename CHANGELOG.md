@@ -9,6 +9,10 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Added
 
+- Hand-offs between bots: a bot hands a task that belongs to a teammate with the `hand_off` tool,
+  and the teammate answers in its own conversation, marked with who asked. A chain stops after
+  three hand-offs, a bot that is turned off is refused, and a hand-off never creates a routine
+  (!74)
 - Routines for each bot: the owner gives a bot an instruction to run on a schedule (every day,
   weekdays, one day a week or a cron expression, at most once an hour), from the Bots page or by
   asking the bot in the chat. Each answer is kept in the bot's conversation, and a routine can be

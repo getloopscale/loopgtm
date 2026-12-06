@@ -572,6 +572,8 @@ export type BotMessageView = {
   id: string
   role: 'owner' | 'bot'
   channel: string
+  /** On a hand-off, the teammate that asked; null when the owner did. */
+  fromHandle: string | null
   text: string
   createdAt: string
 }

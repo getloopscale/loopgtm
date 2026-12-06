@@ -2,8 +2,10 @@ import { tool } from 'loopzero/server/define'
 import { z } from 'zod'
 
 import { getDb } from '../db'
+import { jobBackend } from '../db/job-backend'
+import { handOff, HandOffError } from './handoff'
 import { createRoutine, INSTRUCTION_MAX, listRoutines, RoutineError } from './routines'
-import type { Bot } from './store'
+import { BotNotFoundError, type Bot } from './store'
 
 /**
  * The tools a bot uses to keep its own routines, bound to the bot: a routine it saves is always its
@@ -66,4 +68,38 @@ export function routineTools(bot: Pick<Bot, 'projectId' | 'handle'>) {
     .build()
 
   return [schedule, list]
+}
+
+/**
+ * The tool a bot uses to hand a task to a teammate. `depth` is the number of hand-offs already
+ * made in the chain this turn belongs to; the teammate's turn starts one higher.
+ */
+export function handOffTool(bot: Pick<Bot, 'projectId' | 'handle'>, depth: number) {
+  return tool('hand_off')
+    .describe(
+      'Hand a task to a teammate when the work is theirs, such as a post for @quill or numbers for @gauge. Write the task so it stands alone: what to do, for which story or page, and what you found. The teammate answers in its own conversation on the Bots page; you do not get the answer back.',
+    )
+    .input(
+      z.object({
+        to: z.string().describe('The handle of the teammate, without @.'),
+        task: z.string().min(1).max(INSTRUCTION_MAX).describe('What the teammate should do.'),
+      }),
+    )
+    .execute(async ({ to, task }) => {
+      const handle = to.replace(/^@/, '')
+      try {
+        await handOff(
+          getDb(),
+          { projectId: bot.projectId, from: bot.handle, to: handle, task, depth },
+          (job) => jobBackend().enqueue({ name: 'bot-handoff', input: job }),
+        )
+        return `Handed to @${handle}. Its answer will show in its conversation on the Bots page.`
+      } catch (error) {
+        if (error instanceof HandOffError || error instanceof BotNotFoundError) {
+          return `Not handed: ${error.message}`
+        }
+        throw error
+      }
+    })
+    .build()
 }

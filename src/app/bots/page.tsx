@@ -86,8 +86,22 @@ function Conversation({ base, bot }: { base: string; bot: BotView }) {
     last && messages.length < last.before + 2
       ? [
           ...messages,
-          { id: 'last-owner', role: 'owner', channel: 'app', text: last.owner, createdAt: '' },
-          { id: 'last-bot', role: 'bot', channel: 'app', text: last.reply, createdAt: '' },
+          {
+            id: 'last-owner',
+            role: 'owner',
+            channel: 'app',
+            fromHandle: null,
+            text: last.owner,
+            createdAt: '',
+          },
+          {
+            id: 'last-bot',
+            role: 'bot',
+            channel: 'app',
+            fromHandle: null,
+            text: last.reply,
+            createdAt: '',
+          },
         ]
       : messages
   return (
@@ -107,6 +121,11 @@ function Conversation({ base, bot }: { base: string; bot: BotView }) {
             {m.role === 'owner' && m.channel === 'routine' ? (
               <Badge variant="outline" className="mb-1">
                 {c.fromRoutine}
+              </Badge>
+            ) : null}
+            {m.role === 'owner' && m.fromHandle ? (
+              <Badge variant="outline" className="mb-1">
+                {c.from(m.fromHandle)}
               </Badge>
             ) : null}
             {m.role === 'owner' ? m.text : <Markdown source={m.text} />}
