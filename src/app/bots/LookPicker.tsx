@@ -25,7 +25,7 @@ export function LookPicker({
           {BOT_SHAPES.map((shape) => (
             <label
               key={shape}
-              className={`flex size-10 cursor-pointer items-center justify-center rounded-lg border has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring ${look.shape === shape ? 'border-foreground/60 bg-muted' : 'border-border hover:bg-muted/60'}`}
+              className={`flex size-9 cursor-pointer items-center justify-center rounded-lg border has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring ${look.shape === shape ? 'border-foreground/60 bg-muted' : 'border-border hover:bg-muted/60'}`}
             >
               <input
                 type="radio"
@@ -38,7 +38,7 @@ export function LookPicker({
               />
               <Mascot
                 bot={{ handle: shape, stage: 'custom', preset: false, look: { ...look, shape } }}
-                size={30}
+                size={28}
                 still
               />
             </label>
@@ -47,7 +47,7 @@ export function LookPicker({
       </fieldset>
       <fieldset className="flex flex-col gap-1.5">
         <legend className="mb-1.5 text-xs text-muted-foreground">{c.color}</legend>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-1.5">
           {BOT_COLOR_NAMES.map((color) => (
             <label
               key={color}

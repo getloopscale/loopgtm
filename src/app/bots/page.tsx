@@ -222,16 +222,41 @@ function Conversation({
     // onRead changes on each render of the page; the read follows the conversation, not it.
   }, [base, bot.handle, messages.length, history.data !== undefined])
 
-  // The log opens at the newest message and follows each new one, and each letter of an answer.
+  // The log opens at the newest message and follows it as it grows: new messages, each letter of
+  // an answer, markdown that finishes drawing. Once the owner scrolls up to read, it stays put.
+  const stuck = useRef(true)
+  const content = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = log.current
-    if (el) el.scrollTop = el.scrollHeight
-  }, [tab, messages.length, pending, typed, last])
+    const inner = content.current
+    if (!el || !inner) return
+    stuck.current = true
+    const follow = () => {
+      if (stuck.current) el.scrollTop = el.scrollHeight
+    }
+    const onScroll = () => {
+      stuck.current = el.scrollHeight - el.clientHeight - el.scrollTop < 48
+    }
+    follow()
+    el.addEventListener('scroll', onScroll, { passive: true })
+    const watch = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(follow)
+    watch?.observe(inner)
+    return () => {
+      el.removeEventListener('scroll', onScroll)
+      watch?.disconnect()
+    }
+  }, [tab])
+  useEffect(() => {
+    const el = log.current
+    if (el && stuck.current) el.scrollTop = el.scrollHeight
+  }, [messages.length, pending, typed, last])
 
   function send(event: FormEvent) {
     event.preventDefault()
     const message = text.trim()
     if (!message || pending) return
+    // What the owner just sent is worth seeing, wherever the log was scrolled.
+    stuck.current = true
     setText('')
     const addressed = addressedBot(message)
     if (
@@ -296,14 +321,15 @@ function Conversation({
             <ChevronLeft aria-hidden className="size-4" />
           </Button>
         ) : null}
-        <Mascot bot={bot} size={60} mood={mood} followPointer className="shrink-0" />
-        <div className="min-w-[12rem] flex-1">
+        <Mascot bot={bot} size={onBack ? 44 : 60} mood={mood} followPointer className="shrink-0" />
+        {/* On a phone the header keeps to one line, so the conversation gets the room. */}
+        <div className={onBack ? 'min-w-0 flex-1' : 'min-w-[12rem] flex-1'}>
           <p className="flex flex-wrap items-baseline gap-x-2">
             <span className="text-lg font-semibold">{bot.name}</span>
             <span className="font-mono text-xs text-muted-foreground">@{bot.handle}</span>
           </p>
-          <p className="text-sm text-muted-foreground">{bot.role}</p>
-          <p className="text-xs text-muted-foreground">{bot.voice}</p>
+          <p className={`text-sm text-muted-foreground ${onBack ? 'truncate' : ''}`}>{bot.role}</p>
+          {onBack ? null : <p className="text-xs text-muted-foreground">{bot.voice}</p>}
         </div>
         {bot.preset ? null : <DeleteBot base={base} bot={bot} onDeleted={onDeleted} />}
         <div role="tablist" aria-label={bot.name} className="flex gap-1 rounded-lg bg-muted p-1">
@@ -335,53 +361,55 @@ function Conversation({
             ref={log}
             role="log"
             aria-label={c.conversation(bot.name)}
-            className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4"
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4"
           >
-            {history.error ? <Quiet>{history.error}</Quiet> : null}
-            {history.data && visible.length === 0 && !pending ? (
-              <Quiet>{bot.enabled ? c.empty(bot.name) : c.asleep(bot.name)}</Quiet>
-            ) : null}
-            {visible.map((m) =>
-              m.role === 'owner' ? (
-                <div key={m.id} className="flex max-w-[80%] flex-col items-end gap-1 self-end">
-                  {m.channel === 'routine' ? (
-                    <Badge variant="outline">{c.fromRoutine}</Badge>
-                  ) : null}
-                  {m.fromHandle ? (
-                    <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      {teammate(m.fromHandle) ? (
-                        <Mascot bot={teammate(m.fromHandle)!} size={18} still />
-                      ) : null}
-                      {c.from(m.fromHandle)}
-                    </span>
-                  ) : null}
-                  <div className="rounded-2xl px-3.5 py-2 whitespace-pre-wrap" style={ownBubble}>
-                    {m.text}
+            <div ref={content} className="flex flex-col gap-4">
+              {history.error ? <Quiet>{history.error}</Quiet> : null}
+              {history.data && visible.length === 0 && !pending ? (
+                <Quiet>{bot.enabled ? c.empty(bot.name) : c.asleep(bot.name)}</Quiet>
+              ) : null}
+              {visible.map((m) =>
+                m.role === 'owner' ? (
+                  <div key={m.id} className="flex max-w-[80%] flex-col items-end gap-1 self-end">
+                    {m.channel === 'routine' ? (
+                      <Badge variant="outline">{c.fromRoutine}</Badge>
+                    ) : null}
+                    {m.fromHandle ? (
+                      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                        {teammate(m.fromHandle) ? (
+                          <Mascot bot={teammate(m.fromHandle)!} size={18} still />
+                        ) : null}
+                        {c.from(m.fromHandle)}
+                      </span>
+                    ) : null}
+                    <div className="rounded-2xl px-3.5 py-2 whitespace-pre-wrap" style={ownBubble}>
+                      {m.text}
+                    </div>
                   </div>
-                </div>
-              ) : (
-                <div key={m.id} className="flex max-w-[92%] items-start gap-2.5">
-                  <Mascot bot={bot} size={28} still className="mt-0.5 shrink-0" />
-                  <div className="min-w-0 flex-1">
-                    <Markdown source={m.text} />
+                ) : (
+                  <div key={m.id} className="flex max-w-[92%] items-start gap-2.5">
+                    <Mascot bot={bot} size={28} still className="mt-0.5 shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <Markdown source={m.text} />
+                    </div>
                   </div>
-                </div>
-              ),
-            )}
-            {pending ? (
-              <>
-                <div
-                  className="max-w-[80%] self-end rounded-2xl px-3.5 py-2 whitespace-pre-wrap"
-                  style={ownBubble}
-                >
-                  {pending}
-                </div>
-                <div className="flex items-center gap-2.5">
-                  <Mascot bot={bot} size={28} mood="thinking" className="shrink-0" />
-                  <Quiet role="status">{c.thinking(bot.name)}</Quiet>
-                </div>
-              </>
-            ) : null}
+                ),
+              )}
+              {pending ? (
+                <>
+                  <div
+                    className="max-w-[80%] self-end rounded-2xl px-3.5 py-2 whitespace-pre-wrap"
+                    style={ownBubble}
+                  >
+                    {pending}
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <Mascot bot={bot} size={28} mood="thinking" className="shrink-0" />
+                    <Quiet role="status">{c.thinking(bot.name)}</Quiet>
+                  </div>
+                </>
+              ) : null}
+            </div>
           </div>
           <div className="flex shrink-0 flex-col gap-2 border-t border-border p-3">
             {error ? (
@@ -644,11 +672,11 @@ function ProjectBots({ projectId }: { projectId: string }) {
       <div className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2.5">
         <h2 className="flex-1 font-semibold">{c.team}</h2>
         <Button
-          size="sm"
+          size="icon"
           aria-label={c.newBot}
           title={c.newBot}
           onClick={() => setAdding(true)}
-          className="size-8 rounded-full p-0"
+          className="rounded-full"
         >
           <Plus aria-hidden className="size-4" />
         </Button>
@@ -733,7 +761,7 @@ export default function BotsPage() {
   const width = useWidth()
   return (
     <div className={`flex min-h-[28rem] flex-col gap-4 ${FIT[width]}`}>
-      <PageHeader title={t.bots.heading} lede={t.bots.lede} />
+      <PageHeader title={t.bots.heading} lede={width === 'compact' ? undefined : t.bots.lede} />
       <ProjectScope label={t.bots.team} empty={t.bots.noProject}>
         {({ project }) => <ProjectBots key={project.id} projectId={project.id} />}
       </ProjectScope>

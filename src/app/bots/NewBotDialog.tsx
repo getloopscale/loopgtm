@@ -110,7 +110,7 @@ export function NewBotDialog({
           </Button>
         </header>
         <form onSubmit={create} className="flex min-h-0 flex-1 flex-col">
-          <div className="grid min-h-0 flex-1 gap-5 overflow-y-auto p-5 sm:grid-cols-[15rem_minmax(0,1fr)]">
+          <div className="grid min-h-0 flex-1 gap-5 overflow-y-auto p-4 sm:grid-cols-[18rem_minmax(0,1fr)]">
             <div className="flex flex-col items-center gap-4">
               <div className="flex size-36 items-center justify-center rounded-full bg-muted/60">
                 <Mascot
