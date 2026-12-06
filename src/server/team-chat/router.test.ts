@@ -10,9 +10,10 @@ const team = [
 
 describe('the router', () => {
   it('lists every teammate with what it does', () => {
-    const prompt = routerPrompt(team)
+    const prompt = routerPrompt('telegram', team)
     expect(prompt).toContain('- @gauge (Gauge): Measures what each channel brought')
     expect(prompt).toContain('- @quill (Quill): Writes the posts, replies and articles')
+    expect(prompt).toContain('a request from a Telegram group')
   })
 
   it('accepts only a handle of the team', () => {
@@ -29,7 +30,10 @@ describe('the router', () => {
       call = input
       return { result: { handle: 'gauge' }, model: 'm', cost: 0, costUnknown: false }
     }) as typeof runForResult
-    const handle = await chooseTeammate({ projectId: 'p1', text: 'how many visits?', team }, run)
+    const handle = await chooseTeammate(
+      { platform: 'telegram', projectId: 'p1', text: 'how many visits?', team },
+      run,
+    )
     expect(handle).toBe('gauge')
     expect(call?.ledger).toEqual({ agent: 'telegram-router', projectId: 'p1' })
     expect(call?.message).toBe('how many visits?')
@@ -39,14 +43,17 @@ describe('the router', () => {
     const run = (async () => {
       throw new Error('should not run')
     }) as typeof runForResult
-    expect(await chooseTeammate({ projectId: 'p1', text: 'hi', team: [team[0]!] }, run)).toBe(
-      'gauge',
-    )
+    expect(
+      await chooseTeammate(
+        { platform: 'telegram', projectId: 'p1', text: 'hi', team: [team[0]!] },
+        run,
+      ),
+    ).toBe('gauge')
   })
 
   it('fails clearly when no teammate is turned on', async () => {
-    await expect(chooseTeammate({ projectId: 'p1', text: 'hi', team: [] })).rejects.toBeInstanceOf(
-      NoTeammateError,
-    )
+    await expect(
+      chooseTeammate({ platform: 'telegram', projectId: 'p1', text: 'hi', team: [] }),
+    ).rejects.toBeInstanceOf(NoTeammateError)
   })
 })
