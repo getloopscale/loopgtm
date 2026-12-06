@@ -661,6 +661,7 @@ export const en = {
     remove: 'Delete',
     paused: 'Paused',
     fromRoutine: 'Routine',
+    from: (handle: string) => `From @${handle}`,
     routineError: 'The routine could not be changed',
   },
   videos: {

@@ -49,6 +49,10 @@ describe('the prompt of a bot', () => {
     expect(botSystemPrompt(bot('scout'), project)).toContain('schedule_routine')
   })
 
+  it('tells the bot to hand work that belongs to a teammate with hand_off', () => {
+    expect(botSystemPrompt(bot('scout'), project, ['scout', 'quill'])).toContain('hand_off')
+  })
+
   it('tells the bot which teammates it has', () => {
     expect(botSystemPrompt(bot('quill'), project, ['scout', 'atlas'])).toContain('@scout')
   })
@@ -70,12 +74,24 @@ describe('the tools of a bot', () => {
   })
 
   it('let any bot give itself a routine from a conversation', () => {
-    const names = turnTools(bot('relay'), 'app').map((t) => t.name)
+    const names = turnTools(bot('relay'), 'app', 0).map((t) => t.name)
     expect(names).toEqual(expect.arrayContaining(['schedule_routine', 'list_routines']))
   })
 
+  it('let a bot hand work to a teammate until the chain reaches its limit', () => {
+    expect(turnTools(bot('scout'), 'app', 0).map((t) => t.name)).toContain('hand_off')
+    expect(turnTools(bot('scout'), 'handoff', 2).map((t) => t.name)).toContain('hand_off')
+    expect(turnTools(bot('scout'), 'handoff', 3).map((t) => t.name)).not.toContain('hand_off')
+  })
+
+  it('do not let a teammate create routines for the owner', () => {
+    expect(turnTools(bot('quill'), 'handoff', 1).map((t) => t.name)).not.toContain(
+      'schedule_routine',
+    )
+  })
+
   it('do not let a routine that is running create more routines', () => {
-    const names = turnTools(bot('relay'), 'routine').map((t) => t.name)
+    const names = turnTools(bot('relay'), 'routine', 0).map((t) => t.name)
     expect(names).not.toContain('schedule_routine')
     expect(names).not.toContain('list_routines')
   })

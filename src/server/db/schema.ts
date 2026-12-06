@@ -722,8 +722,10 @@ export const botMessages = pgTable(
       .references(() => bots.id, { onDelete: 'cascade' }),
     /** `owner` or `bot`. */
     role: text('role').notNull(),
-    /** Where it was said: `app` or `telegram`. */
+    /** Where it was said: `app`, `telegram`, `routine` or `handoff`. */
     channel: text('channel').notNull(),
+    /** On a hand-off, the teammate that asked; null when the owner did. */
+    fromHandle: text('from_handle'),
     text: text('text').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },

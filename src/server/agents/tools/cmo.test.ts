@@ -137,7 +137,13 @@ describe('the analytics tool of the CMO', () => {
 describe('every agent task over MCP', () => {
   // Jobs that are not an agent's task: they publish an approved card, run what an automation
   // already chose, or answer a chat message.
-  const NOT_AGENT_TASKS = ['publish-draft', 'run-automation', 'run-routine', 'telegram-reply']
+  const NOT_AGENT_TASKS = [
+    'bot-handoff',
+    'publish-draft',
+    'run-automation',
+    'run-routine',
+    'telegram-reply',
+  ]
 
   it('can start each agent job from a chat tool, so Claude Code reaches all of them', async () => {
     enqueue.mockClear()

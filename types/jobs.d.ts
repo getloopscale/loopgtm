@@ -30,6 +30,7 @@ declare module 'loopzero/server/jobs' {
     'audit-site': { projectId: string }
     'run-automation': { runId: string }
     'run-routine': { runId: string }
+    'bot-handoff': { projectId: string; from: string; to: string; task: string; depth: number }
     'publish-draft': { draftId: string; version: number }
     'telegram-reply': import('../src/server/telegram/bot').TelegramMessage
     'write-documents': {

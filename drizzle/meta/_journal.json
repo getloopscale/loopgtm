@@ -155,6 +155,13 @@
       "when": 1796517762355,
       "tag": "0021_scout_reads_news",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796542961276,
+      "tag": "0022_bot_message_sender",
+      "breakpoints": true
     }
   ]
 }

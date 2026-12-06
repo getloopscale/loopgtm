@@ -102,8 +102,22 @@ describe('the bots page', () => {
     serve({
       messages: {
         scout: [
-          { id: 'm1', role: 'owner', channel: 'app', text: 'Any news?', createdAt: '' },
-          { id: 'm2', role: 'bot', channel: 'app', text: 'Three stories.', createdAt: '' },
+          {
+            id: 'm1',
+            role: 'owner',
+            channel: 'app',
+            fromHandle: null,
+            text: 'Any news?',
+            createdAt: '',
+          },
+          {
+            id: 'm2',
+            role: 'bot',
+            channel: 'app',
+            fromHandle: null,
+            text: 'Three stories.',
+            createdAt: '',
+          },
         ],
       },
     })
@@ -115,7 +129,16 @@ describe('the bots page', () => {
   it('switches to the bot the owner picks', async () => {
     serve({
       messages: {
-        quill: [{ id: 'm1', role: 'bot', channel: 'app', text: 'Draft ready.', createdAt: '' }],
+        quill: [
+          {
+            id: 'm1',
+            role: 'bot',
+            channel: 'app',
+            fromHandle: null,
+            text: 'Draft ready.',
+            createdAt: '',
+          },
+        ],
       },
     })
     mount()
@@ -210,5 +233,25 @@ describe('the bots page', () => {
         ),
       ).toBe(true),
     )
+  })
+
+  it('says which teammate handed a task to the open bot', async () => {
+    serve({
+      messages: {
+        scout: [
+          {
+            id: 'm1',
+            role: 'owner',
+            channel: 'handoff',
+            fromHandle: 'quill',
+            text: 'Find a source for this claim.',
+            createdAt: '',
+          },
+        ],
+      },
+    })
+    mount()
+    const log = await screen.findByRole('log', { name: t.conversation('Scout') })
+    await waitFor(() => expect(within(log).getByText(t.from('quill'))).toBeTruthy())
   })
 })
