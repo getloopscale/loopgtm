@@ -13,7 +13,9 @@ import { CMO_TOOLS } from '../agents/tools/cmo'
 import { currentTimeTool } from '../agents/tools/current-time'
 import { agentModel } from '../models/model'
 import { recordModelRun, type Ledger } from '../models/run'
+import type { BotChannel } from './conversation'
 import type { Bot } from './store'
+import { routineTools } from './tools'
 
 const ALL_TOOLS = [...CMO_TOOLS, currentTimeTool]
 
@@ -27,6 +29,7 @@ const SHARED_RULES = `## Rules for every bot
 - Facts about the site come from your tools: its strategy documents, crawled pages, audit, rankings, AI visibility and analytics. Call them; never answer about the site from memory. Say where each fact came from. If the tools do not have it, say that plainly.
 - Nothing is published from this chat. Posts, replies and articles go to the approval queue, where the owner approves, edits or skips each card.
 - Work you start runs in the background; say what you started and where its result will show.
+- When the owner asks for something on a schedule (every morning, each Monday), save it as a routine with schedule_routine, then say when it runs. Ask for their time zone if you do not know it.
 - When the work belongs to a teammate, say which one, by @handle.
 - Short answers in Markdown. Answer in the language the owner writes in. Write anything meant for the project (a document, a post, an article topic) in the project's language: "en" is English, "pt-BR" is Brazilian Portuguese.`
 
@@ -54,6 +57,14 @@ export function botTools(bot: Bot) {
   return ALL_TOOLS.filter((t) => bot.tools.includes(t.name))
 }
 
+/**
+ * The tools of one turn: the bot's own, plus its routine tools when the owner is talking. A turn
+ * that a routine runs gets no routine tools, so a routine never schedules more routines.
+ */
+export function turnTools(bot: Bot, channel: BotChannel) {
+  return channel === 'routine' ? botTools(bot) : [...botTools(bot), ...routineTools(bot)]
+}
+
 /** Refuses a start_task call for a task that is not on the bot's list. */
 export function botTaskGuard(bot: Bot): PreToolCall {
   return (ctx) => {
@@ -74,6 +85,7 @@ export async function runBotTurn(input: {
   teammates: readonly string[]
   message: string
   sessionId: string
+  channel: BotChannel
   ledger: Ledger
   signal?: AbortSignal
 }): Promise<string> {
@@ -83,7 +95,7 @@ export async function runBotTurn(input: {
     .model(agentModel())
     .plugins(Provider.builtins())
     .system(botSystemPrompt(input.bot, input.project, input.teammates))
-    .tools(botTools(input.bot))
+    .tools(turnTools(input.bot, input.channel))
     .hooks({
       ...toolAuditHooks,
       pre_tool_call: async (ctx) => (await guard(ctx)) ?? toolAuditHooks.pre_tool_call?.(ctx),

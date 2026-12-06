@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { BotMessageView, BotView } from '../../shared/panel'
+import type { BotMessageView, BotRoutineView, BotView } from '../../shared/panel'
 import { CopyProvider, LANGUAGE_KEY } from '../lib/copy'
 import { en } from '../lib/copy/en'
 
@@ -40,10 +40,35 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function serve(opts: { messages?: Record<string, BotMessageView[]>; reply?: Response } = {}) {
+function routine(over: Partial<BotRoutineView> = {}): BotRoutineView {
+  return {
+    id: 'r1',
+    botId: 'b-scout',
+    instruction: 'Send me the news that matters today.',
+    schedule: '0 9 * * 1-5',
+    timezone: 'America/Sao_Paulo',
+    enabled: true,
+    lastFiredAt: null,
+    createdAt: '',
+    runs: [],
+    ...over,
+  }
+}
+
+function serve(
+  opts: {
+    messages?: Record<string, BotMessageView[]>
+    reply?: Response
+    routines?: BotRoutineView[]
+  } = {},
+) {
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     if (url === '/api/projects') return Response.json([PROJECT])
     if (url === '/api/projects/p1/bots') return Response.json({ bots: TEAM, tools: [] })
+    if (url === '/api/projects/p1/bots/scout/routines' && !init?.method)
+      return Response.json({ routines: opts.routines ?? [] })
+    if (url.startsWith('/api/projects/p1/bots/scout/routines') && init?.method)
+      return Response.json({ ok: true }, { status: init.method === 'POST' ? 201 : 200 })
     const m = /^\/api\/projects\/p1\/bots\/([a-z]+)\/messages$/.exec(url)
     if (m && !init?.method) return Response.json({ messages: opts.messages?.[m[1]!] ?? [] })
     if (m && init?.method === 'POST')
@@ -127,5 +152,63 @@ describe('the bots page', () => {
     fireEvent.change(box, { target: { value: 'hi' } })
     fireEvent.click(screen.getByRole('button', { name: t.send }))
     expect((await screen.findByRole('alert')).textContent).toContain('@scout is turned off')
+  })
+
+  it('lists the routines of the open bot and says when each one runs', async () => {
+    serve({ routines: [routine()] })
+    mount()
+    const list = await screen.findByRole('list', { name: t.routines })
+    await waitFor(() =>
+      expect(within(list).getByText('Send me the news that matters today.')).toBeTruthy(),
+    )
+    expect(within(list).getByText(/Monday to Friday at 09:00/)).toBeTruthy()
+  })
+
+  it('gives the open bot a routine with the instruction and the schedule picked', async () => {
+    const fetch = serve()
+    mount()
+    const instruction = await screen.findByRole('textbox', { name: t.instruction })
+    fireEvent.change(instruction, { target: { value: 'Every morning, the three top stories.' } })
+    fireEvent.click(screen.getByRole('button', { name: t.addRoutine }))
+    await waitFor(() => {
+      const post = fetch.mock.calls.find(
+        ([url, init]) => url === '/api/projects/p1/bots/scout/routines' && init?.method === 'POST',
+      )
+      expect(post).toBeTruthy()
+      expect(JSON.parse(String(post![1]!.body))).toMatchObject({
+        instruction: 'Every morning, the three top stories.',
+        schedule: '0 9 * * *',
+      })
+    })
+  })
+
+  it('runs a routine now when the owner tests it', async () => {
+    const fetch = serve({ routines: [routine()] })
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: t.test }))
+    await waitFor(() =>
+      expect(
+        fetch.mock.calls.some(
+          ([url, init]) =>
+            url === '/api/projects/p1/bots/scout/routines/r1/test' && init?.method === 'POST',
+        ),
+      ).toBe(true),
+    )
+  })
+
+  it('pauses a routine without deleting it', async () => {
+    const fetch = serve({ routines: [routine()] })
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: t.pause }))
+    await waitFor(() =>
+      expect(
+        fetch.mock.calls.some(
+          ([url, init]) =>
+            url === '/api/projects/p1/bots/scout/routines/r1' &&
+            init?.method === 'PATCH' &&
+            init.body === JSON.stringify({ enabled: false }),
+        ),
+      ).toBe(true),
+    )
   })
 })

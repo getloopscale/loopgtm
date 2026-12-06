@@ -4,6 +4,14 @@ import type { Database } from '../db'
 import { bots } from '../db/schema'
 import { BOT_TOOLS, PRESET_BOTS } from './presets'
 
+/** The project has no bot with that handle. */
+export class BotNotFoundError extends Error {
+  constructor(projectId: string, handle: string) {
+    super(`Project ${projectId} has no bot "@${handle}"`)
+    this.name = 'BotNotFoundError'
+  }
+}
+
 /** A change to a bot the store refuses, with the reason the interface shows. */
 export class BotError extends Error {
   constructor(message: string) {

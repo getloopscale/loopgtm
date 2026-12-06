@@ -1,12 +1,11 @@
 import { and, asc, desc, eq, gte, inArray, lt, lte, ne, or, sql } from 'drizzle-orm'
 
 import type { Database } from '../db'
-import { articles, automationRules, drafts, projects } from '../db/schema'
+import { articles, drafts, projects } from '../db/schema'
 import { postIssues } from '../../shared/limits'
 import { classifyPublishError } from './publish'
 import { tagLinks } from './utm'
 import {
-  coveringRule,
   decide,
   DecisionError,
   DoesNotFitError,
@@ -41,17 +40,9 @@ const asState = (row: typeof drafts.$inferSelect): DraftState => ({
   version: row.version,
 })
 
-async function rulesOf(db: Database, projectId: string) {
-  return db.select().from(automationRules).where(eq(automationRules.projectId, projectId))
-}
-
-/**
- * Puts an agent's draft in the queue. When an automation rule covers its agent and channel, the card
- * is approved by that rule and its publish is queued; otherwise it waits for the owner.
- */
+/** Puts an agent's draft in the queue, where it waits for the owner to approve, edit or skip it. */
 export async function addDraft(
   db: Database,
-  enqueue: EnqueuePublish,
   input: {
     projectId: string
     agent: string
@@ -63,22 +54,12 @@ export async function addDraft(
     scheduledFor?: Date | null
     payload?: Record<string, unknown>
   },
-  now = new Date(),
 ) {
-  const rule = coveringRule(input, await rulesOf(db, input.projectId))
-  const later = input.scheduledFor && input.scheduledFor > now
   const [row] = await db
     .insert(drafts)
-    .values({
-      ...input,
-      media: input.media ?? [],
-      status: rule ? (later ? 'scheduled' : 'approved') : 'draft',
-      approvedBy: rule ? `automation:${rule.id}` : null,
-      decidedAt: rule ? now : null,
-    })
+    .values({ ...input, media: input.media ?? [], status: 'draft' })
     .returning()
   if (!row) throw new Error('Could not add the draft to the queue')
-  if (rule) await enqueue(row.id, row.version, later ? input.scheduledFor! : now)
   return row
 }
 
@@ -209,7 +190,7 @@ export async function publishDraft(
         done: { state: 'skipped', reason: `the card changed to version ${row.version}` } as const,
       }
     }
-    const gate = publishGate(asState(row), await rulesOf(tx as unknown as Database, row.projectId))
+    const gate = publishGate(asState(row))
     if (!gate.allowed) return { done: { state: 'refused', reason: gate.reason } as const }
     // A social post carries links to the site tagged with its channel; the card keeps the text
     // as written. The blog is the site itself, so its article goes untouched.

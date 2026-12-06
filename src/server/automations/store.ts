@@ -23,7 +23,6 @@ export type AutomationInput = {
   channel: string
   schedule: string | null
   timezone: string
-  publishWithoutApproval?: boolean
   enabled?: boolean
 }
 
@@ -38,7 +37,6 @@ export async function saveAutomation(db: Database, input: AutomationInput, now =
   if (problem) throw new AutomationError(problem)
   const values = {
     ...input,
-    publishWithoutApproval: input.publishWithoutApproval ?? false,
     enabled: input.enabled ?? true,
     lastFiredAt: now,
   }

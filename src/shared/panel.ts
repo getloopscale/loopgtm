@@ -214,7 +214,7 @@ export type AutomationRunView = {
   finishedAt: string | null
 }
 
-/** One automation: which agent, on which channel, when, and whether its drafts skip the queue. */
+/** One automation: which agent, on which channel, and when it runs. */
 export type AutomationView = {
   id: string
   projectId: string
@@ -223,7 +223,6 @@ export type AutomationView = {
   /** A five field cron expression; null means the agent only runs when asked. */
   schedule: string | null
   timezone: string
-  publishWithoutApproval: boolean
   enabled: boolean
   lastFiredAt: string | null
   createdAt: string
@@ -241,7 +240,6 @@ export type AutomationInput = {
   channel: string
   schedule: string | null
   timezone: string
-  publishWithoutApproval: boolean
   enabled: boolean
 }
 
@@ -577,3 +575,32 @@ export type BotMessageView = {
   text: string
   createdAt: string
 }
+
+/** One run of a bot routine, on its schedule or as a test. */
+export type BotRoutineRunView = {
+  id: string
+  routineId: string
+  scheduledFor: string
+  trigger: 'schedule' | 'test'
+  state: AutomationRunState
+  result: string | null
+  error: string | null
+  startedAt: string | null
+  finishedAt: string | null
+}
+
+/** A bot routine: an instruction the bot runs on a schedule, with its latest runs. */
+export type BotRoutineView = {
+  id: string
+  botId: string
+  instruction: string
+  schedule: string
+  timezone: string
+  enabled: boolean
+  lastFiredAt: string | null
+  createdAt: string
+  runs: BotRoutineRunView[]
+}
+
+/** `GET /api/projects/:id/bots/:handle/routines`. */
+export type BotRoutinesView = { routines: BotRoutineView[] }

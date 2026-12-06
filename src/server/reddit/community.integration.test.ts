@@ -70,7 +70,6 @@ describe.skipIf(!url)('the community agent in Postgres', () => {
       client,
       queries: async () => ['host agents'],
       replies,
-      enqueue: vi.fn(),
     })
     expect(answer).toBe('Read 2 Reddit threads and queued 1 reply for approval.')
     const [card] = await db.select().from(schema.drafts).where(eq(schema.drafts.projectId, project))
@@ -93,7 +92,6 @@ describe.skipIf(!url)('the community agent in Postgres', () => {
       client,
       queries: async () => ['host agents'],
       replies,
-      enqueue: vi.fn(),
     })
     expect(replies).toHaveBeenCalledOnce()
   })
@@ -114,7 +112,6 @@ describe.skipIf(!url)('the community agent in Postgres', () => {
       client: flaky,
       queries: async () => ['host agents'],
       replies,
-      enqueue: vi.fn(),
     })
     expect(replies).toHaveBeenCalledOnce()
     expect(answer).toBe(
@@ -134,7 +131,6 @@ describe.skipIf(!url)('the community agent in Postgres', () => {
         client: down,
         queries: async () => ['host agents'],
         replies: vi.fn(),
-        enqueue: vi.fn(),
       }),
     ).rejects.toThrow(
       'No Reddit thread can be answered: the rules of r/saas could not be read (Reddit answered 503)',
