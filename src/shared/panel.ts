@@ -563,6 +563,10 @@ export type BotView = {
   tasks: string[]
   preset: boolean
   enabled: boolean
+  /** The newest message of its conversation, from any channel. */
+  lastMessage: { role: 'owner' | 'bot'; text: string; createdAt: string } | null
+  /** Its replies since the owner last opened the conversation. */
+  unread: number
 }
 
 export type BotsView = { bots: BotView[]; tools: string[] }

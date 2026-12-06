@@ -9,6 +9,14 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Added
 
+- Mascots for the bots: each bot on the Bots page has an animated face drawn in SVG, with a shape
+  that hints at its job and the color of its stage. It breathes, blinks and glances around, looks
+  up while the bot works on an answer, reads along while the answer appears, and follows the
+  pointer in the open conversation. A bot that is off sleeps. Motion stops when the system asks
+  for reduced motion (!80)
+- The team list shows each bot's newest message, its time and how many replies the owner has not
+  read; opening the conversation marks them read. Routines move to a tab next to the chat, and a
+  message that starts with another bot's handle (`@quill draft a post`) goes to that bot (!80)
 - Scout reads X: the `search_x` tool asks xAI's `x_search` a question about the last 7 days and
   returns an answer with the links of the posts it read. Each search is booked on the usage page
   and stops at a month cap, US$10 by default (`XAI_MONTHLY_USD`) (!79)

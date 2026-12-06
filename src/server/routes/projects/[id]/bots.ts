@@ -1,20 +1,32 @@
 import { route } from 'loopzero/server/define'
 import { z } from 'zod'
 
+import { teamActivity } from '../../../bots/activity'
 import { BOT_TOOLS } from '../../../bots/presets'
 import { designBot } from '../../../bots/design'
 import { BotError, listBots } from '../../../bots/store'
 import { getDb } from '../../../db'
 import { ownerOnly, viewProject } from '../../../panel/policy'
 
-/** The project's team of bots, and the tools a bot can be given. */
+/**
+ * The project's team of bots, each with its newest message and the replies the owner has not read,
+ * and the tools a bot can be given.
+ */
 export const GET = route()
   .policy(viewProject)
   .params(z.object({ id: z.uuid() }))
-  .handler(async ({ params }) => ({
-    bots: await listBots(getDb(), params.id),
-    tools: BOT_TOOLS,
-  }))
+  .handler(async ({ params }) => {
+    const db = getDb()
+    const team = await listBots(db, params.id)
+    const activity = await teamActivity(db, params.id)
+    return {
+      bots: team.map((bot) => ({
+        ...bot,
+        ...(activity.get(bot.id) ?? { lastMessage: null, unread: 0 }),
+      })),
+      tools: BOT_TOOLS,
+    }
+  })
   .build()
 
 /**

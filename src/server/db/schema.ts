@@ -708,6 +708,8 @@ export const bots = pgTable(
     /** True for a bot that came with the project. */
     preset: boolean('preset').notNull().default(false),
     enabled: boolean('enabled').notNull().default(true),
+    /** When the owner last opened the conversation: later replies count as unread. */
+    lastReadAt: timestamp('last_read_at', { withTimezone: true }).notNull().defaultNow(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

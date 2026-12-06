@@ -683,6 +683,13 @@ export const ptBR: Copy = {
     confirmDelete: (name: string) => `Excluir ${name} e a conversa`,
     deleteError: 'Não foi possível excluir o bot',
     routineError: 'Não foi possível mudar a rotina',
+    chat: 'Chat',
+    composer: (name: string) =>
+      `Mensagem para ${name}, ou comece com @handle para falar com outro bot`,
+    unread: (count: number) =>
+      count === 1 ? '1 resposta não lida' : `${count} respostas não lidas`,
+    you: 'Você',
+    asleep: (name: string) => `${name} está desligado e não responde.`,
   },
   videos: {
     heading: 'Vídeos',
