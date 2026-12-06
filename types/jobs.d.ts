@@ -33,6 +33,7 @@ declare module 'loopzero/server/jobs' {
     'bot-handoff': { projectId: string; from: string; to: string; task: string; depth: number }
     'publish-draft': { draftId: string; version: number }
     'telegram-reply': import('../src/server/telegram/bot').TelegramMessage
+    'telegram-button': import('../src/server/telegram/bot').ButtonPress
     'write-documents': {
       projectId: string
       kinds?: import('../src/server/strategy/kinds').DocumentKind[]

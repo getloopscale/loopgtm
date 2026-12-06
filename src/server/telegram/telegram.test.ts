@@ -45,6 +45,7 @@ describe('answering a message', () => {
       { updateId: 1, chatId: 42, fromId: 42, text: 'hi' },
       {
         ownerId: 42,
+        askBot: async () => '',
         ask: async (text, sessionId) => `answer to ${text} in ${sessionId}`,
         send: async (chatId, text) => void sent.push([chatId, text]),
       },
@@ -60,6 +61,7 @@ describe('answering a message', () => {
       { updateId: 1, chatId: 7, fromId: 7, text: 'hi' },
       {
         ownerId: 42,
+        askBot: async () => '',
         ask: async () => ((asked = true), ''),
         send: async (...args) => void sent.push(args),
       },
@@ -76,6 +78,7 @@ describe('answering a message', () => {
         { updateId: 1, chatId: 42, fromId: 42, text: 'hi' },
         {
           ownerId: 42,
+          askBot: async () => '',
           ask: async () => {
             throw new Error('usage limit reached')
           },
@@ -130,6 +133,7 @@ describe('the webhook', () => {
     const res = await telegramWebhook(post('wrong', update(42, 'hi')), {
       secret: 'right',
       enqueue: (m) => void queued.push(m),
+      enqueueButton: () => {},
     })
     expect(res.status).toBe(401)
     expect(queued).toEqual([])
@@ -140,6 +144,7 @@ describe('the webhook', () => {
     const res = await telegramWebhook(post('right', update(42, 'hi')), {
       secret: 'right',
       enqueue: (m) => void queued.push(m),
+      enqueueButton: () => {},
     })
     expect(res.status).toBe(200)
     expect(queued).toEqual([{ updateId: 7, chatId: 42, fromId: 42, text: 'hi' }])
@@ -150,6 +155,7 @@ describe('the webhook', () => {
     const res = await telegramWebhook(post('right', { update_id: 3 }), {
       secret: 'right',
       enqueue: (m) => void queued.push(m),
+      enqueueButton: () => {},
     })
     expect(res.status).toBe(200)
     expect(queued).toEqual([])
@@ -159,6 +165,9 @@ describe('the webhook', () => {
     const res = await telegramWebhook(post('', update(42, 'hi')), {
       secret: undefined,
       enqueue: () => {
+        throw new Error('must not queue')
+      },
+      enqueueButton: () => {
         throw new Error('must not queue')
       },
     })

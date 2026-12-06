@@ -151,6 +151,8 @@ TIKTOK_CLIENT_SECRET=
 TELEGRAM_BOT_TOKEN=
 TELEGRAM_OWNER_ID=
 TELEGRAM_WEBHOOK_SECRET=
+# Only with more than one project: the project whose bots answer on Telegram.
+TELEGRAM_PROJECT_ID=
 ```
 
 `TELEGRAM_WEBHOOK_SECRET` is any long random string. Telegram only reaches a public HTTPS address,
@@ -160,11 +162,16 @@ so point the bot at LoopGTM's deployed domain, or at a temporary tunnel while yo
 curl "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/setWebhook" \
   --data-urlencode "url=https://<your-domain>/api/channels/telegram" \
   --data-urlencode "secret_token=$TELEGRAM_WEBHOOK_SECRET" \
-  -d 'allowed_updates=["message"]'
+  -d 'allowed_updates=["message","callback_query"]'
 ```
 
-A delivery without the secret gets 401. Messages from anyone but the owner get no answer and never
-reach the model.
+`callback_query` carries the presses on the Approve and Skip buttons; without it the buttons do
+nothing. A delivery without the secret gets 401. Messages from anyone but the owner get no answer
+and never reach the model, and their button presses decide nothing.
+
+A message that starts with a bot's handle goes to that bot (`@quill draft a post on the launch`);
+any other message goes to the CMO. Every new card of the approval queue reaches the owner's chat
+within a minute, with Approve and Skip buttons.
 
 ## Cloudflare (module 20)
 

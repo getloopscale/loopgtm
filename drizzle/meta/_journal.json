@@ -162,6 +162,13 @@
       "when": 1796542961276,
       "tag": "0022_bot_message_sender",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796544019259,
+      "tag": "0023_telegram_card_sent",
+      "breakpoints": true
     }
   ]
 }
