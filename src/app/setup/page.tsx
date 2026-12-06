@@ -1,11 +1,13 @@
 // Adapted from getloopscale/aifactory (Apache-2.0), src/app/setup/page.tsx. See NOTICE.
 import { Alert, Badge, Button } from '@getloopscale/ui'
+import { Fragment } from 'react'
 import { Link } from 'react-router'
 
 import type { ProjectView, SetupItem } from '../../shared/panel'
 import { ChatgptConnect } from '../components/ChatgptConnect'
 import { Connections } from './Connections'
 import { Team } from './Team'
+import { TelegramGroups } from './TelegramGroups'
 import { UsageMonth } from './UsageMonth'
 import { PageHeader, Pane, Quiet, Row, Rows, Surface, Workbench } from '../components/ui/Surface'
 import { useCopy } from '../lib/copy'
@@ -42,7 +44,7 @@ function SetupRow({ item, onChanged }: { item: SetupItem; onChanged: () => void 
 }
 
 /** What LoopGTM still needs before it can work, with the way to fix each part. */
-/** The team and language of each project the owner has. */
+/** The team, language and Telegram groups of each project the owner has. */
 function Teams() {
   const projects = useResource<ProjectView[]>('/api/projects', { everyMs: 60_000 })
   return (
@@ -50,7 +52,10 @@ function Teams() {
       {(projects.data ?? [])
         .filter((p) => p.role === 'owner')
         .map((p) => (
-          <Team key={p.id} project={p} />
+          <Fragment key={p.id}>
+            <TelegramGroups project={p} />
+            <Team project={p} />
+          </Fragment>
         ))}
     </>
   )

@@ -27,6 +27,18 @@ export type MemberView = {
   invitedAt: string
 }
 
+/** The Telegram groups linked to a project, and the bot people mention there. */
+export type TelegramGroupsView = {
+  /** False while the server has no TELEGRAM_BOT_TOKEN: no group can be linked then. */
+  configured: boolean
+  /** The bot's username, without the @; null while it is not configured. */
+  botUsername: string | null
+  groups: { chatId: number; title: string; linkedAt: string }[]
+}
+
+/** A one-time link that adds the bot to a group and links that group to the project. */
+export type TelegramInviteView = { url: string; expiresAt: string }
+
 /** One page of a project's sitemap, as the last crawl that reached it saw it. */
 export type PageView = {
   id: string
