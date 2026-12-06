@@ -143,6 +143,14 @@ describe('the bots page', () => {
     expect(within(team).getByText('Writes the posts')).toBeTruthy()
   })
 
+  it('leads from the team to the setup of its Telegram groups', async () => {
+    serve()
+    mount()
+    await screen.findByRole('list', { name: t.team })
+    const link = screen.getByRole('link', { name: t.addToTelegram })
+    expect(link.getAttribute('href')).toBe('/setup#telegram-p1')
+  })
+
   it('shows the newest message of a bot and how many of its replies are unread', async () => {
     const quill = {
       ...TEAM[1]!,

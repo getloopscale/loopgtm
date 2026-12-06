@@ -2,6 +2,7 @@ import { Alert, Badge, Button } from '@getloopscale/ui'
 import { CalendarClock, ChevronLeft, Plus, Send } from 'lucide-react'
 import { Markdown } from 'loopzero-ui/markdown'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 
 import type {
   BotMessageView,
@@ -19,6 +20,7 @@ import { ApiError, del, patch, post } from '../lib/api'
 import { useCopy } from '../lib/copy'
 import { useResource } from '../lib/live'
 import { useWidth } from '../lib/media'
+import { telegramAnchor } from '../setup/TelegramGroups'
 import {
   browserTimeZone,
   cronOf,
@@ -769,6 +771,15 @@ function ProjectBots({ projectId }: { projectId: string }) {
     <Surface label={c.team} fill className="h-full">
       <div className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2.5">
         <h2 className="flex-1 font-semibold">{c.team}</h2>
+        <Button asChild size="icon" variant="ghost" className="rounded-full">
+          <Link
+            to={`/setup#${telegramAnchor(projectId)}`}
+            aria-label={c.addToTelegram}
+            title={c.addToTelegram}
+          >
+            <Send aria-hidden className="size-4" />
+          </Link>
+        </Button>
         <Button
           size="icon"
           aria-label={c.newBot}
