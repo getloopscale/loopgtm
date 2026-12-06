@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { projectAnalytics } from '../../analytics/project'
 import { latestAudit } from '../../audit/run'
 import { geoHistory } from '../../geo/store'
+import { topNews } from '../../news/store'
 import { rankHistory } from '../../ranks/store'
 import { queueVideo } from '../../video/make'
 import { queueArticle } from '../../writer/run'
@@ -123,6 +124,14 @@ export const rankingsTool = tool('rankings')
       (await rankHistory(getDb(), projectId)).map(({ keyword, days }) => ({ keyword, days })),
     ),
   )
+  .build()
+
+export const readNewsTool = tool('read_news')
+  .describe(
+    "Read the week's top news stories on the project's topics, ranked, each with its address and the sources that carry it. The news task refreshes them every morning; start it with start_task when this list is empty or old.",
+  )
+  .input(z.object({ projectId }))
+  .execute(async ({ projectId }) => JSON.stringify(await topNews(getDb(), projectId)))
   .build()
 
 export const pendingCardsTool = tool('pending_cards')
@@ -258,6 +267,7 @@ export const CMO_TOOLS = [
   analyticsTool,
   geoTool,
   rankingsTool,
+  readNewsTool,
   pendingCardsTool,
   startTaskTool,
   writeArticleTool,

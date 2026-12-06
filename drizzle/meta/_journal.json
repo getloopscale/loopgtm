@@ -148,6 +148,13 @@
       "when": 1796517114316,
       "tag": "0020_bot_routines",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796517762355,
+      "tag": "0021_scout_reads_news",
+      "breakpoints": true
     }
   ]
 }

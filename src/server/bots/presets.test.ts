@@ -35,6 +35,21 @@ describe('the preset team', () => {
     }
   })
 
+  it('lets every bot read what the tasks it starts produce', () => {
+    const reader: Record<string, string> = {
+      news: 'read_news',
+      'seo-audit': 'latest_audit',
+      'track-ranks': 'rankings',
+      geo: 'geo_visibility',
+    }
+    for (const bot of PRESET_BOTS) {
+      for (const task of bot.tasks) {
+        const tool = reader[task]
+        if (tool) expect(bot.tools, `@${bot.handle} starts ${task}`).toContain(tool)
+      }
+    }
+  })
+
   it('writes a voice and instructions for every bot', () => {
     for (const bot of PRESET_BOTS) {
       expect(bot.name.trim()).not.toBe('')
