@@ -173,6 +173,18 @@ A message that starts with a bot's handle goes to that bot (`@quill draft a post
 any other message goes to the CMO. Every new card of the approval queue reaches the owner's chat
 within a minute, with Approve and Skip buttons.
 
+## xAI (module 26, Scout)
+
+Scout reads what people say on X with xAI's `x_search` tool. In the [xAI console](https://console.x.ai),
+create a Grok API key (a requests-per-minute limit of 30 is enough) and add credit.
+
+```bash
+XAI_API_KEY=
+```
+
+A search costs about US$0.10 (US$5 per 1,000 posts read, plus tokens). `XAI_MONTHLY_USD` caps the
+month, 10 by default; the cap is checked before each search, so a month can pass it by one search.
+
 ## Cloudflare (module 20)
 
 1. In [API tokens](https://dash.cloudflare.com/profile/api-tokens), create a custom token with

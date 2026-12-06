@@ -169,6 +169,13 @@
       "when": 1796544019259,
       "tag": "0023_telegram_card_sent",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796546014188,
+      "tag": "0024_scout_searches_x",
+      "breakpoints": true
     }
   ]
 }

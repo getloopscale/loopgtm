@@ -9,6 +9,9 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Added
 
+- Scout reads X: the `search_x` tool asks xAI's `x_search` a question about the last 7 days and
+  returns an answer with the links of the posts it read. Each search is booked on the usage page
+  and stops at a month cap, US$10 by default (`XAI_MONTHLY_USD`) (!79)
 - A reserve model for the bots: when the main model answers with a usage limit (HTTP 429, a spent
   quota) before the bot called any tool, the turn runs again on `LLM_FALLBACK_MODEL`, by default
   Gemini when `GEMINI_API_KEY` is set. The usage page books the model that answered (!77)

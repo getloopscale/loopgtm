@@ -13,6 +13,7 @@ import { listProjects, pendingCards, readDocument, searchPages } from '../../cmo
 import { getDb } from '../../db'
 import { jobBackend } from '../../db/job-backend'
 import { DOCUMENT_KINDS, type DocumentKind } from '../../strategy/kinds'
+import { runXSearch, xSearchConfig } from '../../xsearch/search'
 
 const KINDS = DOCUMENT_KINDS.map((k) => k.kind) as [DocumentKind, ...DocumentKind[]]
 const projectId = z.uuid().describe('The project id, from list_projects.')
@@ -132,6 +133,19 @@ export const readNewsTool = tool('read_news')
   )
   .input(z.object({ projectId }))
   .execute(async ({ projectId }) => JSON.stringify(await topNews(getDb(), projectId)))
+  .build()
+
+export const searchXTool = tool('search_x')
+  .describe(
+    "Search what people said on X in the last 7 days, through xAI's x_search. Ask one plain question (for example: what problems vibe coders mention when they deploy). Returns an answer, the links of the posts it is based on, and the cost. Each search costs about US$0.10 and stops at the month cap.",
+  )
+  .input(z.object({ projectId, question: z.string().min(5).max(500) }))
+  .execute(async ({ projectId, question }) => {
+    const config = xSearchConfig()
+    if (!config) return 'X search is not set up: XAI_API_KEY is missing.'
+    const result = await runXSearch(getDb(), { projectId, question, config })
+    return JSON.stringify(result)
+  })
   .build()
 
 export const pendingCardsTool = tool('pending_cards')
@@ -268,6 +282,7 @@ export const CMO_TOOLS = [
   geoTool,
   rankingsTool,
   readNewsTool,
+  searchXTool,
   pendingCardsTool,
   startTaskTool,
   writeArticleTool,
