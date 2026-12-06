@@ -1,4 +1,4 @@
-import { addressedBot } from '../../shared/handles'
+import { readRequest, type TeamRequest } from '../team-chat/request'
 
 /** The facts of a group message the bot reads to decide whether it is meant for it. */
 export type GroupMessageFacts = {
@@ -17,18 +17,8 @@ export type GroupIntent =
   | { kind: 'link'; code: string }
   /** `/start` with no code, or a mention with nothing after it: say how to use the bot. */
   | { kind: 'help' }
-  /**
-   * A request: to the teammate named first, when there is one; else to the teammate whose answer
-   * it replies to (`replyTo`), else to the one the router picks.
-   */
-  | {
-      kind: 'ask'
-      text: string
-      handle: string | null
-      /** The whole request, the handle included, for when the handle is not a teammate. */
-      whole: string
-      replyTo: number | null
-    }
+  /** A request to the team, with the Telegram message it replies to, if any. */
+  | TeamRequest<number>
 
 const START = /^\/start(?:@([A-Za-z0-9_]+))?(?:\s+(\S+))?\s*$/
 
@@ -53,19 +43,8 @@ export function readGroupMessage(
   const repliesToBot = facts.replyToFromId === me.id
   if (!mention.test(text) && !repliesToBot) return { kind: 'ignore' }
 
-  const asked = text
-    .replace(new RegExp(`@${me.username}\\b`, 'gi'), ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-  if (asked === '') return { kind: 'help' }
-  const named = addressedBot(asked)
-  return {
-    kind: 'ask',
-    text: named?.text ?? asked,
-    handle: named?.handle ?? null,
-    whole: asked,
-    replyTo: repliesToBot ? (facts.replyToMessageId ?? null) : null,
-  }
+  const asked = text.replace(new RegExp(`@${me.username}\\b`, 'gi'), ' ')
+  return readRequest(asked, repliesToBot ? (facts.replyToMessageId ?? null) : null)
 }
 
 /** The key a group's thread is kept under: the chat, and the forum topic when there is one. */

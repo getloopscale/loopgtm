@@ -5,7 +5,7 @@ import {
   askBotForReply,
   BotNotFoundError,
   botOfMessage,
-  noteTelegramMessage,
+  notePlatformMessage,
 } from '../bots/conversation'
 import { listBots } from '../bots/store'
 import { getDb } from '../db'
@@ -13,7 +13,7 @@ import { runChatTurn } from '../models/run'
 import { answerTelegram, ownerIdFrom } from '../telegram/bot'
 import { handleGroupMessage } from '../telegram/group-turn'
 import { linkChat, linkedChat } from '../telegram/groups'
-import { chooseTeammate } from '../telegram/router'
+import { chooseTeammate } from '../team-chat/router'
 import { telegramProjectId } from '../telegram/team'
 import { sharedTransport } from '../telegram/transport'
 import { telegramMessageSchema } from '../telegram/updates'
@@ -37,10 +37,11 @@ export default defineJob('telegram-reply', {
         link: (link) => linkChat(db, link),
         team: async (projectId) => (await listBots(db, projectId)).filter((b) => b.enabled),
         botOfMessage: (projectId, key, messageId) => botOfMessage(db, projectId, key, messageId),
-        choose: (projectId, text, team) => chooseTeammate({ projectId, text, team, signal }),
+        choose: (projectId, text, team) =>
+          chooseTeammate({ platform: 'telegram', projectId, text, team, signal }),
         ask: ({ projectId, handle, text, chat }) =>
           askBotForReply(db, projectId, handle, text, { channel: 'group', chat, signal }),
-        noteSent: (replyId, messageId) => noteTelegramMessage(db, replyId, messageId),
+        noteSent: (replyId, messageId) => notePlatformMessage(db, replyId, messageId),
         send: (place, text, opts) => transport.send(place, text, opts),
         react: (chatId, messageId, emoji) => transport.react(chatId, messageId, emoji),
         warn: (message) => console.warn(message),

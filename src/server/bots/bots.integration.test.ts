@@ -12,7 +12,7 @@ import {
   BotNotFoundError,
   botOfMessage,
   listMessages,
-  noteTelegramMessage,
+  notePlatformMessage,
   type BotRun,
 } from './conversation'
 import { BotError, listBots, updateBot } from './store'
@@ -167,10 +167,10 @@ describe.skipIf(!url)('talking to a bot', () => {
       chat: { key: 'telegram:-200', author: 'Ana' },
       run: async () => 'Here it is',
     })
-    await noteTelegramMessage(db, replyId, 501)
-    expect(await botOfMessage(db, projectId, 'telegram:-200', 501)).toBe('pixel')
-    expect(await botOfMessage(db, projectId, 'telegram:-200', 502)).toBeNull()
-    expect(await botOfMessage(db, projectId, 'telegram:-201', 501)).toBeNull()
+    await notePlatformMessage(db, replyId, '501')
+    expect(await botOfMessage(db, projectId, 'telegram:-200', '501')).toBe('pixel')
+    expect(await botOfMessage(db, projectId, 'telegram:-200', '502')).toBeNull()
+    expect(await botOfMessage(db, projectId, 'telegram:-201', '501')).toBeNull()
   })
 
   it('gives the bot its teammates and the conversation so far, from every channel', async () => {

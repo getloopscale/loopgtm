@@ -1,0 +1,40 @@
+import { addressedBot } from '../../shared/handles'
+
+/** The chat apps the team answers in, each as it is named in keys, logs and the router's prompt. */
+export const CHAT_PLATFORMS = { telegram: 'Telegram' } as const
+
+export type ChatPlatform = keyof typeof CHAT_PLATFORMS
+
+/**
+ * A request to the team, read from a message once the platform took its mention of the bot out.
+ * It goes to the teammate named first (`handle`), else to the one whose answer it replies to
+ * (`replyTo`), else to the one the router picks.
+ */
+export type TeamRequest<Ref = string> = {
+  kind: 'ask'
+  text: string
+  handle: string | null
+  /** The whole request, the handle included, for when the handle is not a teammate. */
+  whole: string
+  replyTo: Ref | null
+}
+
+/**
+ * Reads what someone asked once the mention of the bot is gone: nothing asked means they want to
+ * know how to use it, anything else is a request.
+ */
+export function readRequest<Ref>(
+  asked: string,
+  replyTo: Ref | null,
+): { kind: 'help' } | TeamRequest<Ref> {
+  const text = asked.replace(/\s+/g, ' ').trim()
+  if (text === '') return { kind: 'help' }
+  const named = addressedBot(text)
+  return {
+    kind: 'ask',
+    text: named?.text ?? text,
+    handle: named?.handle ?? null,
+    whole: text,
+    replyTo,
+  }
+}

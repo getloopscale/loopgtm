@@ -735,20 +735,24 @@ export const botMessages = pgTable(
     /** On a hand-off, the teammate that asked; null when the owner did. */
     fromHandle: text('from_handle'),
     /**
-     * The Telegram group (and forum topic) the message was said in, as `telegram:<chat>[:<topic>]`;
-     * null for the owner's own conversation, which the app and the private chat share.
+     * The chat the message was said in, such as a Telegram group and forum topic as
+     * `telegram:<chat>[:<topic>]`; null for the owner's own conversation, which the app and the
+     * private chat share.
      */
     chatKey: text('chat_key'),
-    /** Who wrote it in a group, by their Telegram name; null for the owner. */
+    /** Who wrote it in a group, by their name in the chat app; null for the owner. */
     author: text('author'),
-    /** The id Telegram gave the message the bot sent, so a reply to it reaches the same bot. */
-    telegramMessageId: bigint('telegram_message_id', { mode: 'number' }),
+    /**
+     * The id the chat app gave the message the bot sent, so a reply to it reaches the same bot. It
+     * is text because each app has its own kind: a number on Telegram, a timestamp on Slack.
+     */
+    platformMessageId: text('platform_message_id'),
     text: text('text').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     index('bot_messages_bot_idx').on(t.botId, t.createdAt),
-    index('bot_messages_chat_idx').on(t.chatKey, t.telegramMessageId),
+    index('bot_messages_chat_idx').on(t.chatKey, t.platformMessageId),
   ],
 )
 

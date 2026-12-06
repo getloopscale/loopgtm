@@ -158,11 +158,11 @@ export async function askBotForReply(
   return { reply, replyId: stored!.id, bot }
 }
 
-/** Ties a bot's stored answer to the Telegram message that carried it into a group. */
-export async function noteTelegramMessage(db: Database, replyId: string, messageId: number) {
+/** Ties a bot's stored answer to the chat message that carried it into a group. */
+export async function notePlatformMessage(db: Database, replyId: string, messageId: string) {
   await db
     .update(botMessages)
-    .set({ telegramMessageId: messageId })
+    .set({ platformMessageId: messageId })
     .where(eq(botMessages.id, replyId))
 }
 
@@ -171,7 +171,7 @@ export async function botOfMessage(
   db: Database,
   projectId: string,
   chatKey: string,
-  messageId: number,
+  messageId: string,
 ): Promise<string | null> {
   const [row] = await db
     .select({ handle: bots.handle })
@@ -181,7 +181,7 @@ export async function botOfMessage(
       and(
         eq(bots.projectId, projectId),
         eq(botMessages.chatKey, chatKey),
-        eq(botMessages.telegramMessageId, messageId),
+        eq(botMessages.platformMessageId, messageId),
       ),
     )
     .limit(1)

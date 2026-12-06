@@ -51,7 +51,7 @@ function world(change: Partial<GroupTurnDeps> = {}) {
   const sent: Sent[] = []
   const reactions: [number, number, string][] = []
   const asked: Parameters<GroupTurnDeps['ask']>[0][] = []
-  const noted: [string, number][] = []
+  const noted: [string, string][] = []
   const chosen: string[] = []
   const warnings: string[] = []
   const deps: GroupTurnDeps = {
@@ -59,7 +59,7 @@ function world(change: Partial<GroupTurnDeps> = {}) {
     linked: async (chatId) => (chatId === -100 ? { projectId: 'p1', linkedBy: 42 } : null),
     link: async () => ({ kind: 'linked', projectId: 'p1', projectName: 'LoopScale' }),
     team: async () => team,
-    botOfMessage: async (_p, _key, id) => (id === 55 ? 'quill' : null),
+    botOfMessage: async (_p, _key, id) => (id === '55' ? 'quill' : null),
     choose: async (_p, text) => {
       chosen.push(text)
       return 'gauge'
@@ -143,7 +143,7 @@ describe('a message in a Telegram group', () => {
         replyTo: 60,
       },
     ])
-    expect(w.noted).toEqual([['r1', 701]])
+    expect(w.noted).toEqual([['r1', '701']])
     expect(w.chosen).toEqual([])
   })
 
