@@ -53,73 +53,76 @@ export function BotProfile({
     }
   }
 
+  // The columns follow the room the conversation has, not the window: it is narrow beside the list.
   return (
-    <form
-      onSubmit={save}
-      onChange={() => setSaved(false)}
-      className="grid gap-5 p-4 sm:grid-cols-[13rem_minmax(0,1fr)]"
-    >
-      <div className="flex flex-col items-center gap-4">
-        <div className="flex size-32 items-center justify-center rounded-full bg-muted/60">
-          <Mascot bot={{ ...bot, look }} size={100} morph followPointer />
+    <div className="@container">
+      <form
+        onSubmit={save}
+        onChange={() => setSaved(false)}
+        className="grid gap-5 p-4 @2xl:grid-cols-[18rem_minmax(0,1fr)]"
+      >
+        <div className="flex flex-col items-center gap-4">
+          <div className="flex size-32 items-center justify-center rounded-full bg-muted/60">
+            <Mascot bot={{ ...bot, look }} size={100} morph followPointer />
+          </div>
+          <LookPicker look={look} onChange={setLook} name={`profile-${bot.handle}`} />
         </div>
-        <LookPicker look={look} onChange={setLook} name={`profile-${bot.handle}`} />
-      </div>
-      <div className="flex min-w-0 flex-col gap-3">
-        <label className="flex flex-col gap-1">
-          <span className="text-xs text-muted-foreground">{c.name}</span>
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            maxLength={60}
-            required
-            className={`h-9 ${FIELD}`}
-          />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-xs text-muted-foreground">{c.role}</span>
-          <input
-            value={role}
-            onChange={(e) => setRole(e.target.value)}
-            maxLength={200}
-            required
-            className={`h-9 ${FIELD}`}
-          />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-xs text-muted-foreground">{c.voice}</span>
-          <textarea
-            value={voice}
-            onChange={(e) => setVoice(e.target.value)}
-            rows={2}
-            maxLength={4000}
-            required
-            className={FIELD}
-          />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-xs text-muted-foreground">{c.instructions}</span>
-          <textarea
-            value={instructions}
-            onChange={(e) => setInstructions(e.target.value)}
-            rows={6}
-            maxLength={4000}
-            required
-            className={FIELD}
-          />
-        </label>
-        <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" size="sm" disabled={busy}>
-            {c.save}
-          </Button>
-          {saved ? <Quiet role="status">{c.saved}</Quiet> : null}
-          {error ? (
-            <p role="alert" className="text-sm text-destructive">
-              {c.saveError}: {error}
-            </p>
-          ) : null}
+        <div className="flex min-w-0 flex-col gap-3">
+          <label className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">{c.name}</span>
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={60}
+              required
+              className={`h-9 ${FIELD}`}
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">{c.role}</span>
+            <input
+              value={role}
+              onChange={(e) => setRole(e.target.value)}
+              maxLength={200}
+              required
+              className={`h-9 ${FIELD}`}
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">{c.voice}</span>
+            <textarea
+              value={voice}
+              onChange={(e) => setVoice(e.target.value)}
+              rows={2}
+              maxLength={4000}
+              required
+              className={FIELD}
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">{c.instructions}</span>
+            <textarea
+              value={instructions}
+              onChange={(e) => setInstructions(e.target.value)}
+              rows={6}
+              maxLength={4000}
+              required
+              className={FIELD}
+            />
+          </label>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="submit" size="sm" disabled={busy}>
+              {c.save}
+            </Button>
+            {saved ? <Quiet role="status">{c.saved}</Quiet> : null}
+            {error ? (
+              <p role="alert" className="text-sm text-destructive">
+                {c.saveError}: {error}
+              </p>
+            ) : null}
+          </div>
         </div>
-      </div>
-    </form>
+      </form>
+    </div>
   )
 }
