@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { botSystemPrompt, botTaskGuard, botTools, turnTools } from './agent'
+import { botSystemPrompt, botTaskGuard, botTools, turnMessage, turnTools } from './agent'
 import { PRESET_BOTS } from './presets'
 import type { Bot } from './store'
 
@@ -122,5 +122,35 @@ describe('the task guard', () => {
     expect(
       await guard({ name: 'read_document', args: {}, agentId: 'a', runId: 'r' }),
     ).toBeUndefined()
+  })
+})
+
+describe('the message of one turn', () => {
+  it('is the new message alone when the conversation is new', () => {
+    expect(turnMessage([], 'What is new?')).toBe('What is new?')
+  })
+
+  it('puts the conversation so far before the new message, saying who said what and where', () => {
+    const text = turnMessage(
+      [
+        { role: 'owner', channel: 'app', fromHandle: null, text: 'Remember: pineapple' },
+        { role: 'bot', channel: 'app', fromHandle: null, text: 'Noted.' },
+        { role: 'owner', channel: 'handoff', fromHandle: 'scout', text: 'Draft on story 1' },
+      ],
+      'Which word?',
+    )
+    expect(text).toContain('Owner (app): Remember: pineapple')
+    expect(text).toContain('You: Noted.')
+    expect(text).toContain('@scout (hand-off): Draft on story 1')
+    expect(text.trimEnd().endsWith('Which word?')).toBe(true)
+    expect(text.indexOf('pineapple')).toBeLessThan(text.indexOf('Which word?'))
+  })
+
+  it('cuts a very long earlier message so the turn stays small', () => {
+    const text = turnMessage(
+      [{ role: 'bot', channel: 'app', fromHandle: null, text: 'a'.repeat(10_000) }],
+      'next',
+    )
+    expect(text.length).toBeLessThan(3_000)
   })
 })

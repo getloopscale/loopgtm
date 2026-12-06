@@ -10,6 +10,17 @@ export { BotNotFoundError }
 /** Messages shown when a conversation is opened. */
 const MESSAGES_SHOWN = 100
 
+/** Earlier messages a bot reads before each turn: enough to follow a thread, small enough to stay cheap. */
+export const HISTORY_READ = 20
+
+/** One earlier message of a bot's conversation, as the bot reads it before a turn. */
+export type HistoryMessage = {
+  role: 'owner' | 'bot'
+  channel: string
+  fromHandle: string | null
+  text: string
+}
+
 /** Where a message came from: the app, Telegram, a routine on its schedule, or a teammate. */
 export type BotChannel = 'app' | 'telegram' | 'routine' | 'handoff'
 
@@ -18,15 +29,17 @@ export type BotRun = (input: {
   project: BotProject
   teammates: readonly string[]
   message: string
-  sessionId: string
+  /** The conversation so far, oldest first, from every channel, without `message`. */
+  history: readonly HistoryMessage[]
   channel: BotChannel
   /** Hand-offs already made in this chain: 0 when the owner or a routine asked. */
   depth: number
 }) => Promise<string>
 
 /**
- * Asks one bot something and returns its answer. The question is kept before the bot runs, so a
- * failure leaves it in the conversation; the failure itself goes up to the caller.
+ * Asks one bot something and returns its answer. The bot reads its conversation so far from the
+ * database, so it keeps the thread across restarts and channels. The question is kept before the
+ * bot runs, so a failure leaves it in the conversation; the failure itself goes up to the caller.
  */
 export async function askBot(
   db: Database,
@@ -52,6 +65,22 @@ export async function askBot(
     .where(eq(projects.id, projectId))
   if (!project) throw new BotNotFoundError(projectId, handle)
 
+  const earlier = await db
+    .select({
+      role: botMessages.role,
+      channel: botMessages.channel,
+      fromHandle: botMessages.fromHandle,
+      text: botMessages.text,
+    })
+    .from(botMessages)
+    .where(eq(botMessages.botId, bot.id))
+    .orderBy(desc(botMessages.createdAt), desc(botMessages.id))
+    .limit(HISTORY_READ)
+  const history = earlier.reverse().map((m) => ({
+    ...m,
+    role: m.role === 'bot' ? ('bot' as const) : ('owner' as const),
+  }))
+
   await db.insert(botMessages).values({
     botId: bot.id,
     role: 'owner',
@@ -72,7 +101,7 @@ export async function askBot(
     project,
     teammates: team.filter((b) => b.enabled).map((b) => b.handle),
     message,
-    sessionId: `bot:${projectId}:${handle}:${opts.channel}`,
+    history,
     channel: opts.channel,
     depth: opts.depth ?? 0,
   })

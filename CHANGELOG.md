@@ -106,6 +106,9 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Fixed
 
+- A bot keeps its conversation after a restart or a deploy, and follows it across the app,
+  Telegram, routines and hand-offs: each turn reads the last 20 messages kept for the bot. A turn
+  on the reserve model reads the same conversation (!78)
 - Scout can read the news it collects: the new `read_news` tool gives the week's top stories on
   the project topics, and existing teams get it on their preset Scout (!73)
 - Two video clips asked at the same time could both pass the monthly fal cap: the cost is now
