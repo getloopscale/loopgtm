@@ -13,6 +13,7 @@ import {
   linkChat,
   linkedChat,
   listLinkedChats,
+  moveLinkedChat,
   newInviteCode,
   unlinkChat,
 } from './groups'
@@ -102,5 +103,63 @@ describe.skipIf(!url)('linking a Telegram group to a project', () => {
     expect(await unlinkChat(db, first, chat)).toBe(false)
     expect(await unlinkChat(db, second, chat)).toBe(true)
     expect(await linkedChat(db, chat)).toBeNull()
+  })
+
+  it('follows a group that became a supergroup, with its threads, topics included', async () => {
+    const { code } = await createInvite(db, first)
+    await linkChat(db, { code, chatId: chat, title: 'Growth', linkedBy: 42 })
+    const [bot] = await db
+      .insert(schema.bots)
+      .values({
+        projectId: first,
+        handle: 'mover',
+        name: 'Mover',
+        stage: 'measurement',
+        role: 'r',
+        voice: 'v',
+        instructions: 'i',
+        tools: [],
+        tasks: [],
+      })
+      .returning()
+    const said = (chatKey: string) => ({
+      botId: bot!.id,
+      role: 'owner',
+      channel: 'group',
+      chatKey,
+      text: 'hi',
+    })
+    await db
+      .insert(schema.botMessages)
+      .values([said(`telegram:${chat}`), said(`telegram:${chat}:7`)])
+
+    expect(await moveLinkedChat(db, chat, other)).toBe(true)
+
+    expect(await linkedChat(db, chat)).toBeNull()
+    expect(await linkedChat(db, other)).toEqual({ projectId: first, linkedBy: 42 })
+    const keys = await db
+      .select({ chatKey: schema.botMessages.chatKey })
+      .from(schema.botMessages)
+      .where(eq(schema.botMessages.botId, bot!.id))
+    expect(keys.map((k) => k.chatKey).sort()).toEqual([`telegram:${other}`, `telegram:${other}:7`])
+  })
+
+  it('moves nothing for a group nobody linked, and is done once the group moved', async () => {
+    expect(await moveLinkedChat(db, chat, other)).toBe(false)
+    expect(await linkedChat(db, other)).toEqual({ projectId: first, linkedBy: 42 })
+    await unlinkChat(db, first, other)
+  })
+
+  it('keeps the link someone made in the supergroup before the move arrived', async () => {
+    const old = await createInvite(db, first)
+    await linkChat(db, { code: old.code, chatId: chat, title: 'Growth', linkedBy: 42 })
+    const fresh = await createInvite(db, second)
+    await linkChat(db, { code: fresh.code, chatId: other, title: 'Growth', linkedBy: 43 })
+
+    expect(await moveLinkedChat(db, chat, other)).toBe(true)
+
+    expect(await linkedChat(db, chat)).toBeNull()
+    expect(await linkedChat(db, other)).toEqual({ projectId: second, linkedBy: 43 })
+    await unlinkChat(db, second, other)
   })
 })

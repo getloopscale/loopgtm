@@ -1,9 +1,9 @@
 import { randomBytes } from 'node:crypto'
 
-import { and, desc, eq, gt, isNull } from 'drizzle-orm'
+import { and, desc, eq, gt, isNull, like, or, sql } from 'drizzle-orm'
 
 import type { Database } from '../db'
-import { projects, telegramChats, telegramInvites } from '../db/schema'
+import { botMessages, projects, telegramChats, telegramInvites } from '../db/schema'
 
 /** How long an invite link works: long enough to open Telegram and pick a group. */
 export const INVITE_TTL_MS = 60 * 60 * 1000
@@ -104,4 +104,38 @@ export async function unlinkChat(db: Database, projectId: string, chatId: number
     .where(and(eq(telegramChats.projectId, projectId), eq(telegramChats.chatId, chatId)))
     .returning({ chatId: telegramChats.chatId })
   return removed.length > 0
+}
+
+/**
+ * Moves the link of a group that became a supergroup to its new chat id, with the group's threads
+ * (`telegram:<chat>` and each `telegram:<chat>:<topic>`). True when there was a link to move; false
+ * for a group nobody linked, or one already moved.
+ */
+export async function moveLinkedChat(db: Database, fromChatId: number, toChatId: number) {
+  return db.transaction(async (tx) => {
+    const [moved] = await tx
+      .delete(telegramChats)
+      .where(eq(telegramChats.chatId, fromChatId))
+      .returning()
+    if (!moved) return false
+    // Someone may have linked the supergroup already, with a fresh invite: that newer link stays.
+    await tx
+      .insert(telegramChats)
+      .values({
+        chatId: toChatId,
+        projectId: moved.projectId,
+        title: moved.title,
+        linkedBy: moved.linkedBy,
+        linkedAt: moved.linkedAt,
+      })
+      .onConflictDoNothing({ target: telegramChats.chatId })
+    const from = `telegram:${fromChatId}`
+    await tx
+      .update(botMessages)
+      .set({
+        chatKey: sql`${`telegram:${toChatId}`} || substr(${botMessages.chatKey}, ${from.length + 1})`,
+      })
+      .where(or(eq(botMessages.chatKey, from), like(botMessages.chatKey, `${from}:%`)))
+    return true
+  })
 }

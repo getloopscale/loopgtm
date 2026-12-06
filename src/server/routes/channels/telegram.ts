@@ -22,6 +22,10 @@ export const POST = route()
         ctx.queue.enqueue('telegram-button', press, {
           idempotencyKey: `telegram-button:${press.updateId}`,
         }),
+      enqueueMigration: (migration) =>
+        ctx.queue.enqueue('telegram-migrate', migration, {
+          idempotencyKey: `telegram-migrate:${migration.updateId}`,
+        }),
     }),
   )
   .build()

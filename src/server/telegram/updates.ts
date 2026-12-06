@@ -33,6 +33,18 @@ export const buttonPressSchema = z.object({
 
 export type ButtonPress = z.infer<typeof buttonPressSchema>
 
+/**
+ * A group that became a supergroup, which Telegram does when someone turns on topics or the group
+ * grows: the new supergroup has another chat id, so the link and the threads have to follow it.
+ */
+export const chatMigrationSchema = z.object({
+  updateId: z.number().int(),
+  fromChatId: z.number().int(),
+  toChatId: z.number().int(),
+})
+
+export type ChatMigration = z.infer<typeof chatMigrationSchema>
+
 /** The raw fields `parseInbound` leaves out and a group needs. */
 const rawUpdate = z.object({
   update_id: z.number().int(),
@@ -93,4 +105,31 @@ export function readButtonUpdate(payload: unknown): ButtonPress | null {
     messageId: Number(press.messageId),
     data: press.data,
   }
+}
+
+const migrationNotice = z.object({
+  update_id: z.number().int(),
+  message: z.object({
+    chat: z.object({ id: z.number().int() }),
+    migrate_to_chat_id: z.number().int().optional(),
+    migrate_from_chat_id: z.number().int().optional(),
+  }),
+})
+
+/**
+ * The migration a webhook update announces, or null. Telegram posts a notice in both chats: one in
+ * the old group naming the new chat, and one in the new supergroup naming the old chat. Either is
+ * enough, and moving the link twice changes nothing.
+ */
+export function readMigrationUpdate(payload: unknown): ChatMigration | null {
+  const parsed = migrationNotice.safeParse(payload)
+  if (!parsed.success) return null
+  const { update_id: updateId, message } = parsed.data
+  if (message.migrate_to_chat_id !== undefined) {
+    return { updateId, fromChatId: message.chat.id, toChatId: message.migrate_to_chat_id }
+  }
+  if (message.migrate_from_chat_id !== undefined) {
+    return { updateId, fromChatId: message.migrate_from_chat_id, toChatId: message.chat.id }
+  }
+  return null
 }

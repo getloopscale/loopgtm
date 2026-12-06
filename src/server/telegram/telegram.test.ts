@@ -91,6 +91,7 @@ describe('the webhook', () => {
       secret: 'right',
       enqueue: (m) => void queued.push(m),
       enqueueButton: () => {},
+      enqueueMigration: () => {},
     })
     expect(res.status).toBe(401)
     expect(queued).toEqual([])
@@ -102,6 +103,7 @@ describe('the webhook', () => {
       secret: 'right',
       enqueue: (m) => void queued.push(m),
       enqueueButton: () => {},
+      enqueueMigration: () => {},
     })
     expect(res.status).toBe(200)
     expect(queued).toEqual([
@@ -123,6 +125,7 @@ describe('the webhook', () => {
       secret: 'right',
       enqueue: (m) => void queued.push(m),
       enqueueButton: () => {},
+      enqueueMigration: () => {},
     })
     expect(res.status).toBe(200)
     expect(queued).toEqual([])
@@ -137,7 +140,34 @@ describe('the webhook', () => {
       enqueueButton: () => {
         throw new Error('must not queue')
       },
+      enqueueMigration: () => {
+        throw new Error('must not queue')
+      },
     })
     expect(res.status).toBe(503)
+  })
+
+  it('queues the move of a linked group that became a supergroup', async () => {
+    const moves: unknown[] = []
+    const notice = {
+      update_id: 21,
+      message: {
+        message_id: 1,
+        date: 0,
+        from: { id: 42, is_bot: false, first_name: 'Paulo' },
+        chat: { id: -555, type: 'group', title: 'Growth' },
+        migrate_to_chat_id: -100555,
+      },
+    }
+    const res = await telegramWebhook(post('right', notice), {
+      secret: 'right',
+      enqueue: () => {
+        throw new Error('a notice is not a message to answer')
+      },
+      enqueueButton: () => {},
+      enqueueMigration: (m) => void moves.push(m),
+    })
+    expect(res.status).toBe(200)
+    expect(moves).toEqual([{ updateId: 21, fromChatId: -555, toChatId: -100555 }])
   })
 })

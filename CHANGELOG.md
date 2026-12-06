@@ -15,7 +15,9 @@ All notable changes to LoopGTM are recorded here. The format follows
   message that names a teammate (`@quill`) goes to that bot, a reply keeps talking to the bot that
   wrote the message, and any other request goes to the teammate a short model call picks. The
   bot reacts with 👀 when it starts, and each answer opens with the teammate's color, name and
-  handle. Each group and forum topic has its own conversation, apart from the owner's (!87)
+  handle. Each group and forum topic has its own conversation, apart from the owner's (!87). A
+  group that turns on topics, which Telegram moves to a new chat, keeps its link and its
+  conversations (!88)
 - A new way to add a bot: the "+" beside the team opens a window with six suggested teammates
   (Lens, Echo, Herald, Beacon, Tally and Scope) whose job is written already, or a bot the owner
   describes. Either way the owner names it and picks its face from seven shapes and ten colors,

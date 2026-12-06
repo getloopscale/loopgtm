@@ -32,8 +32,9 @@ declare module 'loopzero/server/jobs' {
     'run-routine': { runId: string }
     'bot-handoff': { projectId: string; from: string; to: string; task: string; depth: number }
     'publish-draft': { draftId: string; version: number }
-    'telegram-reply': import('../src/server/telegram/bot').TelegramMessage
-    'telegram-button': import('../src/server/telegram/bot').ButtonPress
+    'telegram-reply': import('../src/server/telegram/updates').TelegramMessage
+    'telegram-button': import('../src/server/telegram/updates').ButtonPress
+    'telegram-migrate': import('../src/server/telegram/updates').ChatMigration
     'write-documents': {
       projectId: string
       kinds?: import('../src/server/strategy/kinds').DocumentKind[]
