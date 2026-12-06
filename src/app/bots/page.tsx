@@ -274,7 +274,7 @@ function Conversation({
     <Surface label={c.conversation(bot.name)}>
       <div className="flex flex-wrap items-center gap-4 border-b border-border px-4 py-3">
         <Mascot bot={bot} size={60} mood={mood} followPointer className="shrink-0" />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-[12rem] flex-1">
           <p className="flex flex-wrap items-baseline gap-x-2">
             <span className="text-lg font-semibold">{bot.name}</span>
             <span className="font-mono text-xs text-muted-foreground">@{bot.handle}</span>
