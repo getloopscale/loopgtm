@@ -1,4 +1,6 @@
-import { BOT_COLORS, BOT_SHAPES, type BotColor, type BotLook } from '../../shared/bot-look'
+import { mascotLook, type MascotLook } from '../../shared/bot-look'
+
+export { mascotLook, type MascotLook }
 
 /**
  * The faces of the bots. Each preset bot has a shape that hints at its job (Scout's antenna, Quill's
@@ -45,56 +47,3 @@ export const MASCOT_SHAPES = {
 } as const
 
 export type MascotShape = keyof typeof MASCOT_SHAPES
-
-/** The color of each stage. */
-const STAGE_COLORS: Record<string, BotColor> = {
-  trends: 'blue',
-  research: 'teal',
-  strategy: 'amber',
-  content: 'violet',
-  visual: 'pink',
-  publishing: 'orange',
-  measurement: 'green',
-}
-
-/** For a bot with a stage outside the seven: picked from its handle. */
-const SPARE_COLORS: readonly BotColor[] = ['yellow', 'sky', 'plum']
-
-const SHAPE_NAMES: readonly MascotShape[] = BOT_SHAPES
-
-function hash(text: string) {
-  let h = 0
-  for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) >>> 0
-  return h
-}
-
-export type MascotLook = {
-  shape: MascotShape
-  /** The name of the color, as a picked face stores it. */
-  colorName: BotColor
-  color: string
-  line: string
-  /** Whether the crest and accent of the shape are drawn: only the preset bot owns them. */
-  accessory: boolean
-}
-
-/**
- * How a bot looks: the face the owner picked, else its own shape when it is a preset bot, else one
- * picked from its handle, in the color of its stage.
- */
-export function mascotLook(bot: {
-  handle: string
-  stage: string
-  preset: boolean
-  look?: BotLook | null
-}): MascotLook {
-  if (bot.look) {
-    const { shape, color } = bot.look
-    return { shape, colorName: color, ...BOT_COLORS[color], accessory: true }
-  }
-  const h = hash(bot.handle)
-  const own = bot.preset && bot.handle in MASCOT_SHAPES
-  const shape = own ? (bot.handle as MascotShape) : SHAPE_NAMES[h % SHAPE_NAMES.length]!
-  const color = STAGE_COLORS[bot.stage] ?? SPARE_COLORS[(h >>> 8) % SPARE_COLORS.length]!
-  return { shape, colorName: color, ...BOT_COLORS[color], accessory: own }
-}

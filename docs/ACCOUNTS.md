@@ -151,7 +151,7 @@ TIKTOK_CLIENT_SECRET=
 TELEGRAM_BOT_TOKEN=
 TELEGRAM_OWNER_ID=
 TELEGRAM_WEBHOOK_SECRET=
-# Only with more than one project: the project whose bots answer on Telegram.
+# Only with more than one project: the project whose bots answer in the owner's private chat.
 TELEGRAM_PROJECT_ID=
 ```
 
@@ -172,6 +172,28 @@ and never reach the model, and their button presses decide nothing.
 A message that starts with a bot's handle goes to that bot (`@quill draft a post on the launch`);
 any other message goes to the CMO. Every new card of the approval queue reaches the owner's chat
 within a minute, with Approve and Skip buttons.
+
+### Groups
+
+A project's team also works in Telegram groups. On the project's Telegram page, the owner makes an
+invite link, which works once, for an hour. It opens Telegram, lets the owner pick a group and adds
+the bot there with the code, and that group is then linked to the project. Nothing goes in the
+environment.
+
+In a linked group the bot answers only a message that mentions it (`@yourbot how did the launch
+post do?`) or replies to one of its messages. Everything else people say to each other is left
+alone and runs no model. A teammate's handle after the mention picks who answers
+(`@yourbot @gauge numbers for last week`); a reply keeps going with the teammate that wrote the
+message; with no handle, a short model call picks the teammate whose job it is. Each answer starts
+with the teammate's color, name and handle, and each group, and each topic of a forum group, keeps
+its own conversation, apart from the owner's.
+
+Telegram's privacy mode, on by default, delivers commands and replies to a bot but not a plain
+mention. Turn it off with BotFather (`/setprivacy`, then Disable) or make the bot an admin of the
+group; either way the bot reads every message of the group and answers only the ones for it.
+
+People in a linked group can run the project's bots, so link only groups whose members you trust.
+Profiles and routines change only in the app.
 
 ## xAI (module 26, Scout)
 

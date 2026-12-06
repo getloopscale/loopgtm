@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
 import {
+  bigint,
   boolean,
   date,
   doublePrecision,
@@ -733,11 +734,48 @@ export const botMessages = pgTable(
     channel: text('channel').notNull(),
     /** On a hand-off, the teammate that asked; null when the owner did. */
     fromHandle: text('from_handle'),
+    /**
+     * The Telegram group (and forum topic) the message was said in, as `telegram:<chat>[:<topic>]`;
+     * null for the owner's own conversation, which the app and the private chat share.
+     */
+    chatKey: text('chat_key'),
+    /** Who wrote it in a group, by their Telegram name; null for the owner. */
+    author: text('author'),
+    /** The id Telegram gave the message the bot sent, so a reply to it reaches the same bot. */
+    telegramMessageId: bigint('telegram_message_id', { mode: 'number' }),
     text: text('text').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index('bot_messages_bot_idx').on(t.botId, t.createdAt)],
+  (t) => [
+    index('bot_messages_bot_idx').on(t.botId, t.createdAt),
+    index('bot_messages_chat_idx').on(t.chatKey, t.telegramMessageId),
+  ],
 )
+
+/** A Telegram group the owner linked to a project, whose members can talk to its bots. */
+export const telegramChats = pgTable('telegram_chats', {
+  /** Telegram's id of the group. */
+  chatId: bigint('chat_id', { mode: 'number' }).primaryKey(),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  /** The Telegram account that linked it: the owner, who may change the bots from the group. */
+  linkedBy: bigint('linked_by', { mode: 'number' }).notNull(),
+  linkedAt: timestamp('linked_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+/** A one-time code that links the Telegram group it is sent in to a project. */
+export const telegramInvites = pgTable('telegram_invites', {
+  code: text('code').primaryKey(),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  /** Set when a group used it; a used code links nothing again. */
+  usedAt: timestamp('used_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+})
 
 /** A bot's routine: an instruction it runs on a schedule, as if the owner had sent it. */
 export const botRoutines = pgTable(

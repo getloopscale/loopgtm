@@ -1,8 +1,9 @@
 import { defineCron } from 'loopzero/server/cron'
 
 import { getDb } from '../db'
-import { ownerIdFrom, sendTelegram } from '../telegram/bot'
+import { ownerIdFrom } from '../telegram/bot'
 import { cardMessage, sendNewCards } from '../telegram/cards'
+import { sharedTransport } from '../telegram/transport'
 
 /**
  * Every minute, sends the owner each new card of the queue on Telegram, with Approve and Skip
@@ -11,12 +12,13 @@ import { cardMessage, sendNewCards } from '../telegram/cards'
 export default defineCron('send-cards', {
   schedule: '* * * * *',
   async handler() {
-    const token = process.env.TELEGRAM_BOT_TOKEN
     const ownerId = ownerIdFrom()
-    if (!token || ownerId === null) return
+    if (!process.env.TELEGRAM_BOT_TOKEN || ownerId === null) return
+    const transport = sharedTransport()
     // A private chat's id is the user's id, so the owner's chat is their user id.
-    await sendNewCards(getDb(), (card) =>
-      sendTelegram({ token, chatId: ownerId, ...cardMessage(card) }),
-    )
+    await sendNewCards(getDb(), async (card) => {
+      const { text, buttons } = cardMessage(card)
+      await transport.send({ chatId: ownerId }, text, { buttons })
+    })
   },
 })

@@ -9,6 +9,13 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Added
 
+- Telegram groups: the owner links a group to a project with a one-time invite link from the app
+  (`POST /api/projects/:id/telegram/invites`, valid for one hour), lists the linked groups and
+  unlinks one. In a linked group the bot answers when someone mentions it or replies to it. A
+  message that names a teammate (`@quill`) goes to that bot, a reply keeps talking to the bot that
+  wrote the message, and any other request goes to the teammate a short model call picks. The
+  bot reacts with 👀 when it starts, and each answer opens with the teammate's color, name and
+  handle. Each group and forum topic has its own conversation, apart from the owner's (!87)
 - A new way to add a bot: the "+" beside the team opens a window with six suggested teammates
   (Lens, Echo, Herald, Beacon, Tally and Scope) whose job is written already, or a bot the owner
   describes. Either way the owner names it and picks its face from seven shapes and ten colors,

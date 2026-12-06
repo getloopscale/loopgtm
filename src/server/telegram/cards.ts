@@ -1,9 +1,11 @@
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
+import type { OutboundButtonRows } from 'loopzero-gateway'
 
 import type { Database } from '../db'
 import { drafts, projects } from '../db/schema'
 import { DecisionError, DoesNotFitError } from '../queue/store'
-import { MAX_MESSAGE_CHARS, type Button, type ButtonPress } from './bot'
+import { MAX_MESSAGE_CHARS } from './bot'
+import type { ButtonPress } from './updates'
 
 export type { ButtonPress }
 
@@ -24,7 +26,7 @@ const MAX_TOAST_CHARS = 200
 const CUT = '\n[cut here: the full text is in the queue]'
 
 /** The message for one card: what it is, the text, why the agent wrote it, and its two buttons. */
-export function cardMessage(card: CardToSend): { text: string; buttons: Button[] } {
+export function cardMessage(card: CardToSend): { text: string; buttons: OutboundButtonRows } {
   const head = [`New card for ${card.channel} · ${card.projectName}`, card.title ?? '']
     .filter(Boolean)
     .join('\n')
@@ -34,8 +36,10 @@ export function cardMessage(card: CardToSend): { text: string; buttons: Button[]
   return {
     text: `${head}\n\n${body}${why}`,
     buttons: [
-      { text: 'Approve', data: `approve:${card.id}` },
-      { text: 'Skip', data: `skip:${card.id}` },
+      [
+        { label: 'Approve', action: { kind: 'callback', data: `approve:${card.id}` } },
+        { label: 'Skip', action: { kind: 'callback', data: `skip:${card.id}` } },
+      ],
     ],
   }
 }

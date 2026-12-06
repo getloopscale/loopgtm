@@ -6,7 +6,15 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Database } from '../db'
 import * as schema from '../db/schema'
 import { PRESET_BOTS } from './presets'
-import { askBot, BotNotFoundError, listMessages, type BotRun } from './conversation'
+import {
+  askBot,
+  askBotForReply,
+  BotNotFoundError,
+  botOfMessage,
+  listMessages,
+  noteTelegramMessage,
+  type BotRun,
+} from './conversation'
 import { BotError, listBots, updateBot } from './store'
 
 const url = process.env.DATABASE_URL
@@ -111,6 +119,58 @@ describe.skipIf(!url)('talking to a bot', () => {
       ['owner', 'What is new?'],
       ['bot', 'Scout heard: What is new?'],
     ])
+  })
+
+  it("keeps a group's thread apart from the owner's conversation and from other groups", async () => {
+    await askBot(db, projectId, 'compass', 'Owner question', {
+      channel: 'app',
+      run: async () => 'Owner answer',
+    })
+    await askBot(db, projectId, 'compass', 'Group A question', {
+      channel: 'group',
+      chat: { key: 'telegram:-100:7', author: 'Ana' },
+      run: async () => 'Group A answer',
+    })
+    let seen: Parameters<BotRun>[0] | null = null
+    await askBot(db, projectId, 'compass', 'Group A follow-up', {
+      channel: 'group',
+      chat: { key: 'telegram:-100:7', author: 'Bruno' },
+      run: async (input) => {
+        seen = input
+        return 'ok'
+      },
+    })
+    expect(seen!.history.map((m) => [m.author, m.text])).toEqual([
+      ['Ana', 'Group A question'],
+      [null, 'Group A answer'],
+    ])
+    expect(seen!.author).toBe('Bruno')
+
+    let other: Parameters<BotRun>[0] | null = null
+    await askBot(db, projectId, 'compass', 'Topic 8 question', {
+      channel: 'group',
+      chat: { key: 'telegram:-100:8', author: 'Ana' },
+      run: async (input) => {
+        other = input
+        return 'ok'
+      },
+    })
+    expect(other!.history).toEqual([])
+
+    const shown = await listMessages(db, projectId, 'compass')
+    expect(shown.map((m) => m.text)).toEqual(['Owner question', 'Owner answer'])
+  })
+
+  it('finds the bot whose answer a group message replies to', async () => {
+    const { replyId } = await askBotForReply(db, projectId, 'pixel', 'Make an image', {
+      channel: 'group',
+      chat: { key: 'telegram:-200', author: 'Ana' },
+      run: async () => 'Here it is',
+    })
+    await noteTelegramMessage(db, replyId, 501)
+    expect(await botOfMessage(db, projectId, 'telegram:-200', 501)).toBe('pixel')
+    expect(await botOfMessage(db, projectId, 'telegram:-200', 502)).toBeNull()
+    expect(await botOfMessage(db, projectId, 'telegram:-201', 501)).toBeNull()
   })
 
   it('gives the bot its teammates and the conversation so far, from every channel', async () => {

@@ -1,30 +1,17 @@
 import { describe, expect, it } from 'vitest'
 
-import { answerTelegram, ownerIdFrom, readTelegramMessage, sendTelegram } from './bot'
+import { answerTelegram, ownerIdFrom } from './bot'
 import { telegramWebhook } from './webhook'
 
 const update = (from: number, text: string) => ({
   update_id: 7,
-  message: { message_id: 1, from: { id: from }, chat: { id: from, type: 'private' }, text },
-})
-
-describe('reading a Telegram update', () => {
-  it('reads the chat, the sender and the text of a text message', () => {
-    expect(readTelegramMessage(update(42, 'How is the site doing?'))).toEqual({
-      updateId: 7,
-      chatId: 42,
-      fromId: 42,
-      text: 'How is the site doing?',
-    })
-  })
-
-  it('ignores an update without text, such as a photo or an edited message', () => {
-    expect(
-      readTelegramMessage({ update_id: 8, message: { chat: { id: 1 }, from: { id: 1 } } }),
-    ).toBeNull()
-    expect(readTelegramMessage({ update_id: 9, edited_message: update(1, 'x').message })).toBeNull()
-    expect(readTelegramMessage('not json')).toBeNull()
-  })
+  message: {
+    message_id: 1,
+    date: 0,
+    from: { id: from, is_bot: false, first_name: 'Paulo' },
+    chat: { id: from, type: 'private' },
+    text,
+  },
 })
 
 describe('the owner of the bot', () => {
@@ -42,7 +29,7 @@ describe('answering a message', () => {
   it("asks the CMO and sends its answer back to the owner's chat", async () => {
     const sent: [number, string][] = []
     const result = await answerTelegram(
-      { updateId: 1, chatId: 42, fromId: 42, text: 'hi' },
+      { updateId: 1, chatId: 42, chatType: 'private', messageId: 1, fromId: 42, text: 'hi' },
       {
         ownerId: 42,
         askBot: async () => '',
@@ -58,7 +45,7 @@ describe('answering a message', () => {
     let asked = false
     const sent: unknown[] = []
     const result = await answerTelegram(
-      { updateId: 1, chatId: 7, fromId: 7, text: 'hi' },
+      { updateId: 1, chatId: 7, chatType: 'private', messageId: 1, fromId: 7, text: 'hi' },
       {
         ownerId: 42,
         askBot: async () => '',
@@ -75,7 +62,7 @@ describe('answering a message', () => {
     const sent: string[] = []
     await expect(
       answerTelegram(
-        { updateId: 1, chatId: 42, fromId: 42, text: 'hi' },
+        { updateId: 1, chatId: 42, chatType: 'private', messageId: 1, fromId: 42, text: 'hi' },
         {
           ownerId: 42,
           askBot: async () => '',
@@ -87,36 +74,6 @@ describe('answering a message', () => {
       ),
     ).rejects.toThrow(/usage limit/)
     expect(sent).toEqual(['The CMO could not answer: usage limit reached'])
-  })
-})
-
-describe('sending through the Bot API', () => {
-  it('splits a long answer into messages Telegram accepts', async () => {
-    const bodies: { chat_id: number; text: string }[] = []
-    await sendTelegram({
-      token: 't',
-      chatId: 42,
-      text: 'a'.repeat(5000),
-      fetch: async (url, init) => {
-        expect(String(url)).toBe('https://api.telegram.org/bott/sendMessage')
-        bodies.push(JSON.parse(String(init?.body)))
-        return Response.json({ ok: true })
-      },
-    })
-    expect(bodies.map((b) => b.text.length)).toEqual([4096, 904])
-    expect(bodies.every((b) => b.chat_id === 42)).toBe(true)
-  })
-
-  it('fails with the description Telegram returns', async () => {
-    await expect(
-      sendTelegram({
-        token: 't',
-        chatId: 42,
-        text: 'x',
-        fetch: async () =>
-          Response.json({ ok: false, description: 'Forbidden: bot was blocked' }, { status: 403 }),
-      }),
-    ).rejects.toThrow(/Telegram sendMessage failed \(403\): Forbidden: bot was blocked/)
   })
 })
 
@@ -147,7 +104,17 @@ describe('the webhook', () => {
       enqueueButton: () => {},
     })
     expect(res.status).toBe(200)
-    expect(queued).toEqual([{ updateId: 7, chatId: 42, fromId: 42, text: 'hi' }])
+    expect(queued).toEqual([
+      {
+        updateId: 7,
+        chatId: 42,
+        chatType: 'private',
+        messageId: 1,
+        fromId: 42,
+        fromName: 'Paulo',
+        text: 'hi',
+      },
+    ])
   })
 
   it('accepts and drops an update that is not a text message', async () => {
