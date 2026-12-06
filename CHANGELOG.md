@@ -9,6 +9,11 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Added
 
+- The bots on Telegram: a message that starts with a bot's handle (`@quill draft a post`) goes to
+  that bot instead of the CMO, and every new card of the approval queue reaches the owner's chat
+  with Approve and Skip buttons. A press from anyone but the owner decides nothing, and a card
+  already decided in the app says so. The webhook now needs `callback_query` in `allowed_updates`
+  (!76)
 - New bots from a description: the owner describes the bot on the Bots page, a model proposes its
   name, handle, stage, role, voice, instructions, tools and tasks, and the team checks them before
   saving. A team has at most 20 bots, and a bot the owner created can be deleted with its

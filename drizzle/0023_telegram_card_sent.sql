@@ -1,0 +1,1 @@
+ALTER TABLE "drafts" ADD COLUMN "telegram_sent_at" timestamp with time zone;

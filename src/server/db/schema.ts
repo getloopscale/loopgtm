@@ -175,6 +175,8 @@ export const drafts = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     publishedAt: timestamp('published_at', { withTimezone: true }),
+    /** When the card went to the owner's Telegram with its Approve and Skip buttons. */
+    telegramSentAt: timestamp('telegram_sent_at', { withTimezone: true }),
   },
   (t) => [
     index('drafts_status_idx').on(t.status, t.createdAt),

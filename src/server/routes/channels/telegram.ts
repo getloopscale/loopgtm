@@ -18,6 +18,10 @@ export const POST = route()
         ctx.queue.enqueue('telegram-reply', message, {
           idempotencyKey: `telegram-reply:${message.updateId}`,
         }),
+      enqueueButton: (press) =>
+        ctx.queue.enqueue('telegram-button', press, {
+          idempotencyKey: `telegram-button:${press.updateId}`,
+        }),
     }),
   )
   .build()
