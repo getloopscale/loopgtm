@@ -1,3 +1,7 @@
+import { addressedBot } from '../../shared/handles'
+
+export { addressedBot }
+
 /** Telegram's limit on the text of one message. */
 export const MAX_MESSAGE_CHARS = 4096
 
@@ -80,16 +84,6 @@ export function readTelegramButton(payload: unknown): ButtonPress | null {
     messageId: press.message.message_id,
     data: press.data,
   }
-}
-
-/**
- * The bot a message is for, when it starts with its handle (`@quill write a post`), with the
- * request after the handle. Null for a message to the CMO.
- */
-export function addressedBot(text: string): { handle: string; text: string } | null {
-  const match = /^@([A-Za-z][A-Za-z0-9-]{1,23})\s+(\S[\s\S]*)$/.exec(text.trim())
-  if (!match) return null
-  return { handle: match[1]!.toLowerCase(), text: match[2]!.trim() }
 }
 
 /** The Telegram user id the bot answers, or null when none is set: then it answers nobody. */

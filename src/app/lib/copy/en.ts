@@ -673,6 +673,11 @@ export const en = {
     confirmDelete: (name: string) => `Delete ${name} and its conversation`,
     deleteError: 'The bot could not be deleted',
     routineError: 'The routine could not be changed',
+    chat: 'Chat',
+    composer: (name: string) => `Message ${name}, or start with @handle to ask someone else`,
+    unread: (count: number) => (count === 1 ? '1 unread reply' : `${count} unread replies`),
+    you: 'You',
+    asleep: (name: string) => `${name} is off and does not answer.`,
   },
   videos: {
     heading: 'Videos',

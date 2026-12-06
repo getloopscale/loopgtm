@@ -25,6 +25,8 @@ function bot(handle: string, name: string, role: string): BotView {
     tasks: [],
     preset: true,
     enabled: true,
+    lastMessage: null,
+    unread: 0,
   }
 }
 
@@ -62,6 +64,7 @@ function serve(
     routines?: BotRoutineView[]
     team?: BotView[]
     created?: BotView
+    readRefused?: boolean
   } = {},
 ) {
   let team = opts.team ?? TEAM
@@ -78,6 +81,10 @@ function serve(
       return Response.json({ routines: opts.routines ?? [] })
     if (url.startsWith('/api/projects/p1/bots/scout/routines') && init?.method)
       return Response.json({ ok: true }, { status: init.method === 'POST' ? 201 : 200 })
+    if (/^\/api\/projects\/p1\/bots\/[a-z]+\/read$/.test(url))
+      return opts.readRefused
+        ? Response.json({ message: 'only the owner can do this' }, { status: 403 })
+        : Response.json({ read: true })
     const m = /^\/api\/projects\/p1\/bots\/([a-z]+)\/messages$/.exec(url)
     if (m && !init?.method) return Response.json({ messages: opts.messages?.[m[1]!] ?? [] })
     if (m && init?.method === 'POST')
@@ -105,6 +112,69 @@ describe('the bots page', () => {
     expect(within(team).getByText('Scout')).toBeTruthy()
     expect(within(team).getByText('@quill')).toBeTruthy()
     expect(within(team).getByText('Writes the posts')).toBeTruthy()
+  })
+
+  it('shows the newest message of a bot and how many of its replies are unread', async () => {
+    const quill = {
+      ...TEAM[1]!,
+      lastMessage: {
+        role: 'bot' as const,
+        text: '## Two drafts\nAre in the queue.',
+        createdAt: new Date().toISOString(),
+      },
+      unread: 2,
+    }
+    serve({ team: [TEAM[0]!, quill] })
+    mount()
+    const team = await screen.findByRole('list', { name: t.team })
+    expect(within(team).getByText('Two drafts')).toBeTruthy()
+    expect(within(team).getByLabelText(t.unread(2))).toBeTruthy()
+  })
+
+  it('marks the open conversation as read', async () => {
+    const fetch = serve()
+    mount()
+    await waitFor(() =>
+      expect(
+        fetch.mock.calls.some(
+          ([url, init]) => url === '/api/projects/p1/bots/scout/read' && init?.method === 'POST',
+        ),
+      ).toBe(true),
+    )
+  })
+
+  it('shows a team member no error when only the owner may mark it read', async () => {
+    const fetch = serve({ readRefused: true })
+    mount()
+    await waitFor(() =>
+      expect(fetch.mock.calls.some(([url]) => url === '/api/projects/p1/bots/scout/read')).toBe(
+        true,
+      ),
+    )
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('sends a message that starts with another handle to that bot and opens it', async () => {
+    const fetch = serve()
+    mount()
+    const box = await screen.findByRole('textbox', { name: t.message('Scout') })
+    fireEvent.change(box, { target: { value: '@quill write a post about the launch' } })
+    fireEvent.click(screen.getByRole('button', { name: t.send }))
+    await screen.findByRole('log', { name: t.conversation('Quill') })
+    await waitFor(() => {
+      const sent = fetch.mock.calls.find(
+        ([url, init]) => url === '/api/projects/p1/bots/quill/messages' && init?.method === 'POST',
+      )
+      expect(JSON.parse(String(sent?.[1]?.body))).toEqual({
+        message: 'write a post about the launch',
+      })
+    })
+    expect(
+      fetch.mock.calls.some(
+        ([url, init]) => url === '/api/projects/p1/bots/scout/messages' && init?.method === 'POST',
+      ),
+    ).toBe(false)
   })
 
   it('opens the conversation of the first bot', async () => {
@@ -189,6 +259,7 @@ describe('the bots page', () => {
   it('lists the routines of the open bot and says when each one runs', async () => {
     serve({ routines: [routine()] })
     mount()
+    fireEvent.click(await screen.findByRole('tab', { name: t.routines }))
     const list = await screen.findByRole('list', { name: t.routines })
     await waitFor(() =>
       expect(within(list).getByText('Send me the news that matters today.')).toBeTruthy(),
@@ -199,6 +270,7 @@ describe('the bots page', () => {
   it('gives the open bot a routine with the instruction and the schedule picked', async () => {
     const fetch = serve()
     mount()
+    fireEvent.click(await screen.findByRole('tab', { name: t.routines }))
     const instruction = await screen.findByRole('textbox', { name: t.instruction })
     fireEvent.change(instruction, { target: { value: 'Every morning, the three top stories.' } })
     fireEvent.click(screen.getByRole('button', { name: t.addRoutine }))
@@ -217,6 +289,7 @@ describe('the bots page', () => {
   it('runs a routine now when the owner tests it', async () => {
     const fetch = serve({ routines: [routine()] })
     mount()
+    fireEvent.click(await screen.findByRole('tab', { name: t.routines }))
     fireEvent.click(await screen.findByRole('button', { name: t.test }))
     await waitFor(() =>
       expect(
@@ -231,6 +304,7 @@ describe('the bots page', () => {
   it('pauses a routine without deleting it', async () => {
     const fetch = serve({ routines: [routine()] })
     mount()
+    fireEvent.click(await screen.findByRole('tab', { name: t.routines }))
     fireEvent.click(await screen.findByRole('button', { name: t.pause }))
     await waitFor(() =>
       expect(

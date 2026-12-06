@@ -1,7 +1,7 @@
 import { Alert, Badge, Button } from '@getloopscale/ui'
-import { Bot as BotIcon, CalendarClock, Send, Sparkles } from 'lucide-react'
+import { CalendarClock, Send, Sparkles } from 'lucide-react'
 import { Markdown } from 'loopzero-ui/markdown'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 
 import type {
   BotMessageView,
@@ -10,10 +10,11 @@ import type {
   BotsView,
   BotView,
 } from '../../shared/panel'
+import { addressedBot } from '../../shared/handles'
 import { ProjectScope } from '../components/ProjectScope'
 import { ScheduleFields } from '../components/ScheduleFields'
 import { PageHeader, Quiet, STACK, Surface } from '../components/ui/Surface'
-import { del, patch, post } from '../lib/api'
+import { ApiError, del, patch, post } from '../lib/api'
 import { useCopy } from '../lib/copy'
 import { useResource } from '../lib/live'
 import {
@@ -23,71 +24,208 @@ import {
   type Preset,
   type PresetKind,
 } from '../lib/schedule'
+import { Mascot, type MascotMood } from './Mascot'
 
 const ROUTINE_KINDS: readonly PresetKind[] = ['daily', 'weekdays', 'weekly', 'custom']
 
-/** One bot in the team list: its name, handle and role, marked when its conversation is open. */
-function TeamMember({ bot, open, onOpen }: { bot: BotView; open: boolean; onOpen: () => void }) {
-  const { t } = useCopy()
+/** The first line of a message, without markdown marks, for the team list. */
+function previewOf(text: string) {
+  const line = text.split('\n').find((l) => l.trim() !== '') ?? ''
+  return line
+    .replace(/[#*_`>[\]]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/** The time of a message: the hour today, else the day of the week, else the date. */
+function whenOf(iso: string, language: string, now = new Date()) {
+  const date = new Date(iso)
+  const days = (now.getTime() - date.getTime()) / 86_400_000
+  if (date.toDateString() === now.toDateString())
+    return date.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit' })
+  if (days < 6) return date.toLocaleDateString(language, { weekday: 'short' })
+  return date.toLocaleDateString(language, { day: 'numeric', month: 'short' })
+}
+
+/** One bot in the team list: its face, name, newest message and the replies not read yet. */
+function TeamMember({
+  bot,
+  open,
+  working,
+  onOpen,
+}: {
+  bot: BotView
+  open: boolean
+  working: boolean
+  onOpen: () => void
+}) {
+  const { t, language } = useCopy()
+  const c = t.bots
+  const last = bot.lastMessage
+  const preview = last
+    ? `${last.role === 'owner' ? `${c.you}: ` : ''}${previewOf(last.text)}`
+    : bot.role
+  const mood: MascotMood = !bot.enabled ? 'asleep' : working ? 'thinking' : 'idle'
   return (
     <li>
       <button
         type="button"
         onClick={onOpen}
         aria-current={open ? 'true' : undefined}
-        className={`w-full rounded-md px-3 py-2 text-left ${open ? 'bg-muted' : 'hover:bg-muted/60'}`}
+        className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left ${open ? 'bg-muted' : 'hover:bg-muted/60'}`}
       >
-        <span className="flex items-center gap-2">
-          <span className="font-medium">{bot.name}</span>
-          <span className="font-mono text-xs text-muted-foreground">@{bot.handle}</span>
-          {bot.enabled ? null : <Badge variant="outline">{t.bots.off}</Badge>}
+        <Mascot bot={bot} size={44} mood={mood} className="shrink-0" />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="flex items-center gap-1.5">
+            <span className="font-medium">{bot.name}</span>
+            <span className="truncate font-mono text-xs text-muted-foreground">@{bot.handle}</span>
+            {bot.enabled ? null : <Badge variant="outline">{t.bots.off}</Badge>}
+            {last ? (
+              <span className="ml-auto shrink-0 text-xs text-muted-foreground">
+                {whenOf(last.createdAt, language)}
+              </span>
+            ) : null}
+          </span>
+          <span className="flex items-center gap-2">
+            <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
+              {working ? c.thinking(bot.name) : preview}
+            </span>
+            {bot.unread > 0 && !open ? (
+              <span
+                aria-label={c.unread(bot.unread)}
+                className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground"
+              >
+                {bot.unread}
+              </span>
+            ) : null}
+          </span>
         </span>
-        <span className="block text-sm text-muted-foreground">{bot.role}</span>
       </button>
     </li>
   )
 }
 
+/** How long the newest answer takes to appear, letter by letter. */
+function revealMs(length: number) {
+  return Math.min(1800, Math.max(500, length * 6))
+}
+const HAPPY_MS = 1400
+const prefersStill = () =>
+  typeof window !== 'undefined' &&
+  window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+
 /** The conversation with one bot, and the box to write to it. */
 function Conversation({
   base,
   bot,
+  team,
+  working,
+  onWorking,
+  firstMessage,
+  onAddressed,
+  onRead,
   onDeleted,
 }: {
   base: string
   bot: BotView
+  team: BotView[]
+  working: boolean
+  onWorking: (handle: string, working: boolean) => void
+  /** A message for this bot typed in another bot's box (`@scout ...`), sent when it opens. */
+  firstMessage?: string
+  onAddressed: (handle: string, text: string) => void
+  onRead: () => Promise<void>
   onDeleted: () => Promise<void>
 }) {
   const { t } = useCopy()
   const c = t.bots
   const path = `${base}/bots/${bot.handle}/messages`
   const history = useResource<{ messages: BotMessageView[] }>(path)
+  const [tab, setTab] = useState<'chat' | 'routines'>('chat')
   const [text, setText] = useState('')
   const [pending, setPending] = useState<string>()
   // The last exchange, shown until the next read of the conversation carries it.
   const [last, setLast] = useState<{ owner: string; reply: string; before: number }>()
+  // How much of the newest answer shows while it is being written out, and the mood after it.
+  const [typed, setTyped] = useState<number>()
+  const [happy, setHappy] = useState(false)
   const [error, setError] = useState<string>()
   const messages = history.data?.messages ?? []
+  const sentFirst = useRef(false)
+
+  function ask(message: string) {
+    const before = messages.length
+    setPending(message)
+    setError(undefined)
+    onWorking(bot.handle, true)
+    void (async () => {
+      try {
+        const { reply } = await post<{ reply: string }>(path, { message })
+        setLast({ owner: message, reply, before })
+        if (!prefersStill()) setTyped(0)
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e))
+      } finally {
+        setPending(undefined)
+        onWorking(bot.handle, false)
+        await history.reload()
+      }
+    })()
+  }
+
+  useEffect(() => {
+    if (!firstMessage || sentFirst.current) return
+    sentFirst.current = true
+    ask(firstMessage)
+    // Sent once, when the conversation opens with a message typed for it elsewhere.
+  }, [firstMessage])
+
+  // The newest answer is written out letter by letter, then the bot is pleased for a moment.
+  useEffect(() => {
+    if (typed === undefined || !last) return
+    const total = last.reply.length
+    if (typed >= total) {
+      setTyped(undefined)
+      setHappy(true)
+      const timer = setTimeout(() => setHappy(false), HAPPY_MS)
+      return () => clearTimeout(timer)
+    }
+    const step = Math.max(1, Math.ceil(total / (revealMs(total) / 30)))
+    const timer = setTimeout(() => setTyped(Math.min(total, typed + step)), 30)
+    return () => clearTimeout(timer)
+  }, [typed, last])
+
+  // Opening the conversation, or a new message in it while open, reads what the bot said.
+  useEffect(() => {
+    if (!history.data) return
+    void (async () => {
+      try {
+        await post(`${base}/bots/${bot.handle}/read`)
+        await onRead()
+      } catch (e) {
+        // The unread count is the owner's: a team member is refused, and that is expected.
+        if (e instanceof ApiError && e.status === 403) return
+        setError(e instanceof Error ? e.message : String(e))
+      }
+    })()
+    // onRead changes on each render of the page; the read follows the conversation, not it.
+  }, [base, bot.handle, messages.length, history.data !== undefined])
 
   function send(event: FormEvent) {
     event.preventDefault()
     const message = text.trim()
     if (!message || pending) return
-    const before = messages.length
-    setPending(message)
     setText('')
-    setError(undefined)
-    void (async () => {
-      try {
-        const { reply } = await post<{ reply: string }>(path, { message })
-        setLast({ owner: message, reply, before })
-      } catch (e) {
-        setError(e instanceof Error ? e.message : String(e))
-      } finally {
-        setPending(undefined)
-        await history.reload()
-      }
-    })()
+    const addressed = addressedBot(message)
+    if (
+      addressed &&
+      addressed.handle !== bot.handle &&
+      team.some((b) => b.handle === addressed.handle)
+    ) {
+      onAddressed(addressed.handle, addressed.text)
+      return
+    }
+    ask(message)
   }
 
   const shown: BotMessageView[] =
@@ -112,70 +250,135 @@ function Conversation({
           },
         ]
       : messages
+  const writing = typed !== undefined && last !== undefined
+  const visible = writing
+    ? shown.map((m, i) =>
+        i === shown.length - 1 && m.role === 'bot' ? { ...m, text: last.reply.slice(0, typed) } : m,
+      )
+    : shown
+  const mood: MascotMood = !bot.enabled
+    ? 'asleep'
+    : pending || working
+      ? 'thinking'
+      : writing
+        ? 'writing'
+        : happy
+          ? 'happy'
+          : text.trim()
+            ? 'listening'
+            : 'idle'
+  const teammate = (handle: string) => team.find((b) => b.handle === handle)
+
   return (
-    <Surface
-      title={bot.name}
-      icon={BotIcon}
-      lede={bot.voice}
-      action={bot.preset ? undefined : <DeleteBot base={base} bot={bot} onDeleted={onDeleted} />}
-      padded
-    >
-      <div role="log" aria-label={c.conversation(bot.name)} className="flex flex-col gap-3">
-        {history.error ? <Quiet>{history.error}</Quiet> : null}
-        {history.data && shown.length === 0 && !pending ? <Quiet>{c.empty(bot.name)}</Quiet> : null}
-        {shown.map((m) => (
-          <div
-            key={m.id}
-            className={
-              m.role === 'owner'
-                ? 'self-end max-w-[80%] rounded-lg bg-muted px-3 py-2 whitespace-pre-wrap'
-                : 'max-w-[90%]'
-            }
-          >
-            {m.role === 'owner' && m.channel === 'routine' ? (
-              <Badge variant="outline" className="mb-1">
-                {c.fromRoutine}
-              </Badge>
-            ) : null}
-            {m.role === 'owner' && m.fromHandle ? (
-              <Badge variant="outline" className="mb-1">
-                {c.from(m.fromHandle)}
-              </Badge>
-            ) : null}
-            {m.role === 'owner' ? m.text : <Markdown source={m.text} />}
-          </div>
-        ))}
-        {pending ? (
-          <>
-            <div className="self-end max-w-[80%] rounded-lg bg-muted px-3 py-2 whitespace-pre-wrap">
-              {pending}
-            </div>
-            <Quiet role="status">{c.thinking(bot.name)}</Quiet>
-          </>
-        ) : null}
+    <Surface label={c.conversation(bot.name)}>
+      <div className="flex flex-wrap items-center gap-4 border-b border-border px-4 py-3">
+        <Mascot bot={bot} size={60} mood={mood} followPointer className="shrink-0" />
+        <div className="min-w-0 flex-1">
+          <p className="flex flex-wrap items-baseline gap-x-2">
+            <span className="text-lg font-semibold">{bot.name}</span>
+            <span className="font-mono text-xs text-muted-foreground">@{bot.handle}</span>
+          </p>
+          <p className="text-sm text-muted-foreground">{bot.role}</p>
+          <p className="text-xs text-muted-foreground">{bot.voice}</p>
+        </div>
+        {bot.preset ? null : <DeleteBot base={base} bot={bot} onDeleted={onDeleted} />}
+        <div role="tablist" aria-label={bot.name} className="flex gap-1 rounded-lg bg-muted p-1">
+          {(['chat', 'routines'] as const).map((key) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={tab === key}
+              onClick={() => setTab(key)}
+              className={`h-8 rounded-md px-3 text-sm ${tab === key ? 'bg-background font-medium shadow-sm' : 'text-muted-foreground'}`}
+            >
+              {key === 'chat' ? c.chat : c.routines}
+            </button>
+          ))}
+        </div>
       </div>
-      {error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {c.sendError}: {error}
-        </p>
-      ) : null}
-      <form onSubmit={send} className="flex items-end gap-2">
-        <textarea
-          aria-label={c.message(bot.name)}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) send(e)
-          }}
-          rows={2}
-          disabled={!bot.enabled}
-          className="min-h-10 flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm"
-        />
-        <Button type="submit" size="sm" disabled={!!pending || !bot.enabled} aria-label={c.send}>
-          <Send aria-hidden className="size-4" />
-        </Button>
-      </form>
-      <p className="text-xs text-muted-foreground">{c.nothingPublished}</p>
+      {tab === 'routines' ? (
+        <Routines base={base} bot={bot} />
+      ) : (
+        <div className="flex flex-col gap-3 p-4">
+          <div role="log" aria-label={c.conversation(bot.name)} className="flex flex-col gap-4">
+            {history.error ? <Quiet>{history.error}</Quiet> : null}
+            {history.data && visible.length === 0 && !pending ? (
+              <Quiet>{bot.enabled ? c.empty(bot.name) : c.asleep(bot.name)}</Quiet>
+            ) : null}
+            {visible.map((m) =>
+              m.role === 'owner' ? (
+                <div key={m.id} className="flex max-w-[80%] flex-col items-end gap-1 self-end">
+                  {m.channel === 'routine' ? (
+                    <Badge variant="outline">{c.fromRoutine}</Badge>
+                  ) : null}
+                  {m.fromHandle ? (
+                    <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      {teammate(m.fromHandle) ? (
+                        <Mascot bot={teammate(m.fromHandle)!} size={18} still />
+                      ) : null}
+                      {c.from(m.fromHandle)}
+                    </span>
+                  ) : null}
+                  <div className="rounded-2xl bg-muted px-3.5 py-2 whitespace-pre-wrap">
+                    {m.text}
+                  </div>
+                </div>
+              ) : (
+                <div key={m.id} className="flex max-w-[92%] items-start gap-2.5">
+                  <Mascot bot={bot} size={28} still className="mt-0.5 shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <Markdown source={m.text} />
+                  </div>
+                </div>
+              ),
+            )}
+            {pending ? (
+              <>
+                <div className="max-w-[80%] self-end rounded-2xl bg-muted px-3.5 py-2 whitespace-pre-wrap">
+                  {pending}
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <Mascot bot={bot} size={28} mood="thinking" className="shrink-0" />
+                  <Quiet role="status">{c.thinking(bot.name)}</Quiet>
+                </div>
+              </>
+            ) : null}
+          </div>
+          {error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {c.sendError}: {error}
+            </p>
+          ) : null}
+          <form
+            onSubmit={send}
+            className="flex items-end gap-2 rounded-2xl border border-border bg-background p-1.5 pl-3"
+          >
+            <textarea
+              aria-label={c.message(bot.name)}
+              placeholder={c.composer(bot.name)}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) send(e)
+              }}
+              rows={2}
+              disabled={!bot.enabled}
+              className="min-h-10 flex-1 resize-none bg-transparent py-1.5 text-sm outline-none"
+            />
+            <Button
+              type="submit"
+              size="sm"
+              disabled={!!pending || !bot.enabled}
+              aria-label={c.send}
+              className="rounded-full"
+            >
+              <Send aria-hidden className="size-4" />
+            </Button>
+          </form>
+          <p className="text-xs text-muted-foreground">{c.nothingPublished}</p>
+        </div>
+      )}
     </Surface>
   )
 }
@@ -439,6 +642,10 @@ function ProjectBots({ projectId }: { projectId: string }) {
   const base = `/api/projects/${projectId}`
   const team = useResource<BotsView>(`${base}/bots`)
   const [open, setOpen] = useState<string>()
+  // The bots working on an answer now, so the team list shows them thinking.
+  const [working, setWorking] = useState<Record<string, boolean>>({})
+  // A message typed in one bot's box for another (`@quill ...`), sent when that bot opens.
+  const [handed, setHanded] = useState<{ handle: string; text: string; id: number }>()
 
   if (!team.data) {
     return team.error ? (
@@ -450,14 +657,15 @@ function ProjectBots({ projectId }: { projectId: string }) {
   const bots = team.data.bots
   const current = bots.find((b) => b.handle === open) ?? bots[0]
   return (
-    <div className="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
+    <div className="grid gap-4 lg:grid-cols-[21rem_minmax(0,1fr)]">
       <Surface label={t.bots.team}>
-        <ul aria-label={t.bots.team} className="flex flex-col gap-1 p-2">
+        <ul aria-label={t.bots.team} className="flex flex-col gap-0.5 p-2">
           {bots.map((b) => (
             <TeamMember
               key={b.handle}
               bot={b}
               open={b.handle === current?.handle}
+              working={!!working[b.handle]}
               onOpen={() => setOpen(b.handle)}
             />
           ))}
@@ -473,15 +681,23 @@ function ProjectBots({ projectId }: { projectId: string }) {
       {current ? (
         <div className="flex min-w-0 flex-col gap-4">
           <Conversation
-            key={current.handle}
+            key={`${current.handle}-${handed?.handle === current.handle ? handed.id : 0}`}
             base={base}
             bot={current}
+            team={bots}
+            working={!!working[current.handle]}
+            onWorking={(handle, busy) => setWorking((w) => ({ ...w, [handle]: busy }))}
+            firstMessage={handed?.handle === current.handle ? handed.text : undefined}
+            onAddressed={(handle, text) => {
+              setHanded({ handle, text, id: Date.now() })
+              setOpen(handle)
+            }}
+            onRead={team.reload}
             onDeleted={async () => {
               setOpen(undefined)
               await team.reload()
             }}
           />
-          <Routines key={`routines-${current.handle}`} base={base} bot={current} />
         </div>
       ) : null}
     </div>
