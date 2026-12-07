@@ -26,11 +26,18 @@ afterEach(() => {
 })
 
 function serve({ configured = true } = {}) {
-  let workspaces = [{ teamId: 'T1', name: 'Acme', installedAt: '2026-12-06T16:35:00Z' }]
-  const calls: { method: string; url: string }[] = []
+  let workspaces = [
+    {
+      teamId: 'T1',
+      name: 'Acme',
+      answerChannelId: null as string | null,
+      installedAt: '2026-12-06T16:35:00Z',
+    },
+  ]
+  const calls: { method: string; url: string; body?: unknown }[] = []
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
-    calls.push({ method, url })
+    calls.push({ method, url, body: init?.body ? JSON.parse(String(init.body)) : undefined })
     if (url === BASE && method === 'GET') {
       return Response.json({
         configured,
@@ -40,6 +47,11 @@ function serve({ configured = true } = {}) {
     }
     if (url.startsWith(`${BASE}/workspaces/`) && method === 'DELETE') {
       workspaces = workspaces.filter((w) => w.teamId !== url.split('/').at(-1))
+      return new Response(null, { status: 204 })
+    }
+    if (url.startsWith(`${BASE}/workspaces/`) && method === 'PATCH') {
+      const { answerChannelId } = JSON.parse(String(init?.body))
+      workspaces = workspaces.map((x) => ({ ...x, answerChannelId }))
       return new Response(null, { status: 204 })
     }
     return Response.json({ message: 'no route' }, { status: 404 })
@@ -107,5 +119,45 @@ describe('the Slack workspaces of a project', () => {
 
     await screen.findByRole('table')
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('locks the team to one channel, and opens it again', async () => {
+    const calls = serve()
+    renderBlock()
+    expect(await screen.findByText('Any channel')).toBeTruthy()
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Choose the one channel the team answers in on Acme' }),
+    )
+    fireEvent.change(screen.getByRole('textbox', { name: 'Channel ID' }), {
+      target: { value: 'C0CQ7RJ4XL2' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Only C0CQ7RJ4XL2')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Answer in any channel on Acme' }))
+    expect(await screen.findByText('Any channel')).toBeTruthy()
+    expect(calls.filter((c) => c.method === 'PATCH')).toEqual([
+      { method: 'PATCH', url: `${BASE}/workspaces/T1`, body: { answerChannelId: 'C0CQ7RJ4XL2' } },
+      { method: 'PATCH', url: `${BASE}/workspaces/T1`, body: { answerChannelId: null } },
+    ])
+  })
+
+  it('refuses a channel name in place of an ID, with no request', async () => {
+    const calls = serve()
+    renderBlock()
+
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Choose the one channel the team answers in on Acme',
+      }),
+    )
+    fireEvent.change(screen.getByRole('textbox', { name: 'Channel ID' }), {
+      target: { value: '#gtm-1' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect((await screen.findByRole('alert')).textContent).toMatch(/not a channel ID/)
+    expect(calls.filter((c) => c.method === 'PATCH')).toEqual([])
   })
 })

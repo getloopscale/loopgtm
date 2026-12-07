@@ -71,7 +71,9 @@ const OWNER_WRITES = [
   'POST projects/[id]/telegram/invites.ts',
   'DELETE projects/[id]/telegram/groups/[chatId].ts',
   'DELETE projects/[id]/slack/workspaces/[teamId].ts',
+  'PATCH projects/[id]/slack/workspaces/[teamId].ts',
   'DELETE projects/[id]/discord/guilds/[guildId].ts',
+  'PATCH projects/[id]/discord/guilds/[guildId].ts',
 ]
 
 describe('what a team member can reach', () => {

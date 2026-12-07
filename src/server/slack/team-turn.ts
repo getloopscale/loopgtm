@@ -64,6 +64,14 @@ export async function handleSlackMessage(
   const chatKey = slackChatKey(message)
   const mention = `<@${message.botUserId}>`
   const direct = message.channelType === 'dm'
+  const locked = workspace.answerChannelId
+  if (locked !== null && message.channelId !== locked) {
+    // Only what would have run the team is written down, so chatter elsewhere leaves no trace.
+    if (direct || message.text.includes(mention)) {
+      deps.warn(`${chatKey}: this workspace answers only in ${locked}, so nothing was answered`)
+    }
+    return 'ignored'
+  }
   const lastBot = await deps.lastBotInChat(workspace.projectId, chatKey)
   if (!direct && !message.text.includes(mention) && lastBot === null) return 'ignored'
 

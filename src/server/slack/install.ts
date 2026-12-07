@@ -13,7 +13,7 @@ import {
 } from 'loopzero-gateway-slack/workspace'
 
 import { cookieValue, publicOrigin, redirect, stateCookie } from '../oauth-state'
-import { tokenKey, type SlackWorkspace } from './workspaces'
+import { type SlackInstall, tokenKey } from './workspaces'
 
 export const SLACK_STATE_COOKIE = 'loopgtm_slack_state'
 const CALLBACK = '/api/connect/slack/callback'
@@ -86,7 +86,7 @@ export function startSlackConnect(
 export type FinishDeps = {
   store: CredentialStore
   /** Links the workspace to the project, as `saveWorkspace` does. */
-  save: (workspace: SlackWorkspace) => Promise<void>
+  save: (workspace: SlackInstall) => Promise<void>
   env?: NodeJS.ProcessEnv
   /** A seam for tests; by default Slack's `oauth.v2.access`. */
   exchange?: (opts: {

@@ -615,6 +615,9 @@ export const ptBR: Copy = {
     confirm: (name: string) => `Desconectar ${name}? O time para de responder lá.`,
     confirmYes: 'Desconectar',
     confirmNo: 'Manter',
+    answersIn: 'Responde em',
+    channelHint:
+      'Cole o ID do canal, que fica nos detalhes do canal no Slack (começa com C). O time passa a responder só ali, e não em mensagens diretas.',
   },
   discord: {
     heading: (project: string) => `Servidores do Discord de ${project}`,
@@ -642,6 +645,24 @@ export const ptBR: Copy = {
     confirm: (name: string) => `Desconectar ${name}? O time para de responder e o bot sai de lá.`,
     confirmYes: 'Desconectar',
     confirmNo: 'Manter',
+    answersIn: 'Responde em',
+    channelHint:
+      'Cole o ID do canal (Copiar ID do canal no Discord, com o Modo desenvolvedor ligado). O time passa a responder só ali e nas threads dele, e não em mensagens diretas.',
+  },
+  answerChannel: {
+    anywhere: 'Qualquer canal',
+    only: (channelId: string) => `Só ${channelId}`,
+    lock: 'Escolher um canal',
+    change: 'Trocar',
+    lockPlace: (place: string) => `Escolher o único canal em que o time responde em ${place}`,
+    changePlace: (place: string) => `Trocar o canal em que o time responde em ${place}`,
+    unlock: 'Responder em qualquer canal',
+    unlockPlace: (place: string) => `Responder em qualquer canal de ${place}`,
+    form: (place: string) => `O canal em que o time responde em ${place}`,
+    label: 'ID do canal',
+    save: 'Salvar',
+    cancel: 'Cancelar',
+    invalid: 'Isso não é um ID de canal. Copie de novo nos detalhes do canal.',
   },
   seo: {
     heading: 'Auditoria de SEO',

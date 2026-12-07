@@ -20,6 +20,7 @@ export const GET = route()
     guilds: (await listGuilds(getDb(), params.id)).map((g) => ({
       guildId: g.guildId,
       name: g.name,
+      answerChannelId: g.answerChannelId,
       installedAt: g.installedAt.toISOString(),
     })),
   }))

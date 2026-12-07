@@ -20,6 +20,7 @@ export const GET = route()
     workspaces: (await listWorkspaces(getDb(), params.id)).map((w) => ({
       teamId: w.teamId,
       name: w.name,
+      answerChannelId: w.answerChannelId,
       installedAt: w.installedAt.toISOString(),
     })),
   }))

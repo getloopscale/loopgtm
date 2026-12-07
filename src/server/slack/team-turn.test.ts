@@ -47,7 +47,13 @@ function fakeDeps(change: Partial<SlackTurnDeps> = {}) {
   const asked: { handle: string; text: string; chat: { key: string; author: string } }[] = []
   const noted: [string, string][] = []
   const deps: SlackTurnDeps = {
-    workspace: async (teamId) => ({ teamId, projectId: 'p1', name: 'Acme', botUserId: 'UBOT' }),
+    workspace: async (teamId) => ({
+      teamId,
+      projectId: 'p1',
+      name: 'Acme',
+      botUserId: 'UBOT',
+      answerChannelId: null,
+    }),
     team: async () => [QUILL, GAUGE],
     lastBotInChat: async () => null,
     choose: async () => 'gauge',
@@ -170,6 +176,53 @@ it('says in the thread that the teammate could not answer, and fails the turn', 
 
   await expect(handleSlackMessage(message(), f.deps)).rejects.toThrow('the model timed out')
   expect(f.posts.map((p) => p.text)).toEqual(['@gauge could not answer: the model timed out'])
+})
+
+describe('a workspace that answers in one channel only', () => {
+  const locked = (change: Partial<SlackTurnDeps> = {}) =>
+    fakeDeps({
+      workspace: async (teamId) => ({
+        teamId,
+        projectId: 'p1',
+        name: 'Acme',
+        botUserId: 'UBOT',
+        answerChannelId: 'CGTM',
+      }),
+      ...change,
+    })
+
+  it('answers a mention in that channel', async () => {
+    const f = locked()
+
+    expect(await handleSlackMessage(message({ channelId: 'CGTM' }), f.deps)).toBe('answered')
+    expect(f.posts[0]?.channelId).toBe('CGTM')
+  })
+
+  it('goes on in a thread of that channel', async () => {
+    const f = locked({ lastBotInChat: async () => 'quill' })
+    const reply = message({ channelId: 'CGTM', threadTs: '1712345678.000100', text: 'shorter' })
+
+    expect(await handleSlackMessage(reply, f.deps)).toBe('answered')
+  })
+
+  it('runs no model for a mention in another channel, and says why in the log', async () => {
+    const f = locked()
+
+    expect(await handleSlackMessage(message({ channelId: 'CPUBLIC' }), f.deps)).toBe('ignored')
+    expect(f.asked).toEqual([])
+    expect(f.posts).toEqual([])
+    expect(f.reactions).toEqual([])
+    expect(f.deps.warn).toHaveBeenCalledWith(expect.stringContaining('only in CGTM'))
+  })
+
+  it('runs no model for a direct message', async () => {
+    const f = locked()
+    const direct = message({ channelId: 'D1', channelType: 'dm', text: 'what is the plan?' })
+
+    expect(await handleSlackMessage(direct, f.deps)).toBe('ignored')
+    expect(f.asked).toEqual([])
+    expect(f.posts).toEqual([])
+  })
 })
 
 describe('the key a conversation is kept under', () => {

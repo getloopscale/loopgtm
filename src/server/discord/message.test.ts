@@ -1,7 +1,7 @@
 import type { MessageEvent } from 'loopzero-gateway'
 import { describe, expect, it } from 'vitest'
 
-import { readDiscordEvent } from './message'
+import { discordMessageSchema, readDiscordEvent } from './message'
 
 const discordEvent = (
   change: { text?: string; addressed?: boolean; guildId?: string | null } = {},
@@ -31,12 +31,44 @@ describe('reading a Discord message for the team', () => {
       guildId: 'G1',
       channelId: 'C1',
       channelType: 'group',
+      parentChannelId: null,
       userId: 'U1',
       authorName: 'Ana',
       botUserId: 'BOT',
       addressed: true,
       text: '<@BOT> hello',
     })
+  })
+
+  it('keeps the channel a thread was opened in', () => {
+    const inThread: MessageEvent = {
+      ...discordEvent(),
+      channel: { id: 'T1', type: 'thread' },
+      discord: {
+        guildId: 'G1',
+        channelId: 'T1',
+        messageId: 'M1',
+        raw: { channel: { parentId: 'C1' } },
+      },
+    }
+
+    expect(readDiscordEvent(inThread, 'BOT')?.parentChannelId).toBe('C1')
+  })
+
+  it('reads a queued job from before the parent channel was kept', () => {
+    const queued = {
+      messageId: 'M1',
+      guildId: 'G1',
+      channelId: 'C1',
+      channelType: 'group',
+      userId: 'U1',
+      authorName: 'Ana',
+      botUserId: 'BOT',
+      addressed: true,
+      text: 'hi',
+    }
+
+    expect(discordMessageSchema.parse(queued).parentChannelId).toBeNull()
   })
 
   it("trusts the adapter's mark over the text", () => {

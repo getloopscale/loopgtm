@@ -39,6 +39,7 @@ const message = (change: Partial<DiscordMessage> = {}): DiscordMessage => ({
   guildId: 'G1',
   channelId: 'C1',
   channelType: 'group',
+  parentChannelId: null,
   userId: 'U1',
   authorName: 'Ana',
   botUserId: 'BOT',
@@ -54,7 +55,7 @@ function fakeDeps(change: Partial<DiscordTurnDeps> = {}) {
   const asked: { handle: string; text: string; chat: { key: string; author: string } }[] = []
   const noted: [string, string][] = []
   const deps: DiscordTurnDeps = {
-    guild: async (guildId) => ({ guildId, projectId: 'p1', name: 'Acme' }),
+    guild: async (guildId) => ({ guildId, projectId: 'p1', name: 'Acme', answerChannelId: null }),
     directProject: async () => 'p1',
     team: async () => [QUILL, GAUGE],
     lastBotInChat: async () => null,
@@ -209,6 +210,63 @@ describe('a direct message to the app', () => {
     expect(await handleDiscordMessage(direct, f.deps)).toBe('not_linked')
     expect(f.posts).toEqual([])
     expect(f.deps.warn).toHaveBeenCalledWith(expect.stringContaining('discord:dm:D1'))
+  })
+})
+
+describe('a server that answers in one channel only', () => {
+  const locked = (change: Partial<DiscordTurnDeps> = {}) =>
+    fakeDeps({
+      guild: async (guildId) => ({
+        guildId,
+        projectId: 'p1',
+        name: 'Acme',
+        answerChannelId: 'CGTM',
+      }),
+      ...change,
+    })
+
+  it('answers a mention in that channel', async () => {
+    const f = locked()
+
+    expect(await handleDiscordMessage(message({ channelId: 'CGTM' }), f.deps)).toBe('answered')
+    expect(f.threads).toEqual([['CGTM', 'M1', 'how did the launch post do?']])
+  })
+
+  it('goes on in a thread opened in that channel', async () => {
+    const f = locked({ lastBotInChat: async () => 'quill' })
+    const inThread = message({
+      messageId: 'M2',
+      channelId: 'M1',
+      channelType: 'thread',
+      parentChannelId: 'CGTM',
+      addressed: false,
+      text: 'make it shorter',
+    })
+
+    expect(await handleDiscordMessage(inThread, f.deps)).toBe('answered')
+  })
+
+  it('runs no model for a mention in another channel, and says why in the log', async () => {
+    const f = locked()
+
+    expect(await handleDiscordMessage(message({ channelId: 'CPUBLIC' }), f.deps)).toBe('ignored')
+    expect(f.asked).toEqual([])
+    expect(f.threads).toEqual([])
+    expect(f.reactions).toEqual([])
+    expect(f.deps.warn).toHaveBeenCalledWith(expect.stringContaining('only in CGTM'))
+  })
+
+  it('runs no model in a thread of another channel', async () => {
+    const f = locked({ lastBotInChat: async () => 'quill' })
+    const inThread = message({
+      channelId: 'T9',
+      channelType: 'thread',
+      parentChannelId: 'CPUBLIC',
+      text: '<@BOT> and now?',
+    })
+
+    expect(await handleDiscordMessage(inThread, f.deps)).toBe('ignored')
+    expect(f.asked).toEqual([])
   })
 })
 

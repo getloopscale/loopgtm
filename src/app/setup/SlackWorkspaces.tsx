@@ -4,10 +4,12 @@ import { useEffect, useRef, useState } from 'react'
 
 import type { ProjectView, SlackWorkspacesView } from '../../shared/panel'
 import { Quiet, Surface, TABLE } from '../components/ui/Surface'
-import { del } from '../lib/api'
+import { del, patch } from '../lib/api'
 import { useCopy } from '../lib/copy'
 import { dateTime } from '../lib/format'
 import { useResource } from '../lib/live'
+
+import { AnswerChannel } from './AnswerChannel'
 
 /** The address of a project's block, which the Slack install comes back to. */
 export const slackAnchor = (projectId: string) => `slack-${projectId}`
@@ -84,6 +86,7 @@ export function SlackWorkspaces({ project }: { project: ProjectView }) {
             <thead className={TABLE.head}>
               <tr>
                 <th className={TABLE.th}>{c.workspace}</th>
+                <th className={TABLE.th}>{c.answersIn}</th>
                 <th className={TABLE.th}>{c.connected}</th>
                 <th className={TABLE.th}>
                   <span className="sr-only">{c.actions}</span>
@@ -94,6 +97,18 @@ export function SlackWorkspaces({ project }: { project: ProjectView }) {
               {data.workspaces.map((w) => (
                 <tr key={w.teamId} aria-label={w.name} className={TABLE.row}>
                   <td className={TABLE.td}>{w.name}</td>
+                  <td className={TABLE.td}>
+                    <AnswerChannel
+                      value={w.answerChannelId}
+                      place={w.name}
+                      pattern={/^[CG][A-Z0-9]+$/}
+                      hint={c.channelHint}
+                      save={async (answerChannelId) => {
+                        await patch(`${base}/workspaces/${w.teamId}`, { answerChannelId })
+                        await view.reload()
+                      }}
+                    />
+                  </td>
                   <td className={TABLE.td}>{dateTime(w.installedAt, language)}</td>
                   <td className={`${TABLE.td} text-right`}>
                     {asking === w.teamId ? (

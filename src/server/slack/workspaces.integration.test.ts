@@ -17,6 +17,7 @@ import {
   readBotToken,
   removeWorkspace,
   saveWorkspace,
+  setWorkspaceChannel,
   slackTokenStore,
   tokenKey,
 } from './workspaces'
@@ -64,9 +65,19 @@ describe.skipIf(!url)('linking a Slack workspace to a project', () => {
       projectId: second,
       name: 'Acme Inc',
       botUserId: 'UB2',
+      answerChannelId: null,
     })
     expect(await listWorkspaces(db, first)).toEqual([])
     expect((await listWorkspaces(db, second)).map((w) => w.name)).toEqual(['Acme Inc'])
+  })
+
+  it('keeps the channel a workspace answers in, and the next install leaves it', async () => {
+    expect(await setWorkspaceChannel(db, first, team, 'CGTM')).toBe(false)
+    expect(await setWorkspaceChannel(db, second, team, 'CGTM')).toBe(true)
+    await saveWorkspace(db, { teamId: team, projectId: second, name: 'Acme Inc', botUserId: 'UB2' })
+
+    expect((await findWorkspace(db, team))?.answerChannelId).toBe('CGTM')
+    expect((await listWorkspaces(db, second))[0]?.answerChannelId).toBe('CGTM')
   })
 
   it('disconnects only a workspace of the project, and blanks its token', async () => {

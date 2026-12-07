@@ -45,7 +45,13 @@ export type SlackWorkspacesView = {
   configured: boolean
   /** Where the owner starts adding the app to a workspace for this project. */
   connectPath: string
-  workspaces: { teamId: string; name: string; installedAt: string }[]
+  workspaces: {
+    teamId: string
+    name: string
+    /** The one channel the team answers in, or null for any channel and direct messages. */
+    answerChannelId: string | null
+    installedAt: string
+  }[]
 }
 
 /** The Discord servers whose members talk to a project's bots. */
@@ -54,7 +60,13 @@ export type DiscordGuildsView = {
   configured: boolean
   /** Where the owner starts adding the bot to a server for this project. */
   connectPath: string
-  guilds: { guildId: string; name: string; installedAt: string }[]
+  guilds: {
+    guildId: string
+    name: string
+    /** The one channel the team answers in, with its threads, or null for any channel. */
+    answerChannelId: string | null
+    installedAt: string
+  }[]
 }
 
 /** One page of a project's sitemap, as the last crawl that reached it saw it. */

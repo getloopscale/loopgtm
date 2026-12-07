@@ -604,6 +604,9 @@ export const en = {
     confirm: (name: string) => `Disconnect ${name}? The team stops answering there.`,
     confirmYes: 'Disconnect',
     confirmNo: 'Keep',
+    answersIn: 'Answers in',
+    channelHint:
+      'Paste the channel ID from the channel details in Slack (it starts with C). The team then answers only there, and not in direct messages.',
   },
   discord: {
     heading: (project: string) => `Discord servers of ${project}`,
@@ -631,6 +634,24 @@ export const en = {
       `Disconnect ${name}? The team stops answering and the bot leaves it.`,
     confirmYes: 'Disconnect',
     confirmNo: 'Keep',
+    answersIn: 'Answers in',
+    channelHint:
+      'Paste the channel ID (Copy Channel ID in Discord, with Developer Mode on). The team then answers only there and in its threads, and not in direct messages.',
+  },
+  answerChannel: {
+    anywhere: 'Any channel',
+    only: (channelId: string) => `Only ${channelId}`,
+    lock: 'Choose one channel',
+    change: 'Change',
+    lockPlace: (place: string) => `Choose the one channel the team answers in on ${place}`,
+    changePlace: (place: string) => `Change the channel the team answers in on ${place}`,
+    unlock: 'Answer anywhere',
+    unlockPlace: (place: string) => `Answer in any channel on ${place}`,
+    form: (place: string) => `The channel the team answers in on ${place}`,
+    label: 'Channel ID',
+    save: 'Save',
+    cancel: 'Cancel',
+    invalid: 'That is not a channel ID. Copy it again from the channel details.',
   },
   seo: {
     heading: 'SEO audit',
