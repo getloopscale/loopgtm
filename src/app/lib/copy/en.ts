@@ -605,6 +605,33 @@ export const en = {
     confirmYes: 'Disconnect',
     confirmNo: 'Keep',
   },
+  discord: {
+    heading: (project: string) => `Discord servers of ${project}`,
+    lede: 'Your team answers in a channel when someone mentions @LoopGTM, and goes on in a thread on that message. Each teammate posts under its own name and face.',
+    notConfigured:
+      'The Discord bot is not set up on this server yet. Set DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET and DISCORD_BOT_TOKEN, then come back to add it to a server.',
+    table: 'Connected servers',
+    server: 'Server',
+    connected: 'Connected',
+    actions: 'Actions',
+    empty: 'No server is connected yet.',
+    add: 'Add to Discord',
+    how: 'Discord asks which server and what the bot may do; you need the Manage Server permission there. The bot then reads the channels it can see.',
+    outcome: {
+      connected: 'Connected. Mention @LoopGTM in a channel the bot can see.',
+      denied: 'Discord was not allowed to add the bot, so nothing changed.',
+      failed: 'The server could not be connected. Try again; the server log says why.',
+      state:
+        'That Discord answer did not match an install started here. Start again from this page.',
+      not_configured: 'The Discord bot is not set up on this server yet.',
+    },
+    disconnect: 'Disconnect',
+    disconnectServer: (name: string) => `Disconnect ${name}`,
+    confirm: (name: string) =>
+      `Disconnect ${name}? The team stops answering and the bot leaves it.`,
+    confirmYes: 'Disconnect',
+    confirmNo: 'Keep',
+  },
   seo: {
     heading: 'SEO audit',
     lede: 'What a search engine sees on each page of the site, and the change that fixes each problem.',

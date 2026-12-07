@@ -798,6 +798,20 @@ export const slackWorkspaces = pgTable('slack_workspaces', {
   installedAt: timestamp('installed_at', { withTimezone: true }).notNull().defaultNow(),
 })
 
+/**
+ * A Discord server the LoopGTM bot was added to from a project's Setup block. Its members talk to
+ * that project's bots. One bot token serves every server, so nothing secret is kept per server.
+ */
+export const discordGuilds = pgTable('discord_guilds', {
+  /** Discord's id of the server (`guild_id`). */
+  guildId: text('guild_id').primaryKey(),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  installedAt: timestamp('installed_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
 /** A bot's routine: an instruction it runs on a schedule, as if the owner had sent it. */
 export const botRoutines = pgTable(
   'bot_routines',
