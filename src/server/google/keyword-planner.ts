@@ -30,7 +30,7 @@ export class GoogleAdsScopeMissingError extends Error {
   override readonly name = 'GoogleAdsScopeMissingError'
   constructor() {
     super(
-      'The Google sign in does not include Google Ads: connect Google again at /api/connect/google',
+      'The Google sign in does not include Google Ads: press "Connect Google again" on the Setup page',
     )
   }
 }

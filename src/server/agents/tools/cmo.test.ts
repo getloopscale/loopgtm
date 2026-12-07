@@ -131,7 +131,7 @@ describe('keyword research from the chat', () => {
     })
 
     expect(answer).toBe(
-      'Keyword research is not available: The Google sign in does not include Google Ads: connect Google again at /api/connect/google',
+      'Keyword research is not available: The Google sign in does not include Google Ads: press "Connect Google again" on the Setup page',
     )
   })
 
