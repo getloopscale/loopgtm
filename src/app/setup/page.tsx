@@ -6,6 +6,7 @@ import { Link } from 'react-router'
 import type { ProjectView, SetupItem } from '../../shared/panel'
 import { ChatgptConnect } from '../components/ChatgptConnect'
 import { Connections } from './Connections'
+import { DiscordGuilds } from './DiscordGuilds'
 import { Team } from './Team'
 import { SlackWorkspaces } from './SlackWorkspaces'
 import { TelegramGroups } from './TelegramGroups'
@@ -45,7 +46,7 @@ function SetupRow({ item, onChanged }: { item: SetupItem; onChanged: () => void 
 }
 
 /** What LoopGTM still needs before it can work, with the way to fix each part. */
-/** The team, language, Telegram groups and Slack workspaces of each project the owner has. */
+/** The team, language, Telegram groups, Slack workspaces and Discord servers of each project the owner has. */
 function Teams() {
   const projects = useResource<ProjectView[]>('/api/projects', { everyMs: 60_000 })
   return (
@@ -56,6 +57,7 @@ function Teams() {
           <Fragment key={p.id}>
             <TelegramGroups project={p} />
             <SlackWorkspaces project={p} />
+            <DiscordGuilds project={p} />
             <Team project={p} />
           </Fragment>
         ))}

@@ -616,6 +616,33 @@ export const ptBR: Copy = {
     confirmYes: 'Desconectar',
     confirmNo: 'Manter',
   },
+  discord: {
+    heading: (project: string) => `Servidores do Discord de ${project}`,
+    lede: 'Seu time responde num canal quando alguém menciona @LoopGTM, e continua numa thread aberta naquela mensagem. Cada colega aparece com nome e rosto próprios.',
+    notConfigured:
+      'O bot do Discord ainda não está configurado neste servidor. Defina DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET e DISCORD_BOT_TOKEN e volte aqui para adicioná-lo a um servidor.',
+    table: 'Servidores conectados',
+    server: 'Servidor',
+    connected: 'Conectado em',
+    actions: 'Ações',
+    empty: 'Nenhum servidor conectado ainda.',
+    add: 'Adicionar ao Discord',
+    how: 'O Discord pergunta qual servidor e o que o bot pode fazer; você precisa da permissão Gerenciar Servidor lá. Depois o bot lê os canais que consegue ver.',
+    outcome: {
+      connected: 'Conectado. Mencione @LoopGTM num canal que o bot consegue ver.',
+      denied: 'O Discord não autorizou o bot, então nada mudou.',
+      failed:
+        'Não foi possível conectar o servidor. Tente de novo; o log do servidor diz o motivo.',
+      state:
+        'Essa resposta do Discord não bate com uma instalação começada aqui. Comece de novo por esta página.',
+      not_configured: 'O bot do Discord ainda não está configurado neste servidor.',
+    },
+    disconnect: 'Desconectar',
+    disconnectServer: (name: string) => `Desconectar ${name}`,
+    confirm: (name: string) => `Desconectar ${name}? O time para de responder e o bot sai de lá.`,
+    confirmYes: 'Desconectar',
+    confirmNo: 'Manter',
+  },
   seo: {
     heading: 'Auditoria de SEO',
     lede: 'O que um buscador vê em cada página do site, e a mudança que corrige cada problema.',

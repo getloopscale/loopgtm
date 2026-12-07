@@ -1,7 +1,7 @@
 import { addressedBot } from '../../shared/handles'
 
 /** The chat apps the team answers in, each as it is named in keys, logs and the router's prompt. */
-export const CHAT_PLATFORMS = { telegram: 'Telegram', slack: 'Slack' } as const
+export const CHAT_PLATFORMS = { telegram: 'Telegram', slack: 'Slack', discord: 'Discord' } as const
 
 export type ChatPlatform = keyof typeof CHAT_PLATFORMS
 

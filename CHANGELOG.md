@@ -9,6 +9,13 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Added
 
+- Discord: one LoopGTM bot for every server. Each project's Setup page has an "Add to Discord" button
+  that links the server to the project, lists the connected servers and disconnects one after a
+  confirmation, which also makes the bot leave it. In a channel the team answers a mention of
+  `@LoopGTM` in a thread it opens on that message and goes on in the thread without a mention.
+  Naming a teammate (`@quill`) picks who answers, as in Slack. Each teammate posts under its own
+  name and face through a channel webhook; in a direct message, which has no webhooks, the answer
+  opens with the teammate's name (!92)
 - Slack: one LoopGTM app for every workspace. Each project's Setup page has an "Add to Slack" button
   that links the workspace to the project, lists the connected workspaces and disconnects one after
   a confirmation. In a channel the team answers a mention of `@LoopGTM` in a thread on that message

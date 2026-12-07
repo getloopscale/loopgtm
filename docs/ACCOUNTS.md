@@ -265,6 +265,51 @@ under its own name and face (the `chat:write.customize` scope); the face is a PN
 People in a connected workspace can run the project's bots, so connect only workspaces whose
 members you trust.
 
+## Discord
+
+One Discord bot serves every server: each project's Setup page has an "Add to Discord" button, and
+the server that adds the bot is linked to that project. Create the application once at
+[discord.com/developers/applications](https://discord.com/developers/applications):
+
+1. New Application, named LoopGTM.
+2. On the Bot page, turn on the Message Content Intent. Without it Discord delivers every message
+   with empty text, and the team answers nothing.
+3. On the OAuth2 page, add the redirect `https://<your-domain>/api/connect/discord/callback`.
+4. Copy three values: the Client ID and Client Secret from the OAuth2 page, and the token from the
+   Bot page (Reset Token shows it once).
+
+```bash
+DISCORD_CLIENT_ID=
+DISCORD_CLIENT_SECRET=
+DISCORD_BOT_TOKEN=
+```
+
+The bot holds one connection to Discord from the server process, opened by `loopzero start` when
+`DISCORD_BOT_TOKEN` is set, so run a single LoopGTM process with the token: a second one would
+answer every message twice. Linking a server keeps nothing secret, since the one token serves
+every server; the link is a row in `discord_guilds`. Disconnecting a server in Setup removes the row
+and the bot leaves the server.
+
+The install asks for the permissions the team uses: see and send messages, send in threads, start
+public threads, read the history, add reactions and manage webhooks. The owner who adds the bot
+needs the Manage Server permission in that server.
+
+In a server, the team answers a message that mentions `@LoopGTM` in a channel the bot can see: it
+opens a thread on that message and answers there, and goes on answering in that thread without a
+mention. A thread no teammate answered in, and the rest of the channel, run no model. Naming a
+teammate after the mention picks who answers (`@LoopGTM @gauge numbers for last week`); with no
+name, the teammate that last answered in the thread goes on, and a new thread goes to the teammate
+a short model call picks. Each teammate posts under its own name and face through a webhook the
+bot makes in the channel; the face is the same public PNG Slack uses.
+
+A direct message to the bot is one conversation. Discord has no webhooks there, so the answer comes
+from the bot with the teammate's name in bold at the top. A direct message names no server, so it
+reaches a project only while the servers linked to Discord all belong to one project; otherwise it
+is left unanswered and the log says why.
+
+People in a connected server can run the project's bots, so connect only servers whose members
+you trust.
+
 ## xAI (module 26, Scout)
 
 Scout reads what people say on X with xAI's `x_search` tool. In the [xAI console](https://console.x.ai),

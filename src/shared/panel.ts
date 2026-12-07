@@ -48,6 +48,15 @@ export type SlackWorkspacesView = {
   workspaces: { teamId: string; name: string; installedAt: string }[]
 }
 
+/** The Discord servers whose members talk to a project's bots. */
+export type DiscordGuildsView = {
+  /** False while the server has no Discord bot credentials: no server can add the bot then. */
+  configured: boolean
+  /** Where the owner starts adding the bot to a server for this project. */
+  connectPath: string
+  guilds: { guildId: string; name: string; installedAt: string }[]
+}
+
 /** One page of a project's sitemap, as the last crawl that reached it saw it. */
 export type PageView = {
   id: string
