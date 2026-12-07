@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router'
 import { useConversations } from '../../hooks/use-conversations'
 import { commands, targetOf } from '../../lib/commands'
 import { useCopy } from '../../lib/copy'
+import { CHAT_PATH } from '../../lib/paths'
 
 /**
  * The palette: every place, the actions that work from anywhere and the saved conversations, found by typing.
@@ -35,7 +36,7 @@ export function Palette({
     if ('to' in target) void navigate(target.to)
     else if ('chat' in target) {
       openConversation(target.chat)
-      void navigate('/')
+      void navigate(CHAT_PATH)
     } else if (target.action === 'theme') toggleMode()
     else setLanguage(language === 'en' ? 'pt-BR' : 'en')
   }

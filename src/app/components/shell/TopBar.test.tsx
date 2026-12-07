@@ -40,15 +40,15 @@ const mount = (path: string) =>
 
 describe('inWork', () => {
   it('is false for the chat, true for everything else', () => {
-    expect(inWork('/')).toBe(false)
-    for (const path of ['/projects', '/strategy', '/setup', '/projects/abc'])
+    expect(inWork('/chat')).toBe(false)
+    for (const path of ['/', '/projects', '/strategy', '/setup', '/projects/abc'])
       expect(inWork(path)).toBe(true)
   })
 })
 
 describe('the bar on top', () => {
   it('selects the tab of where the owner is', () => {
-    mount('/')
+    mount('/chat')
     expect(screen.getByRole('tab', { name: t.topBar.chat }).getAttribute('aria-selected')).toBe(
       'true',
     )
@@ -62,9 +62,10 @@ describe('the bar on top', () => {
     )
   })
 
-  it('leads the work tab to the projects, a page that exists', () => {
-    mount('/')
-    expect(screen.getByRole('tab', { name: t.topBar.work }).getAttribute('href')).toBe('/projects')
+  it('leads the chat tab to the chat and the work tab to the overview', () => {
+    mount('/chat')
+    expect(screen.getByRole('tab', { name: t.topBar.chat }).getAttribute('href')).toBe('/chat')
+    expect(screen.getByRole('tab', { name: t.topBar.work }).getAttribute('href')).toBe('/')
   })
 
   it('says where the owner is, as the names of the menu', () => {
@@ -88,6 +89,11 @@ describe('the bar on top', () => {
     )
     cleanup()
     mount('/')
+    expect(screen.getByRole('navigation', { name: t.topBar.where }).textContent).toBe(
+      `${t.menu.groups.workspace}${t.places.overview}`,
+    )
+    cleanup()
+    mount('/chat')
     expect(screen.queryByRole('navigation', { name: t.topBar.where })).toBeNull()
   })
 

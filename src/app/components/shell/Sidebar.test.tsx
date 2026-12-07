@@ -53,6 +53,7 @@ describe('the places of the menu', () => {
       'link',
     )
     expect(links.map((l) => l.getAttribute('href'))).toEqual([
+      '/',
       '/projects',
       '/bots',
       '/strategy',
@@ -66,8 +67,8 @@ describe('the places of the menu', () => {
       '/automations',
       '/setup',
     ])
-    expect(links[0]?.getAttribute('aria-current')).toBe('page')
-    expect(links[1]?.getAttribute('aria-current')).toBeNull()
+    expect(links[1]?.getAttribute('aria-current')).toBe('page')
+    expect(links[0]?.getAttribute('aria-current')).toBeNull()
   })
 
   it('carry the name LoopGTM at the top', () => {
@@ -95,7 +96,7 @@ describe('the setup entry of the menu', () => {
 
 describe('the chats of the menu', () => {
   it('says there is none yet, and marks New chat on the empty chat', () => {
-    mount('/')
+    mount('/chat')
     expect(screen.getByText(en.menu.noneYet)).toBeDefined()
     expect(screen.getByRole('button', { name: en.menu.newChat }).getAttribute('aria-current')).toBe(
       'page',
@@ -111,7 +112,7 @@ describe('the chats of the menu', () => {
       .filter((text) => text === 'Plan the launch' || text === 'Write the post')
     expect(titles).toEqual(['Write the post', 'Plan the launch'])
     fireEvent.click(screen.getByRole('button', { name: 'Plan the launch' }))
-    expect(screen.getByLabelText('where').textContent).toBe('/')
+    expect(screen.getByLabelText('where').textContent).toBe('/chat')
     expect(
       screen.getByRole('button', { name: 'Plan the launch' }).getAttribute('aria-current'),
     ).toBe('page')

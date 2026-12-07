@@ -5,18 +5,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ChatThread, ChatMessage } from 'loopzero-ui'
 import { type UIMessage } from 'loopzero/client'
 
-import { Sidebar } from './components/shell/Sidebar'
-import { ConversationsProvider } from './hooks/use-conversations'
-import { en } from './lib/copy/en'
-import { STARTERS, WELCOME_HEADLINE } from './lib/constants'
-import { STORAGE_KEY, upsertConversation } from './lib/conversations'
-import { toRenderable } from './lib/renderable'
+import { Sidebar } from '../components/shell/Sidebar'
+import { ConversationsProvider } from '../hooks/use-conversations'
+import { en } from '../lib/copy/en'
+import { STARTERS, WELCOME_HEADLINE } from '../lib/constants'
+import { STORAGE_KEY, upsertConversation } from '../lib/conversations'
+import { toRenderable } from '../lib/renderable'
 import Page from './page'
 
 /** The page as the layout mounts it: inside the router and the conversation list. */
 function renderApp() {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={['/chat']}>
       <ConversationsProvider>
         <Sidebar onToggle={() => {}} name="owner" plan="owner" onSignOut={() => {}} />
         <Page />

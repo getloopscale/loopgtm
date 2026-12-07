@@ -15,7 +15,8 @@ export const GO_KEYS: Record<string, string> = {
   v: '/videos',
   u: '/automations',
   s: '/setup',
-  c: '/',
+  c: '/chat',
+  h: '/',
 }
 
 export type Command = {
@@ -62,6 +63,7 @@ export function commands(a: { t: Copy; dark: boolean; chats?: ChatEntry[] }): Co
     }
   }
   return [
+    place('/', t.places.overview),
     place('/projects', t.places.projects),
     place('/bots', t.places.bots),
     place('/strategy', t.places.strategy),
@@ -74,7 +76,7 @@ export function commands(a: { t: Copy; dark: boolean; chats?: ChatEntry[] }): Co
     place('/videos', t.places.videos),
     place('/automations', t.places.automations),
     place('/setup', t.places.setup),
-    place('/', t.places.chat),
+    place('/chat', t.places.chat),
     {
       id: 'act:theme',
       label: a.dark ? t.topBar.lightTheme : t.topBar.darkTheme,

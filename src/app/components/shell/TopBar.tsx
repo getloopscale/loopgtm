@@ -5,11 +5,12 @@ import { NavLink, useLocation } from 'react-router'
 
 import { useCopy } from '../../lib/copy'
 import { useWidth } from '../../lib/media'
+import { CHAT_PATH } from '../../lib/paths'
 
 import { crumbs } from './crumbs'
 
 /** Where in the app a path is: the conversation, or LoopGTM's own pages. */
-export const inWork = (path: string) => path !== '/'
+export const inWork = (path: string) => path !== CHAT_PATH
 
 const tab = (active: boolean) =>
   `rounded-md px-3 py-1 text-[13px] font-medium transition-colors ${active ? 'bg-background text-foreground shadow-sm' : 'text-foreground/60 hover:text-foreground'}`
@@ -52,10 +53,10 @@ export function TopBar({
         aria-label={t.topBar.part}
         className="flex shrink-0 rounded-lg bg-muted p-0.5"
       >
-        <NavLink to="/" role="tab" aria-selected={!work} className={tab(!work)}>
+        <NavLink to={CHAT_PATH} role="tab" aria-selected={!work} className={tab(!work)}>
           {t.topBar.chat}
         </NavLink>
-        <NavLink to="/projects" role="tab" aria-selected={work} className={tab(work)}>
+        <NavLink to="/" end role="tab" aria-selected={work} className={tab(work)}>
           {t.topBar.work}
         </NavLink>
       </div>

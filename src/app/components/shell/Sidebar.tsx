@@ -19,6 +19,7 @@ import {
   SquarePen,
   Trash2,
   Bot as BotIcon,
+  LayoutDashboard,
 } from 'lucide-react'
 import { useState, type ComponentType, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
@@ -30,6 +31,7 @@ import type { Conversation } from '../../lib/conversations'
 import { BrandMark } from './BrandMark'
 import { ACTIVE, useOnChat, useOnNewChat, usePlace, type Place as PlaceId } from './active'
 import { SetupCount, type SetupAttention } from './SetupCount'
+import { CHAT_PATH } from '../../lib/paths'
 
 type Icon = ComponentType<{ className?: string }>
 
@@ -211,6 +213,7 @@ export function Sidebar({
       <ScrollArea className="min-h-0 flex-1 px-2 pb-3">
         <nav aria-label={t.menu.main}>
           <Section title={t.menu.groups.workspace}>
+            <Place id="overview" to="/" icon={LayoutDashboard} label={t.places.overview} />
             <Place id="projects" to="/projects" icon={FolderKanban} label={t.places.projects} />
             <Place id="bots" to="/bots" icon={BotIcon} label={t.places.bots} />
             <Place id="strategy" to="/strategy" icon={BookOpenText} label={t.places.strategy} />
@@ -262,7 +265,7 @@ export function Sidebar({
             aria-current={onNewChat ? 'page' : undefined}
             onClick={() => {
               startNewChat()
-              void navigate('/')
+              void navigate(CHAT_PATH)
             }}
             className={`${row} ${onNewChat ? HERE : ''}`}
           >
@@ -288,7 +291,7 @@ export function Sidebar({
                   chat={c}
                   onOpen={() => {
                     openConversation(c.id)
-                    void navigate('/')
+                    void navigate(CHAT_PATH)
                   }}
                 />
               ))
