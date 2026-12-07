@@ -62,7 +62,8 @@ GOOGLE_OAUTH_CLIENT_SECRET=
 
 LoopGTM asks for `webmasters.readonly`, `analytics.readonly` and `adwords` (below). Add
 `https://<your-domain>/api/connect/google/callback` as a redirect URI for the deployed app, then
-press **Connect Google** on the analytics page once. The tokens are kept in the LoopZero credential
+press **Connect Google** on the Setup page once. The same block lists which permissions the
+connection grants and keeps a button to connect again. The tokens are kept in the LoopZero credential
 file `google.json` (mode 0600) next to the ChatGPT login, never in the database.
 
 ### Keyword Planner (module 7)
@@ -81,9 +82,10 @@ GOOGLE_ADS_CUSTOMER_ID=
 # GOOGLE_ADS_LOGIN_CUSTOMER_ID=
 ```
 
-3. Press **Connect Google** again. Google Ads has no read-only scope, so the consent screen asks to
+3. Press **Connect Google again** on the Setup page. Google Ads has no read-only scope, so the consent screen asks to
    manage the Google Ads account; LoopGTM only reads keyword ideas with it. A connection made before
-   this scope existed makes the tool answer that Google has to be connected again.
+   this scope existed shows Google Ads as missing on Setup, and the tool answers that Google has to
+   be connected again.
 
 In the same project, enable the **PageSpeed Insights API** and create an **API key** restricted to
 it, for the speed scores of the SEO audit (module 9). Without a key the API shares one daily quota

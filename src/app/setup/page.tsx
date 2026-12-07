@@ -7,6 +7,7 @@ import type { ProjectView, SetupItem } from '../../shared/panel'
 import { ChatgptConnect } from '../components/ChatgptConnect'
 import { Connections } from './Connections'
 import { DiscordGuilds } from './DiscordGuilds'
+import { GoogleConnection } from './GoogleConnection'
 import { Team } from './Team'
 import { SlackWorkspaces } from './SlackWorkspaces'
 import { TelegramGroups } from './TelegramGroups'
@@ -109,6 +110,7 @@ export default function SetupPage() {
               </Rows>
             </Surface>
             <UsageMonth month={new Date().toISOString().slice(0, 7)} />
+            <GoogleConnection />
             <Connections />
             <Teams />
           </>

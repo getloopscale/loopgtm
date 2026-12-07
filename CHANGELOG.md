@@ -9,6 +9,10 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Added
 
+- Setup shows the Google connection with each permission it grants (Search Console, Google
+  Analytics, Google Ads), warns when one is missing, and always offers "Connect Google again".
+  Before, the connect link showed only while Google was not connected, so a permission added later
+  could not be granted from the panel. `GET /api/google/status`, owner only (!95)
 - Keyword research in the CMO chat: the `keyword_research` tool takes words, a competitor page or
   both and lists Google Ads Keyword Planner ideas with their monthly searches and competition, the
   searches the site already shows up for in Search Console, and marks a gap when people search for

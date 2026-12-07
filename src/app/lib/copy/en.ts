@@ -529,6 +529,25 @@ export const en = {
     unpriced: (n: number) => `${n} with no price`,
     empty: 'No calls this month yet.',
   },
+  googleConnection: {
+    heading: 'Google',
+    lede: 'One Google sign in reads Search Console, Analytics and the Google Ads Keyword Planner. LoopGTM only reads with it.',
+    connect: 'Connect Google',
+    reconnect: 'Connect Google again',
+    notConnected: 'Not connected. The analytics, rankings and keyword research need it.',
+    notConfigured: (keys: string) => `The Google OAuth client is missing on the server: ${keys}.`,
+    failed: (error: string) => `Google could not be checked: ${error}`,
+    granted: 'Granted',
+    missing: 'Missing',
+    missingTitle: 'A permission is missing',
+    missingDescription: (names: string) =>
+      `Connect Google again to grant ${names}. The sign in was made before LoopGTM asked for it.`,
+    permissions: {
+      searchConsole: 'Search Console',
+      analytics: 'Google Analytics',
+      ads: 'Google Ads',
+    },
+  },
   connections: {
     heading: 'Social accounts',
     lede: 'Approved cards publish to these accounts at their time. Nothing goes out until you approve it in the approval queue.',

@@ -658,3 +658,12 @@ export type BotRoutineView = {
 
 /** `GET /api/projects/:id/bots/:handle/routines`. */
 export type BotRoutinesView = { routines: BotRoutineView[] }
+
+/** The owner's Google connection on Setup (`GET /api/google/status`). */
+export type GooglePermissions = { searchConsole: boolean; analytics: boolean; ads: boolean }
+
+export type GoogleStatus =
+  | { state: 'not_configured'; missing: string[] }
+  | { state: 'not_connected'; connectPath: string }
+  | { state: 'connected'; connectPath: string; permissions: GooglePermissions }
+  | { state: 'failed'; connectPath: string; error: string }

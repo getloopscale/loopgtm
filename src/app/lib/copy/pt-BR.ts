@@ -538,6 +538,25 @@ export const ptBR: Copy = {
     unpriced: (n: number) => `${n} sem preço`,
     empty: 'Nenhuma chamada neste mês ainda.',
   },
+  googleConnection: {
+    heading: 'Google',
+    lede: 'Um único login do Google lê o Search Console, o Analytics e o Planejador de palavras-chave do Google Ads. O LoopGTM só lê com ele.',
+    connect: 'Conectar Google',
+    reconnect: 'Conectar Google de novo',
+    notConnected: 'Não conectado. Analytics, posições e pesquisa de palavras-chave precisam dele.',
+    notConfigured: (keys: string) => `Falta o cliente OAuth do Google no servidor: ${keys}.`,
+    failed: (error: string) => `Não foi possível consultar o Google: ${error}`,
+    granted: 'Concedida',
+    missing: 'Faltando',
+    missingTitle: 'Falta uma permissão',
+    missingDescription: (names: string) =>
+      `Conecte o Google de novo para conceder ${names}. O login foi feito antes de o LoopGTM pedir essa permissão.`,
+    permissions: {
+      searchConsole: 'Search Console',
+      analytics: 'Google Analytics',
+      ads: 'Google Ads',
+    },
+  },
   connections: {
     heading: 'Contas sociais',
     lede: 'Os cards aprovados são publicados nestas contas no horário marcado. Nada sai antes de você aprovar na fila de aprovação.',
