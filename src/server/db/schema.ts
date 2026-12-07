@@ -795,6 +795,11 @@ export const slackWorkspaces = pgTable('slack_workspaces', {
   name: text('name').notNull(),
   /** The app's bot user in this workspace, which people mention as `<@id>`. */
   botUserId: text('bot_user_id').notNull(),
+  /**
+   * The one channel the team answers in, or null to answer in any channel the app is in and in
+   * direct messages. Set it when the workspace has people who must not reach the team.
+   */
+  answerChannelId: text('answer_channel_id'),
   installedAt: timestamp('installed_at', { withTimezone: true }).notNull().defaultNow(),
 })
 
@@ -809,6 +814,11 @@ export const discordGuilds = pgTable('discord_guilds', {
     .notNull()
     .references(() => projects.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
+  /**
+   * The one channel the team answers in (and the threads opened in it), or null to answer in any
+   * channel. While set, direct messages reach no project, since anyone in the server can send one.
+   */
+  answerChannelId: text('answer_channel_id'),
   installedAt: timestamp('installed_at', { withTimezone: true }).notNull().defaultNow(),
 })
 

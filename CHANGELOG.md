@@ -9,6 +9,12 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Added
 
+- Slack and Discord: a connected workspace or server can be locked to one channel from Setup, where
+  each row now shows "Answers in" with the channel ID or "Any channel". While locked, the team
+  answers only in that channel and its threads; a mention anywhere else and a direct message run no
+  model, and the server log says why. This keeps the team private in a workspace or server shared
+  with customers. `PATCH /api/projects/:id/slack/workspaces/:teamId` and
+  `PATCH /api/projects/:id/discord/guilds/:guildId` set it, owner only (!93)
 - Discord: one LoopGTM bot for every server. Each project's Setup page has an "Add to Discord" button
   that links the server to the project, lists the connected servers and disconnects one after a
   confirmation, which also makes the bot leave it. In a channel the team answers a mention of

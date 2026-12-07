@@ -1,7 +1,7 @@
 import { DiscordOAuthError, type DiscordInstallation } from 'loopzero-gateway-discord'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { DiscordGuild } from './guilds'
+import type { DiscordInstall } from './guilds'
 import { DISCORD_STATE_COOKIE, finishDiscordConnect, startDiscordConnect } from './install'
 
 const env = {
@@ -29,12 +29,12 @@ function started() {
 }
 
 function finishDeps(change: Partial<Parameters<typeof finishDiscordConnect>[1]> = {}) {
-  const saved: DiscordGuild[] = []
+  const saved: DiscordInstall[] = []
   return {
     saved,
     deps: {
       env,
-      save: async (g: DiscordGuild) => void saved.push(g),
+      save: async (g: DiscordInstall) => void saved.push(g),
       projectExists: async () => true,
       exchange: vi.fn(async () => INSTALLED),
       ...change,

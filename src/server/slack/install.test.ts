@@ -3,7 +3,7 @@ import { SlackOAuthError, type SlackInstallation } from 'loopzero-gateway-slack/
 import { describe, expect, it, vi } from 'vitest'
 
 import { finishSlackConnect, SLACK_SCOPES, SLACK_STATE_COOKIE, startSlackConnect } from './install'
-import type { SlackWorkspace } from './workspaces'
+import type { SlackInstall } from './workspaces'
 
 const env = {
   SLACK_CLIENT_ID: '123.456',
@@ -47,14 +47,14 @@ function started() {
 
 function finishDeps(change: Partial<Parameters<typeof finishSlackConnect>[1]> = {}) {
   const memory = memoryStore()
-  const saved: SlackWorkspace[] = []
+  const saved: SlackInstall[] = []
   return {
     memory,
     saved,
     deps: {
       env,
       store: memory.store,
-      save: async (w: SlackWorkspace) => void saved.push(w),
+      save: async (w: SlackInstall) => void saved.push(w),
       projectExists: async () => true,
       exchange: vi.fn(async () => INSTALLED),
       ...change,

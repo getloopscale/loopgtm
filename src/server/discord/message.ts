@@ -10,6 +10,11 @@ export const discordMessageSchema = z.object({
   /** The channel, or the thread when it was said in one. */
   channelId: z.string().min(1),
   channelType: z.enum(['dm', 'group', 'thread']),
+  /**
+   * The channel a thread was opened in; null outside a thread. Defaults to null so a job queued
+   * before the field existed still reads.
+   */
+  parentChannelId: z.string().min(1).nullable().default(null),
   userId: z.string().min(1),
   authorName: z.string(),
   /** The bot's user id, which people mention as `<@id>`. */
@@ -20,6 +25,18 @@ export const discordMessageSchema = z.object({
 })
 
 export type DiscordMessage = z.infer<typeof discordMessageSchema>
+
+/** The part of discord.js's raw `Message` that names a thread's parent channel. */
+const rawThreadSchema = z.object({
+  channel: z.object({ parentId: z.string().min(1).nullable().optional() }),
+})
+
+/** The channel a thread was opened in, read from the raw discord.js message; null when unknown. */
+function parentChannelOf(event: MessageEvent): string | null {
+  if (event.platform !== 'discord' || event.channel.type !== 'thread') return null
+  const raw = rawThreadSchema.safeParse(event.discord.raw)
+  return raw.success ? (raw.data.channel.parentId ?? null) : null
+}
 
 /**
  * Reads a gateway event into the job's input, or null for one that is not a person's message
@@ -33,6 +50,7 @@ export function readDiscordEvent(event: MessageEvent, botUserId: string): Discor
     guildId: event.discord.guildId,
     channelId: event.channel.id,
     channelType: event.channel.type,
+    parentChannelId: parentChannelOf(event),
     userId: event.sender.id,
     authorName: event.sender.displayName ?? event.sender.username ?? event.sender.id,
     botUserId,

@@ -4,10 +4,12 @@ import { useEffect, useRef, useState } from 'react'
 
 import type { DiscordGuildsView, ProjectView } from '../../shared/panel'
 import { Quiet, Surface, TABLE } from '../components/ui/Surface'
-import { del } from '../lib/api'
+import { del, patch } from '../lib/api'
 import { useCopy } from '../lib/copy'
 import { dateTime } from '../lib/format'
 import { useResource } from '../lib/live'
+
+import { AnswerChannel } from './AnswerChannel'
 
 /** The address of a project's block, which the Discord install comes back to. */
 export const discordAnchor = (projectId: string) => `discord-${projectId}`
@@ -84,6 +86,7 @@ export function DiscordGuilds({ project }: { project: ProjectView }) {
             <thead className={TABLE.head}>
               <tr>
                 <th className={TABLE.th}>{c.server}</th>
+                <th className={TABLE.th}>{c.answersIn}</th>
                 <th className={TABLE.th}>{c.connected}</th>
                 <th className={TABLE.th}>
                   <span className="sr-only">{c.actions}</span>
@@ -94,6 +97,18 @@ export function DiscordGuilds({ project }: { project: ProjectView }) {
               {data.guilds.map((g) => (
                 <tr key={g.guildId} aria-label={g.name} className={TABLE.row}>
                   <td className={TABLE.td}>{g.name}</td>
+                  <td className={TABLE.td}>
+                    <AnswerChannel
+                      value={g.answerChannelId}
+                      place={g.name}
+                      pattern={/^\d{15,22}$/}
+                      hint={c.channelHint}
+                      save={async (answerChannelId) => {
+                        await patch(`${base}/guilds/${g.guildId}`, { answerChannelId })
+                        await view.reload()
+                      }}
+                    />
+                  </td>
                   <td className={TABLE.td}>{dateTime(g.installedAt, language)}</td>
                   <td className={`${TABLE.td} text-right`}>
                     {asking === g.guildId ? (

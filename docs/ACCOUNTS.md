@@ -262,8 +262,12 @@ a short model call picks. A direct message to the app is one conversation. Each 
 under its own name and face (the `chat:write.customize` scope); the face is a PNG at
 `/api/avatars/<shape>-<color>-<0|1>.png`, public so Slack can fetch it.
 
-People in a connected workspace can run the project's bots, so connect only workspaces whose
-members you trust.
+People in a connected workspace can run the project's bots. In a workspace shared with people
+outside the team, such as a customer community, lock it to one channel: in Setup, "Choose one
+channel" on the workspace's row takes the channel ID (channel details in Slack, it starts with C).
+Make that a private channel with only the team in it. While locked, the team answers only in that
+channel and its threads, a mention in any other channel and a direct message to the app run no
+model, and the log names the channel the workspace is locked to.
 
 ## Discord
 
@@ -307,8 +311,12 @@ from the bot with the teammate's name in bold at the top. A direct message names
 reaches a project only while the servers linked to Discord all belong to one project; otherwise it
 is left unanswered and the log says why.
 
-People in a connected server can run the project's bots, so connect only servers whose members
-you trust.
+People in a connected server can run the project's bots. In a server shared with people outside
+the team, lock it to one channel: in Setup, "Choose one channel" on the server's row takes the
+channel ID (Copy Channel ID in Discord, with Developer Mode on). Make that a private channel only
+the team can see. While locked, the team answers only in that channel and the threads opened in it,
+and a mention anywhere else runs no model. Anyone in the server can send the bot a direct message,
+so a direct message reaches no project while one of its servers is locked.
 
 ## xAI (module 26, Scout)
 

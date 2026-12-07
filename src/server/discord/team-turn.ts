@@ -59,19 +59,36 @@ export function threadName(question: string): string {
   return (name || 'LoopGTM').slice(0, THREAD_NAME_MAX)
 }
 
-async function projectOf(message: DiscordMessage, deps: DiscordTurnDeps): Promise<string | null> {
+/** The channel a message counts as said in: a thread's parent, or the channel itself. */
+function channelOf(message: DiscordMessage): string | null {
+  return message.channelType === 'thread' ? message.parentChannelId : message.channelId
+}
+
+/**
+ * The project a message talks to; null when none does, and `locked` when the server answers in
+ * another channel only. A thread whose parent is unknown counts as outside the channel.
+ */
+async function projectOf(
+  message: DiscordMessage,
+  deps: DiscordTurnDeps,
+): Promise<string | null | { locked: string }> {
   if (message.guildId === null) {
     const projectId = await deps.directProject()
     if (projectId === null) {
-      deps.warn(`discord:dm:${message.channelId}: no single project is linked to Discord`)
+      deps.warn(
+        `discord:dm:${message.channelId}: no single project without a channel lock is linked to Discord`,
+      )
     }
     return projectId
   }
   const guild = await deps.guild(message.guildId)
   if (!guild) {
     deps.warn(`discord:${message.guildId}: a message arrived from a server no project is linked to`)
+    return null
   }
-  return guild?.projectId ?? null
+  const locked = guild.answerChannelId
+  if (locked !== null && channelOf(message) !== locked) return { locked }
+  return guild.projectId
 }
 
 /**
@@ -109,6 +126,15 @@ export async function handleDiscordMessage(
   if (message.channelType === 'group' && !message.addressed) return 'ignored'
   const projectId = await projectOf(message, deps)
   if (projectId === null) return 'not_linked'
+  if (typeof projectId !== 'string') {
+    // Only a mention is written down, so chatter in other threads leaves no trace.
+    if (message.addressed) {
+      deps.warn(
+        `${discordChatKey(message)}: this server answers only in ${projectId.locked}, so nothing was answered`,
+      )
+    }
+    return 'ignored'
+  }
 
   const chatKey = discordChatKey(message)
   const direct = message.guildId === null

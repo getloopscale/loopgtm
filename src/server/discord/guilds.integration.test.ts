@@ -6,7 +6,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import type { Database } from '../db'
 import * as schema from '../db/schema'
-import { findGuild, listGuilds, removeGuild, saveGuild, singleLinkedProject } from './guilds'
+import {
+  findGuild,
+  listGuilds,
+  removeGuild,
+  saveGuild,
+  setGuildChannel,
+  singleLinkedProject,
+} from './guilds'
 
 const url = process.env.DATABASE_URL
 
@@ -48,6 +55,7 @@ describe.skipIf(!url)('linking a Discord server to a project', () => {
       guildId: guild,
       projectId: second,
       name: 'Acme Inc',
+      answerChannelId: null,
     })
     expect(await listGuilds(db, first)).toEqual([])
     expect((await listGuilds(db, second)).map((g) => g.name)).toEqual(['Acme Inc'])
@@ -57,6 +65,24 @@ describe.skipIf(!url)('linking a Discord server to a project', () => {
     await saveGuild(db, { guildId: other, projectId: first, name: 'Other' })
 
     expect(await singleLinkedProject(db)).toBeNull()
+  })
+
+  it('keeps the channel a server answers in, and the next install leaves it', async () => {
+    expect(await setGuildChannel(db, first, guild, '123456789012345678')).toBe(false)
+    expect(await setGuildChannel(db, second, guild, '123456789012345678')).toBe(true)
+    await saveGuild(db, { guildId: guild, projectId: second, name: 'Acme Inc' })
+
+    expect((await findGuild(db, guild))?.answerChannelId).toBe('123456789012345678')
+    expect((await listGuilds(db, second))[0]?.answerChannelId).toBe('123456789012345678')
+  })
+
+  it('names no project for a direct message while its server answers in one channel', async () => {
+    await removeGuild(db, first, other)
+    expect(await singleLinkedProject(db)).toBeNull()
+
+    await setGuildChannel(db, second, guild, null)
+    expect(await singleLinkedProject(db)).toBe(second)
+    await saveGuild(db, { guildId: other, projectId: first, name: 'Other' })
   })
 
   it('unlinks a server only from the project it is linked to', async () => {

@@ -13,7 +13,7 @@ import {
 } from 'loopzero-gateway-discord'
 
 import { cookieValue, publicOrigin, redirect, stateCookie } from '../oauth-state'
-import type { DiscordGuild } from './guilds'
+import type { DiscordInstall } from './guilds'
 
 export const DISCORD_STATE_COOKIE = 'loopgtm_discord_state'
 const CALLBACK = '/api/connect/discord/callback'
@@ -73,7 +73,7 @@ export function startDiscordConnect(
 
 export type FinishDeps = {
   /** Links the server to the project, as `saveGuild` does. */
-  save: (guild: DiscordGuild) => Promise<void>
+  save: (guild: DiscordInstall) => Promise<void>
   /** Whether the project still exists; a project deleted meanwhile links nothing. */
   projectExists: (projectId: string) => Promise<boolean>
   env?: NodeJS.ProcessEnv
