@@ -9,6 +9,12 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Added
 
+- Keyword research in the CMO chat: the `keyword_research` tool takes words, a competitor page or
+  both and lists Google Ads Keyword Planner ideas with their monthly searches and competition, the
+  searches the site already shows up for in Search Console, and marks a gap when people search for
+  a keyword and no crawled page covers it. Volumes count the United States for a project in English
+  and Brazil for one in Portuguese. It needs `GOOGLE_ADS_CUSTOMER_ID` and connecting Google again,
+  because the connection now asks for the Google Ads scope (!94)
 - Slack and Discord: a connected workspace or server can be locked to one channel from Setup, where
   each row now shows "Answers in" with the channel ID or "Any channel". While locked, the team
   answers only in that channel and its threads; a mention anywhere else and a direct message run no

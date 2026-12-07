@@ -12,6 +12,9 @@ import { CodeFixError, queueCodeFix } from '../../codefix/store'
 import { listProjects, pendingCards, readDocument, searchPages } from '../../cmo/knowledge'
 import { getDb } from '../../db'
 import { jobBackend } from '../../db/job-backend'
+import { GoogleAdsScopeMissingError } from '../../google/keyword-planner'
+import { GoogleNotConnectedError } from '../../google/oauth'
+import { KeywordPlannerNotConfiguredError, researchKeywords } from '../../keywords/research'
 import { DOCUMENT_KINDS, type DocumentKind } from '../../strategy/kinds'
 import { runXSearch, xSearchConfig } from '../../xsearch/search'
 
@@ -125,6 +128,40 @@ export const rankingsTool = tool('rankings')
       (await rankHistory(getDb(), projectId)).map(({ keyword, days }) => ({ keyword, days })),
     ),
   )
+  .build()
+
+export const keywordResearchTool = tool('keyword_research')
+  .describe(
+    "Research keywords for a topic or a competitor's page: each idea with its average monthly Google searches and competition from the Google Ads Keyword Planner, the project's page that already covers it, how the site does for it in Search Console, and gap=true when people search for it and the site has no page for it. Also lists the searches the site already shows up for. Volumes count the United States for a project in English and Brazil for one in Portuguese.",
+  )
+  .input(
+    z.object({
+      projectId,
+      keywords: z
+        .array(z.string().min(2).max(80))
+        .max(10)
+        .optional()
+        .describe('Words that describe the topic, for example ["ai agent hosting"].'),
+      competitorUrl: z.url().optional().describe("A competitor's page to take ideas from."),
+    }),
+  )
+  .execute(async ({ projectId, keywords, competitorUrl }) => {
+    try {
+      return JSON.stringify(
+        await researchKeywords(getDb(), projectId, { keywords, url: competitorUrl }),
+      )
+    } catch (error) {
+      // The owner can fix these three, so the answer says how instead of failing the turn.
+      if (
+        error instanceof GoogleNotConnectedError ||
+        error instanceof GoogleAdsScopeMissingError ||
+        error instanceof KeywordPlannerNotConfiguredError
+      ) {
+        return `Keyword research is not available: ${error.message}`
+      }
+      throw error
+    }
+  })
   .build()
 
 export const readNewsTool = tool('read_news')
@@ -281,6 +318,7 @@ export const CMO_TOOLS = [
   analyticsTool,
   geoTool,
   rankingsTool,
+  keywordResearchTool,
   readNewsTool,
   searchXTool,
   pendingCardsTool,

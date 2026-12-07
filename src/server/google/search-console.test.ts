@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { GoogleNotConnectedError } from './oauth'
 import {
   searchConsoleDays,
+  searchConsoleQueries,
   searchConsoleQueryDays,
   searchConsoleSite,
   searchConsoleState,
@@ -169,5 +170,37 @@ describe('the Google position of one keyword', () => {
       fetch,
     })
     expect(days).toEqual([{ day: '2026-12-01', clicks: 1, impressions: 12, position: 8.5 }])
+  })
+})
+
+describe('the searches the site already shows up for', () => {
+  it('reads them by query for the period, most impressions first, with the position rounded', async () => {
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      expect(url).toBe(`${SITES}/sc-domain%3Agetloopscale.com/searchAnalytics/query`)
+      expect(JSON.parse(String(init?.body))).toEqual({
+        startDate: '2026-11-09',
+        endDate: '2026-12-06',
+        dimensions: ['query'],
+        rowLimit: 250,
+      })
+      return Response.json({
+        rows: [
+          { keys: ['loopscale'], clicks: 3, impressions: 12, position: 1.04 },
+          { keys: ['ai agent infrastructure'], clicks: 0, impressions: 40, position: 38.26 },
+        ],
+      })
+    })
+    expect(
+      await searchConsoleQueries({
+        token: 'tok',
+        site: 'sc-domain:getloopscale.com',
+        from: '2026-11-09',
+        to: '2026-12-06',
+        fetch,
+      }),
+    ).toEqual([
+      { query: 'ai agent infrastructure', clicks: 0, impressions: 40, position: 38.3 },
+      { query: 'loopscale', clicks: 3, impressions: 12, position: 1 },
+    ])
   })
 })
