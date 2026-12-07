@@ -157,6 +157,7 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 - The chat with the CMO moved from `/` to `/chat`. The Chat tab, "New chat", the menu and the
   palette lead there, and `G then C` still opens it; `G then H` opens the overview (!96)
+- The LoopGTM name at the top of the menu leads to the overview instead of Projects (!97)
 - The Bots page fits the window: the page no longer scrolls, the team list and the conversation
   scroll on their own, and the message box stays at the bottom. On a phone the team list and the
   conversation take turns, with a way back to the team. Your messages show in the bot's color

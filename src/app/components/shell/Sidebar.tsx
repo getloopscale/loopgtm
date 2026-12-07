@@ -195,7 +195,7 @@ export function Sidebar({
       className="flex h-full w-64 max-w-[40vw] shrink-0 flex-col border-r border-border bg-card"
     >
       <div className="flex h-12 shrink-0 items-center justify-between border-b border-border pl-3 pr-2">
-        <Link to="/projects" className="flex min-w-0 items-center gap-2.5">
+        <Link to="/" className="flex min-w-0 items-center gap-2.5">
           <BrandMark />
           <span className="truncate text-[15px] font-semibold tracking-tight">LoopGTM</span>
         </Link>
