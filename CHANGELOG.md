@@ -9,6 +9,12 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Added
 
+- Overview, the new home of the panel: what waits for the owner (cards to approve, failed cards,
+  agent runs that failed in the last day, accounts to connect), the agents' last six runs and new
+  cards with their state, last week's visits, sign ups, Google clicks and position next to the week
+  before, how often ChatGPT and Gemini cite the site, the posts due in the next 7 days, and the SEO
+  audit and tracked keywords. Each block leads to its page, and a week with no data reads "no prior
+  week" instead of a zero. `GET /api/projects/:id/overview` (!96)
 - Setup shows the Google connection with each permission it grants (Search Console, Google
   Analytics, Google Ads), warns when one is missing, and always offers "Connect Google again".
   Before, the connect link showed only while Google was not connected, so a permission added later
@@ -149,6 +155,8 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Changed
 
+- The chat with the CMO moved from `/` to `/chat`. The Chat tab, "New chat", the menu and the
+  palette lead there, and `G then C` still opens it; `G then H` opens the overview (!96)
 - The Bots page fits the window: the page no longer scrolls, the team list and the conversation
   scroll on their own, and the message box stays at the bottom. On a phone the team list and the
   conversation take turns, with a way back to the team. Your messages show in the bot's color

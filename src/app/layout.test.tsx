@@ -81,7 +81,8 @@ function renderAt(path: string) {
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route element={<RootLayout />}>
-          <Route path="/" element={<p>the chat</p>} />
+          <Route path="/" element={<p>the overview</p>} />
+          <Route path="/chat" element={<p>the chat</p>} />
           <Route path="/projects" element={<p>the projects</p>} />
           <Route path="/setup" element={<p>the setup</p>} />
           <Route path="/login" element={<p>the login</p>} />
@@ -104,12 +105,13 @@ afterEach(() => {
 describe('the layout', () => {
   it('shows the menu to the owner, with only the places that work today', async () => {
     serve(ready)
-    renderAt('/')
+    renderAt('/chat')
     await waitFor(() => expect(screen.getByText('the chat')).toBeDefined())
     const places = within(screen.getByRole('navigation', { name: t.menu.main })).getAllByRole(
       'link',
     )
     expect(places.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
+      [t.places.overview, '/'],
       [t.places.projects, '/projects'],
       [t.places.bots, '/bots'],
       [t.places.strategy, '/strategy'],
@@ -167,7 +169,7 @@ describe('the layout', () => {
 
   it('marks the item of the menu the owner is in, and "Novo chat" only on the chat', async () => {
     serve(ready)
-    renderAt('/')
+    renderAt('/chat')
     await waitFor(() => expect(screen.getByText('the chat')).toBeDefined())
     const current = () =>
       [...screen.getAllByRole('link'), ...screen.getAllByRole('button')]
@@ -181,7 +183,7 @@ describe('the layout', () => {
 
   it('folds the menu into a strip of icons, remembers it, and brings the menu back', async () => {
     serve(ready)
-    renderAt('/')
+    renderAt('/chat')
     await waitFor(() => expect(screen.getByRole('link', { name: t.places.projects })).toBeDefined())
     fireEvent.click(screen.getByRole('button', { name: t.menu.hide }))
     expect(screen.queryByRole('complementary', { name: t.menu.label })).toBeNull()
@@ -198,7 +200,7 @@ describe('the layout', () => {
   it("opens the menu with the search box showing when the strip's search is pressed", async () => {
     window.localStorage.setItem(HIDDEN_KEY, '1')
     serve(ready)
-    renderAt('/')
+    renderAt('/chat')
     await waitFor(() =>
       expect(screen.getByRole('button', { name: t.menu.searchChats })).toBeDefined(),
     )
@@ -220,7 +222,7 @@ describe('the layout', () => {
 
   it('sends someone who is not signed in to the login, and shows no menu', async () => {
     serve({ 'GET /api/panel/me': { owner: false } })
-    renderAt('/')
+    renderAt('/chat')
     await waitFor(() => expect(screen.getByText('the login')).toBeDefined())
     expect(screen.queryByRole('complementary', { name: t.menu.label })).toBeNull()
     expect(screen.queryByRole('button', { name: t.menu.account })).toBeNull()
@@ -237,7 +239,7 @@ describe('the layout', () => {
       'fetch',
       vi.fn(() => new Promise(() => {})),
     )
-    renderAt('/')
+    renderAt('/chat')
     expect(screen.getByText(t.layout.loading)).toBeDefined()
   })
 
@@ -249,10 +251,10 @@ describe('the layout', () => {
     expect(calls.map((call) => call.url)).toEqual(['/api/panel/me'])
   })
 
-  it('sends someone already signed in away from the login, to the app', async () => {
+  it('sends someone already signed in away from the login, to the overview', async () => {
     serve({ ...ready, 'GET /api/panel/me': { owner: true } })
     renderAt('/login')
-    await waitFor(() => expect(screen.getByText('the chat')).toBeDefined())
+    await waitFor(() => expect(screen.getByText('the overview')).toBeDefined())
     expect(screen.queryByText('the login')).toBeNull()
   })
 
@@ -289,7 +291,7 @@ describe('the layout', () => {
     ] as const) {
       window.localStorage.setItem(LANGUAGE_KEY, language)
       serve(ready)
-      renderAt('/')
+      renderAt('/chat')
       await waitFor(() => expect(screen.getByText('the chat')).toBeDefined())
       for (const name of [copy.places.projects, copy.places.setup])
         expect(screen.getByRole('link', { name })).toBeDefined()
@@ -300,7 +302,7 @@ describe('the layout', () => {
 
   it('switches the language from the top bar, and the menu changes with it', async () => {
     serve(ready)
-    renderAt('/')
+    renderAt('/chat')
     await waitFor(() =>
       expect(screen.getByRole('link', { name: ptBR.places.projects })).toBeDefined(),
     )
@@ -321,7 +323,7 @@ describe('the layout', () => {
     )
     Element.prototype.scrollIntoView = vi.fn()
     serve(ready)
-    renderAt('/')
+    renderAt('/chat')
     await waitFor(() => expect(screen.getByText('the chat')).toBeDefined())
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
     expect(await screen.findByPlaceholderText(t.palette.placeholder)).toBeDefined()
@@ -331,14 +333,14 @@ describe('the layout', () => {
 describe('the owner is told when something waits', () => {
   it('puts the count in the title and a dot on the favicon', async () => {
     serve(waiting)
-    renderAt('/')
+    renderAt('/chat')
     await waitFor(() => expect(document.title).toBe('(2) LoopGTM'))
     expect(document.querySelector('link[rel="icon"]')?.getAttribute('href')).toBe(
       '/favicon-attention.svg',
     )
     cleanup()
     serve(ready)
-    renderAt('/')
+    renderAt('/chat')
     await waitFor(() => expect(document.title).toBe('LoopGTM'))
     expect(document.querySelector('link[rel="icon"]')?.getAttribute('href')).toBe('/favicon.svg')
   })
@@ -359,7 +361,7 @@ describe('the layout on a phone', () => {
   it('shows no menu until the button is pressed, and closes it after a navigation', async () => {
     serve(ready)
     widthOf(390)
-    renderAt('/')
+    renderAt('/chat')
     await waitFor(() => expect(screen.getByText('the chat')).toBeDefined())
     expect(screen.queryByRole('complementary', { name: t.menu.label })).toBeNull()
     expect(screen.queryByRole('navigation', { name: t.menu.main })).toBeNull()
@@ -374,7 +376,7 @@ describe('the layout on a phone', () => {
   it('closes the menu on Escape and on a tap outside it', async () => {
     serve(ready)
     widthOf(390)
-    renderAt('/')
+    renderAt('/chat')
     await waitFor(() => expect(screen.getByText('the chat')).toBeDefined())
     fireEvent.click(screen.getByRole('button', { name: t.topBar.openMenu }))
     fireEvent.keyDown(window, { key: 'Escape' })
@@ -387,14 +389,14 @@ describe('the layout on a phone', () => {
   it('keeps the rail on a tablet and the menu beside the page on a desk', async () => {
     serve(ready)
     widthOf(800)
-    renderAt('/')
+    renderAt('/chat')
     await waitFor(() => expect(screen.getByText('the chat')).toBeDefined())
     expect(screen.queryByRole('button', { name: t.topBar.openMenu })).toBeNull()
     expect(screen.queryByRole('complementary', { name: t.menu.label })).toBeNull()
     expect(screen.getByRole('complementary', { name: t.menu.folded })).toBeDefined()
     cleanup()
     widthOf(1280)
-    renderAt('/')
+    renderAt('/chat')
     await waitFor(() => expect(screen.getByText('the chat')).toBeDefined())
     expect(screen.getByRole('complementary', { name: t.menu.label })).toBeDefined()
   })

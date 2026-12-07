@@ -667,3 +667,54 @@ export type GoogleStatus =
   | { state: 'not_connected'; connectPath: string }
   | { state: 'connected'; connectPath: string; permissions: GooglePermissions }
   | { state: 'failed'; connectPath: string; error: string }
+
+/** One thing on the overview that waits for the owner (`GET /api/projects/:id/overview`). */
+export type OverviewNeed =
+  | { kind: 'cards'; count: number }
+  | { kind: 'failed_cards'; count: number }
+  | { kind: 'failed_runs'; count: number }
+  | { kind: 'chatgpt' }
+  | { kind: 'connect'; platform: 'linkedin' | 'x' }
+  | { kind: 'google'; reason: 'not_connected' | 'missing_permission' | 'failed' }
+
+/** One thing an agent did, is doing or is about to do. */
+export type OverviewActivity = {
+  id: string
+  source: 'automation' | 'routine' | 'crawl' | 'audit' | 'draft'
+  /** The agent, bot or job, as the owner knows it: `writer`, `Quill`, `crawl`. */
+  who: string
+  state: 'queued' | 'running' | 'done' | 'failed'
+  /** What it was about: a card title, a routine instruction, the pages a crawl found. */
+  subject: string | null
+  /** The channel a card or an automation writes for, as stored: `x`, `linkedin`, `blog`. */
+  channel: string | null
+  error: string | null
+  at: string
+}
+
+/** A number of the last full week next to the week before it, and the full weeks behind it. */
+export type OverviewMetric = { current: number | null; previous: number | null; series: number[] }
+
+export type OverviewSource<T> = { state: 'ok'; value: T } | { state: 'missing'; reason: string }
+
+export type OverviewView = {
+  projectId: string
+  generatedAt: string
+  /** The last full week, Monday to Sunday, the numbers count. */
+  week: string
+  needs: OverviewNeed[]
+  activity: OverviewActivity[]
+  traffic: OverviewSource<{ visits: OverviewMetric; signups: OverviewMetric }>
+  search: OverviewSource<{ clicks: OverviewMetric; position: OverviewMetric }>
+  upcoming: {
+    id: string
+    agent: string
+    channel: string
+    title: string | null
+    status: DraftStatus
+    at: string
+  }[]
+  audit: { state: string; findings: number; finishedAt: string | null } | null
+  keywords: { tracked: number; up: number; down: number }
+  geo: { engine: string; cited: number; asked: number }[]
+}

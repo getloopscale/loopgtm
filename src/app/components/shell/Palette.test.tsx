@@ -109,7 +109,7 @@ describe('the palette', () => {
     )
     mount()
     fireEvent.click(screen.getByText('Draft the launch post'))
-    expect(screen.getByLabelText('where').textContent).toBe('/')
+    expect(screen.getByLabelText('where').textContent).toBe('/chat')
   })
 
   it('changes the language from its action', async () => {
