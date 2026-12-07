@@ -75,6 +75,11 @@ describe('the places of the menu', () => {
     mount()
     expect(screen.getByText('LoopGTM')).toBeDefined()
   })
+
+  it('lead home to the overview from the name at the top', () => {
+    mount('/setup')
+    expect(screen.getByRole('link', { name: 'LoopGTM' }).getAttribute('href')).toBe('/')
+  })
 })
 
 describe('the setup entry of the menu', () => {
