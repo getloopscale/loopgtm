@@ -27,6 +27,12 @@ vi.mock('../../ranks/store', () => ({
   ]),
 }))
 
+const researchKeywords = vi.fn()
+vi.mock('../../keywords/research', async (original) => ({
+  ...(await original<typeof import('../../keywords/research')>()),
+  researchKeywords,
+}))
+
 vi.mock('../../codefix/store', () => ({
   CodeFixError: class extends Error {},
   queueCodeFix: vi.fn(
@@ -70,6 +76,7 @@ const {
   analyticsTool,
   CMO_TOOLS,
   fixTool,
+  keywordResearchTool,
   makeVideoTool,
   rankingsTool,
   readNewsTool,
@@ -93,6 +100,46 @@ describe('rank tracking from the chat', () => {
   it('starts the rank tracking job', async () => {
     await startTaskTool.handler({ projectId: PROJECT, task: 'track-ranks' })
     expect(enqueue).toHaveBeenCalledWith({ name: 'track-ranks', input: { projectId: PROJECT } })
+  })
+})
+
+describe('keyword research from the chat', () => {
+  it('answers with the ideas, their volume and the gaps for the topic asked', async () => {
+    expect(CMO_TOOLS.map((t) => t.name)).toContain('keyword_research')
+    researchKeywords.mockResolvedValueOnce({ gaps: 1, keywords: [{ keyword: 'agent hosting' }] })
+
+    const answer = JSON.parse(
+      String(
+        await keywordResearchTool.handler({ projectId: PROJECT, keywords: ['agent hosting'] }),
+      ),
+    )
+
+    expect(researchKeywords).toHaveBeenCalledWith({}, PROJECT, {
+      keywords: ['agent hosting'],
+      url: undefined,
+    })
+    expect(answer).toEqual({ gaps: 1, keywords: [{ keyword: 'agent hosting' }] })
+  })
+
+  it('tells the owner to connect Google again when the sign in lacks Google Ads', async () => {
+    const { GoogleAdsScopeMissingError } = await import('../../google/keyword-planner')
+    researchKeywords.mockRejectedValueOnce(new GoogleAdsScopeMissingError())
+
+    const answer = await keywordResearchTool.handler({
+      projectId: PROJECT,
+      competitorUrl: 'https://render.com/',
+    })
+
+    expect(answer).toBe(
+      'Keyword research is not available: The Google sign in does not include Google Ads: connect Google again at /api/connect/google',
+    )
+  })
+
+  it('lets any other failure reach the turn', async () => {
+    researchKeywords.mockRejectedValueOnce(new Error('Keyword Planner request failed (500)'))
+    await expect(
+      keywordResearchTool.handler({ projectId: PROJECT, keywords: ['x y'] }),
+    ).rejects.toThrow('Keyword Planner request failed (500)')
   })
 })
 
