@@ -53,6 +53,13 @@ export class Workbench {
 const NUMBER_TOKEN = /\[\[(q\d+)\.([a-z0-9_]+)\.([a-z0-9_]+)\]\]/g
 const CHART_TOKEN = /\[\[(c\d+)\]\]/g
 const ANY_TOKEN = /\[\[[^\]\n]{1,80}\]\]/g
+/**
+ * A short heading line ("**Chart**", "### Table") whose only content is the chart token below it.
+ * The chart shows its own title, and in a chat the chart goes out after the text, so the heading
+ * would be left alone with nothing under it.
+ */
+const CHART_LABEL =
+  /^[ \t]*(?:#{1,6}[ \t]+[^\n#*[\]]{1,40}|\*\*[^\n*[\]]{1,40}\*\*:?)[ \t]*\n(?:[ \t]*\n)*(?=[ \t]*\[\[c\d+\]\][ \t]*$)/gm
 
 /** The token a model writes for one value. */
 export const cellToken = (ref: string, at: string | number, column: string) =>
@@ -96,7 +103,8 @@ export type ResolvedAnswer = {
 }
 
 /** Replaces each cited value with its formatted number, in the project's language. */
-export function resolveAnswer(answer: string, bench: Workbench, language: string): ResolvedAnswer {
+export function resolveAnswer(draft: string, bench: Workbench, language: string): ResolvedAnswer {
+  const answer = draft.replace(CHART_LABEL, '')
   const citations: Citation[] = []
   const unknownTokens: string[] = []
   const charts = new Set(bench.charts.map((c) => c.ref))

@@ -63,6 +63,19 @@ describe('an answer that cites its numbers', () => {
     expect(answer.template).toContain('[[c1]]')
     expect(answer.unknownTokens).toEqual([])
   })
+
+  it('drops a heading that only labels a chart, since the chart carries its own title', async () => {
+    const bench = await benchWithTraffic()
+    bench.addChart({ result: 'q1', kind: 'bar', title: 'Visits' })
+    bench.addChart({ result: 'q1', kind: 'table', title: 'Visits by week' })
+    const answer = resolveAnswer(
+      'Visits went up.\n\n**Chart**\n[[c1]]\n\n### Table\n\n[[c2]]\n\n**Next step**\nPost more.',
+      bench,
+      'en',
+    )
+    expect(answer.text).toBe('Visits went up.\n\n**Next step**\nPost more.')
+    expect(answer.template).toBe('Visits went up.\n\n[[c1]]\n\n[[c2]]\n\n**Next step**\nPost more.')
+  })
 })
 
 describe('the numbers an answer typed instead of citing', () => {

@@ -202,6 +202,8 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Fixed
 
+- A panel link posted in Slack, Discord or Telegram previewed as "LoopZero App, Built with LoopZero":
+  the page title and description were still the template's. They now name LoopGTM (!99)
 - A bot keeps its conversation after a restart or a deploy, and follows it across the app,
   Telegram, routines and hand-offs: each turn reads the last 20 messages kept for the bot. A turn
   on the reserve model reads the same conversation (!78)
