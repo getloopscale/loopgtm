@@ -4,7 +4,7 @@ import sharp from 'sharp'
 
 import { chartAlt, formatCell, planChart, type ChartPlan } from '../../shared/analysis'
 import type { TurnChart, TurnResult } from './citations'
-import { chartPng } from './render'
+import { CHART_WIDTH, chartPng } from './render'
 
 /** A drawn chart or table of an answer, ready for a chat app. */
 export type ChatPiece =
@@ -96,14 +96,18 @@ export async function tablePng(
   const charW = 8.6
   const rowH = 30
   const pad = 16
-  const gap = 24
+  // As wide as a chart at least, with the spare room between the columns, so a chat shows the
+  // table and the chart of one answer at the same scale.
+  const natural = widths.reduce((sum, w) => sum + w * charW, 0) + 2 * pad
+  const spare = Math.max(0, CHART_WIDTH - natural - 24 * (widths.length - 1))
+  const gap = widths.length > 1 ? 24 + spare / (widths.length - 1) : 24
   const xs: number[] = []
   let x = pad
   for (const w of widths) {
     xs.push(x)
     x += w * charW + gap
   }
-  const width = Math.ceil(x - gap + pad)
+  const width = Math.max(CHART_WIDTH, Math.ceil(x - gap + pad))
   const lines = [head, ...body]
   const height = 52 + lines.length * rowH + (more > 0 ? rowH : 0) + pad
   const text = (cells: string[], y: number, weight: number, color: string) =>

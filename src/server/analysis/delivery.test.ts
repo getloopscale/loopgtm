@@ -1,3 +1,4 @@
+import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 
 import { metricQuery, runMetric } from './catalog'
@@ -126,6 +127,32 @@ describe('the image of a chart or a table', () => {
       )
       expect([...png.subarray(1, 4)].map((b) => String.fromCharCode(b)).join('')).toBe('PNG')
     }
+  })
+
+  // A chat app fits an image to a bubble about 400 points wide. Drawn on a wider canvas, the
+  // 12 point axis labels shrink below 8 points; and a narrow table image gets enlarged instead,
+  // so the two pieces of one answer showed text at very different sizes.
+  it('keeps chart and table text at one readable size in a chat bubble', async () => {
+    const { result } = await traffic()
+    const widthOf = async (kind: 'bar' | 'table') => {
+      const plan = planChart(
+        chartSpec.parse({ result: 'q1', kind, title: 'Visits', y: ['visits'] }),
+        result,
+      )
+      const png = await piecePng(
+        plan.kind === 'table'
+          ? { kind: 'table', ref: 'c1', title: 'Visits', alt: '', plan }
+          : { kind: 'chart', ref: 'c1', title: 'Visits', alt: '', plan },
+        'en',
+      )
+      const { width = 0 } = await sharp(png).metadata()
+      // Both images are drawn at twice their size, so they stay sharp on a phone.
+      return { width, points: width / 2 }
+    }
+    const chart = await widthOf('bar')
+    const table = await widthOf('table')
+    expect(chart.points).toBeLessThanOrEqual(600)
+    expect(table.width).toBe(chart.width)
   })
 })
 

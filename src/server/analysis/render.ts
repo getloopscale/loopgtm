@@ -3,9 +3,13 @@ import sharp from 'sharp'
 
 import { chartOption, type ChartPlan } from '../../shared/analysis'
 
-/** The size a chart is drawn at; the PNG is twice as dense, so it stays sharp on a phone. */
-export const CHART_WIDTH = 800
-export const CHART_HEIGHT = 420
+/**
+ * The size a chart is drawn at. A chat app fits the image to a bubble about 400 points wide, so a
+ * wider canvas would shrink the 12 point labels below reading size. The PNG is twice as dense, so
+ * it stays sharp on a phone.
+ */
+export const CHART_WIDTH = 560
+export const CHART_HEIGHT = 340
 const DENSITY = 2
 
 type DrawnPlan = Extract<ChartPlan, { kind: 'line' | 'bar' | 'stacked_bar' }>
