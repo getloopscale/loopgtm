@@ -872,6 +872,7 @@ export const en = {
     thinking: (name: string) => `${name} is working on it…`,
     answers: (name: string) => `Answers ${name} suggests`,
     somethingElse: 'Something else…',
+    connectionDropped: 'The connection dropped. The answer shows here when it is ready.',
     sendError: 'The bot could not answer',
     nothingPublished: 'No bot publishes. Posts, replies and articles go to the approval queue.',
     routines: 'Routines',

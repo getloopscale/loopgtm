@@ -375,6 +375,31 @@ describe('the bots page', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('@scout is turned off')
   })
 
+  // Seen in production: Chrome dropped the request with ERR_NETWORK_CHANGED while the server went on
+  // and stored the answer, which the conversation then showed above "The bot could not answer".
+  it('shows the answer that arrives after the connection dropped, with no error left under it', async () => {
+    const fetch = serve()
+    const served = fetch.getMockImplementation()!
+    let sent = false
+    fetch.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === '/api/projects/p1/bots/scout/messages' && init?.method === 'POST') {
+        sent = true
+        throw new TypeError('Failed to fetch')
+      }
+      if (url === '/api/projects/p1/bots/scout/messages' && sent)
+        return Response.json({
+          messages: [message('m1', 'owner', 'hi'), message('m2', 'bot', 'Here are the numbers.')],
+        })
+      return served(url, init)
+    })
+    mount()
+    const box = await screen.findByRole('textbox', { name: t.message('Scout') })
+    fireEvent.change(box, { target: { value: 'hi' } })
+    fireEvent.click(screen.getByRole('button', { name: t.send }))
+    expect(await screen.findByText('Here are the numbers.')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('lists the routines of the open bot and says when each one runs', async () => {
     serve({ routines: [routine()] })
     mount()

@@ -175,6 +175,9 @@ function Conversation({
   const [typed, setTyped] = useState<number>()
   const [happy, setHappy] = useState(false)
   const [error, setError] = useState<string>()
+  // The connection dropped while the bot was answering: the server goes on and stores the answer,
+  // so the conversation waits for a message past this count instead of reporting a failure.
+  const [dropped, setDropped] = useState<number>()
   const messages = history.data?.messages ?? []
   const sentFirst = useRef(false)
   const greeted = useRef(false)
@@ -193,7 +196,9 @@ function Conversation({
         setLast({ owner: message, reply, before })
         if (!prefersStill()) setTyped(0)
       } catch (e) {
-        setError(e instanceof Error ? e.message : String(e))
+        // An answer from the server is a refusal to show; no answer at all is a dropped connection.
+        if (e instanceof ApiError) setError(e.message)
+        else setDropped(before + 1)
       } finally {
         setPending(undefined)
         onWorking(bot.handle, false)
@@ -201,6 +206,13 @@ function Conversation({
       }
     })()
   }
+
+  useEffect(() => {
+    if (dropped === undefined) return
+    if (messages.length > dropped && messages[messages.length - 1]?.role === 'bot') {
+      setDropped(undefined)
+    }
+  }, [dropped, messages])
 
   // A bot the owner just created speaks first, once, while its conversation is still empty.
   useEffect(() => {
@@ -523,6 +535,11 @@ function Conversation({
             {error ? (
               <p role="alert" className="text-sm text-destructive">
                 {c.sendError}: {error}
+              </p>
+            ) : null}
+            {dropped !== undefined ? (
+              <p role="status" className="text-sm text-muted-foreground">
+                {c.connectionDropped}
               </p>
             ) : null}
             <form
