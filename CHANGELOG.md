@@ -206,7 +206,9 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 - A deploy no longer cuts off a bot answer in progress. Docker stopped the app after 10 seconds
   and the job worker waited 20, so an answer still being written was lost; the worker now waits up
-  to three minutes and the container gets 200 seconds to stop (!106)
+  to three minutes and the container gets 200 seconds to stop (!106). The server also runs as the
+  container's first process instead of under `npx`, which exited on the stop signal and took the
+  server down with it in under a second (!107)
 - A bot routine whose job failed to be stored stayed "queued" for good: it never ran, and the
   owner could not test it again because a run was still waiting. The run and its job are now written
   in one transaction, so a failure leaves neither and the next minute tries again (!105)
