@@ -1,5 +1,11 @@
 import { route } from 'loopzero/server/define'
 
+import { jobBackend } from '../../db/job-backend'
+import {
+  queueTelegramButton,
+  queueTelegramMessage,
+  queueTelegramMigration,
+} from '../../team-chat/inbox'
 import { telegramWebhook } from '../../telegram/webhook'
 
 /**
@@ -11,21 +17,12 @@ export const POST = route()
   .policy('public')
   // Telegram sends no browser headers; the secret token, not the CSRF gate, authenticates it.
   .csrf(false)
-  .handler(async ({ request, ctx }) =>
+  .handler(async ({ request }) =>
     telegramWebhook(request, {
       secret: process.env.TELEGRAM_WEBHOOK_SECRET,
-      enqueue: (message) =>
-        ctx.queue.enqueue('telegram-reply', message, {
-          idempotencyKey: `telegram-reply:${message.updateId}`,
-        }),
-      enqueueButton: (press) =>
-        ctx.queue.enqueue('telegram-button', press, {
-          idempotencyKey: `telegram-button:${press.updateId}`,
-        }),
-      enqueueMigration: (migration) =>
-        ctx.queue.enqueue('telegram-migrate', migration, {
-          idempotencyKey: `telegram-migrate:${migration.updateId}`,
-        }),
+      enqueue: (message) => queueTelegramMessage(jobBackend(), message),
+      enqueueButton: (press) => queueTelegramButton(jobBackend(), press),
+      enqueueMigration: (migration) => queueTelegramMigration(jobBackend(), migration),
     }),
   )
   .build()

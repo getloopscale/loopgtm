@@ -14,21 +14,26 @@ import { publicOrigin } from '../oauth-state'
 import { answerTelegram, ownerIdFrom } from '../telegram/bot'
 import { handleGroupMessage } from '../telegram/group-turn'
 import { linkChat, linkedChat } from '../telegram/groups'
+import { CHAT_BATCH, CHAT_TURN_SECONDS, asOneTelegramMessage } from '../team-chat/inbox'
 import { chooseTeammate } from '../team-chat/router'
 import { telegramProjectId } from '../telegram/team'
 import { sharedTransport } from '../telegram/transport'
 import { telegramMessageSchema } from '../telegram/updates'
 
 /**
- * Answers one Telegram message. In the owner's private chat: the bot named first (`@quill ...`) or
+ * Answers one Telegram chat's pending messages, as one turn. In the owner's private chat: the bot named first (`@quill ...`) or
  * the CMO. In a linked group: the teammate the message is for, in its name. One attempt only: a
  * retry after the answer was sent would send it twice, and Telegram gives no way to tell whether
- * it arrived.
+ * it arrived; a run whose worker stopped is failed rather than run again.
  */
 export default defineJob('telegram-reply', {
   input: telegramMessageSchema,
   maxAttempts: 1,
-  async handler({ input, signal }) {
+  // The messages of one conversation sent while it was being answered come in one run.
+  batch: CHAT_BATCH,
+  maxRunSeconds: CHAT_TURN_SECONDS,
+  async handler({ inputs, signal }) {
+    const input = asOneTelegramMessage(inputs)
     const transport = sharedTransport()
     const db = getDb()
     if (input.chatType !== 'private') {

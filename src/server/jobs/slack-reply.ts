@@ -12,6 +12,7 @@ import { avatarPath } from '../bots/avatar'
 import { handleSlackMessage, type SlackPost } from '../slack/team-turn'
 import { slackMessageSchema } from '../slack/webhook'
 import { findWorkspace, readBotToken, slackTokenStore } from '../slack/workspaces'
+import { CHAT_BATCH, CHAT_TURN_SECONDS, asOneSlackMessage } from '../team-chat/inbox'
 import { chooseTeammate } from '../team-chat/router'
 
 /** Raised when Slack refuses a call the turn cannot go on without. */
@@ -31,14 +32,19 @@ function sent(teamId: string, call: string, result: SendResult): string {
 }
 
 /**
- * Answers one Slack message with the project's team. One attempt only: a retry after the answer
- * was posted would post it twice. The workspace's token is read for each turn, so a workspace
- * disconnected in Setup stops answering at once.
+ * Answers one Slack conversation's pending messages with the project's team, as one turn. One
+ * attempt only: a retry after the answer was posted would post it twice, and a run whose worker
+ * stopped is failed rather than run again. The workspace's token is read for each turn, so a
+ * workspace disconnected in Setup stops answering at once.
  */
 export default defineJob('slack-reply', {
   input: slackMessageSchema,
   maxAttempts: 1,
-  async handler({ input, signal }) {
+  // The messages of one conversation sent while it was being answered come in one run.
+  batch: CHAT_BATCH,
+  maxRunSeconds: CHAT_TURN_SECONDS,
+  async handler({ inputs, signal }) {
+    const input = asOneSlackMessage(inputs)
     const db = getDb()
     const token = await readBotToken(slackTokenStore(), input.teamId)
     if (!token) {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { answerTelegram, ownerIdFrom } from './bot'
 import { telegramWebhook } from './webhook'
@@ -77,21 +77,22 @@ describe('answering a message', () => {
   })
 })
 
-describe('the webhook', () => {
-  const post = (secret: string, body: unknown) =>
-    new Request('https://gtm.example/api/channels/telegram', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-telegram-bot-api-secret-token': secret },
-      body: JSON.stringify(body),
-    })
+/** A delivery the way Telegram posts one, with the `secret_token` given to `setWebhook`. */
+const post = (secret: string, body: unknown) =>
+  new Request('https://gtm.example/api/channels/telegram', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-telegram-bot-api-secret-token': secret },
+    body: JSON.stringify(body),
+  })
 
+describe('the webhook', () => {
   it('refuses a delivery without the secret set on setWebhook', async () => {
     const queued: unknown[] = []
     const res = await telegramWebhook(post('wrong', update(42, 'hi')), {
       secret: 'right',
-      enqueue: (m) => void queued.push(m),
-      enqueueButton: () => {},
-      enqueueMigration: () => {},
+      enqueue: async (m) => void queued.push(m),
+      enqueueButton: async () => undefined,
+      enqueueMigration: async () => undefined,
     })
     expect(res.status).toBe(401)
     expect(queued).toEqual([])
@@ -101,9 +102,9 @@ describe('the webhook', () => {
     const queued: unknown[] = []
     const res = await telegramWebhook(post('right', update(42, 'hi')), {
       secret: 'right',
-      enqueue: (m) => void queued.push(m),
-      enqueueButton: () => {},
-      enqueueMigration: () => {},
+      enqueue: async (m) => void queued.push(m),
+      enqueueButton: async () => undefined,
+      enqueueMigration: async () => undefined,
     })
     expect(res.status).toBe(200)
     expect(queued).toEqual([
@@ -123,9 +124,9 @@ describe('the webhook', () => {
     const queued: unknown[] = []
     const res = await telegramWebhook(post('right', { update_id: 3 }), {
       secret: 'right',
-      enqueue: (m) => void queued.push(m),
-      enqueueButton: () => {},
-      enqueueMigration: () => {},
+      enqueue: async (m) => void queued.push(m),
+      enqueueButton: async () => undefined,
+      enqueueMigration: async () => undefined,
     })
     expect(res.status).toBe(200)
     expect(queued).toEqual([])
@@ -161,13 +162,49 @@ describe('the webhook', () => {
     }
     const res = await telegramWebhook(post('right', notice), {
       secret: 'right',
-      enqueue: () => {
-        throw new Error('a notice is not a message to answer')
-      },
-      enqueueButton: () => {},
-      enqueueMigration: (m) => void moves.push(m),
+      enqueue: () => Promise.reject(new Error('a notice is not a message to answer')),
+      enqueueButton: async () => undefined,
+      enqueueMigration: async (m) => void moves.push(m),
     })
     expect(res.status).toBe(200)
     expect(moves).toEqual([{ updateId: 21, fromChatId: -555, toChatId: -100555 }])
+  })
+})
+
+describe('an update queued before Telegram is acknowledged', () => {
+  it('answers only once the message is stored', async () => {
+    let store: () => void = () => undefined
+    const stored = new Promise<void>((resolve) => (store = resolve))
+    let answered = false
+
+    const responding = telegramWebhook(post('right', update(42, 'hi')), {
+      secret: 'right',
+      enqueue: () => stored,
+      enqueueButton: () => Promise.resolve(),
+      enqueueMigration: () => Promise.resolve(),
+    }).then((r) => {
+      answered = true
+      return r
+    })
+    await new Promise((r) => setTimeout(r, 20))
+
+    expect(answered).toBe(false)
+    store()
+    expect((await responding).status).toBe(200)
+  })
+
+  it('answers 503 when the update cannot be stored, so Telegram delivers it again', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+    const res = await telegramWebhook(post('right', update(42, 'hi')), {
+      secret: 'right',
+      enqueue: () => Promise.reject(new Error('database is down')),
+      enqueueButton: () => Promise.resolve(),
+      enqueueMigration: () => Promise.resolve(),
+    })
+
+    expect(res.status).toBe(503)
+    expect(error.mock.calls.flat().join(' ')).toMatch(/update 7.*database is down/)
+    error.mockRestore()
   })
 })
