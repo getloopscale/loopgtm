@@ -853,6 +853,8 @@ export const en = {
     figures: 'Figures',
     notes: 'Notes',
     close: 'Close',
+    chartLoadError: 'The chart could not load. Check the connection and try again.',
+    tryAgain: 'Try again',
     chartError: 'This chart could not be drawn from its result.',
     openInBots: (name: string) => `Open the conversation with ${name}`,
     from: (name: string, when: string) => `Answer by ${name}, ${when}`,
