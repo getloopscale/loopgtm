@@ -202,6 +202,9 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Fixed
 
+- A conversation with a bot in the panel no longer says "The bot could not answer" when the
+  connection drops while the bot works. The server still stores the answer, and the panel now says
+  the connection dropped and shows the answer when it arrives (!102)
 - A panel link posted in Slack, Discord or Telegram previewed as "LoopZero App, Built with LoopZero":
   the page title and description were still the template's. They now name LoopGTM (!99)
 - A bot keeps its conversation after a restart or a deploy, and follows it across the app,

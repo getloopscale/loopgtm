@@ -885,6 +885,7 @@ export const ptBR: Copy = {
     thinking: (name: string) => `${name} está trabalhando nisso…`,
     answers: (name: string) => `Respostas que ${name} sugere`,
     somethingElse: 'Outra coisa…',
+    connectionDropped: 'A conexão caiu. A resposta aparece aqui quando ficar pronta.',
     sendError: 'O bot não conseguiu responder',
     nothingPublished:
       'Nenhum bot publica. Posts, respostas e artigos vão para a fila de aprovação.',
