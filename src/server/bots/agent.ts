@@ -18,6 +18,7 @@ import {
   analystAnswer,
   isAnalyst,
   REPLACED_TOOLS,
+  replyLanguage,
   type BotAnswer,
 } from '../analysis/turn'
 import { CMO_TOOLS } from '../agents/tools/cmo'
@@ -276,7 +277,7 @@ export async function runBotTurn(input: {
   if (!analyst) return { text: await runOnce(input.message), analysis: null }
   return analystAnswer({
     question: input.message,
-    language: input.project.language,
+    language: replyLanguage(input.message, input.project.language),
     bench,
     run: runOnce,
   })

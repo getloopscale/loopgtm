@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { metricQuery, runMetric } from './catalog'
 import { Workbench } from './citations'
 import { evalWorld } from './eval/fixture'
-import { analystAnswer, isAnalyst } from './turn'
+import { analystAnswer, isAnalyst, replyLanguage } from './turn'
 
 const world = evalWorld(new Date('2026-12-09T10:00:00Z'))
 
@@ -96,5 +96,25 @@ describe('which bots are analysts', () => {
     expect(isAnalyst({ tools: ['current_time', 'analytics'] })).toBe(true)
     expect(isAnalyst({ tools: ['rankings'] })).toBe(true)
     expect(isAnalyst({ tools: ['read_news', 'search_x'] })).toBe(false)
+  })
+})
+
+// The bot answers in the language the owner writes in, so the numbers, chart labels and the line
+// that links to the panel follow that language, not the project's.
+describe('the language of an analyst answer', () => {
+  it('is Brazilian Portuguese for a question written in Portuguese in an English project', () => {
+    expect(
+      replyLanguage('de onde vieram os cadastros nas últimas 4 semanas? Mostre um gráfico', 'en'),
+    ).toBe('pt-BR')
+  })
+
+  it('is English for a question written in English in a Portuguese project', () => {
+    expect(replyLanguage('how did visits last week compare with the week before?', 'pt-BR')).toBe(
+      'en',
+    )
+  })
+
+  it("is the project's when the question gives no clue", () => {
+    expect(replyLanguage('@gauge 42?', 'pt-BR')).toBe('pt-BR')
   })
 })

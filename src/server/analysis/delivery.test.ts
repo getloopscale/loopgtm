@@ -12,6 +12,7 @@ import {
   slackBlocks,
 } from './delivery'
 import { evalWorld } from './eval/fixture'
+import { chartSvg } from './render'
 import { chartSpec, planChart } from '../../shared/analysis'
 
 const world = evalWorld(new Date('2026-12-09T10:00:00Z'))
@@ -169,5 +170,30 @@ describe('a chart address', () => {
     expect(() => chartImageUrl('https://gtm.example', 'm1', 'c1', {})).toThrow(
       /LOOPGTM_PANEL_SECRET/,
     )
+  })
+})
+
+describe('the axis of a chart of counts', () => {
+  it('has no fractional steps when the counts are small', () => {
+    const plan = planChart(chartSpec.parse({ result: 'q1', kind: 'bar', title: 'Sign ups' }), {
+      metric: 'signups_by_source',
+      title: 'Sign ups',
+      definition: '',
+      source: 'waiting list',
+      from: '2026-11-23',
+      to: '2026-12-06',
+      notes: [],
+      columns: [
+        { key: 'week', label: 'week', role: 'dimension', unit: 'date' },
+        { key: 'signups', label: 'sign ups', role: 'measure', unit: 'count' },
+      ],
+      rows: [
+        { week: '2026-11-23', signups: 0 },
+        { week: '2026-11-30', signups: 1 },
+      ],
+      stats: [],
+    })
+    if (plan.kind === 'table') throw new Error('expected a chart')
+    expect(chartSvg(plan, 'en')).not.toMatch(/>0\.\d</)
   })
 })
