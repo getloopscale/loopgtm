@@ -1,0 +1,146 @@
+import { describe, expect, it } from 'vitest'
+
+import { metricQuery, runMetric } from './catalog'
+import {
+  chartImageUrl,
+  chartSignatureMatches,
+  discordMessages,
+  monospaceTable,
+  piecePng,
+  piecesOf,
+  slackBlocks,
+} from './delivery'
+import { evalWorld } from './eval/fixture'
+import { chartSpec, planChart } from '../../shared/analysis'
+
+const world = evalWorld(new Date('2026-12-09T10:00:00Z'))
+const env = { LOOPGTM_PANEL_SECRET: 'x'.repeat(40) }
+
+async function traffic() {
+  const query = metricQuery.parse({ metric: 'traffic', weeks: 4 })
+  return { ref: 'q1', result: await runMetric(world.sources, query) }
+}
+
+const url = (ref: string) => `https://gtm.example/api/chart-images/m1/${ref}?sig=s`
+
+describe('the charts of an answer in a chat', () => {
+  it('are planned from the results they draw, and one whose result is gone is left out', async () => {
+    const warnings: string[] = []
+    const pieces = piecesOf(
+      [await traffic()],
+      [
+        {
+          ref: 'c1',
+          spec: chartSpec.parse({ result: 'q1', kind: 'line', title: 'Visits', y: ['visits'] }),
+        },
+        { ref: 'c2', spec: chartSpec.parse({ result: 'q9', kind: 'bar', title: 'Gone' }) },
+      ],
+      'en',
+      (m) => void warnings.push(m),
+    )
+    expect(pieces.map((p) => [p.ref, p.kind])).toEqual([['c1', 'chart']])
+    expect(warnings).toEqual(['chart c2: its result q9 is not in the answer'])
+  })
+
+  it('show a chart in Slack as the image at its signed address', async () => {
+    const pieces = piecesOf(
+      [await traffic()],
+      [
+        {
+          ref: 'c1',
+          spec: chartSpec.parse({ result: 'q1', kind: 'line', title: 'Visits', y: ['visits'] }),
+        },
+      ],
+      'en',
+    )
+    expect(slackBlocks(pieces, 'en', url)).toMatchObject([
+      { type: 'image', image_url: url('c1'), title: { text: 'Visits' } },
+    ])
+  })
+
+  it('show a table in Slack and Discord as monospace text with numbers aligned right', async () => {
+    const pieces = piecesOf(
+      [await traffic()],
+      [
+        {
+          ref: 'c1',
+          spec: chartSpec.parse({
+            result: 'q1',
+            kind: 'table',
+            title: 'Weeks',
+            y: ['visits', 'signups'],
+          }),
+        },
+      ],
+      'en',
+    )
+    const [block] = slackBlocks(pieces, 'en', url)
+    expect(block).toMatchObject({ type: 'section' })
+    const [message] = discordMessages(pieces, 'en', url)
+    expect(message).toContain('```')
+    expect(message).toContain('905')
+  })
+
+  it('show a chart in Discord as its address, which Discord draws', async () => {
+    const pieces = piecesOf(
+      [await traffic()],
+      [
+        {
+          ref: 'c1',
+          spec: chartSpec.parse({ result: 'q1', kind: 'bar', title: 'Visits', y: ['visits'] }),
+        },
+      ],
+      'en',
+    )
+    expect(discordMessages(pieces, 'en', url)).toEqual([`**Visits**\n${url('c1')}`])
+  })
+})
+
+describe('a table as text', () => {
+  it('lines its columns up and writes numbers in the project language', async () => {
+    const { result } = await traffic()
+    const plan = planChart(
+      chartSpec.parse({ result: 'q1', kind: 'table', title: 'Weeks', y: ['visits'] }),
+      result,
+    )
+    if (plan.kind !== 'table') throw new Error('expected a table')
+    const lines = monospaceTable(plan, 'en').split('\n')
+    expect(lines).toHaveLength(2 + result.rows.length)
+    expect(new Set(lines.slice(2).map((l) => l.length)).size).toBe(1)
+  })
+})
+
+describe('the image of a chart or a table', () => {
+  it('is a PNG', async () => {
+    const { result } = await traffic()
+    for (const kind of ['line', 'table'] as const) {
+      const plan = planChart(
+        chartSpec.parse({ result: 'q1', kind, title: 'Visits', y: ['visits'] }),
+        result,
+      )
+      const png = await piecePng(
+        plan.kind === 'table'
+          ? { kind: 'table', ref: 'c1', title: 'Visits', alt: '', plan }
+          : { kind: 'chart', ref: 'c1', title: 'Visits', alt: '', plan },
+        'pt-BR',
+      )
+      expect([...png.subarray(1, 4)].map((b) => String.fromCharCode(b)).join('')).toBe('PNG')
+    }
+  })
+})
+
+describe('a chart address', () => {
+  it('opens only the chart it was signed for', () => {
+    const link = new URL(chartImageUrl('https://gtm.example', 'm1', 'c1', env))
+    const sig = link.searchParams.get('sig')!
+    expect(chartSignatureMatches('m1', 'c1', sig, env)).toBe(true)
+    expect(chartSignatureMatches('m1', 'c2', sig, env)).toBe(false)
+    expect(chartSignatureMatches('m2', 'c1', sig, env)).toBe(false)
+  })
+
+  it('cannot be signed without the panel secret', () => {
+    expect(() => chartImageUrl('https://gtm.example', 'm1', 'c1', {})).toThrow(
+      /LOOPGTM_PANEL_SECRET/,
+    )
+  })
+})

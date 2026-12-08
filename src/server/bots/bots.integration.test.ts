@@ -16,6 +16,12 @@ import {
   type BotRun,
 } from './conversation'
 import { BotError, listBots, updateBot } from './store'
+import { metricQuery, runMetric } from '../analysis/catalog'
+import { Workbench } from '../analysis/citations'
+import { evalWorld } from '../analysis/eval/fixture'
+import { readAnswer } from '../analysis/store'
+import { analystAnswer } from '../analysis/turn'
+import { and, eq } from 'drizzle-orm'
 
 const url = process.env.DATABASE_URL
 
@@ -227,5 +233,58 @@ describe.skipIf(!url)('talking to a bot', () => {
     await expect(
       askBot(db, projectId, 'nobody', 'hi', { channel: 'app', run: async () => 'x' }),
     ).rejects.toThrow(BotNotFoundError)
+  })
+
+  it('keeps an analyst answer with the results and charts it cites, tied to the stored message', async () => {
+    const world = evalWorld(new Date('2026-12-09T10:00:00Z'))
+    const run: BotRun = async () => {
+      const bench = new Workbench()
+      const query = metricQuery.parse({ metric: 'traffic', weeks: 4 })
+      bench.addResult(query, await runMetric(world.sources, query))
+      bench.addChart({ result: 'q1', kind: 'line', title: 'Visits', y: ['visits'] })
+      return analystAnswer({
+        question: 'Visits?',
+        language: 'en',
+        bench,
+        run: async () => 'Visits: [[q1.last.visits]]\n\n[[c1]]',
+      })
+    }
+    const asked = await askBotForReply(db, projectId, 'gauge', 'Visits?', { channel: 'app', run })
+    expect(asked.reply).toBe('Visits: 905')
+
+    const [message] = await db
+      .select()
+      .from(schema.botMessages)
+      .where(eq(schema.botMessages.id, asked.replyId))
+    expect(message!.analysis).toEqual({
+      template: 'Visits: [[q1.last.visits]]\n\n[[c1]]',
+      unverified: [],
+    })
+    const results = await db
+      .select()
+      .from(schema.analysisResults)
+      .where(
+        and(
+          eq(schema.analysisResults.botMessageId, asked.replyId),
+          eq(schema.analysisResults.projectId, projectId),
+        ),
+      )
+    expect(results.map((r) => [r.ref, r.result.metric, r.result.rows.length])).toEqual([
+      ['q1', 'traffic', 4],
+    ])
+    const charts = await db
+      .select()
+      .from(schema.analysisCharts)
+      .where(eq(schema.analysisCharts.botMessageId, asked.replyId))
+    expect(charts.map((c) => [c.ref, c.spec.kind])).toEqual([['c1', 'line']])
+
+    const shown = await readAnswer(db, projectId, asked.replyId)
+    expect(shown?.parts).toEqual([
+      { kind: 'text', markdown: 'Visits: [905](#cite-0)' },
+      { kind: 'chart', ref: 'c1' },
+    ])
+    expect(shown?.citations).toEqual([{ result: 'q1', at: 'last', column: 'visits', text: '905' }])
+    expect((await listMessages(db, projectId, 'gauge')).at(-1)?.analyzed).toBe(true)
+    expect(await readAnswer(db, '00000000-0000-4000-8000-000000000000', asked.replyId)).toBeNull()
   })
 })

@@ -73,6 +73,20 @@ describe('the prompt of a bot', () => {
   })
 })
 
+describe('the prompt of an analyst', () => {
+  it('tells @gauge and @atlas to cite every number and to draw with make_chart', () => {
+    for (const handle of ['gauge', 'atlas']) {
+      const prompt = botSystemPrompt(bot(handle), project)
+      expect(prompt).toContain('Never type a number yourself')
+      expect(prompt).toContain('make_chart')
+    }
+  })
+
+  it('leaves the citation rules out of a bot that reads no data', () => {
+    expect(botSystemPrompt(bot('quill'), project)).not.toContain('Never type a number yourself')
+  })
+})
+
 describe('the prompt of a bot in a Telegram group', () => {
   it('tells it that several people talk there and to keep answers short', () => {
     const prompt = botSystemPrompt(bot('gauge'), project, [], 'group')
@@ -103,6 +117,13 @@ describe('the tools of a bot', () => {
         .map((t) => t.name)
         .sort(),
     ).toEqual([...relay.tools].sort())
+  })
+
+  it('read analytics and rankings through the metric catalog for an analyst like @gauge', () => {
+    const names = botTools(bot('gauge')).map((t) => t.name)
+    expect(names).not.toContain('analytics')
+    expect(names).not.toContain('rankings')
+    expect(names).toContain('geo_visibility')
   })
 
   it('leave out a tool the owner took away', () => {

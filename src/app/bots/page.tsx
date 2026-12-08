@@ -11,8 +11,11 @@ import type {
   BotsView,
   BotView,
 } from '../../shared/panel'
+import { isAnalyst } from '../../shared/analysis'
 import { splitChoices } from '../../shared/choices'
+import { WEEKLY_REPORT_SCHEDULE } from '../../shared/report'
 import { addressedBot } from '../../shared/handles'
+import { AnalyzedAnswer } from '../components/AnalyzedAnswer'
 import { ProjectScope } from '../components/ProjectScope'
 import { ScheduleFields } from '../components/ScheduleFields'
 import { PageHeader, Quiet, Surface } from '../components/ui/Surface'
@@ -449,7 +452,15 @@ function Conversation({
                   <div key={m.id} className="flex max-w-[92%] items-start gap-2.5">
                     <Mascot bot={bot} size={28} still className="mt-0.5 shrink-0" />
                     <div className="min-w-0 flex-1">
-                      <Markdown source={splitChoices(m.text).body} />
+                      {m.analyzed ? (
+                        <AnalyzedAnswer
+                          base={base}
+                          messageId={m.id}
+                          fallback={splitChoices(m.text).body}
+                        />
+                      ) : (
+                        <Markdown source={splitChoices(m.text).body} />
+                      )}
                     </div>
                   </div>
                 ),
@@ -712,6 +723,20 @@ function Routines({ base, bot }: { base: string; bot: BotView }) {
         </p>
       ) : null}
       <form onSubmit={add} className="space-y-3 border-t border-border bg-muted/30 px-4 py-3">
+        {isAnalyst(bot) ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              // The numbers come from the metric catalog, so every figure links to its source.
+              setInstruction(c.weeklyReportInstruction)
+              setPreset({ ...WEEKLY_REPORT_SCHEDULE })
+            }}
+          >
+            {c.weeklyReport}
+          </Button>
+        ) : null}
         <label className="block space-y-1 text-sm">
           <span className="text-muted-foreground">{c.instruction}</span>
           <textarea

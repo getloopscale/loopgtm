@@ -1,4 +1,5 @@
 // Adapted from getloopscale/aifactory (Apache-2.0), src/app/lib/copy/pt-BR.ts. See NOTICE.
+import { WEEKLY_REPORT_INSTRUCTION } from '../../../shared/report'
 import type { Copy } from './en'
 
 /** LoopGTM's text in Brazilian Portuguese, typed against the English one so the keys never drift. */
@@ -849,6 +850,26 @@ export const ptBR: Copy = {
     personSends:
       'O LoopGTM nunca escreve nem paga a um criador. Você manda cada mensagem e cada pagamento e registra a etapa aqui.',
   },
+  answer: {
+    title: 'De onde vêm os números',
+    loading: 'Lendo os resultados guardados…',
+    notFound: 'Esta resposta não cita resultados guardados, ou é de outro projeto.',
+    source: 'Fonte',
+    period: 'Período',
+    readAt: 'Lido em',
+    query: 'Consulta',
+    cited: 'Valor citado',
+    rows: (n: number) => (n === 1 ? '1 linha' : `${n} linhas`),
+    csv: 'Baixar CSV',
+    unverified: (numbers: string) =>
+      `Não verificado: ${numbers} não veio de um resultado guardado.`,
+    figures: 'Números calculados',
+    notes: 'Observações',
+    close: 'Fechar',
+    chartError: 'Não deu para desenhar este gráfico a partir do resultado.',
+    openInBots: (name: string) => `Abrir a conversa com ${name}`,
+    from: (name: string, when: string) => `Resposta de ${name}, ${when}`,
+  },
   bots: {
     heading: 'Bots',
     lede: 'Seu time de marketing. Cada bot tem nome, voz e ferramentas próprias; converse com qualquer um aqui.',
@@ -873,6 +894,8 @@ export const ptBR: Copy = {
     noRoutines: (name: string) => `${name} ainda não tem rotinas.`,
     instruction: 'Instrução',
     instructionHint: 'Escreva como você pediria no chat. No máximo uma vez por hora.',
+    weeklyReport: 'Relatório da semana',
+    weeklyReportInstruction: WEEKLY_REPORT_INSTRUCTION['pt-BR'],
     addRoutine: 'Adicionar rotina',
     test: 'Rodar agora',
     pause: 'Pausar',

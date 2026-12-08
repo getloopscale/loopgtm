@@ -3,6 +3,7 @@
  * because that is what JSON carries.
  */
 
+import type { ChartSpec, MetricResult } from './analysis'
 import type { BotLook } from './bot-look'
 import type { MmmCurve } from './mmm'
 
@@ -628,6 +629,8 @@ export type BotMessageView = {
   fromHandle: string | null
   text: string
   createdAt: string
+  /** The answer cites metrics: the panel shows it from its stored results, numbers linked. */
+  analyzed?: boolean
 }
 
 /** One run of a bot routine, on its schedule or as a test. */
@@ -717,4 +720,34 @@ export type OverviewView = {
   audit: { state: string; findings: number; finishedAt: string | null } | null
   keywords: { tracked: number; up: number; down: number }
   geo: { engine: string; cited: number; asked: number }[]
+}
+
+/** A piece of an analyst answer: Markdown whose numbers link to `#cite-<n>`, or a placed chart. */
+export type AnswerPartView = { kind: 'text'; markdown: string } | { kind: 'chart'; ref: string }
+
+/** One number of an answer and the value of the result it was read from. */
+export type CitationView = {
+  result: string
+  /** A row number, from 1, or the figure (`total`, `last`, `change_pct`...). */
+  at: string
+  column: string
+  text: string
+}
+
+/** An analyst answer with every result it cites, as stored when it was sent. */
+export type AnswerView = {
+  messageId: string
+  language: string
+  bot: { handle: string; name: string }
+  createdAt: string
+  parts: AnswerPartView[]
+  citations: CitationView[]
+  unverified: string[]
+  results: {
+    ref: string
+    query: Record<string, unknown>
+    result: MetricResult
+    readAt: string
+  }[]
+  charts: { ref: string; spec: ChartSpec }[]
 }

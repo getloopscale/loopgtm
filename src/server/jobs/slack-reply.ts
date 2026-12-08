@@ -3,6 +3,7 @@ import { defineJob } from 'loopzero/server/jobs'
 import type { OutboundMessage, SendResult } from 'loopzero-gateway'
 import { SlackWorkspaceAdapter } from 'loopzero-gateway-slack/workspace'
 
+import { answerUrl, chartImageUrl } from '../analysis/delivery'
 import { askBotForReply, lastBotInChat, notePlatformMessage } from '../bots/conversation'
 import { listBots } from '../bots/store'
 import { getDb } from '../db'
@@ -68,7 +69,36 @@ export default defineJob('slack-reply', {
         }
       },
       avatarUrl: (bot) => `${origin}${avatarPath(bot)}`,
+      answerLink: (projectId, replyId) => answerUrl(origin, projectId, replyId),
+      chartUrl: (replyId, ref) => chartImageUrl(origin, replyId, ref),
       post: async (teamId, post: SlackPost) => {
+        if (post.blocks) {
+          // The adapter posts text only; blocks go through the Web API with the same target.
+          try {
+            const resp = await web.chat.postMessage({
+              channel: post.channelId,
+              ...(post.threadTs ? { thread_ts: post.threadTs } : {}),
+              text: post.text,
+              blocks: post.blocks,
+              ...(post.persona
+                ? { username: post.persona.username, icon_url: post.persona.iconUrl }
+                : {}),
+            })
+            if (typeof resp.ts !== 'string') {
+              throw new SlackCallError(
+                teamId,
+                'chat.postMessage',
+                'no_ts',
+                'Slack gave no message id',
+              )
+            }
+            return resp.ts
+          } catch (error) {
+            if (error instanceof SlackCallError) throw error
+            const reason = error instanceof Error ? error.message : String(error)
+            throw new SlackCallError(teamId, 'chat.postMessage', 'blocks_refused', reason)
+          }
+        }
         const out: OutboundMessage = {
           channel: post.threadTs
             ? { id: post.channelId, type: 'thread', topicId: post.threadTs }

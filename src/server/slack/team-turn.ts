@@ -1,5 +1,6 @@
 import { channelRendering } from 'loopzero-gateway'
 
+import { slackBlocks, type SlackBlock } from '../analysis/delivery'
 import type { Bot } from '../bots/store'
 import { readRequest } from '../team-chat/request'
 import { answerInChat, type TeamTurnDeps } from '../team-chat/turn'
@@ -13,10 +14,17 @@ export type SlackPost = {
   threadTs: string | null
   text: string
   persona?: { username: string; iconUrl: string }
+  /** Blocks shown in place of the text, which then only serves notifications. */
+  blocks?: SlackBlock[]
 }
 
 /** What a Slack turn needs from the database, the models and Slack. */
-export type SlackTurnDeps = Pick<TeamTurnDeps, 'team' | 'choose' | 'ask' | 'noteSent' | 'warn'> & {
+export type SlackTurnDeps = Pick<
+  TeamTurnDeps,
+  'team' | 'choose' | 'ask' | 'noteSent' | 'warn' | 'answerLink'
+> & {
+  /** The signed public address of a chart's image, which Slack fetches to show it. */
+  chartUrl?: (replyId: string, ref: string) => string
   workspace: (teamId: string) => Promise<SlackWorkspace | null>
   /** The teammate that last answered in a conversation, or null when none did. */
   lastBotInChat: (projectId: string, chatKey: string) => Promise<string | null>
@@ -100,7 +108,27 @@ export async function handleSlackMessage(
       // In Slack a conversation is the reply: whoever answered last in it goes on.
       botOfMessage: () => Promise.resolve(lastBot),
       say,
+      ...(deps.chartUrl ? { show: showIn(message, threadTs, deps, deps.chartUrl) } : {}),
       react: (emoji) => deps.react(message.teamId, message.channelId, message.ts, emoji),
     },
   )
+}
+
+/** Posts an answer's charts and tables in the thread, in the teammate's name, as one message. */
+function showIn(
+  message: SlackMessage,
+  threadTs: string | null,
+  deps: SlackTurnDeps,
+  chartUrl: (replyId: string, ref: string) => string,
+): NonNullable<TeamTurnDeps['show']> {
+  return async ({ bot, replyId, pieces, language }) => {
+    if (pieces.length === 0) return
+    await deps.post(message.teamId, {
+      channelId: message.channelId,
+      threadTs,
+      text: pieces.map((p) => p.title).join(', '),
+      persona: { username: bot.name, iconUrl: deps.avatarUrl(bot) },
+      blocks: slackBlocks(pieces, language, (ref) => chartUrl(replyId, ref)),
+    })
+  }
 }

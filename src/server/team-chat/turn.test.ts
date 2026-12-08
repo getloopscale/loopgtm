@@ -114,3 +114,72 @@ describe('answering in a chat, whatever the app', () => {
     expect(w.noted).toEqual([])
   })
 })
+
+describe('an analyst answer in a chat', () => {
+  async function analystReply() {
+    const { evalWorld } = await import('../analysis/eval/fixture')
+    const { metricQuery, runMetric } = await import('../analysis/catalog')
+    const { Workbench } = await import('../analysis/citations')
+    const { analystAnswer } = await import('../analysis/turn')
+    const world = evalWorld(new Date('2026-12-09T10:00:00Z'))
+    const bench = new Workbench()
+    const query = metricQuery.parse({ metric: 'traffic', weeks: 4 })
+    bench.addResult(query, await runMetric(world.sources, query))
+    bench.addChart({ result: 'q1', kind: 'line', title: 'Visits', y: ['visits'] })
+    return analystAnswer({
+      question: 'Visits?',
+      language: 'en',
+      bench,
+      run: async () => 'Visits: [[q1.last.visits]]\n\n[[c1]]',
+    })
+  }
+
+  it('ends with the link to its numbers in the panel', async () => {
+    const answer = await analystReply()
+    const { deps, said } = world({
+      ask: async () => ({ reply: answer.text, replyId: 'r1', bot: team[0]!, answer }),
+      answerLink: (projectId, replyId) =>
+        `https://gtm.example/answers/${replyId}?project=${projectId}`,
+    })
+    await answerInChat(turn('@gauge visits?'), deps)
+    expect(said[0]!.text).toBe(
+      'Visits: 905\n\nWhere each number comes from: https://gtm.example/answers/r1?project=p1',
+    )
+  })
+
+  it('shows its charts after the text, in the teammate name', async () => {
+    const answer = await analystReply()
+    const shown: { as: string; refs: string[]; language: string }[] = []
+    const { deps } = world({
+      ask: async () => ({ reply: answer.text, replyId: 'r1', bot: team[0]!, answer }),
+      show: async ({ bot, pieces, language }) =>
+        void shown.push({ as: bot.handle, refs: pieces.map((p) => p.ref), language }),
+    })
+    await answerInChat(turn('@gauge visits?'), deps)
+    expect(shown).toEqual([{ as: 'gauge', refs: ['c1'], language: 'en' }])
+  })
+
+  it('keeps the answer when a chart cannot be shown, and writes down why', async () => {
+    const answer = await analystReply()
+    const { deps, said, warnings } = world({
+      ask: async () => ({ reply: answer.text, replyId: 'r1', bot: team[0]!, answer }),
+      show: async () => {
+        throw new Error('upload refused')
+      },
+    })
+    expect(await answerInChat(turn('@gauge visits?'), deps)).toBe('answered')
+    expect(said).toHaveLength(1)
+    expect(warnings.join('\n')).toContain('upload refused')
+  })
+
+  it('adds nothing to an answer that cites no numbers', async () => {
+    const { deps, said } = world({
+      answerLink: () => 'https://gtm.example/answers/x',
+      show: async () => {
+        throw new Error('must not be called')
+      },
+    })
+    await answerInChat(turn('@quill a post?'), deps)
+    expect(said[0]!.text).toBe('quill answer')
+  })
+})

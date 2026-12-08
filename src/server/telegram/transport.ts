@@ -14,6 +14,13 @@ export interface TelegramTransport {
     text: string,
     opts?: { buttons?: OutboundButtonRows; replyTo?: number; markdown?: boolean },
   ): Promise<number>
+  /** Sends an image with a short caption; returns its message id. */
+  sendImage(
+    place: TelegramPlace,
+    png: Uint8Array,
+    caption: string,
+    opts?: { replyTo?: number },
+  ): Promise<number>
   /** Replaces the text of a message the bot sent, and its buttons (none when left out). */
   edit(
     place: TelegramPlace,
@@ -104,6 +111,21 @@ export function telegramTransport(
           text,
           ...(opts.markdown ? { format: 'markdown' as const } : {}),
           ...(opts.buttons ? { buttons: opts.buttons } : {}),
+          ...(opts.replyTo === undefined ? {} : { replyTo: String(opts.replyTo) }),
+        }),
+      )
+      return Number(messageId)
+    },
+    async sendImage(place, png, caption, opts = {}) {
+      await ready()
+      const messageId = accepted(
+        'sendPhoto',
+        await adapter.sendMessage({
+          channel: channelOf(place),
+          text: caption,
+          attachments: [
+            { kind: 'image', mediaType: 'image/png', data: png, filename: 'chart.png' },
+          ],
           ...(opts.replyTo === undefined ? {} : { replyTo: String(opts.replyTo) }),
         }),
       )

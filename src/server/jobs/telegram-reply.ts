@@ -1,7 +1,7 @@
 import { defineJob } from 'loopzero/server/jobs'
 
+import { answerUrl, piecePng, piecesOf, sourcesLine } from '../analysis/delivery'
 import {
-  askBot,
   askBotForReply,
   BotNotFoundError,
   botOfMessage,
@@ -10,6 +10,7 @@ import {
 import { listBots } from '../bots/store'
 import { getDb } from '../db'
 import { runChatTurn } from '../models/run'
+import { publicOrigin } from '../oauth-state'
 import { answerTelegram, ownerIdFrom } from '../telegram/bot'
 import { handleGroupMessage } from '../telegram/group-turn'
 import { linkChat, linkedChat } from '../telegram/groups'
@@ -43,6 +44,9 @@ export default defineJob('telegram-reply', {
           askBotForReply(db, projectId, handle, text, { channel: 'group', chat, signal }),
         noteSent: (replyId, messageId) => notePlatformMessage(db, replyId, messageId),
         send: (place, text, opts) => transport.send(place, text, opts),
+        sendImage: (place, png, caption, opts) => transport.sendImage(place, png, caption, opts),
+        answerLink: (projectId, replyId) =>
+          answerUrl(publicOrigin(process.env), projectId, replyId),
         react: (chatId, messageId, emoji) => transport.react(chatId, messageId, emoji),
         warn: (message) => console.warn(message),
       })
@@ -60,7 +64,25 @@ export default defineJob('telegram-reply', {
       askBot: async (handle, text) => {
         const projectId = await telegramProjectId(db)
         try {
-          return await askBot(db, projectId, handle, text, { channel: 'telegram', signal })
+          const asked = await askBotForReply(db, projectId, handle, text, {
+            channel: 'telegram',
+            signal,
+          })
+          const analysis = asked.answer.analysis
+          if (!analysis || analysis.results.length === 0) return asked.reply
+          const link = answerUrl(publicOrigin(process.env), projectId, asked.replyId)
+          const pieces = piecesOf(analysis.results, analysis.charts, analysis.language, (m) =>
+            console.warn(`telegram: answer ${asked.replyId}: ${m}`),
+          )
+          return {
+            text: `${asked.reply}\n\n${sourcesLine(analysis.language, link)}`,
+            images: await Promise.all(
+              pieces.map(async (p) => ({
+                png: await piecePng(p, analysis.language),
+                caption: p.title,
+              })),
+            ),
+          }
         } catch (error) {
           if (!(error instanceof BotNotFoundError)) throw error
           const team = (await listBots(db, projectId)).map((b) => `@${b.handle}`)
@@ -69,6 +91,9 @@ export default defineJob('telegram-reply', {
       },
       send: async (chatId, text) => {
         await transport.send({ chatId }, text)
+      },
+      sendImage: async (chatId, png, caption) => {
+        await transport.sendImage({ chatId }, png, caption)
       },
     })
   },

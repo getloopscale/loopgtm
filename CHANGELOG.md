@@ -9,6 +9,23 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Added
 
+- @gauge and @atlas answer questions about the numbers with figures they cannot make up. They read
+  each metric through a catalog of eight (`traffic`, `signups_by_source`, `search`, `published`,
+  `keyword_ranks`, `ai_citations`, `post_performance`, `audit_findings`) over complete weeks, and
+  write each number as a token the server fills in from the stored result. A number the model types
+  itself is sent back for one rewrite, and if it is still there the answer goes out with a "Not
+  verified" line naming it. Every result an answer cites is kept with its query and the time it was
+  read. On the reference questions with the real model, 12 of 13 now pass in all three runs, against
+  7 of 12 before (!98)
+- Charts and tables in the answers of @gauge and @atlas: in the panel an interactive chart, a
+  sortable table and a CSV download, and each number opens its source, period, query and reading
+  time. In Slack the chart is an image block, in Discord its image address, in Telegram a photo;
+  tables go as monospace text in Slack and Discord and as an image in Telegram. Each chat answer
+  that cites numbers ends with a link to `/answers` in the panel.
+  `GET /api/projects/:id/answers/:messageId` and the signed `GET /api/chart-images/:messageId/:ref`
+  (!98)
+- A "Weekly report" routine for bots that read numbers, on Mondays at 9:00: last week against the
+  week before, with a chart of the last 8 weeks and a table of signups by source (!98)
 - Overview, the new home of the panel: what waits for the owner (cards to approve, failed cards,
   agent runs that failed in the last day, accounts to connect), the agents' last six runs and new
   cards with their state, last week's visits, sign ups, Google clicks and position next to the week

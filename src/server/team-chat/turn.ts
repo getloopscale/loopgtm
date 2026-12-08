@@ -1,3 +1,5 @@
+import { piecesOf, sourcesLine, type ChatPiece } from '../analysis/delivery'
+import type { BotAnswer } from '../analysis/turn'
 import type { Bot } from '../bots/store'
 import type { TeamRequest } from './request'
 
@@ -19,13 +21,25 @@ export type TeamTurnDeps = {
     handle: string
     text: string
     chat: { key: string; author: string }
-  }) => Promise<{ reply: string; replyId: string; bot: Bot }>
+  }) => Promise<{ reply: string; replyId: string; bot: Bot; answer?: BotAnswer }>
   noteSent: (replyId: string, messageId: string) => Promise<void>
   /**
    * Answers the message in the chat and gives the id of what it sent: in the teammate's name when
    * `bot` is given, as the app itself otherwise.
    */
   say: (text: string, bot?: Bot) => Promise<string>
+  /** The panel page of an answer that cites numbers, linked under it; none when unset. */
+  answerLink?: (projectId: string, replyId: string) => string
+  /**
+   * Shows the charts and tables of an answer after its text, in the teammate's name, each app in
+   * its own way. Unset, the chat gets the text and the link only.
+   */
+  show?: (input: {
+    bot: Bot
+    replyId: string
+    pieces: ChatPiece[]
+    language: string
+  }) => Promise<void>
   /** Reacts to the message being answered. */
   react: (emoji: string) => Promise<void>
   /** Where a failure that does not stop the turn is written, with its context. */
@@ -95,8 +109,26 @@ export async function answerInChat(
       text,
       chat: { key: turn.chatKey, author: turn.author },
     })
-    const sent = await deps.say(answer.reply, answer.bot)
+    const analysis = answer.answer?.analysis ?? null
+    const link =
+      analysis && analysis.results.length > 0 && deps.answerLink
+        ? `\n\n${sourcesLine(analysis.language, deps.answerLink(turn.projectId, answer.replyId))}`
+        : ''
+    const sent = await deps.say(`${answer.reply}${link}`, answer.bot)
     await deps.noteSent(answer.replyId, sent)
+    if (analysis && analysis.charts.length > 0 && deps.show) {
+      const where = `${turn.chatKey}: answer ${answer.replyId} by @${answer.bot.handle}`
+      const pieces = piecesOf(analysis.results, analysis.charts, analysis.language, (m) =>
+        deps.warn(`${where}: ${m}`),
+      )
+      // The text and its link are out already; a chart that fails stays in the panel.
+      await deps
+        .show({ bot: answer.bot, replyId: answer.replyId, pieces, language: analysis.language })
+        .catch((error: unknown) => {
+          const reason = error instanceof Error ? error.message : String(error)
+          deps.warn(`${where}: its charts were not shown: ${reason}`)
+        })
+    }
     return 'answered'
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error)

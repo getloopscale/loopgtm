@@ -1,3 +1,4 @@
+import { discordMessages } from '../analysis/delivery'
 import type { Bot } from '../bots/store'
 import { readRequest } from '../team-chat/request'
 import { answerInChat, type TeamTurnDeps } from '../team-chat/turn'
@@ -15,8 +16,10 @@ export type DiscordPost = {
 /** What a Discord turn needs from the database, the models and Discord. */
 export type DiscordTurnDeps = Pick<
   TeamTurnDeps,
-  'team' | 'choose' | 'ask' | 'noteSent' | 'warn'
+  'team' | 'choose' | 'ask' | 'noteSent' | 'warn' | 'answerLink'
 > & {
+  /** The signed public address of a chart's image, which Discord fetches to show it. */
+  chartUrl?: (replyId: string, ref: string) => string
   guild: (guildId: string) => Promise<DiscordGuild | null>
   /**
    * The project a direct message talks to: the one project linked to Discord servers, or null when
@@ -169,6 +172,18 @@ export async function handleDiscordMessage(
       // In Discord a conversation is the thread: whoever answered last in it goes on.
       botOfMessage: () => Promise.resolve(lastBot),
       say,
+      ...(deps.chartUrl
+        ? {
+            show: async ({ bot, replyId, pieces, language }) => {
+              const chartUrl = deps.chartUrl!
+              for (const text of discordMessages(pieces, language, (ref) =>
+                chartUrl(replyId, ref),
+              )) {
+                await say(text, bot)
+              }
+            },
+          }
+        : {}),
       react: (emoji) => deps.react(message.channelId, message.messageId, emoji),
     },
   )

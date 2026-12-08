@@ -1,3 +1,4 @@
+import { piecePng } from '../analysis/delivery'
 import type { Bot } from '../bots/store'
 import { answerInChat, helpText, SEEN_REACTION, type TeamTurnDeps } from '../team-chat/turn'
 import { chatKeyOf, readGroupMessage } from './group-message'
@@ -11,8 +12,15 @@ export { SEEN_REACTION }
 /** What the group turn needs from the database, the models and Telegram. */
 export type GroupTurnDeps = Pick<
   TeamTurnDeps,
-  'team' | 'choose' | 'ask' | 'warn' | 'botOfMessage' | 'noteSent'
+  'team' | 'choose' | 'ask' | 'warn' | 'botOfMessage' | 'noteSent' | 'answerLink'
 > & {
+  /** Sends an image with a caption; given, an answer's charts and tables go as images. */
+  sendImage?: (
+    place: TelegramPlace,
+    png: Uint8Array,
+    caption: string,
+    opts?: { replyTo?: number },
+  ) => Promise<number>
   me: () => Promise<{ id: number; username: string }>
   linked: (chatId: number) => Promise<{ projectId: string; linkedBy: number } | null>
   link: (input: {
@@ -87,6 +95,24 @@ export async function handleGroupMessage(
     {
       ...deps,
       say: async (text, bot?: Bot) => String(await reply(bot ? inPersona(bot, text) : text)),
+      ...(deps.sendImage
+        ? {
+            show: async ({ bot, pieces, language }) => {
+              const sendImage = deps.sendImage!
+              // Telegram text has no fixed width font, so a table goes as an image too.
+              for (const piece of pieces) {
+                await sendImage(
+                  place,
+                  await piecePng(piece, language),
+                  inPersona(bot, piece.title),
+                  {
+                    replyTo: message.messageId,
+                  },
+                )
+              }
+            },
+          }
+        : {}),
       react: (emoji) => deps.react(message.chatId, message.messageId, emoji),
     },
   )

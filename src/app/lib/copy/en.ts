@@ -1,4 +1,6 @@
 // Adapted from getloopscale/aifactory (Apache-2.0), src/app/lib/copy/en.ts. See NOTICE.
+import { WEEKLY_REPORT_INSTRUCTION } from '../../../shared/report'
+
 /** LoopGTM's text in English. `pt-BR.ts` is typed against this one, so the two always have the same keys. */
 export const en = {
   layout: {
@@ -836,6 +838,25 @@ export const en = {
     personSends:
       'LoopGTM never writes to a creator or pays one. You send every message and every payment, then record the step here.',
   },
+  answer: {
+    title: 'Where the numbers come from',
+    loading: 'Reading the stored results…',
+    notFound: 'This answer cites no stored results, or it belongs to another project.',
+    source: 'Source',
+    period: 'Period',
+    readAt: 'Read at',
+    query: 'Query',
+    cited: 'Cited value',
+    rows: (n: number) => (n === 1 ? '1 row' : `${n} rows`),
+    csv: 'Download CSV',
+    unverified: (numbers: string) => `Not verified: ${numbers} did not come from a stored result.`,
+    figures: 'Figures',
+    notes: 'Notes',
+    close: 'Close',
+    chartError: 'This chart could not be drawn from its result.',
+    openInBots: (name: string) => `Open the conversation with ${name}`,
+    from: (name: string, when: string) => `Answer by ${name}, ${when}`,
+  },
   bots: {
     heading: 'Bots',
     lede: 'Your marketing team. Each bot has a name, a voice and its own tools; talk to any of them here.',
@@ -859,6 +880,8 @@ export const en = {
     noRoutines: (name: string) => `${name} has no routines yet.`,
     instruction: 'Instruction',
     instructionHint: 'Write it as you would ask in the chat. At most once an hour.',
+    weeklyReport: 'Weekly report',
+    weeklyReportInstruction: WEEKLY_REPORT_INSTRUCTION.en,
     addRoutine: 'Add routine',
     test: 'Run now',
     pause: 'Pause',
