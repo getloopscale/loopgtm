@@ -9,6 +9,9 @@ services:
   app:
     build: ../..
     restart: unless-stopped
+    # Longer than the job worker waits for a bot answer in progress (JOB_WORKER in
+    # src/server/db/config.ts), so a deploy does not kill an answer halfway.
+    stop_grace_period: 200s
     env_file: .env
     environment:
       DATABASE_URL: postgres://loopgtm:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/loopgtm
