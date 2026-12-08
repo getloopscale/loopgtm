@@ -1,6 +1,6 @@
 import { config } from 'loopzero'
 
-import { storageFromEnv } from './src/server/db/config'
+import { JOB_WORKER, storageFromEnv } from './src/server/db/config'
 import { jobBackend } from './src/server/db/job-backend'
 import { useOwnCredentialHome } from './src/server/models/credential-home'
 
@@ -20,9 +20,7 @@ export default config()
   .agentsDir('src/server/agents')
   .set({
     storage: storageFromEnv(),
-    jobs: storageFromEnv()
-      ? { backend: jobBackend(), worker: { pollIntervalMs: 2_000, batchSize: 1, lockSeconds: 120 } }
-      : undefined,
+    jobs: storageFromEnv() ? { backend: jobBackend(), worker: JOB_WORKER } : undefined,
     // The devtools button only exists in development. The chat screen keeps this corner empty for it.
     devtools: { position: 'top-right' },
     // The panel has a theme of its own (`src/app/theme.ts`). LoopZero's automatic provider knows only its
