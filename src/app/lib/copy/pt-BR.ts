@@ -866,6 +866,8 @@ export const ptBR: Copy = {
     figures: 'Números calculados',
     notes: 'Observações',
     close: 'Fechar',
+    chartLoadError: 'O gráfico não carregou. Confira a conexão e tente de novo.',
+    tryAgain: 'Tentar de novo',
     chartError: 'Não deu para desenhar este gráfico a partir do resultado.',
     openInBots: (name: string) => `Abrir a conversa com ${name}`,
     from: (name: string, when: string) => `Resposta de ${name}, ${when}`,

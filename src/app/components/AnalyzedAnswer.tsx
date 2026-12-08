@@ -18,13 +18,13 @@ import type { AnswerView, CitationView } from '../../shared/panel'
 import { resultCsv, sortRows } from '../lib/analysis'
 import { useCopy } from '../lib/copy'
 import { useResource } from '../lib/live'
+import { onceLoaded } from '../lib/loader'
 
 type Result = AnswerView['results'][number]
 
 /** ECharts with only the pieces a bot chart uses, loaded the first time a chart is shown. */
-let echartsLoading: Promise<typeof import('echarts/core')> | undefined
-function loadEcharts() {
-  echartsLoading ??= Promise.all([
+const loadEcharts = onceLoaded(() =>
+  Promise.all([
     import('echarts/core'),
     import('echarts/charts'),
     import('echarts/components'),
@@ -40,9 +40,8 @@ function loadEcharts() {
       renderers.SVGRenderer,
     ])
     return core
-  })
-  return echartsLoading
-}
+  }),
+)
 
 /** A chart a bot drew, interactive: hover for each value, the legend turns a series off. */
 function ChartView({
@@ -56,7 +55,9 @@ function ChartView({
 }) {
   const box = useRef<HTMLDivElement>(null)
   const { mode } = useTheme()
-  const [error, setError] = useState<string>()
+  const { t } = useCopy()
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     const el = box.current
     if (!el) return
@@ -86,13 +87,34 @@ function ChartView({
           chart.dispose()
         }
       })
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+      .catch((e: unknown) => {
+        // The chart code did not load, even after one retry: say so in words, offer another try.
+        console.error('chart code failed to load', e)
+        if (!disposed) setFailed(true)
+      })
     return () => {
       disposed = true
       dispose()
     }
-  }, [plan, language, mode])
-  if (error) return <Alert intent="destructive" title={error} />
+  }, [plan, language, mode, attempt])
+  if (failed)
+    return (
+      <Alert
+        intent="destructive"
+        title={t.answer.chartLoadError}
+        action={
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setFailed(false)
+              setAttempt((n) => n + 1)
+            }}
+          >
+            {t.answer.tryAgain}
+          </Button>
+        }
+      />
+    )
   return <div ref={box} role="img" aria-label={alt} className="h-72 w-full min-w-0" />
 }
 

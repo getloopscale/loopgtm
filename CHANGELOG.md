@@ -202,6 +202,9 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Fixed
 
+- A chart in a bot answer whose code failed to load showed "Failed to fetch dynamically imported
+  module", and every other chart of the page failed until a reload. The load is retried once, and a
+  chart that still cannot load says so with a button to try again (!103)
 - A conversation with a bot in the panel no longer says "The bot could not answer" when the
   connection drops while the bot works. The server still stores the answer, and the panel now says
   the connection dropped and shows the answer when it arrives (!102)
