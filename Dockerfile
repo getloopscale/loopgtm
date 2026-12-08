@@ -29,4 +29,7 @@ RUN mkdir -p /data/auth /app/storage/images /app/storage/videos /app/.data \
 USER node
 
 EXPOSE 3000
-CMD ["sh", "-c", "npx drizzle-kit migrate && exec npx loopzero start"]
+# The server replaces the shell as process 1, so `docker stop` reaches it and the job worker lets a
+# bot answer in progress finish. Through `npx`, npx was process 1 and exited at once, and the server
+# died with it.
+CMD ["sh", "-c", "npx drizzle-kit migrate && exec ./node_modules/.bin/loopzero start"]

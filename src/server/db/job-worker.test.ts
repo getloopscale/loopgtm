@@ -11,6 +11,7 @@ import { JOB_WORKER } from './config'
  */
 
 const compose = readFileSync('ops/deploy/compose.yaml', 'utf8')
+const dockerfile = readFileSync('Dockerfile', 'utf8')
 
 function appGraceSeconds(): number | undefined {
   const app = compose.slice(compose.indexOf('\n  app:'), compose.indexOf('\n  postgres:'))
@@ -25,5 +26,14 @@ describe('stopping the app during a deploy', () => {
 
   it('gives the container more time to stop than the worker waits', () => {
     expect(appGraceSeconds()).toBeGreaterThan(JOB_WORKER.shutdownTimeoutMs / 1000)
+  })
+})
+
+describe('the process Docker stops', () => {
+  it('is the server itself, so the stop signal reaches the worker', () => {
+    // `exec npx loopzero start` left npx as process 1: on the stop signal npx exited at once, and
+    // the kernel killed the server with it while a bot was still answering (2026-12-08 deploy).
+    const cmd = dockerfile.split('\n').find((line) => line.startsWith('CMD '))
+    expect(cmd).toMatch(/exec \.\/node_modules\/\.bin\/loopzero start/)
   })
 })
