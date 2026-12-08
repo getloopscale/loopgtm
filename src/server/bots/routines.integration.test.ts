@@ -4,7 +4,7 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import type { Database } from '../db'
+import type { PooledDatabase } from '../db'
 import * as schema from '../db/schema'
 import { BotNotFoundError, listMessages, type BotRun } from './conversation'
 import {
@@ -23,7 +23,7 @@ const url = process.env.DATABASE_URL
 
 describe.skipIf(!url)('bot routines in Postgres', () => {
   let pool: pg.Pool
-  let db: Database
+  let db: PooledDatabase
   let projectId: string
   let otherId: string
   const daily = {
@@ -88,7 +88,7 @@ describe.skipIf(!url)('bot routines in Postgres', () => {
       saved,
     )
     const queued: string[] = []
-    const enqueue = (runId: string) => {
+    const enqueue = async (_client: unknown, runId: string) => {
       queued.push(runId)
     }
     const runsOf = async () => (await listRoutines(db, otherId, 'gauge'))[0]!.runs
@@ -102,6 +102,46 @@ describe.skipIf(!url)('bot routines in Postgres', () => {
     expect((await listRoutines(db, otherId, 'gauge'))[0]!.id).toBe(routine.id)
   })
 
+  it('leaves no run waiting when its job cannot be stored, and fires it on the next tick', async () => {
+    await createRoutine(db, otherId, 'quill', daily, new Date('2026-12-05T08:30:00Z'))
+    const runsOf = async () => (await listRoutines(db, otherId, 'quill'))[0]!.runs
+    const queued: string[] = []
+
+    await expect(
+      dispatchDueRoutines(
+        db,
+        () => Promise.reject(new Error('job table is locked')),
+        new Date('2026-12-05T09:00:30Z'),
+      ),
+    ).rejects.toThrow(/job table is locked/)
+    const afterFailure = await runsOf()
+    await dispatchDueRoutines(
+      db,
+      async (_client, runId) => void queued.push(runId),
+      new Date('2026-12-05T09:01:00Z'),
+    )
+
+    expect(afterFailure).toEqual([])
+    const runs = await runsOf()
+    expect(runs.map((r) => r.state)).toEqual(['queued'])
+    expect(queued).toEqual([runs[0]!.id])
+  })
+
+  it('leaves the routine free to test again when the job of a test cannot be stored', async () => {
+    const routine = await createRoutine(db, otherId, 'scout', daily)
+
+    await expect(
+      testRoutine(db, otherId, 'scout', routine.id, () =>
+        Promise.reject(new Error('job table is locked')),
+      ),
+    ).rejects.toThrow(/job table is locked/)
+
+    expect((await listRoutines(db, otherId, 'scout'))[0]!.runs).toEqual([])
+    await expect(testRoutine(db, otherId, 'scout', routine.id, async () => {})).resolves.toEqual(
+      expect.any(String),
+    )
+  })
+
   it('does not queue the routine of a bot that is turned off, or a paused routine', async () => {
     await createRoutine(db, otherId, 'pixel', daily, new Date('2026-12-05T08:00:00Z'))
     const paused = await createRoutine(
@@ -113,7 +153,7 @@ describe.skipIf(!url)('bot routines in Postgres', () => {
     )
     await updateRoutine(db, otherId, 'relay', paused.id, { enabled: false })
     await updateBot(db, otherId, 'pixel', { enabled: false })
-    await dispatchDueRoutines(db, () => {}, new Date('2026-12-05T09:00:30Z'))
+    await dispatchDueRoutines(db, async () => {}, new Date('2026-12-05T09:00:30Z'))
     const routines = [
       ...(await listRoutines(db, otherId, 'pixel')),
       ...(await listRoutines(db, otherId, 'relay')),
@@ -129,7 +169,7 @@ describe.skipIf(!url)('bot routines in Postgres', () => {
     const run: BotRun = vi.fn(
       async ({ message, channel }) => `Answer to "${message}" on ${channel}`,
     )
-    const runId = await testRoutine(db, projectId, 'scout', routine.id, () => {})
+    const runId = await testRoutine(db, projectId, 'scout', routine.id, async () => {})
     await runRoutine(db, runId, { run })
     const [listed] = (await listRoutines(db, projectId, 'scout')).filter((r) => r.id === routine.id)
     expect(listed?.runs[0]).toMatchObject({ trigger: 'test', state: 'done' })
@@ -145,7 +185,7 @@ describe.skipIf(!url)('bot routines in Postgres', () => {
 
   it('records a failed run instead of throwing', async () => {
     const routine = await createRoutine(db, projectId, 'atlas', daily)
-    const runId = await testRoutine(db, projectId, 'atlas', routine.id, () => {})
+    const runId = await testRoutine(db, projectId, 'atlas', routine.id, async () => {})
     await runRoutine(db, runId, {
       run: async () => {
         throw new Error('model quota reached')
@@ -157,8 +197,8 @@ describe.skipIf(!url)('bot routines in Postgres', () => {
 
   it('refuses a test while a run of the same routine waits or runs', async () => {
     const routine = await createRoutine(db, projectId, 'compass', daily)
-    await testRoutine(db, projectId, 'compass', routine.id, () => {})
-    await expect(testRoutine(db, projectId, 'compass', routine.id, () => {})).rejects.toThrow(
+    await testRoutine(db, projectId, 'compass', routine.id, async () => {})
+    await expect(testRoutine(db, projectId, 'compass', routine.id, async () => {})).rejects.toThrow(
       /already/,
     )
   })

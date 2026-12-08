@@ -3,6 +3,8 @@ import { z } from 'zod'
 
 import { RoutineError, testRoutine } from '../../../../../../../bots/routines'
 import { getDb } from '../../../../../../../db'
+import { jobBackend } from '../../../../../../../db/job-backend'
+import { queueRoutineRun } from '../../../../../../../bots/queue-routine-run'
 import { ownerOnly } from '../../../../../../../panel/policy'
 
 const params = z.object({ id: z.uuid(), handle: z.string().min(1).max(24), routineId: z.uuid() })
@@ -11,11 +13,15 @@ const params = z.object({ id: z.uuid(), handle: z.string().min(1).max(24), routi
 export const POST = route()
   .policy(ownerOnly)
   .params(params)
-  .handler(async ({ params, ctx }) => {
+  .handler(async ({ params }) => {
     try {
-      const runId = await testRoutine(getDb(), params.id, params.handle, params.routineId, (id) => {
-        ctx.queue.enqueue('run-routine', { runId: id }, { idempotencyKey: `run-routine:${id}` })
-      })
+      const runId = await testRoutine(
+        getDb(),
+        params.id,
+        params.handle,
+        params.routineId,
+        queueRoutineRun(jobBackend()),
+      )
       return Response.json({ runId }, { status: 202 })
     } catch (error) {
       if (error instanceof RoutineError) {

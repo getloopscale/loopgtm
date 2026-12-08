@@ -204,6 +204,9 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Fixed
 
+- A bot routine whose job failed to be stored stayed "queued" for good: it never ran, and the
+  owner could not test it again because a run was still waiting. The run and its job are now written
+  in one transaction, so a failure leaves neither and the next minute tries again (!105)
 - A message sent to a bot in Slack or Telegram while the app restarted, during a deploy for
   instance, could go unanswered: it was queued only after Slack or Telegram had been told it
   arrived. It is now stored first, and a message that cannot be stored is refused so the platform
