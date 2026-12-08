@@ -88,6 +88,31 @@ const WARNING: Record<string, (typed: string[]) => string> = {
  * draft that typed numbers is written once more with what the turn read. If the second draft still
  * types numbers, it goes out with a warning naming them.
  */
+const PORTUGUESE = new Set(
+  'de do da dos das que os as não nao como quanto quantos quantas qual quais semana semanas última últimas ultima ultimas mostre mostra mês mes cadastros visitas foi foram em para por uma um'.split(
+    ' ',
+  ),
+)
+const ENGLISH = new Set(
+  'the of how many much what which week weeks last did was were show me compare with and for to in signups visits'.split(
+    ' ',
+  ),
+)
+
+/**
+ * The language a bot answers in: the one the owner wrote the question in, which the prompt asks the
+ * model to follow, so the numbers, the chart labels and the panel link line match the text. LoopGTM
+ * writes English and Brazilian Portuguese; a question that names neither keeps the project's.
+ */
+export function replyLanguage(question: string, projectLanguage: string): string {
+  const words = question.toLowerCase().match(/\p{L}+/gu) ?? []
+  const pt = words.filter((w) => PORTUGUESE.has(w)).length
+  const en = words.filter((w) => ENGLISH.has(w)).length
+  if (pt >= 2 && pt > en) return 'pt-BR'
+  if (en >= 2 && en > pt) return 'en'
+  return projectLanguage
+}
+
 export async function analystAnswer(input: {
   question: string
   language: string

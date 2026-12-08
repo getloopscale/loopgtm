@@ -313,6 +313,8 @@ export function chartOption(
       type: 'value',
       inverse: plan.lowerIsBetter,
       scale: plan.unit === 'position',
+      // A count has no fractions: without this, a week of 0 and a week of 1 draw ticks at 0.2.
+      minInterval: plan.unit === 'count' ? 1 : undefined,
       axisLabel: { color: colors.muted, fontFamily, formatter: format },
       splitLine: { lineStyle: { color: colors.grid } },
     },
