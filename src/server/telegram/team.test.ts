@@ -48,6 +48,35 @@ describe('answering a message addressed to a bot', () => {
     expect(sent).toEqual(['@quill\nHere is the draft.'])
   })
 
+  it('sends the charts of the answer after its text, and keeps the answer when one fails', async () => {
+    const sent: string[] = []
+    const warnings: string[] = []
+    const png = new Uint8Array([1])
+    const result = await answerTelegram(
+      { ...message, text: '@gauge visits?' },
+      {
+        ownerId: 42,
+        ask: async () => '',
+        askBot: async () => ({
+          text: 'Visits: 905',
+          images: [
+            { png, caption: 'Visits' },
+            { png, caption: 'Signups' },
+          ],
+        }),
+        send: async (_chat, text) => void sent.push(text),
+        sendImage: async (_chat, _png, caption) => {
+          if (caption === 'Signups') throw new Error('photo refused')
+          sent.push(`[image] ${caption}`)
+        },
+        warn: (m) => void warnings.push(m),
+      },
+    )
+    expect(result).toBe('answered')
+    expect(sent).toEqual(['@gauge\nVisits: 905', '[image] Visits'])
+    expect(warnings.join('\n')).toContain('photo refused')
+  })
+
   it('tells the owner when the bot fails, naming the bot', async () => {
     const sent: string[] = []
     await expect(

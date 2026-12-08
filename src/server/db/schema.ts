@@ -16,7 +16,9 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core'
 
+import type { ChartSpec } from '../../shared/analysis'
 import type { BotLook } from '../../shared/bot-look'
+import type { MetricQuery, MetricResult } from '../analysis/catalog'
 import type { MmmResultView } from '../../shared/panel'
 
 /** A site LoopGTM works on. A workspace holds several; every other table hangs from one. */
@@ -748,12 +750,58 @@ export const botMessages = pgTable(
      */
     platformMessageId: text('platform_message_id'),
     text: text('text').notNull(),
+    /**
+     * For an answer that cites metrics: the answer with its tokens (`[[q1.last.visits]]`, `[[c1]]`)
+     * and the numbers that were sent unverified. Its results and charts hang from this message.
+     */
+    analysis: jsonb('analysis').$type<{ template: string; unverified: string[] }>(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     index('bot_messages_bot_idx').on(t.botId, t.createdAt),
     index('bot_messages_chat_idx').on(t.chatKey, t.platformMessageId),
   ],
+)
+
+/**
+ * One metric a bot read for an answer, kept as it was read: the query, the rows, the period and the
+ * source. Every number the answer cites points here, so the owner can see where it came from.
+ */
+export const analysisResults = pgTable(
+  'analysis_results',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    botMessageId: uuid('bot_message_id')
+      .notNull()
+      .references(() => botMessages.id, { onDelete: 'cascade' }),
+    /** The name the answer cites it by: `q1`, `q2`... */
+    ref: text('ref').notNull(),
+    query: jsonb('query').$type<MetricQuery>().notNull(),
+    result: jsonb('result').$type<MetricResult>().notNull(),
+    readAt: timestamp('read_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [uniqueIndex('analysis_results_message_ref_idx').on(t.botMessageId, t.ref)],
+)
+
+/** A chart or table a bot drew for an answer, from one of its results. */
+export const analysisCharts = pgTable(
+  'analysis_charts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    botMessageId: uuid('bot_message_id')
+      .notNull()
+      .references(() => botMessages.id, { onDelete: 'cascade' }),
+    /** The name the answer places it by: `c1`, `c2`... */
+    ref: text('ref').notNull(),
+    spec: jsonb('spec').$type<ChartSpec>().notNull(),
+  },
+  (t) => [uniqueIndex('analysis_charts_message_ref_idx').on(t.botMessageId, t.ref)],
 )
 
 /** A Telegram group the owner linked to a project, whose members can talk to its bots. */

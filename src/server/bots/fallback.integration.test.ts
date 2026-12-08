@@ -119,7 +119,7 @@ describe.skipIf(!url)('a bot on its reserve model', () => {
         { model: 'openai/fake-reserve', apiKey: 'sk-test-key-fake-provider' },
       ],
     })
-    expect(answer).toBe('Answered by fake-reserve')
+    expect(answer).toEqual({ text: 'Answered by fake-reserve', analysis: null })
     expect(models).toContain('fake-main')
     expect(models.at(-1)).toBe('fake-reserve')
     const booked = await db

@@ -1,7 +1,8 @@
 import { and, desc, eq, isNull } from 'drizzle-orm'
 
+import type { BotAnswer } from '../analysis/turn'
 import type { Database } from '../db'
-import { botMessages, bots, projects } from '../db/schema'
+import { analysisCharts, analysisResults, botMessages, bots, projects } from '../db/schema'
 import { runBotTurn, type BotProject } from './agent'
 import { BotError, BotNotFoundError, listBots, type Bot } from './store'
 
@@ -41,7 +42,7 @@ export type BotRun = (input: {
   depth: number
   /** Who asked, in a Telegram group. */
   author?: string
-}) => Promise<string>
+}) => Promise<string | BotAnswer>
 
 /** Options of one question to a bot. */
 export type AskOptions = {
@@ -85,7 +86,7 @@ export async function askBotForReply(
   handle: string,
   message: string,
   opts: AskOptions,
-): Promise<{ reply: string; replyId: string; bot: Bot }> {
+): Promise<{ reply: string; replyId: string; bot: Bot; answer: BotAnswer }> {
   const team = await listBots(db, projectId)
   const bot = team.find((b) => b.handle === handle)
   if (!bot) throw new BotNotFoundError(projectId, handle)
@@ -141,7 +142,7 @@ export async function askBotForReply(
         ledger: { agent: `bot:${bot.handle}`, projectId },
         signal: opts.signal,
       }))
-  const reply = await run({
+  const ran = await run({
     bot,
     project,
     teammates: team.filter((b) => b.enabled).map((b) => b.handle),
@@ -151,11 +152,71 @@ export async function askBotForReply(
     depth: opts.depth ?? 0,
     ...(opts.chat ? { author: opts.chat.author } : {}),
   })
-  const [stored] = await db
-    .insert(botMessages)
-    .values({ botId: bot.id, role: 'bot', channel: opts.channel, chatKey, text: reply })
-    .returning({ id: botMessages.id })
-  return { reply, replyId: stored!.id, bot }
+  const answer: BotAnswer = typeof ran === 'string' ? { text: ran, analysis: null } : ran
+  const replyId = await storeAnswer(db, {
+    projectId,
+    botId: bot.id,
+    channel: opts.channel,
+    chatKey,
+    answer,
+  })
+  return { reply: answer.text, replyId, bot, answer }
+}
+
+/**
+ * Keeps a bot's answer, and for an analyst's answer the results and charts it cites, together: a
+ * number in the conversation always has its result next to it.
+ */
+async function storeAnswer(
+  db: Database,
+  input: {
+    projectId: string
+    botId: string
+    channel: string
+    chatKey: string | null
+    answer: BotAnswer
+  },
+): Promise<string> {
+  const { analysis } = input.answer
+  return db.transaction(async (tx) => {
+    const [stored] = await tx
+      .insert(botMessages)
+      .values({
+        botId: input.botId,
+        role: 'bot',
+        channel: input.channel,
+        chatKey: input.chatKey,
+        text: input.answer.text,
+        analysis: analysis
+          ? { template: analysis.template, unverified: analysis.unverified }
+          : null,
+      })
+      .returning({ id: botMessages.id })
+    const id = stored!.id
+    if (analysis && analysis.results.length > 0) {
+      await tx.insert(analysisResults).values(
+        analysis.results.map((r) => ({
+          projectId: input.projectId,
+          botMessageId: id,
+          ref: r.ref,
+          query: r.query,
+          result: r.result,
+          readAt: r.readAt,
+        })),
+      )
+    }
+    if (analysis && analysis.charts.length > 0) {
+      await tx.insert(analysisCharts).values(
+        analysis.charts.map((c) => ({
+          projectId: input.projectId,
+          botMessageId: id,
+          ref: c.ref,
+          spec: c.spec,
+        })),
+      )
+    }
+    return id
+  })
 }
 
 /** Ties a bot's stored answer to the chat message that carried it into a group. */
@@ -220,13 +281,14 @@ export async function listMessages(db: Database, projectId: string, handle: stri
       fromHandle: botMessages.fromHandle,
       text: botMessages.text,
       createdAt: botMessages.createdAt,
+      analysis: botMessages.analysis,
     })
     .from(botMessages)
     .innerJoin(bots, eq(bots.id, botMessages.botId))
     .where(and(eq(bots.projectId, projectId), eq(bots.handle, handle), isNull(botMessages.chatKey)))
     .orderBy(desc(botMessages.createdAt), desc(botMessages.id))
     .limit(MESSAGES_SHOWN)
-  return rows.reverse()
+  return rows.reverse().map(({ analysis, ...m }) => ({ ...m, analyzed: analysis !== null }))
 }
 
 /** What a new bot is told when the owner opens it for the first time; the owner never sees it. */

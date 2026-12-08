@@ -405,6 +405,33 @@ describe('the bots page', () => {
     })
   })
 
+  it('offers an analyst the weekly report, every Monday at 9, as a routine to add', async () => {
+    const fetch = serve({
+      team: [{ ...bot('scout', 'Scout', 'Measures the channels'), tools: ['analytics'] }],
+    })
+    mount()
+    fireEvent.click(await screen.findByRole('tab', { name: t.routines }))
+    fireEvent.click(await screen.findByRole('button', { name: t.weeklyReport }))
+    expect(
+      (screen.getByRole('textbox', { name: t.instruction }) as HTMLTextAreaElement).value,
+    ).toBe(t.weeklyReportInstruction)
+    fireEvent.click(screen.getByRole('button', { name: t.addRoutine }))
+    await waitFor(() =>
+      expect(sentBody(fetch, '/api/projects/p1/bots/scout/routines', 'POST')).toMatchObject({
+        instruction: t.weeklyReportInstruction,
+        schedule: '0 9 * * 1',
+      }),
+    )
+  })
+
+  it('leaves the weekly report out for a bot that reads no numbers', async () => {
+    serve()
+    mount()
+    fireEvent.click(await screen.findByRole('tab', { name: t.routines }))
+    await screen.findByRole('textbox', { name: t.instruction })
+    expect(screen.queryByRole('button', { name: t.weeklyReport })).toBeNull()
+  })
+
   it('runs a routine now when the owner tests it', async () => {
     const fetch = serve({ routines: [routine()] })
     mount()

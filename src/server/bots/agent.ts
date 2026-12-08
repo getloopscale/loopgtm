@@ -9,6 +9,17 @@ import { resolveProvider } from 'loopzero/server/agent'
 import { z } from 'zod'
 
 import { toolAuditHooks } from '../agents/hooks/tool-audit'
+import type { AnalysisSources } from '../analysis/catalog'
+import { Workbench } from '../analysis/citations'
+import { projectSources } from '../analysis/sources'
+import { ANALYSIS_TOOL_NAMES, analysisTools } from '../analysis/tools'
+import {
+  ANALYST_RULES,
+  analystAnswer,
+  isAnalyst,
+  REPLACED_TOOLS,
+  type BotAnswer,
+} from '../analysis/turn'
 import { CMO_TOOLS } from '../agents/tools/cmo'
 import { currentTimeTool } from '../agents/tools/current-time'
 import { modelChoices, withModelFallback, type ModelChoice } from '../models/fallback'
@@ -57,7 +68,7 @@ Not now
 /** Rules for a Telegram group, where several people talk to the team and see every answer. */
 const GROUP_RULES = `## Talking in a group
 - You are answering in a group chat linked to this project (a Telegram group or a Slack channel). Several people talk there; each message says who wrote it. Answer the person who asked, by name when it helps.
-- Keep answers short: a few lines, Markdown that chat apps show (bold, italics, links, lists). No tables.
+- Keep answers short: a few lines, Markdown that chat apps show (bold, italics, links, lists). No Markdown tables.
 - Only this project is yours to talk about. Your profile and routines change only in the LoopGTM app, so when someone asks for that, say the owner can do it there.`
 
 /**
@@ -78,6 +89,7 @@ export function botSystemPrompt(
     `## What you do\n${bot.instructions}`,
     team.length > 0 ? `## Your teammates\n${team.map((h) => `@${h}`).join(', ')}` : '',
     SHARED_RULES,
+    isAnalyst(bot) ? ANALYST_RULES : '',
     ownerTalks(channel) ? OWNER_RULES : '',
     channel === 'app' ? APP_RULES : '',
     channel === 'group' ? GROUP_RULES : '',
@@ -91,9 +103,15 @@ function ownerTalks(channel: BotChannel): boolean {
   return channel === 'app' || channel === 'telegram'
 }
 
-/** The chat agent's tools that are on the bot's list, and no others. */
+/**
+ * The chat agent's tools that are on the bot's list, and no others. An analyst reads analytics and
+ * rankings through the metric catalog instead, so it never copies numbers out of raw data.
+ */
 export function botTools(bot: Bot) {
-  return ALL_TOOLS.filter((t) => bot.tools.includes(t.name))
+  const analyst = isAnalyst(bot)
+  return ALL_TOOLS.filter(
+    (t) => bot.tools.includes(t.name) && !(analyst && REPLACED_TOOLS.includes(t.name)),
+  )
 }
 
 /**
@@ -101,9 +119,15 @@ export function botTools(bot: Bot) {
  * on Telegram), and hand_off while the chain of hand-offs is below its limit. Only the owner
  * schedules recurring work: a routine or a teammate's hand-off never creates a routine.
  */
-export function turnTools(bot: Bot, channel: BotChannel, depth: number) {
+export function turnTools(
+  bot: Bot,
+  channel: BotChannel,
+  depth: number,
+  analysis: ReturnType<typeof analysisTools> = [],
+) {
   return [
     ...botTools(bot),
+    ...analysis,
     ...(ownerTalks(channel) ? [...routineTools(bot), profileTool(bot)] : []),
     ...(depth < MAX_HANDOFFS ? [handOffTool(bot, depth)] : []),
   ]
@@ -175,23 +199,40 @@ export async function runBotTurn(input: {
   ledger: Ledger
   signal?: AbortSignal
   choices?: readonly ModelChoice[]
-}): Promise<string> {
+  /** Where the model's usage is booked; the usage ledger unless a caller such as the evaluation keeps its own. */
+  record?: (model: string, run: Parameters<typeof recordModelRun>[2]) => Promise<void>
+  /** Where an analyst reads the project's metrics; the database and the analytics APIs by default. */
+  sources?: AnalysisSources
+}): Promise<BotAnswer> {
   const guard = botTaskGuard(input.bot)
   const choices = input.choices ?? modelChoices()
+  const analyst = isAnalyst(input.bot)
+  const bench = new Workbench()
+  const analysis = analyst
+    ? analysisTools(input.sources ?? projectSources(input.project.id), bench)
+    : []
+  const record = input.record ?? ((m, r) => recordModelRun(input.ledger, m, r))
   let toolCalls = 0
-  const turn = async (choice: ModelChoice) => {
+  const turn = async (choice: ModelChoice, message: string) => {
     toolCalls = 0
     const definition = AgentBuilder.create()
       .input(z.object({ message: z.string() }))
       .model(choice.model)
       .plugins(Provider.builtins())
       .system(botSystemPrompt(input.bot, input.project, input.teammates, input.channel))
-      .tools(turnTools(input.bot, input.channel, input.depth))
+      .tools(turnTools(input.bot, input.channel, input.depth, analysis))
       .hooks({
         ...toolAuditHooks,
         pre_tool_call: async (ctx) => {
           toolCalls++
           return (await guard(ctx)) ?? toolAuditHooks.pre_tool_call?.(ctx)
+        },
+        post_tool_call: (ctx) => {
+          // What another tool answered is a source too: a number copied from it is not invented.
+          if (analyst && !(ANALYSIS_TOOL_NAMES as readonly string[]).includes(ctx.name)) {
+            bench.toolOutputs.push(ctx.result.stdout)
+          }
+          return toolAuditHooks.post_tool_call?.(ctx)
         },
       })
       .build()
@@ -205,29 +246,38 @@ export async function runBotTurn(input: {
       choice.apiKey ?? resolveProvider(compiled.model, { plugins: compiled.plugins }).apiKey
     // Each turn starts a fresh session: the conversation comes from bot_messages, so it survives a
     // restart and the reserve model reads the same thread.
-    return runner.run(turnMessage(input.history, input.message, input.author), {
+    return runner.run(turnMessage(input.history, message, input.author), {
       apiKey,
       budget: 2,
       signal: input.signal,
     })
   }
-  const {
-    value: run,
-    model,
-    fellBackFrom,
-  } = await withModelFallback(choices, turn, {
-    toolWasCalled: () => toolCalls > 0,
-  })
-  if (fellBackFrom) {
-    console.warn(
-      JSON.stringify({
-        event: 'model_fallback',
-        agent: `bot:${input.bot.handle}`,
-        from: fellBackFrom,
-        to: model,
-      }),
-    )
+  const runOnce = async (message: string) => {
+    const {
+      value: run,
+      model,
+      fellBackFrom,
+    } = await withModelFallback(choices, (choice) => turn(choice, message), {
+      toolWasCalled: () => toolCalls > 0,
+    })
+    if (fellBackFrom) {
+      console.warn(
+        JSON.stringify({
+          event: 'model_fallback',
+          agent: `bot:${input.bot.handle}`,
+          from: fellBackFrom,
+          to: model,
+        }),
+      )
+    }
+    await record(model, run)
+    return run.response
   }
-  await recordModelRun(input.ledger, model, run)
-  return run.response
+  if (!analyst) return { text: await runOnce(input.message), analysis: null }
+  return analystAnswer({
+    question: input.message,
+    language: input.project.language,
+    bench,
+    run: runOnce,
+  })
 }

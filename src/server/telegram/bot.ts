@@ -23,17 +23,27 @@ export async function answerTelegram(
   deps: {
     ownerId: number | null
     ask: (text: string, sessionId: string) => Promise<string>
-    askBot: (handle: string, text: string) => Promise<string>
+    /** A bot's answer, with the images of its charts and tables when it drew any. */
+    askBot: (handle: string, text: string) => Promise<string | BotReply>
     send: (chatId: number, text: string) => Promise<void>
+    sendImage?: (chatId: number, png: Uint8Array, caption: string) => Promise<void>
+    warn?: (message: string) => void
   },
 ): Promise<'answered' | 'ignored'> {
   if (deps.ownerId === null || message.fromId !== deps.ownerId) return 'ignored'
   const addressed = addressedBot(message.text)
   let answer: string
+  let images: BotReply['images'] = []
   try {
-    answer = addressed
-      ? `@${addressed.handle}\n${await deps.askBot(addressed.handle, addressed.text)}`
-      : await deps.ask(message.text, `telegram:${message.chatId}`)
+    if (addressed) {
+      const reply = await deps.askBot(addressed.handle, addressed.text)
+      const { text, images: drawn } =
+        typeof reply === 'string' ? { text: reply, images: [] } : reply
+      answer = `@${addressed.handle}\n${text}`
+      images = drawn
+    } else {
+      answer = await deps.ask(message.text, `telegram:${message.chatId}`)
+    }
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error)
     const who = addressed ? `@${addressed.handle}` : 'The CMO'
@@ -41,5 +51,16 @@ export async function answerTelegram(
     throw error
   }
   await deps.send(message.chatId, answer)
+  for (const image of deps.sendImage ? images : []) {
+    // The text is out already; an image that fails is written down and the rest still go.
+    await deps.sendImage!(message.chatId, image.png, image.caption).catch((error: unknown) => {
+      const reason = error instanceof Error ? error.message : String(error)
+      const warn = deps.warn ?? ((m: string) => console.warn(m))
+      warn(`telegram:${message.chatId}: the image "${image.caption}" was not sent: ${reason}`)
+    })
+  }
   return 'answered'
 }
+
+/** A bot's answer for the owner's chat, with its charts and tables drawn as images. */
+export type BotReply = { text: string; images: { png: Uint8Array; caption: string }[] }

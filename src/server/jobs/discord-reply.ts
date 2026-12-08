@@ -1,6 +1,7 @@
 import { defineJob } from 'loopzero/server/jobs'
 import type { OutboundMessage, SendResult } from 'loopzero-gateway'
 
+import { answerUrl, chartImageUrl } from '../analysis/delivery'
 import { avatarPath } from '../bots/avatar'
 import { askBotForReply, lastBotInChat, notePlatformMessage } from '../bots/conversation'
 import { listBots } from '../bots/store'
@@ -53,6 +54,8 @@ export default defineJob('discord-reply', {
         askBotForReply(db, projectId, handle, text, { channel: 'group', chat, signal }),
       noteSent: (replyId, messageId) => notePlatformMessage(db, replyId, messageId),
       avatarUrl: (bot) => `${origin}${avatarPath(bot)}`,
+      answerLink: (projectId, replyId) => answerUrl(origin, projectId, replyId),
+      chartUrl: (replyId, ref) => chartImageUrl(origin, replyId, ref),
       post: async (post: DiscordPost) => {
         const out: OutboundMessage = {
           channel: { id: post.channelId, type: input.guildId === null ? 'dm' : 'group' },
