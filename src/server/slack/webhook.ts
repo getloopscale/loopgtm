@@ -56,12 +56,13 @@ export function readSlackMessage(payload: unknown): SlackMessage | null {
 
 /**
  * Slack's delivery of the workspaces that added the app. LoopZero checks the signing secret and
- * answers the `url_verification` check; a message for the team is queued for the `slack-reply` job
- * and Slack gets its 200 at once, as it asks within three seconds.
+ * answers the `url_verification` check; a message for the team is stored for the `slack-reply` job
+ * before Slack gets its 200, so a restart right after cannot lose it. A message that cannot be
+ * stored answers 503, and Slack delivers it again.
  */
 export async function slackWebhook(
   request: Request,
-  deps: { signingSecret: string | undefined; enqueue: (message: SlackMessage) => void },
+  deps: { signingSecret: string | undefined; enqueue: (message: SlackMessage) => Promise<unknown> },
 ): Promise<Response> {
   if (!deps.signingSecret) {
     return Response.json(
@@ -69,16 +70,28 @@ export async function slackWebhook(
       { status: 503 },
     )
   }
-  return handleChannelWebhook(
+  let unstored: { eventId: string; error: unknown } | undefined
+  const response = await handleChannelWebhook(
     request,
     { agent: 'chat', platform: 'slack' },
     {
       validators: { slack: slack({ signingSecret: deps.signingSecret }) },
       challenge: { slack: slackChallenge() },
-      onMessage: ({ payload }) => {
+      onMessage: async ({ payload }) => {
         const message = readSlackMessage(payload)
-        if (message) deps.enqueue(message)
+        if (!message) return
+        try {
+          await deps.enqueue(message)
+        } catch (error) {
+          unstored = { eventId: message.eventId, error }
+        }
       },
     },
   )
+  if (unstored === undefined) return response
+  const reason = unstored.error instanceof Error ? unstored.error.message : String(unstored.error)
+  console.error(
+    `slack: event ${unstored.eventId} could not be stored, Slack will deliver it again: ${reason}`,
+  )
+  return Response.json({ error: 'not_stored', message: reason }, { status: 503 })
 }

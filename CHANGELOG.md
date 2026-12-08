@@ -172,6 +172,8 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Changed
 
+- Messages sent to a bot one after another in the same Slack or Telegram conversation get one
+  answer that reads all of them, instead of one answer each (!105)
 - The chat with the CMO moved from `/` to `/chat`. The Chat tab, "New chat", the menu and the
   palette lead there, and `G then C` still opens it; `G then H` opens the overview (!96)
 - The LoopGTM name at the top of the menu leads to the overview instead of Projects (!97)
@@ -202,6 +204,14 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Fixed
 
+- A bot routine whose job failed to be stored stayed "queued" for good: it never ran, and the
+  owner could not test it again because a run was still waiting. The run and its job are now written
+  in one transaction, so a failure leaves neither and the next minute tries again (!105)
+- A message sent to a bot in Slack or Telegram while the app restarted, during a deploy for
+  instance, could go unanswered: it was queued only after Slack or Telegram had been told it
+  arrived. It is now stored first, and a message that cannot be stored is refused so the platform
+  delivers it again. A delivery the platform repeats within a day of the answer gets no second
+  answer (!105)
 - A chart in a bot answer whose code failed to load showed "Failed to fetch dynamically imported
   module", and every other chart of the page failed until a reload. The load is retried once, and a
   chart that still cannot load says so with a button to try again (!103)

@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto'
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { readSlackMessage, slackWebhook, type SlackMessage } from './webhook'
 
@@ -67,7 +67,7 @@ describe('the events address', () => {
 
     const response = await slackWebhook(
       signed({ type: 'url_verification', challenge: 'c-123', token: 'legacy' }),
-      { signingSecret: SECRET, enqueue: (m) => queued.push(m) },
+      { signingSecret: SECRET, enqueue: async (m) => void queued.push(m) },
     )
 
     expect(response.status).toBe(200)
@@ -80,7 +80,7 @@ describe('the events address', () => {
 
     const response = await slackWebhook(signed(delivery({ text: '<@UBOT> hi', ts: '1.1' })), {
       signingSecret: SECRET,
-      enqueue: (m) => queued.push(m),
+      enqueue: async (m) => void queued.push(m),
     })
 
     expect(response.status).toBe(200)
@@ -92,7 +92,7 @@ describe('the events address', () => {
 
     const response = await slackWebhook(
       signed(delivery({ text: '<@UBOT> hi', ts: '1.1' }), 'another-secret'),
-      { signingSecret: SECRET, enqueue: (m) => queued.push(m) },
+      { signingSecret: SECRET, enqueue: async (m) => void queued.push(m) },
     )
 
     expect(response.status).toBe(401)
@@ -100,8 +100,45 @@ describe('the events address', () => {
   })
 
   it('answers 503 while SLACK_SIGNING_SECRET is not set', async () => {
-    const response = await slackWebhook(signed({}), { signingSecret: undefined, enqueue: () => {} })
+    const response = await slackWebhook(signed({}), {
+      signingSecret: undefined,
+      enqueue: async () => undefined,
+    })
 
     expect(response.status).toBe(503)
+  })
+})
+
+describe('a message queued before Slack is acknowledged', () => {
+  it('answers only once the message is stored', async () => {
+    let store: () => void = () => undefined
+    const stored = new Promise<void>((resolve) => (store = resolve))
+    let answered = false
+
+    const responding = slackWebhook(signed(delivery({ text: '<@UBOT> hi', ts: '1.1' })), {
+      signingSecret: SECRET,
+      enqueue: () => stored,
+    }).then((r) => {
+      answered = true
+      return r
+    })
+    await new Promise((r) => setTimeout(r, 20))
+
+    expect(answered).toBe(false)
+    store()
+    expect((await responding).status).toBe(200)
+  })
+
+  it('answers 503 when the message cannot be stored, so Slack delivers it again', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+    const response = await slackWebhook(signed(delivery({ text: '<@UBOT> hi', ts: '1.1' })), {
+      signingSecret: SECRET,
+      enqueue: () => Promise.reject(new Error('database is down')),
+    })
+
+    expect(response.status).toBe(503)
+    expect(error.mock.calls.flat().join(' ')).toMatch(/Ev1.*database is down/)
+    error.mockRestore()
   })
 })

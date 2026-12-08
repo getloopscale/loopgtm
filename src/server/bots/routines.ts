@@ -1,7 +1,9 @@
 import { and, desc, eq, inArray } from 'drizzle-orm'
 
 import { dueFire, validateSchedule } from '../automations/schedule'
-import type { Database } from '../db'
+import type pg from 'pg'
+
+import { inTransaction, type Database, type PooledDatabase } from '../db'
 import { botRoutineRuns, botRoutines, bots } from '../db/schema'
 import { BotNotFoundError, listBots } from './store'
 
@@ -21,6 +23,12 @@ export class RoutineError extends Error {
 export type RoutineInput = { instruction: string; schedule: string; timezone: string }
 export type RoutineChange = Partial<RoutineInput> & { enabled?: boolean }
 export type RoutineRunTrigger = 'schedule' | 'test'
+
+/**
+ * Stores the job of a run through `client`, inside the transaction that writes the run, so a run is
+ * never left waiting for a job that was not stored.
+ */
+export type EnqueueRun = (client: pg.PoolClient, runId: string) => Promise<unknown>
 
 function check(change: RoutineChange, current?: RoutineInput) {
   if (change.instruction !== undefined) {
@@ -156,8 +164,8 @@ export async function listRoutines(db: Database, projectId: string, handle: stri
  * dispatch. A run is unique per routine and fire time, so two ticks never run it twice.
  */
 export async function dispatchDueRoutines(
-  db: Database,
-  enqueue: (runId: string) => Promise<void> | void,
+  db: PooledDatabase,
+  enqueue: EnqueueRun,
   now = new Date(),
 ) {
   const due = await db
@@ -173,13 +181,15 @@ export async function dispatchDueRoutines(
       now,
     )
     if (!fire) continue
-    const [run] = await db
-      .insert(botRoutineRuns)
-      .values({ routineId: routine.id, scheduledFor: fire })
-      .onConflictDoNothing()
-      .returning()
-    await db.update(botRoutines).set({ lastFiredAt: fire }).where(eq(botRoutines.id, routine.id))
-    if (run) await enqueue(run.id)
+    await inTransaction(db, async (tx, client) => {
+      const [run] = await tx
+        .insert(botRoutineRuns)
+        .values({ routineId: routine.id, scheduledFor: fire })
+        .onConflictDoNothing()
+        .returning()
+      await tx.update(botRoutines).set({ lastFiredAt: fire }).where(eq(botRoutines.id, routine.id))
+      if (run) await enqueue(client, run.id)
+    })
   }
 }
 
@@ -188,29 +198,31 @@ export async function dispatchDueRoutines(
  * while another run of the same routine waits or runs: each run calls a model.
  */
 export async function testRoutine(
-  db: Database,
+  db: PooledDatabase,
   projectId: string,
   handle: string,
   routineId: string,
-  enqueue: (runId: string) => Promise<void> | void,
+  enqueue: EnqueueRun,
   now = new Date(),
 ): Promise<string> {
   const routine = await routineOf(db, projectId, handle, routineId)
   if (!routine) throw new RoutineError(`@${handle} has no routine ${routineId}`)
-  const [busy] = await db
-    .select({ id: botRoutineRuns.id })
-    .from(botRoutineRuns)
-    .where(
-      and(
-        eq(botRoutineRuns.routineId, routineId),
-        inArray(botRoutineRuns.state, ['queued', 'running']),
-      ),
-    )
-  if (busy) throw new RoutineError('This routine is already running; wait for its result')
-  const [run] = await db
-    .insert(botRoutineRuns)
-    .values({ routineId, scheduledFor: now, trigger: 'test' })
-    .returning()
-  await enqueue(run!.id)
-  return run!.id
+  return inTransaction(db, async (tx, client) => {
+    const [busy] = await tx
+      .select({ id: botRoutineRuns.id })
+      .from(botRoutineRuns)
+      .where(
+        and(
+          eq(botRoutineRuns.routineId, routineId),
+          inArray(botRoutineRuns.state, ['queued', 'running']),
+        ),
+      )
+    if (busy) throw new RoutineError('This routine is already running; wait for its result')
+    const [run] = await tx
+      .insert(botRoutineRuns)
+      .values({ routineId, scheduledFor: now, trigger: 'test' })
+      .returning()
+    await enqueue(client, run!.id)
+    return run!.id
+  })
 }

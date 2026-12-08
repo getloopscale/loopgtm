@@ -166,9 +166,9 @@ describe('the webhook with buttons', () => {
       }),
       {
         secret: 's',
-        enqueue: (m) => void messages.push(m),
-        enqueueButton: (p) => void presses.push(p),
-        enqueueMigration: () => {},
+        enqueue: async (m) => void messages.push(m),
+        enqueueButton: async (p) => void presses.push(p),
+        enqueueMigration: async () => undefined,
       },
     )
     expect(res.status).toBe(200)
