@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-09
+
 ### Changed
 
 - The project lives on GitHub again, at `getloopscale/loopgtm`: open pull requests and issues there.
@@ -377,7 +379,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.3.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.3.1...develop
+[0.3.1]: https://github.com/getloopscale/loopgtm/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/getloopscale/loopgtm/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/getloopscale/loopgtm/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/getloopscale/loopgtm/releases/tag/v0.1.0
