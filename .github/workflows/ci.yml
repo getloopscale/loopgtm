@@ -1,8 +1,6 @@
-# The checks that gate a merge into develop, run on GitHub Actions because standard runners are free
-# for public repositories. The GitLab pipeline in .gitlab-ci.yml runs the same checks but draws on a
-# monthly compute quota; a merge request is ready to merge when this workflow is green on its head.
-# While GitHub has the getloopscale organization flagged, no workflow runs there and the GitLab
-# pipeline on the project runner is the gate.
+# The checks that gate a merge into develop and main, on GitHub Actions, whose standard runners are
+# free for public repositories. A pull request is ready to merge when this workflow is green on its
+# head.
 #
 # Every push to workspace, develop and main, and every tag, runs the full suite: types, lint,
 # formatting, the tests against a real Postgres, and the production build. Node is pinned to the
