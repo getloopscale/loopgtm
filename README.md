@@ -1,12 +1,108 @@
-# loopgtm
+<p align="center">
+  <img src="./assets/loopgtm-header.png" alt="LoopGTM, your marketing team made of agents. 7 agents, 26 modules, MIT." width="100%">
+</p>
 
-Built with [LoopZero](https://getloopscale.com) — **Build the app your agent lives in.**
+<h1 align="center">Your marketing team, made of agents.</h1>
 
-This is the default template: a **working agent chat**, end to end. The thread
-streams real replies, the tools really run, and the approval prompt really gates
-the side-effecting one. Run it and you are talking to your agent.
+<p align="center">
+  Give LoopGTM your website. It reads every page, writes your strategy and puts seven agents to work on search, AI answers, articles, social posts and the numbers behind them.<br>
+  Nothing leaves without your approval.
+</p>
 
-## Getting Started
+<p align="center">
+  <a href="#what-it-does"><strong>What it does</strong></a> ·
+  <a href="#meet-the-team"><strong>Meet the team</strong></a> ·
+  <a href="#what-it-replaces-today"><strong>What it replaces</strong></a> ·
+  <a href="#run-it"><strong>Run it</strong></a> ·
+  <a href="#docs"><strong>Docs</strong></a>
+</p>
+
+<p align="center">
+  <a href="./LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-C4E34F?style=flat-square&labelColor=111415"></a>
+  <a href="./CHANGELOG.md"><img alt="Version" src="https://img.shields.io/badge/version-0.3.0-C4E34F?style=flat-square&labelColor=111415"></a>
+  <a href="https://github.com/getloopscale/loopzero"><img alt="Built with LoopZero" src="https://img.shields.io/badge/built%20with-LoopZero-C4E34F?style=flat-square&labelColor=111415"></a>
+</p>
+
+<table>
+  <tr>
+    <td align="center"><strong>7</strong><br>agents on your team</td>
+    <td align="center"><strong>26</strong><br>modules, each with its own test of done</td>
+    <td align="center"><strong>Slack + Telegram</strong><br>talk to the team where you work</td>
+    <td align="center"><strong>MIT</strong><br>open source, yours to run</td>
+  </tr>
+</table>
+
+LoopGTM runs LoopScale's own go-to-market. It is open source so you can see what an agent team does
+when it works for real, and run one for your own product.
+
+## What it does
+
+**Knows your market.** Add your site and LoopGTM crawls every page in the sitemap. From that crawl it
+writes six strategy documents (product, marketing strategy with personas and a 30 day plan,
+competitors, brand voice, content strategy and design guide), and every claim links the page or the
+search result it came from.
+
+**Gets you found.** Keyword research with monthly volume from the Google Ads Keyword Planner, your real
+queries from Search Console, and the gaps between them. An SEO audit with a suggested fix for each
+page. GEO tracking that asks ChatGPT and Gemini, with web search, whether they cite your site and
+which competitors they cite instead. When a fix belongs in code, the coding agent opens the pull
+request on your site's repository.
+
+**Creates the work.** Articles in your brand voice, with sources and a generated cover. Daily drafts
+for X and founder posts for LinkedIn. Short videos rendered from real screenshots of your product in
+9:16, 1:1 and 16:9. Every image lands in a library you can reuse.
+
+**Keeps you in control.** Every draft from every agent arrives in one approval queue, where you approve,
+edit or skip it. A calendar shows what goes out and when, and dragging an item reschedules it.
+
+**Measures what it brought.** One page with traffic from Search Console and Cloudflare Web Analytics,
+sign ups by source and what each agent published that week. Ask a question and the answer comes
+with a chart and a table, and every number opens the query that produced it.
+
+## Meet the team
+
+Seven agents, each with one job. Mention one in Slack or Telegram and it answers in the thread.
+
+| Agent       | Works on    | What it does                                                    |
+| ----------- | ----------- | --------------------------------------------------------------- |
+| **Compass** | strategy    | Keeps the positioning, personas and content plan                |
+| **Atlas**   | research    | Knows the site, its search rankings and its place in AI answers |
+| **Scout**   | trends      | Finds what your market is talking about this week               |
+| **Quill**   | content     | Writes the posts, replies and articles                          |
+| **Pixel**   | visual      | Makes the images and short videos                               |
+| **Relay**   | publishing  | Watches the approval queue and the calendar                     |
+| **Gauge**   | measurement | Measures what each channel brought                              |
+
+They stay on between your messages:
+
+- **Reports arrive on their own.** A routine sends the weekly numbers to your Slack channel and
+  Telegram topic, with chart, table and a link to the panel, and stays quiet when nothing is new.
+- **They remember.** An instruction you gave still holds thirty messages later, because each agent
+  keeps notes in its own [LoopMem](https://getloopscale.com) memory.
+- **They ask first.** A task that touches the real world, such as a new crawl, waits for your tap on
+  Approve in Slack or Telegram.
+- **They keep their word.** Ask for a reminder and the agent speaks in the channel on the day you set.
+- **They answer once.** Three messages in a row get one reply, and a deploy or a crash in the middle
+  of an answer never sends it twice.
+
+## What it replaces today
+
+The goal is twelve tools and agencies. A promise is listed here only after it holds against
+LoopScale's own site and accounts, and [`docs/VERIFICATION.md`](./docs/VERIFICATION.md) keeps the
+evidence for each one. Today, three hold:
+
+| Instead of paying for | LoopGTM                                                            |
+| --------------------- | ------------------------------------------------------------------ |
+| Semrush               | finds keywords with real volume and the gaps on your site          |
+| Ploy                  | audits your pages and opens the pull request with the fix          |
+| Profound              | tracks whether ChatGPT and Gemini cite you, and what to fix if not |
+
+The other nine, from Ahrefs to an ads agency, are in [`docs/SPEC.md`](./docs/SPEC.md) with the modules
+that still have to pass.
+
+## Run it
+
+You need Node 22.12 or newer and Docker.
 
 ```bash
 npm install
@@ -16,141 +112,30 @@ npm run db:migrate
 npm run dev
 ```
 
-Sign in with GitHub or Google ([docs/ACCOUNTS.md](docs/ACCOUNTS.md) sets up the OAuth apps), then connect the ChatGPT subscription the agents run on. Every
-variable is described in [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md).
+Sign in with GitHub or Google ([`docs/ACCOUNTS.md`](./docs/ACCOUNTS.md) sets up the OAuth apps),
+connect the ChatGPT subscription the agents run on, and add your site. Every variable is described
+in [`docs/ENVIRONMENT.md`](./docs/ENVIRONMENT.md).
 
-## Project Structure
+To run it on your own server, [`docs/DEPLOY.md`](./docs/DEPLOY.md) takes a 2 vCPU, 4 GB VPS from a
+fresh Ubuntu to HTTPS with one Docker Compose file.
 
-```
-loopgtm/
-├── src/
-│   ├── app/                # Frontend — the only half that ships to a browser
-│   │   ├── page.tsx        #   the `/` route — composition root
-│   │   ├── layout.tsx      #   root layout
-│   │   ├── components/     #   presentational UI
-│   │   ├── hooks/          #   custom hooks — where state lives
-│   │   └── lib/            #   app modules / config
-│   ├── server/             # Backend — everything that never leaves the machine
-│   │   ├── agents/         #   the agent, and what composes it
-│   │   │   ├── chat.ts     #     the agent → POST /api/agents/chat
-│   │   │   ├── prompts/    #     system prompts / personas
-│   │   │   ├── tools/      #     tools the agent can call (weather, current-time, …)
-│   │   │   ├── skills/     #     procedures the model loads on demand
-│   │   │   └── hooks/      #     lifecycle interception (audit every tool call)
-│   │   └── routes/health.ts  # GET /api/health
-│   └── shared/agent.ts     # Branding (name, model, greeting) — one source of truth
-├── .loopzero/               # Agent context — DATA, edited without a rebuild
-│   ├── LOOPZERO.md             #   facts true on every turn
-│   ├── rules/              #   instructions scoped to file globs
-│   └── personalities/      #   swappable system prompts (usePersonality)
-├── docs/                   # ARCHITECTURE · CUSTOMIZATION · ENVIRONMENT
-├── loopzero.config.ts          # LoopZero configuration — declares the three paths above
-└── .env.example            # Environment variables
-```
+## Docs
 
-**Code and data are the two halves.** `src/server/agents/` is what you compile — agents, tools,
-skills, hooks. `.loopzero/` is what the agent reads at runtime — context, rules, personalities. You
-change the second without a rebuild, and that is the point of the split: tone and domain facts move
-at a different speed than code, and shipping a deploy to reword a system prompt is a bad trade.
+| Read                                             | For                                                   |
+| ------------------------------------------------ | ----------------------------------------------------- |
+| [`docs/SPEC.md`](./docs/SPEC.md)                 | every module and the test that says it is done        |
+| [`docs/VERIFICATION.md`](./docs/VERIFICATION.md) | the evidence, with dates, that each module passed     |
+| [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) | how the code is organized, frontend and backend       |
+| [`docs/DEPLOY.md`](./docs/DEPLOY.md)             | running it on one server                              |
+| [`docs/ENVIRONMENT.md`](./docs/ENVIRONMENT.md)   | every environment variable                            |
+| [`AGENTS.md`](./AGENTS.md)                       | commands and conventions for anyone changing the code |
 
-| You want to change                  | Edit                       | Rebuild? |
-| ----------------------------------- | -------------------------- | -------- |
-| what the agent can DO               | `src/server/agents/tools/` | yes      |
-| what it always knows                | `.loopzero/LOOPZERO.md`    | no       |
-| how it behaves near certain files   | `.loopzero/rules/`         | no       |
-| how it talks, switchable at runtime | `.loopzero/personalities/` | no       |
+## Built with LoopZero
 
-**Why agents live under `server/`.** An agent reads your API keys, calls tools that touch the
-network, and runs where the server runs. Every rule that applies to `server/` applies to it, so it
-is a part of the backend rather than a third thing beside it — and `src/app/` stays exactly what it
-claims to be: the only code that reaches a browser.
+LoopGTM is an app made with [LoopZero](https://github.com/getloopscale/loopzero), the full-stack
+agentic framework: the job queue, the Slack and Telegram gateways, the outbox, the approvals and the
+agent runtime all come from its packages. If you want to build your own agent product, start there.
 
-The three paths are declared in `loopzero.config.ts`, not assumed by the framework. Move them wherever
-your project wants and update that file; nothing else needs to know.
+## License
 
-## Key Concepts
-
-- **An agent is a file.** `src/server/agents/chat.ts` is served at `POST /api/agents/chat` —
-  nothing to register. Add a second agent as another `src/server/agents/<name>.ts`.
-- **`AgentBuilder`** is the authoring surface. The chain accumulates type-state, so
-  `.build()` without `.model()` is a compile error, not a runtime surprise:
-
-  ```ts
-  export default AgentBuilder.create()
-    .input(z.object({ message: z.string() }))
-    .model('openai-chatgpt/gpt-6.2-sol')
-    .system(BASE_INSTRUCTIONS)
-    .tool(weatherTool)
-    .approval('send_notification', { question: 'Send this notification?' })
-    .skills([dailyBriefingSkill])
-    .build()
-  ```
-
-- **A tool is a file too** — `tool('name').describe(…).input(z.object({…})).execute(…).build()`.
-  Pure metadata plus a handler; it never calls an LLM.
-- **The sub-folders under `src/server/agents/` are semantic, not routes.** `prompts/`, `tools/`,
-  `skills/` and friends are skipped by the scanner, so `src/server/agents/tools/weather.ts`
-  never becomes a phantom `/api/agents/tools/weather` endpoint.
-- **`useAgent`** binds the client to the agent and hands you the transcript:
-  `const { thread, send, status, reset, error } = useAgent('/api/agents/chat')`.
-- **Human-in-the-loop.** `.approval(tool, …)` pauses the run before that tool and
-  asks. Ask the agent to "notify me that …" to see it.
-- **Styling is wired for you.** Tailwind v4 and `loopzero-ui` are detected and
-  configured by the framework — there is no `tailwind.config.ts` to maintain.
-
-Deeper detail lives in [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md);
-customization and environment variables have their own pages beside it.
-
-## What is already installed
-
-Two component libraries come with this template, and the split is by **what a component is for**,
-not by how generic it looks:
-
-| You need                                                | Import from            | Examples                                                                                                               |
-| ------------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Agent surfaces — chat, streaming, tool calls, approvals | **`loopzero-ui`**      | `ChatThread`, `ChatMessage`, `ChatComposer`, `ToolCallCard`, `AgentStream`                                             |
-| App chrome — shell, navigation, tables, forms, feedback | **`@getloopscale/ui`** | `Sidebar`, `PageShell`, `DataTable`, `Select`, `FormField`, `Badge`, `EmptyState`, `Alert`, `Dialog`, `CommandPalette` |
-
-This template uses a handful of them. The rest are installed and waiting — **check before you write
-markup by hand.** A real app built on this scaffold hand-wrote around 600 lines of navigation, rows,
-filters, badges and empty states that already existed in these two packages
-(getloopscale/loopzero#471).
-
-The catalogue is `node_modules/loopzero-ui/llms.txt` — written to be read by an agent, and it
-carries the routing table above in full.
-
-## Adding a screen
-
-Routing is file-based: a screen is a folder under `src/app/` with a `page.tsx`.
-
-| You want             | Create                              | Serves              |
-| -------------------- | ----------------------------------- | ------------------- |
-| a `/settings` screen | `src/app/settings/page.tsx`         | `/settings`         |
-| a nested screen      | `src/app/settings/billing/page.tsx` | `/settings/billing` |
-| a dynamic screen     | `src/app/users/[id]/page.tsx`       | `/users/:id`        |
-
-Or run `loopzero generate page settings`, then link it from the foot of `src/app/components/Sidebar.tsx`.
-
-## Other scaffolds
-
-The same agent runs behind a terminal or desktop frontend — only the transport
-changes. Scaffold them with `--surface=tui` (Ink) or `--surface=desktop` (Tauri).
-
-Want the opposite — a plain app with no agent and no `loopzero-*` runtime
-dependencies? Scaffold with `--bare`: a Hello LoopZero page and the same clean
-structure to grow into.
-
-```bash
-npx create-loopzero my-app --bare
-```
-
-## Commands
-
-```bash
-pnpm dev          # Start dev server with HMR
-pnpm build        # Build for production
-pnpm start        # Run the production build
-pnpm test         # Run tests (vitest)
-pnpm lint         # ESLint check
-pnpm typecheck    # TypeScript type check
-```
+[MIT](./LICENSE)
