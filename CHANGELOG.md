@@ -9,6 +9,11 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Added
 
+- loopmem runs beside the app in the production compose, as the bots' memory, with a pgvector
+  Postgres of its own on the compose network only. It embeds on the server and calls Gemini with the
+  app's `GEMINI_API_KEY`. A deploy now needs `LOOPMEM_API_KEY` and four database passwords in
+  `.env`, the loopmem image built with `ops/deploy/loopmem-image.sh`, and `ops/deploy/backup.sh`
+  dumps both databases (!109)
 - @gauge and @atlas answer questions about the numbers with figures they cannot make up. They read
   each metric through a catalog of eight (`traffic`, `signups_by_source`, `search`, `published`,
   `keyword_ranks`, `ai_citations`, `post_performance`, `audit_findings`) over complete weeks, and
