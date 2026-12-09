@@ -9,6 +9,9 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Added
 
+- A bot sets a reminder for itself with `remind_me`, at most 90 days ahead. When it comes, the bot
+  answers in the conversation it was set in, and the answer goes to that Telegram topic, Slack
+  thread or private chat (!112)
 - A routine sends its answer to Slack channels and Telegram groups or topics, as listed in its
   `destinations`, through the gateway's outbox: the answer with the link to it in the panel, then
   each chart and table as an image. A failed send is retried by the `routine-delivery` job, and a
