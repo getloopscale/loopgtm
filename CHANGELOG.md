@@ -8,6 +8,11 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Changed
+
+- The panel answers with `X-Robots-Tag: noindex, nofollow`, so search engines list the product page
+  at https://www.getloopscale.com/loopgtm/ instead of the sign in screen (#7)
+
 ## [0.3.1] - 2026-12-09
 
 ### Changed
