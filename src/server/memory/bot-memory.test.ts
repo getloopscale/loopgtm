@@ -6,6 +6,7 @@ import {
   MemorySettingsError,
   memorySettings,
   NOTES_CATEGORY,
+  REPORTED_CATEGORY,
 } from './bot-memory'
 
 /** A LoopMem server that answers from a list of stored notes, and records what it was sent. */
@@ -56,6 +57,7 @@ describe('the memory a bot reads before a turn', () => {
     const { fetch, sent } = fakeLoopmem([
       { text: 'Answer about traffic in Portuguese.', category: INSTRUCTIONS_CATEGORY },
       { text: 'The main competitor is Render.', category: NOTES_CATEGORY },
+      { text: 'https://news.example/old', category: REPORTED_CATEGORY },
     ])
     const memory = loopmemBotMemory(
       { baseUrl: 'http://loopmem:8080', apiKey: 'k' },
@@ -65,6 +67,7 @@ describe('the memory a bot reads before a turn', () => {
     expect(read).toEqual({
       instructions: ['Answer about traffic in Portuguese.'],
       notes: ['The main competitor is Render.'],
+      reported: ['https://news.example/old'],
     })
     const recall = sent.find((s) => s.url.endsWith('/v1/recall'))
     expect(recall?.body).toMatchObject({ agentId: 'bot-1', query: 'Who do we compete with?' })
@@ -112,5 +115,26 @@ describe('the memory a bot reads before a turn', () => {
     })
     const forget = sent.find((s) => s.url.endsWith('/v1/forget'))
     expect(forget?.body).toEqual({ memoryId: 'm0' })
+  })
+})
+
+describe('what a bot already reported', () => {
+  it('keeps each address once, so the next run can leave it out', async () => {
+    const { fetch, sent } = fakeLoopmem([])
+    const memory = loopmemBotMemory(
+      { baseUrl: 'http://loopmem:8080', apiKey: 'k' },
+      { fetch, enqueue: vi.fn() },
+    )
+    await memory.noteReported('bot-1', ['https://news.example/a', 'https://news.example/a'])
+    const stored = sent.filter((s) => s.url.endsWith('/v1/remember')).map((s) => s.body)
+    expect(stored).toEqual([
+      expect.objectContaining({
+        agentId: 'bot-1',
+        text: 'https://news.example/a',
+        category: REPORTED_CATEGORY,
+        infer: false,
+        idempotencyKey: 'reported:bot-1:https://news.example/a',
+      }),
+    ])
   })
 })

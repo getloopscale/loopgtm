@@ -120,6 +120,14 @@ describe.skipIf(!url)('the news agent in Postgres', () => {
     expect(stories.map((s) => s.title)).not.toContain('Old agent story')
   })
 
+  it('leaves out a story already reported, by any of the addresses that carry it', async () => {
+    const all = await topNews(db, projectId, now)
+    const top = all[0]!
+    const rest = await topNews(db, projectId, now, 10, new Set(['https://news.example/runtime']))
+    expect(rest.map((s) => s.title)).not.toContain(top.title)
+    expect(rest.length).toBe(all.length - 1)
+  })
+
   it('reports a source after its fifth failure in a row, and forgets the count once it reads', async () => {
     feedUp = false
     let result = ''

@@ -76,14 +76,33 @@ describe('the prompt of a bot', () => {
     const prompt = botSystemPrompt(bot('gauge'), project, [], 'routine', {
       instructions: ['Report weekly visits as a line chart.'],
       notes: ['The main competitor is Render.'],
+      reported: [],
     })
     expect(prompt).toContain('- Report weekly visits as a line chart.')
     expect(prompt).toContain('- The main competitor is Render.')
   })
 
   it('says nothing about memory when the bot remembers nothing', () => {
-    const empty = botSystemPrompt(bot('gauge'), project, [], 'app', { instructions: [], notes: [] })
+    const empty = botSystemPrompt(bot('gauge'), project, [], 'app', {
+      instructions: [],
+      notes: [],
+      reported: [],
+    })
     expect(empty).toBe(botSystemPrompt(bot('gauge'), project, [], 'app'))
+  })
+})
+
+describe('the news a routine reads', () => {
+  it('leaves out what the routine already reported, and says so', () => {
+    const news = turnTools(bot('scout'), 'routine', 0, [], {
+      reported: ['https://a.example/'],
+    }).find((t) => t.name === 'read_news')
+    expect(news?.description).toMatch(/already reported are left out/)
+  })
+
+  it('is the plain list when the owner asks', () => {
+    const news = turnTools(bot('scout'), 'app', 0).find((t) => t.name === 'read_news')
+    expect(news?.description).not.toMatch(/already reported/)
   })
 })
 

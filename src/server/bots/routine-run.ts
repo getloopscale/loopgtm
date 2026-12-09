@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm'
 
 import type { Database } from '../db'
 import type { BotMemory } from '../memory/bot-memory'
+import { botMemory } from '../memory/default'
 import { botRoutineRuns, botRoutines, bots } from '../db/schema'
 import { askBot, routineThread, type BotRun } from './conversation'
 
@@ -28,13 +29,15 @@ export async function runRoutine(
       .innerJoin(bots, eq(bots.id, botRoutines.botId))
       .where(eq(botRoutines.id, claimed.routineId))
     if (!row) throw new Error('The routine was deleted')
+    const memory = opts.memory ?? botMemory()
     const result = await askBot(db, row.bot.projectId, row.bot.handle, row.routine.instruction, {
       channel: 'routine',
       thread: routineThread(row.routine.id),
       run: opts.run,
       signal: opts.signal,
-      memory: opts.memory,
+      memory,
     })
+    await memory.noteReported(row.bot.id, linksIn(result))
     await db
       .update(botRoutineRuns)
       .set({ state: 'done', result, finishedAt: new Date() })
@@ -49,4 +52,10 @@ export async function runRoutine(
       })
       .where(eq(botRoutineRuns.id, runId))
   }
+}
+
+/** The web addresses an answer cites, in order: what a routine reported, as the next run reads it. */
+export function linksIn(text: string): string[] {
+  const found = text.match(/https?:\/\/[^\s<>()\[\]"'`]+/g) ?? []
+  return [...new Set(found.map((url) => url.replace(/[.,;:!?]+$/, '')))]
 }

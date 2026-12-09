@@ -234,6 +234,8 @@ export async function topNews(
   projectId: string,
   now = new Date(),
   limit = 10,
+  /** Addresses already reported: a story carried by any of them is left out before the cut. */
+  reported: ReadonlySet<string> = new Set(),
 ): Promise<RankedStory[]> {
   const strategy = await strategyOf(db, projectId)
   const rows = await db
@@ -247,7 +249,9 @@ export async function topNews(
     )
     .orderBy(desc(newsItems.publishedAt))
     .limit(1000)
-  const groups = clusterNews(rows.map((r) => ({ ...r, summary: r.summary || undefined })))
+  const groups = clusterNews(rows.map((r) => ({ ...r, summary: r.summary || undefined }))).filter(
+    (group) => !group.some((item) => reported.has(item.url)),
+  )
   const stories = groups.map((group) => {
     const first = [...group].sort((a, b) => a.publishedAt.getTime() - b.publishedAt.getTime())[0]!
     return {

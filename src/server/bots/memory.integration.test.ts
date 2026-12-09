@@ -24,8 +24,16 @@ const liveKey = process.env.LOOPMEM_LIVE_API_KEY
 function listMemory() {
   const instructions = new Map<string, string[]>()
   const noted: OwnerMessage[] = []
+  const reported = new Map<string, string[]>()
   const memory: BotMemory = {
-    read: async (botId) => ({ instructions: [...(instructions.get(botId) ?? [])], notes: [] }),
+    read: async (botId) => ({
+      instructions: [...(instructions.get(botId) ?? [])],
+      notes: [],
+      reported: [...(reported.get(botId) ?? [])],
+    }),
+    noteReported: async (botId, urls) => {
+      reported.set(botId, [...new Set([...(reported.get(botId) ?? []), ...urls])])
+    },
     noteOwnerMessage: async (message) => {
       noted.push(message)
     },
@@ -113,6 +121,26 @@ describe.skipIf(!url)("a bot's memory in its conversation", () => {
       'From the owner in a group.',
     ])
     expect(noted.every((m) => m.messageId.length > 0)).toBe(true)
+  })
+
+  it('tells the next run of a routine which stories its last run reported', async () => {
+    const { memory } = listMemory()
+    const routine = await createRoutine(db, projectId, 'scout', {
+      instruction: 'Report the new stories on agent hosting.',
+      schedule: '0 9 * * *',
+      timezone: 'UTC',
+    })
+    const reads: string[][] = []
+    const run: BotRun = async (input) => {
+      reads.push(input.memory.reported)
+      return 'Two stories: [sandboxes](https://news.example/runtime) and https://news.example/pricing.'
+    }
+    for (let i = 0; i < 2; i++) {
+      const runId = await testRoutine(db, projectId, 'scout', routine.id, async () => {})
+      await runRoutine(db, runId, { run, memory })
+    }
+    expect(reads[0]).toEqual([])
+    expect(reads[1]).toEqual(['https://news.example/runtime', 'https://news.example/pricing'])
   })
 
   it.skipIf(!liveUrl || !liveKey)(

@@ -9,6 +9,11 @@ import { LoopMemAdapter, type FetchLike } from 'loopzero-memory-loopmem'
 
 export const INSTRUCTIONS_CATEGORY = 'instructions'
 export const NOTES_CATEGORY = 'notes'
+/** The addresses of the stories a bot's routines already reported, one memory each. */
+export const REPORTED_CATEGORY = 'reported'
+
+/** At most this many reported addresses read: more than a week of daily reports. */
+const REPORTED_READ = 200
 
 /** At most this many notes recalled for one question. */
 const NOTES_RECALLED = 5
@@ -39,9 +44,14 @@ export function memorySettings(env: NodeJS.ProcessEnv = process.env): MemorySett
 }
 
 /** What a bot remembers before a turn. */
-export type RememberedNotes = { instructions: string[]; notes: string[] }
+export type RememberedNotes = {
+  instructions: string[]
+  notes: string[]
+  /** Addresses of the stories the bot already reported, which a routine leaves out. */
+  reported: string[]
+}
 
-export const NOTHING_REMEMBERED: RememberedNotes = { instructions: [], notes: [] }
+export const NOTHING_REMEMBERED: RememberedNotes = { instructions: [], notes: [], reported: [] }
 
 /** One message the owner wrote to a bot, for LoopMem to keep what it says. */
 export type OwnerMessage = { botId: string; messageId: string; text: string }
@@ -58,6 +68,8 @@ export interface BotMemory {
   ): Promise<{ replaced: boolean }>
   /** Runs LoopMem's extraction on an owner's message, in the job the message was queued for. */
   extract(message: OwnerMessage): Promise<void>
+  /** Keeps the addresses a routine's answer reported, each once. */
+  noteReported(botId: string, urls: readonly string[]): Promise<void>
 }
 
 /** No memory: nothing is read, nothing is kept. */
@@ -68,6 +80,7 @@ export const NO_MEMORY: BotMemory = {
     throw new MemorySettingsError('The bots have no memory: LOOPMEM_URL is not set')
   },
   extract: async () => {},
+  noteReported: async () => {},
 }
 
 export function loopmemBotMemory(
@@ -87,15 +100,19 @@ export function loopmemBotMemory(
     )
   return {
     async read(botId, query) {
-      const [instructions, notes] = await Promise.all([
+      const [instructions, notes, reported] = await Promise.all([
         instructionsOf(botId),
         store.recall(query, { userId: botId, agentId: botId }, NOTES_RECALLED),
+        store.listScope({ agentId: botId }, { category: REPORTED_CATEGORY, limit: REPORTED_READ }),
       ])
       const standing = instructions.map((m) => m.text)
       return {
         // Oldest first, so a later instruction reads as the one that came after.
         instructions: standing.reverse(),
-        notes: notes.map((n) => n.content).filter((n) => !standing.includes(n)),
+        notes: notes
+          .map((n) => n.content)
+          .filter((n) => !standing.includes(n) && !reported.some((r) => r.text === n)),
+        reported: reported.map((m) => m.text),
       }
     },
     noteOwnerMessage: (message) => deps.enqueue(message),
@@ -113,6 +130,14 @@ export function loopmemBotMemory(
         infer: true,
         idempotencyKey: `owner-message:${message.messageId}`,
       })
+    },
+    async noteReported(botId, urls) {
+      for (const url of new Set(urls)) {
+        await store.remember({ agentId: botId }, url, {
+          category: REPORTED_CATEGORY,
+          idempotencyKey: `reported:${botId}:${url}`,
+        })
+      }
     },
   }
 }

@@ -21,7 +21,7 @@ import {
   replyLanguage,
   type BotAnswer,
 } from '../analysis/turn'
-import { CMO_TOOLS } from '../agents/tools/cmo'
+import { CMO_TOOLS, readNewsLeavingOut } from '../agents/tools/cmo'
 import { currentTimeTool } from '../agents/tools/current-time'
 import { modelChoices, withModelFallback, type ModelChoice } from '../models/fallback'
 import { recordModelRun, type Ledger } from '../models/run'
@@ -152,11 +152,15 @@ export function turnTools(
   channel: BotChannel,
   depth: number,
   analysis: ReturnType<typeof analysisTools> = [],
-  opts: { remember?: boolean } = {},
+  opts: { remember?: boolean; reported?: readonly string[] } = {},
 ) {
   const owner = ownerTalks(channel)
+  // A routine reads the news without what it already reported, so a story goes out once.
+  const own = botTools(bot).map((t) =>
+    channel === 'routine' && t.name === 'read_news' ? readNewsLeavingOut(opts.reported ?? []) : t,
+  )
   return [
-    ...botTools(bot),
+    ...own,
     ...analysis,
     ...(owner ? [...routineTools(bot), profileTool(bot)] : []),
     ...(owner && opts.remember ? [instructionTool(bot)] : []),
@@ -258,6 +262,7 @@ export async function runBotTurn(input: {
       .tools(
         turnTools(input.bot, input.channel, input.depth, analysis, {
           remember: botMemory() !== NO_MEMORY,
+          reported: input.memory?.reported ?? [],
         }),
       )
       .hooks({
