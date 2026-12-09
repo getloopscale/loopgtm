@@ -20,7 +20,7 @@
 
 <p align="center">
   <a href="./LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-C4E34F?style=flat-square&labelColor=111415"></a>
-  <a href="./CHANGELOG.md"><img alt="Version" src="https://img.shields.io/badge/version-0.3.2-C4E34F?style=flat-square&labelColor=111415"></a>
+  <a href="https://github.com/getloopscale/loopgtm/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/getloopscale/loopgtm?style=flat-square&color=C4E34F&labelColor=111415&label=version"></a>
   <a href="https://github.com/getloopscale/loopzero"><img alt="Built with LoopZero" src="https://img.shields.io/badge/built%20with-LoopZero-C4E34F?style=flat-square&labelColor=111415"></a>
 </p>
 
