@@ -172,6 +172,9 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Changed
 
+- Three messages typed in a row in Slack or Telegram get one answer. A message waits 3 seconds for
+  the next one of its conversation, each new one restarting the wait up to 12 seconds after the
+  first, and the bot then answers them together instead of answering the first alone (!108)
 - Messages sent to a bot one after another in the same Slack or Telegram conversation get one
   answer that reads all of them, instead of one answer each (!105)
 - The chat with the CMO moved from `/` to `/chat`. The Chat tab, "New chat", the menu and the
