@@ -7,6 +7,7 @@ import {
   RoutineError,
   updateRoutine,
 } from '../../../../../../bots/routines'
+import { routineDestinationsSchema } from '../../../../../../bots/routine-delivery'
 import { getDb } from '../../../../../../db'
 import { ownerOnly } from '../../../../../../panel/policy'
 
@@ -28,6 +29,7 @@ export const PATCH = route()
       schedule: z.string().trim().min(1).max(100).optional(),
       timezone: z.string().min(1).max(60).optional(),
       enabled: z.boolean().optional(),
+      destinations: routineDestinationsSchema.optional(),
     }),
   )
   .handler(async ({ params, body }) => {

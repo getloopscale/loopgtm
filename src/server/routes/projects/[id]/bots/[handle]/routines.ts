@@ -7,6 +7,7 @@ import {
   listRoutines,
   RoutineError,
 } from '../../../../../bots/routines'
+import { routineDestinationsSchema } from '../../../../../bots/routine-delivery'
 import { BotNotFoundError } from '../../../../../bots/store'
 import { getDb } from '../../../../../db'
 import { ownerOnly, viewProject } from '../../../../../panel/policy'
@@ -31,6 +32,7 @@ export const POST = route()
       instruction: z.string().trim().min(1).max(INSTRUCTION_MAX),
       schedule: z.string().trim().min(1).max(100),
       timezone: z.string().min(1).max(60).default('UTC'),
+      destinations: routineDestinationsSchema.optional(),
     }),
   )
   .handler(async ({ params, body }) => {

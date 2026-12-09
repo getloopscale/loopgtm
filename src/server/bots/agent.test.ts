@@ -82,6 +82,11 @@ describe('the prompt of a bot', () => {
     expect(prompt).toContain('- The main competitor is Render.')
   })
 
+  it('tells a routine to answer NOTHING_NEW when it has nothing new, and only a routine', () => {
+    expect(botSystemPrompt(bot('scout'), project, [], 'routine')).toContain('NOTHING_NEW')
+    expect(botSystemPrompt(bot('scout'), project, [], 'app')).not.toContain('NOTHING_NEW')
+  })
+
   it('says nothing about memory when the bot remembers nothing', () => {
     const empty = botSystemPrompt(bot('gauge'), project, [], 'app', {
       instructions: [],

@@ -5,6 +5,7 @@ import type pg from 'pg'
 
 import { inTransaction, type Database, type PooledDatabase } from '../db'
 import { botRoutineRuns, botRoutines, bots } from '../db/schema'
+import type { RoutineDestination } from './routine-delivery'
 import { BotNotFoundError, listBots } from './store'
 
 /** Runs shown under each routine. */
@@ -20,7 +21,13 @@ export class RoutineError extends Error {
   }
 }
 
-export type RoutineInput = { instruction: string; schedule: string; timezone: string }
+export type RoutineInput = {
+  instruction: string
+  schedule: string
+  timezone: string
+  /** Where each run's answer is sent besides the panel. */
+  destinations?: RoutineDestination[]
+}
 export type RoutineChange = Partial<RoutineInput> & { enabled?: boolean }
 export type RoutineRunTrigger = 'schedule' | 'test'
 
@@ -85,6 +92,7 @@ export async function createRoutine(
       instruction: input.instruction.trim(),
       schedule: input.schedule.trim(),
       timezone: input.timezone,
+      destinations: input.destinations ?? [],
       lastFiredAt: now,
     })
     .returning()

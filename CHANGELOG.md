@@ -9,6 +9,10 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Added
 
+- A routine sends its answer to Slack channels and Telegram groups or topics, as listed in its
+  `destinations`, through the gateway's outbox: the answer with the link to it in the panel, then
+  each chart and table as an image. A failed send is retried by the `routine-delivery` job, and a
+  run whose bot answers `NOTHING_NEW` sends nothing (!112)
 - Each bot has a memory in loopmem. It reads the instructions the owner asked it to keep before every
   turn, however long ago they were given, and the notes from the owner's earlier messages that match
   the question. The owner's messages go to the memory through a `remember-owner-message` job, and
