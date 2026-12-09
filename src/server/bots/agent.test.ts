@@ -111,6 +111,29 @@ describe('the news a routine reads', () => {
   })
 })
 
+describe('the tool that sets a reminder', () => {
+  const reminders = {
+    place: { projectId: 'p', handle: 'scout', channel: 'app' as const, chatKey: null },
+    enqueue: async () => ({ jobId: 'j' }),
+  }
+
+  it('is there where people talk to the bot: the app, Telegram and a group', () => {
+    for (const channel of ['app', 'telegram', 'group'] as const) {
+      expect(turnTools(bot('scout'), channel, 0, [], { reminders }).map((t) => t.name)).toContain(
+        'remind_me',
+      )
+    }
+  })
+
+  it('is not there in a routine or a hand-off', () => {
+    for (const channel of ['routine', 'handoff'] as const) {
+      expect(
+        turnTools(bot('scout'), channel, 0, [], { reminders }).map((t) => t.name),
+      ).not.toContain('remind_me')
+    }
+  })
+})
+
 describe('the tool that keeps an instruction', () => {
   const remembers = { remember: true }
 

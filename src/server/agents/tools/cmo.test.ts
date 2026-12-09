@@ -187,6 +187,7 @@ describe('every agent task over MCP', () => {
   // group that became a supergroup.
   const NOT_AGENT_TASKS = [
     'bot-handoff',
+    'bot-reminder',
     'discord-reply',
     'publish-draft',
     'remember-owner-message',

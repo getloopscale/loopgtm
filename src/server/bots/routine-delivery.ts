@@ -10,6 +10,8 @@ export const routineDestinationSchema = z.discriminatedUnion('platform', [
     platform: z.literal('slack'),
     teamId: z.string().trim().min(1).max(40),
     channelId: z.string().trim().min(1).max(40),
+    /** A thread of the channel to answer in, such as the one a conversation started. */
+    threadTs: z.string().trim().min(1).max(40).optional(),
   }),
   z.object({
     platform: z.literal('telegram'),
@@ -70,7 +72,10 @@ export function slackTargetOf(id: string): { teamId: string; channelId: string }
 
 function channelOf(destination: RoutineDestination): DeliveryRequest['channel'] {
   if (destination.platform === 'slack') {
-    return slackDeliveryChannel(destination.teamId, destination.channelId)
+    const channel = slackDeliveryChannel(destination.teamId, destination.channelId)
+    return destination.threadTs === undefined
+      ? channel
+      : { ...channel, type: 'thread', topicId: destination.threadTs }
   }
   return destination.topicId === undefined
     ? { id: String(destination.chatId), type: 'group' }
