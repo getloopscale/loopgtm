@@ -2,11 +2,11 @@ import { and, eq } from 'drizzle-orm'
 
 import type { Database } from '../db'
 import { botRoutineRuns, botRoutines, bots } from '../db/schema'
-import { askBot, type BotRun } from './conversation'
+import { askBot, routineThread, type BotRun } from './conversation'
 
 /**
- * Runs one queued run: the instruction goes to the bot as a message on the routine channel, and
- * the answer is kept in the run and in the bot's conversation. A failure is recorded, not thrown:
+ * Runs one queued run: the instruction goes to the bot as a message on the routine's own thread,
+ * and the answer is kept in the run and in that thread, which the owner's conversation shows. A failure is recorded, not thrown:
  * the run called a model, and running it again is the owner's call.
  */
 export async function runRoutine(
@@ -29,6 +29,7 @@ export async function runRoutine(
     if (!row) throw new Error('The routine was deleted')
     const result = await askBot(db, row.bot.projectId, row.bot.handle, row.routine.instruction, {
       channel: 'routine',
+      thread: routineThread(row.routine.id),
       run: opts.run,
       signal: opts.signal,
     })

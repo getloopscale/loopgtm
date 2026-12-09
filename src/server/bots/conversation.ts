@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull } from 'drizzle-orm'
+import { and, desc, eq, isNull, like, or } from 'drizzle-orm'
 
 import type { BotAnswer } from '../analysis/turn'
 import type { Database } from '../db'
@@ -62,7 +62,19 @@ export type AskOptions = {
    * only, and keeps who asked. Without it, the owner's own conversation.
    */
   chat?: { key: string; author: string }
+  /**
+   * A thread of its own with no author, such as a routine's: the bot reads and adds to that thread
+   * only, so the owner's conversation keeps its room for what the owner said.
+   */
+  thread?: string
 }
+
+/** The thread a routine's runs share, apart from the owner's conversation. */
+export function routineThread(routineId: string): string {
+  return `${ROUTINE_THREAD_PREFIX}${routineId}`
+}
+
+const ROUTINE_THREAD_PREFIX = 'routine:'
 
 /**
  * Asks one bot something and returns its answer. The bot reads its conversation so far from the
@@ -97,7 +109,7 @@ export async function askBotForReply(
     .where(eq(projects.id, projectId))
   if (!project) throw new BotNotFoundError(projectId, handle)
 
-  const chatKey = opts.chat?.key ?? null
+  const chatKey = opts.chat?.key ?? opts.thread ?? null
   const earlier = await db
     .select({
       role: botMessages.role,
@@ -271,7 +283,10 @@ export async function lastBotInChat(
   return row?.handle ?? null
 }
 
-/** The latest messages of a bot's conversation, oldest first. */
+/**
+ * The latest messages of a bot's conversation, oldest first, with what its routines asked and
+ * answered: the owner reads a routine's result here, while the bot keeps it out of the owner's thread.
+ */
 export async function listMessages(db: Database, projectId: string, handle: string) {
   const rows = await db
     .select({
@@ -285,7 +300,13 @@ export async function listMessages(db: Database, projectId: string, handle: stri
     })
     .from(botMessages)
     .innerJoin(bots, eq(bots.id, botMessages.botId))
-    .where(and(eq(bots.projectId, projectId), eq(bots.handle, handle), isNull(botMessages.chatKey)))
+    .where(
+      and(
+        eq(bots.projectId, projectId),
+        eq(bots.handle, handle),
+        or(isNull(botMessages.chatKey), like(botMessages.chatKey, `${ROUTINE_THREAD_PREFIX}%`)),
+      ),
+    )
     .orderBy(desc(botMessages.createdAt), desc(botMessages.id))
     .limit(MESSAGES_SHOWN)
   return rows.reverse().map(({ analysis, ...m }) => ({ ...m, analyzed: analysis !== null }))
