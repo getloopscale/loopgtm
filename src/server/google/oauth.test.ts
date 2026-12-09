@@ -2,6 +2,7 @@ import { mkdtempSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { persistOAuthTokens } from 'loopzero-agents/auth'
 import { describe, expect, it, vi } from 'vitest'
 
 import {
@@ -11,6 +12,7 @@ import {
   googleConfig,
   googleConnected,
   GoogleNotConnectedError,
+  GOOGLE_STORE,
   startGoogleConnect,
 } from './oauth'
 
@@ -153,6 +155,17 @@ describe('the Google access token', () => {
     await expect(googleAccessToken({ env: setup().env })).rejects.toBeInstanceOf(
       GoogleNotConnectedError,
     )
+  })
+
+  it('says Google is not connected when the expired credential has no refresh token', async () => {
+    const { env } = setup()
+    persistOAuthTokens('google', { access: 'ya29.only', expires: 3_600_000 }, GOOGLE_STORE, env)
+    const { fetch } = tokenEndpoint([])
+
+    const answer = googleAccessToken({ env, fetch, now: () => 7_200_000 })
+
+    await expect(answer).rejects.toBeInstanceOf(GoogleNotConnectedError)
+    expect(fetch).not.toHaveBeenCalled()
   })
 
   it('names what Google answered when the refresh fails, without the token', async () => {

@@ -332,6 +332,20 @@ describe('publishing on X', () => {
     ])
   })
 
+  it('says X is not connected when the expired credential has no refresh token', async () => {
+    persistOAuthTokens('x', { access: 'x.only', expires: NOW - 1000 }, X_STORE, env)
+    const calls: Call[] = []
+    const fetch: Fetch = (url, init) => {
+      calls.push({ url, ...(init === undefined ? {} : { init }) })
+      return Promise.resolve(Response.json({}))
+    }
+
+    const token = xAccessToken({ env, fetch, now: () => NOW })
+
+    await expect(token).rejects.toThrow('X is not connected: connect it on the Setup page')
+    expect(calls).toHaveLength(0)
+  })
+
   it('says X is not connected before calling anything', async () => {
     rmSync(home, { recursive: true, force: true })
     const api = x({ posts: [] })
