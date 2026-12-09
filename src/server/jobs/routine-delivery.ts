@@ -1,0 +1,49 @@
+import { defineJob } from 'loopzero/server/jobs'
+import { deliverQueued, DeliveryRouter } from 'loopzero-gateway'
+import { SlackWorkspaceAdapter } from 'loopzero-gateway-slack/workspace'
+import { z } from 'zod'
+
+import { ROUTINE_DELIVERY_JOB, RoutineDeliveryError, slackTargetOf } from '../bots/routine-delivery'
+import { getDb } from '../db'
+import { findWorkspace, readBotToken, slackTokenStore } from '../slack/workspaces'
+import { sharedTransport } from '../telegram/transport'
+
+/** The part of a queued message this job reads to pick the platform; the outbox reads the rest. */
+const queuedMessage = z
+  .object({
+    platform: z.enum(['slack', 'telegram']),
+    channel: z.object({ id: z.string() }).loose(),
+  })
+  .loose()
+
+/**
+ * Sends one message a routine queued in the gateway's outbox. A network failure or a rate limit is
+ * retried, after the wait the platform asked for; a refusal (a channel the app left, a removed
+ * workspace) fails at once. Slack messages carry their workspace in the channel id, whose token is
+ * read for each send, so a workspace disconnected in Setup stops receiving at once.
+ */
+export default defineJob(ROUTINE_DELIVERY_JOB, {
+  input: queuedMessage,
+  maxAttempts: 5,
+  async handler({ input, signal }) {
+    const router = new DeliveryRouter()
+    let message: unknown = input
+    if (input.platform === 'slack') {
+      const { teamId, channelId } = slackTargetOf(input.channel.id)
+      const workspace = await findWorkspace(getDb(), teamId)
+      const token = await readBotToken(slackTokenStore(), teamId)
+      if (!workspace || !token) {
+        throw new RoutineDeliveryError(`Slack workspace ${teamId} is not connected any more`)
+      }
+      router.register(
+        new SlackWorkspaceAdapter({ botToken: token, botUserId: workspace.botUserId }),
+      )
+      message = { ...input, channel: { ...input.channel, id: channelId } }
+    } else {
+      const transport = sharedTransport()
+      await transport.me()
+      router.register(transport.adapter)
+    }
+    await deliverQueued(router, message, { minIntervalMs: 1000, signal })
+  },
+})

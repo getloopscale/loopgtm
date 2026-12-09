@@ -30,6 +30,7 @@ import { botMemory } from '../memory/default'
 import type { BotChannel, HistoryMessage } from './conversation'
 import type { Bot } from './store'
 import { MAX_HANDOFFS } from './handoff'
+import { NOTHING_NEW } from './routine-delivery'
 import { handOffTool, instructionTool, profileTool, routineTools } from './tools'
 
 const ALL_TOOLS = [...CMO_TOOLS, currentTimeTool]
@@ -74,6 +75,10 @@ const GROUP_RULES = `## Talking in a group
 - Keep answers short: a few lines, Markdown that chat apps show (bold, italics, links, lists). No Markdown tables.
 - Only this project is yours to talk about. Your profile and routines change only in the LoopGTM app, so when someone asks for that, say the owner can do it there.`
 
+const ROUTINE_RULES = `## Running a routine
+- This message is one of your routines, on its schedule. Your answer may be sent to a Slack channel or a Telegram topic as it is, so write it for the whole team.
+- When there is nothing new since your last run, answer exactly ${NOTHING_NEW} and nothing else: then nothing is sent.`
+
 /**
  * The system prompt of one bot: who it is, how it talks, what it does, the shared rules, and the
  * rules of the channel the turn comes from. Only the app shows answers the owner can click.
@@ -98,6 +103,7 @@ export function botSystemPrompt(
     ownerTalks(channel) ? OWNER_RULES : '',
     channel === 'app' ? APP_RULES : '',
     channel === 'group' ? GROUP_RULES : '',
+    channel === 'routine' ? ROUTINE_RULES : '',
   ]
     .filter(Boolean)
     .join('\n\n')

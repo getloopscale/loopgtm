@@ -222,6 +222,71 @@ describe.skipIf(!url)('bot routines in Postgres', () => {
     expect(shown.map((m) => m.text)).toContain('Three stories from the routine.')
   })
 
+  it('sends the answer to each destination of the routine through the outbox, once', async () => {
+    const routine = await createRoutine(db, projectId, 'gauge', {
+      ...daily,
+      destinations: [
+        { platform: 'slack', teamId: 'T1', channelId: 'C1' },
+        { platform: 'telegram', chatId: -1001, topicId: 6 },
+      ],
+    })
+    const sent: { platform: string; text: string; key: string }[] = []
+    const outbox = {
+      send: async (req: { platform: string; text: string }, opts: { key: string }) => {
+        sent.push({ platform: req.platform, text: req.text, key: opts.key })
+        return { jobId: opts.key }
+      },
+    }
+    const runId = await testRoutine(db, projectId, 'gauge', routine.id, async () => {})
+    await runRoutine(db, runId, { run: async () => 'Visits grew this week.', outbox })
+    expect(sent.map((s) => s.platform)).toEqual(['slack', 'telegram'])
+    expect(sent.every((s) => s.text.includes('Visits grew this week.'))).toBe(true)
+    expect(new Set(sent.map((s) => s.key)).size).toBe(2)
+    expect(sent.every((s) => s.key.includes(runId))).toBe(true)
+  })
+
+  it('sends nothing when the bot says there is nothing new, and still records the run', async () => {
+    const routine = await createRoutine(db, projectId, 'scout', {
+      ...daily,
+      destinations: [{ platform: 'telegram', chatId: -1001 }],
+    })
+    const sent: unknown[] = []
+    const outbox = {
+      send: async (req: unknown) => {
+        sent.push(req)
+        return { jobId: 'x' }
+      },
+    }
+    const runId = await testRoutine(db, projectId, 'scout', routine.id, async () => {})
+    await runRoutine(db, runId, { run: async () => 'NOTHING_NEW', outbox })
+    expect(sent).toEqual([])
+    const [listed] = (await listRoutines(db, projectId, 'scout')).filter((r) => r.id === routine.id)
+    expect(listed?.runs[0]).toMatchObject({ state: 'done' })
+  })
+
+  it('keeps a routine with no destination in the panel only', async () => {
+    const routine = await createRoutine(db, projectId, 'pixel', daily)
+    expect(routine.destinations).toEqual([])
+    const sent: unknown[] = []
+    const outbox = {
+      send: async (req: unknown) => {
+        sent.push(req)
+        return { jobId: 'x' }
+      },
+    }
+    const runId = await testRoutine(db, projectId, 'pixel', routine.id, async () => {})
+    await runRoutine(db, runId, { run: async () => 'Done.', outbox })
+    expect(sent).toEqual([])
+  })
+
+  it('changes where a routine sends its answer', async () => {
+    const routine = await createRoutine(db, projectId, 'relay', daily)
+    const changed = await updateRoutine(db, projectId, 'relay', routine.id, {
+      destinations: [{ platform: 'slack', teamId: 'T1', channelId: 'C9' }],
+    })
+    expect(changed?.destinations).toEqual([{ platform: 'slack', teamId: 'T1', channelId: 'C9' }])
+  })
+
   it('records a failed run instead of throwing', async () => {
     const routine = await createRoutine(db, projectId, 'atlas', daily)
     const runId = await testRoutine(db, projectId, 'atlas', routine.id, async () => {})

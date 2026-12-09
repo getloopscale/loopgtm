@@ -19,6 +19,7 @@ import {
 import type { ChartSpec } from '../../shared/analysis'
 import type { BotLook } from '../../shared/bot-look'
 import type { MetricQuery, MetricResult } from '../analysis/catalog'
+import type { RoutineDestination } from '../bots/routine-delivery'
 import type { MmmResultView } from '../../shared/panel'
 
 /** A site LoopGTM works on. A workspace holds several; every other table hangs from one. */
@@ -883,6 +884,8 @@ export const botRoutines = pgTable(
     schedule: text('schedule').notNull(),
     timezone: text('timezone').notNull().default('UTC'),
     enabled: boolean('enabled').notNull().default(true),
+    /** Where each run's answer is sent besides the panel; empty keeps it in the panel only. */
+    destinations: jsonb('destinations').$type<RoutineDestination[]>().notNull().default([]),
     /** The last fire time already dispatched, so a fire time runs once. */
     lastFiredAt: timestamp('last_fired_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
