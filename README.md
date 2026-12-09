@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="https://www.getloopscale.com/loopgtm/?utm_source=github&utm_medium=readme&utm_campaign=loopgtm"><strong>Website</strong></a> ·
   <a href="#what-it-does"><strong>What it does</strong></a> ·
   <a href="#meet-the-team"><strong>Meet the team</strong></a> ·
   <a href="#what-it-replaces-today"><strong>What it replaces</strong></a> ·
@@ -32,7 +33,7 @@
   </tr>
 </table>
 
-LoopGTM runs LoopScale's own go-to-market. It is open source so you can see what an agent team does
+LoopGTM runs [LoopScale](https://www.getloopscale.com/?utm_source=github&utm_medium=readme&utm_campaign=loopgtm)'s own go-to-market. It is open source so you can see what an agent team does
 when it works for real, and run one for your own product.
 
 ## What it does
@@ -78,7 +79,7 @@ They stay on between your messages:
 - **Reports arrive on their own.** A routine sends the weekly numbers to your Slack channel and
   Telegram topic, with chart, table and a link to the panel, and stays quiet when nothing is new.
 - **They remember.** An instruction you gave still holds thirty messages later, because each agent
-  keeps notes in its own [LoopMem](https://getloopscale.com) memory.
+  keeps notes in its own [LoopMem](https://www.getloopscale.com/products/?utm_source=github&utm_medium=readme&utm_campaign=loopgtm) memory.
 - **They ask first.** A task that touches the real world, such as a new crawl, waits for your tap on
   Approve in Slack or Telegram.
 - **They keep their word.** Ask for a reminder and the agent speaks in the channel on the day you set.
@@ -132,7 +133,7 @@ fresh Ubuntu to HTTPS with one Docker Compose file.
 
 ## Built with LoopZero
 
-LoopGTM is an app made with [LoopZero](https://github.com/getloopscale/loopzero), the full-stack
+LoopGTM is an app made with [LoopZero](https://www.getloopscale.com/loopzero/?utm_source=github&utm_medium=readme&utm_campaign=loopgtm), the full-stack
 agentic framework: the job queue, the Slack and Telegram gateways, the outbox, the approvals and the
 agent runtime all come from its packages. If you want to build your own agent product, start there.
 
