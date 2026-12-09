@@ -1,6 +1,8 @@
 import type { DeliveryRequest } from 'loopzero-gateway'
 import { z } from 'zod'
 
+import type { SlackBlock } from '../analysis/delivery'
+
 /**
  * Where a routine sends its answer besides the panel: a channel of a Slack workspace, or a
  * Telegram group, in one of its topics when the group has them.
@@ -70,6 +72,9 @@ export function slackTargetOf(id: string): { teamId: string; channelId: string }
   return { teamId: id.slice(0, at), channelId: id.slice(at + 1) }
 }
 
+/** A message of a delivery: what the gateway sends, and for Slack the blocks of the pieces. */
+export type RoutineDeliveryRequest = DeliveryRequest & { slackBlocks?: readonly SlackBlock[] }
+
 function channelOf(destination: RoutineDestination): DeliveryRequest['channel'] {
   if (destination.platform === 'slack') {
     const channel = slackDeliveryChannel(destination.teamId, destination.channelId)
@@ -94,15 +99,30 @@ export async function deliveryRequests(input: {
   link: string
   pieces: readonly { ref: string; title: string }[]
   png: (ref: string) => Promise<Buffer>
-}): Promise<DeliveryRequest[]> {
+  /**
+   * The pieces as Slack blocks, each chart an image Slack fetches from its signed address. Slack
+   * gets these instead of the images, since the app has no scope to upload files.
+   */
+  slackBlocks?: readonly SlackBlock[]
+}): Promise<RoutineDeliveryRequest[]> {
   const target = { platform: input.destination.platform, channel: channelOf(input.destination) }
-  const requests: DeliveryRequest[] = [
+  const requests: RoutineDeliveryRequest[] = [
     {
       ...target,
       text: `*${input.botName}*\n\n${input.text}\n\n${input.link}`,
       format: 'markdown',
     },
   ]
+  if (input.destination.platform === 'slack') {
+    if (input.pieces.length > 0 && input.slackBlocks && input.slackBlocks.length > 0) {
+      requests.push({
+        ...target,
+        text: input.pieces.map((p) => p.title).join(', '),
+        slackBlocks: input.slackBlocks,
+      })
+    }
+    return requests
+  }
   for (const piece of input.pieces) {
     requests.push({
       ...target,
