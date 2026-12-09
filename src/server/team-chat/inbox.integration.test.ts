@@ -7,7 +7,7 @@ import slackReply from '../jobs/slack-reply'
 import telegramReply from '../jobs/telegram-reply'
 import type { SlackMessage } from '../slack/webhook'
 import type { TelegramMessage } from '../telegram/updates'
-import { queueSlackMessage, queueTelegramMessage } from './inbox'
+import { CHAT_SETTLE, queueSlackMessage, queueTelegramMessage } from './inbox'
 
 /**
  * The chat inbox against a real Postgres: a message is a job before the platform hears back, the
@@ -16,6 +16,10 @@ import { queueSlackMessage, queueTelegramMessage } from './inbox'
  */
 
 const url = process.env.DATABASE_URL
+
+/** Past the settle window of the last message of a burst. */
+const afterTheBurst = () =>
+  new Promise((done) => setTimeout(done, CHAT_SETTLE.seconds * 1000 + 500))
 
 const slack = (eventId: string, text: string, over: Partial<SlackMessage> = {}): SlackMessage => ({
   eventId,
@@ -78,10 +82,39 @@ describe.skipIf(!url)('the chat inbox', () => {
     ]) {
       await queueSlackMessage(jobs.backend, slack(id, text))
     }
+    await afterTheBurst()
     await jobs.drain()
 
     expect(runs.map((run) => run.map((m) => m.text))).toEqual([['one', 'two', 'three']])
   })
+
+  it('holds a Slack message until the rest of its burst arrives', async () => {
+    const runs: SlackMessage[][] = []
+    jobs = await createTestJobQueue({ pool, jobs: [recording(slackReply, runs)] })
+
+    await queueSlackMessage(jobs.backend, slack('E1', 'one'))
+    await jobs.drain()
+    await queueSlackMessage(jobs.backend, slack('E2', 'two'))
+    await queueSlackMessage(jobs.backend, slack('E3', 'three'))
+    await afterTheBurst()
+    await jobs.drain()
+
+    expect(runs.map((run) => run.map((m) => m.text))).toEqual([['one', 'two', 'three']])
+  }, 20_000)
+
+  it('holds a Telegram message until the rest of its burst arrives', async () => {
+    const runs: TelegramMessage[][] = []
+    jobs = await createTestJobQueue({ pool, jobs: [recording(telegramReply, runs)] })
+
+    await queueTelegramMessage(jobs.backend, telegram(1, 'one'))
+    await jobs.drain()
+    await queueTelegramMessage(jobs.backend, telegram(2, 'two'))
+    await queueTelegramMessage(jobs.backend, telegram(3, 'three'))
+    await afterTheBurst()
+    await jobs.drain()
+
+    expect(runs.map((run) => run.map((m) => m.text))).toEqual([['one', 'two', 'three']])
+  }, 20_000)
 
   it('answers two Slack conversations apart', async () => {
     const runs: SlackMessage[][] = []
@@ -89,6 +122,7 @@ describe.skipIf(!url)('the chat inbox', () => {
 
     await queueSlackMessage(jobs.backend, slack('E1', 'here'))
     await queueSlackMessage(jobs.backend, slack('E2', 'there', { channelId: 'D2' }))
+    await afterTheBurst()
     await jobs.drain()
 
     expect(runs).toHaveLength(2)
@@ -99,12 +133,14 @@ describe.skipIf(!url)('the chat inbox', () => {
     jobs = await createTestJobQueue({ pool, jobs: [recording(slackReply, runs)] })
 
     await queueSlackMessage(jobs.backend, slack('E1', 'hi'))
+    await afterTheBurst()
     await jobs.drain()
     await queueSlackMessage(jobs.backend, slack('E1', 'hi'))
+    await afterTheBurst()
     await jobs.drain()
 
     expect(runs).toHaveLength(1)
-  })
+  }, 20_000)
 
   it('hands three Telegram messages of one chat to one reply run', async () => {
     const runs: TelegramMessage[][] = []
@@ -117,6 +153,7 @@ describe.skipIf(!url)('the chat inbox', () => {
     ] as const) {
       await queueTelegramMessage(jobs.backend, telegram(id, text))
     }
+    await afterTheBurst()
     await jobs.drain()
 
     expect(runs.map((run) => run.map((m) => m.text))).toEqual([['one', 'two', 'three']])
@@ -127,10 +164,12 @@ describe.skipIf(!url)('the chat inbox', () => {
     jobs = await createTestJobQueue({ pool, jobs: [recording(telegramReply, runs)] })
 
     await queueTelegramMessage(jobs.backend, telegram(9, 'hi'))
+    await afterTheBurst()
     await jobs.drain()
     await queueTelegramMessage(jobs.backend, telegram(9, 'hi'))
+    await afterTheBurst()
     await jobs.drain()
 
     expect(runs).toHaveLength(1)
-  })
+  }, 20_000)
 })
