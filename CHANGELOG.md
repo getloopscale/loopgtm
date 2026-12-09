@@ -237,6 +237,8 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Fixed
 
+- A tap on a bot's Approve or Deny button in Slack reaches the app: loopzero 0.7.2 reads the
+  form-encoded body Slack posts, which the interactivity address answered with 415 before (!118)
 - A routine's charts and tables reach Slack as image blocks under one message, where the app's
   token had them refused as file uploads (!116)
 - A queue card is marked as sent to Telegram only after Telegram took it, so a restart between the
