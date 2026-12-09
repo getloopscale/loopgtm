@@ -229,6 +229,8 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Fixed
 
+- A queue card is marked as sent to Telegram only after Telegram took it, so a restart between the
+  two no longer loses the card; a failed send is retried by the `telegram-card` job (!114)
 - A deploy no longer cuts off a bot answer in progress. Docker stopped the app after 10 seconds
   and the job worker waited 20, so an answer still being written was lost; the worker now waits up
   to three minutes and the container gets 200 seconds to stop (!106). The server also runs as the

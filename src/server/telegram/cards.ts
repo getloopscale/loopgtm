@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, eq, isNull, sql } from 'drizzle-orm'
 import type { OutboundButtonRows } from 'loopzero-gateway'
 
 import type { Database } from '../db'
@@ -102,19 +102,51 @@ export async function pressButton(
   return button.action
 }
 
+/** The job that sends one card to the owner on Telegram, retried until Telegram takes it. */
+export const CARD_DELIVERY_JOB = 'telegram-card'
+
+/** How long a card's key stays taken after its job ended: a card is sent once per version. */
+const CARD_KEY_SECONDS = 7 * 86_400
+
+/** The part of the job queue the cards use. */
+export type CardQueue = (job: {
+  name: string
+  input: { cardId: string }
+  idempotencyKey: string
+  keepKeyForSeconds: number
+}) => Promise<unknown>
+
 /**
- * Sends every card waiting for the owner that Telegram has not seen yet, once each. A card is
- * marked before it is sent, so two runs never send it twice; a failed send unmarks it for the next
- * run, and the failures rise after the other cards went out.
+ * Queues a send for every card waiting for the owner that Telegram has not taken yet. Nothing is
+ * marked here: the job marks the card once Telegram took it, so a process that stops in between
+ * leaves the card for the next run, and the key of the card's version keeps it from being queued twice.
  */
-export async function sendNewCards(db: Database, send: (card: CardToSend) => Promise<void>) {
-  const claimed = await db
-    .update(drafts)
-    .set({ telegramSentAt: sql`now()` })
+export async function queueNewCards(db: Database, enqueue: CardQueue) {
+  const waiting = await db
+    .select({ id: drafts.id, version: drafts.version })
+    .from(drafts)
     .where(and(eq(drafts.status, 'draft'), isNull(drafts.telegramSentAt)))
-    .returning({ id: drafts.id })
-  if (claimed.length === 0) return
-  const cards = await db
+    .orderBy(drafts.createdAt)
+  for (const card of waiting) {
+    await enqueue({
+      name: CARD_DELIVERY_JOB,
+      input: { cardId: card.id },
+      idempotencyKey: `telegram-card:${card.id}:${card.version}`,
+      keepKeyForSeconds: CARD_KEY_SECONDS,
+    })
+  }
+}
+
+/**
+ * Sends one card, if it still waits for the owner and Telegram has not taken it, and marks it
+ * once Telegram did. A failed send rises with the card unmarked, so the queue tries it again.
+ */
+export async function deliverCard(
+  db: Database,
+  cardId: string,
+  send: (card: CardToSend) => Promise<void>,
+) {
+  const [card] = await db
     .select({
       id: drafts.id,
       agent: drafts.agent,
@@ -126,23 +158,11 @@ export async function sendNewCards(db: Database, send: (card: CardToSend) => Pro
     })
     .from(drafts)
     .innerJoin(projects, eq(projects.id, drafts.projectId))
-    .where(
-      inArray(
-        drafts.id,
-        claimed.map((c) => c.id),
-      ),
-    )
-    .orderBy(drafts.createdAt)
-  const failures: string[] = []
-  for (const card of cards) {
-    try {
-      await send(card)
-    } catch (error) {
-      await db.update(drafts).set({ telegramSentAt: null }).where(eq(drafts.id, card.id))
-      failures.push(`card ${card.id}: ${error instanceof Error ? error.message : String(error)}`)
-    }
-  }
-  if (failures.length > 0) {
-    throw new Error(`Could not send ${failures.length} card(s) to Telegram: ${failures.join('; ')}`)
-  }
+    .where(and(eq(drafts.id, cardId), eq(drafts.status, 'draft'), isNull(drafts.telegramSentAt)))
+  if (!card) return
+  await send(card)
+  await db
+    .update(drafts)
+    .set({ telegramSentAt: sql`now()` })
+    .where(eq(drafts.id, card.id))
 }
