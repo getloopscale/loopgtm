@@ -219,10 +219,15 @@ export async function xAccessToken(deps: Deps = {}): Promise<string> {
   const stored = readStoredOAuth(X_STORE, env)
   if (!stored) throw new XNotConnectedError()
   if (stored.expires - SKEW_MS > now()) return stored.access
+  // An expired token with nothing to refresh it is a connection that has to be made again.
+  const { refresh: refreshWith } = stored
+  if (refreshWith === undefined) throw new XNotConnectedError()
   const key = env.LOOPZERO_AUTH_HOME ?? X_STORE.home
   const pending = refreshing.get(key)
   if (pending) return pending
-  const refresh = refreshToken(stored, deps).finally(() => refreshing.delete(key))
+  const refresh = refreshToken({ ...stored, refresh: refreshWith }, deps).finally(() =>
+    refreshing.delete(key),
+  )
   refreshing.set(key, refresh)
   return refresh
 }

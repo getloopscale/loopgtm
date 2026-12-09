@@ -28,6 +28,7 @@ export function queueSlackMessage(backend: Enqueue, message: SlackMessage) {
     idempotencyKey: `slack-reply:${message.eventId}`,
     keepKeyForSeconds: ANSWERED_EVENT_KEEP_SECONDS,
     concurrencyKey: slackChatKey(message),
+    settle: CHAT_SETTLE,
   })
 }
 
@@ -39,6 +40,7 @@ export function queueTelegramMessage(backend: Enqueue, message: TelegramMessage)
     idempotencyKey: `telegram-reply:${message.updateId}`,
     keepKeyForSeconds: ANSWERED_EVENT_KEEP_SECONDS,
     concurrencyKey: chatKeyOf(message.chatId, message.topicId),
+    settle: CHAT_SETTLE,
   })
 }
 
@@ -72,6 +74,13 @@ export class EmptyChatRunError extends Error {
 
 /** How many pending messages of one conversation one reply run takes. */
 export const CHAT_BATCH = { max: 10 }
+
+/**
+ * How long a message waits for the next one of its conversation before the bot answers. Each new
+ * message restarts the wait, up to `maxSeconds` after the first, so three messages typed in a row
+ * get one answer instead of the first being answered alone.
+ */
+export const CHAT_SETTLE = { seconds: 3, maxSeconds: 12 }
 
 /** A reply run may take this long: a turn with tools, charts and retries of the model. */
 export const CHAT_TURN_SECONDS = 15 * 60

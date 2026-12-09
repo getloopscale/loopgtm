@@ -171,6 +171,9 @@ export async function googleAccessToken(deps: Deps = {}): Promise<string> {
   const stored = readStoredOAuth(GOOGLE_STORE, env)
   if (!stored) throw new GoogleNotConnectedError()
   if (stored.expires - SKEW_MS > now()) return stored.access
+  // An expired token with nothing to refresh it is a connection that has to be made again.
+  const refresh = stored.refresh
+  if (refresh === undefined) throw new GoogleNotConnectedError()
   const found = googleConfig(env)
   if ('missing' in found) {
     throw new Error(`Google is not configured: ${found.missing.join(', ')} missing`)
@@ -178,7 +181,7 @@ export async function googleAccessToken(deps: Deps = {}): Promise<string> {
   const answer = await postToken(
     {
       grant_type: 'refresh_token',
-      refresh_token: stored.refresh,
+      refresh_token: refresh,
       client_id: found.config.clientId,
       client_secret: found.config.clientSecret,
     },
@@ -189,7 +192,7 @@ export async function googleAccessToken(deps: Deps = {}): Promise<string> {
     {
       access: answer.access_token!,
       // Google keeps the refresh token unless it sends a new one.
-      refresh: answer.refresh_token ?? stored.refresh,
+      refresh: answer.refresh_token ?? refresh,
       expires: now() + (answer.expires_in ?? 0) * 1000,
     },
     GOOGLE_STORE,
