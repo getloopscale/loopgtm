@@ -8,6 +8,11 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Changed
+
+- The project lives on GitHub again, at `getloopscale/loopgtm`: open pull requests and issues there.
+  GitHub Actions is the only CI, and the GitLab pipeline and its mirror to GitHub are gone (#4)
+
 ## [0.3.0] - 2026-12-09
 
 ### Added
