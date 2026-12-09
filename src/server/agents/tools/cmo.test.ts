@@ -189,6 +189,7 @@ describe('every agent task over MCP', () => {
     'bot-handoff',
     'discord-reply',
     'publish-draft',
+    'remember-owner-message',
     'run-automation',
     'run-routine',
     'slack-reply',

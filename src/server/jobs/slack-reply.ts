@@ -12,7 +12,13 @@ import { avatarPath } from '../bots/avatar'
 import { handleSlackMessage, type SlackPost } from '../slack/team-turn'
 import { slackMessageSchema } from '../slack/webhook'
 import { findWorkspace, readBotToken, slackTokenStore } from '../slack/workspaces'
-import { CHAT_BATCH, CHAT_TURN_SECONDS, asOneSlackMessage } from '../team-chat/inbox'
+import {
+  CHAT_BATCH,
+  CHAT_TURN_SECONDS,
+  asOneSlackMessage,
+  sentByOwner,
+  slackOwnerIdFrom,
+} from '../team-chat/inbox'
 import { chooseTeammate } from '../team-chat/router'
 
 /** Raised when Slack refuses a call the turn cannot go on without. */
@@ -62,7 +68,17 @@ export default defineJob('slack-reply', {
       choose: (projectId, text, team) =>
         chooseTeammate({ platform: 'slack', projectId, text, team, signal }),
       ask: ({ projectId, handle, text, chat }) =>
-        askBotForReply(db, projectId, handle, text, { channel: 'group', chat, signal }),
+        askBotForReply(db, projectId, handle, text, {
+          channel: 'group',
+          chat: {
+            ...chat,
+            fromOwner: sentByOwner(
+              slackOwnerIdFrom(),
+              inputs.map((m) => m.userId),
+            ),
+          },
+          signal,
+        }),
       noteSent: (replyId, messageId) => notePlatformMessage(db, replyId, messageId),
       authorName: async (teamId, userId) => {
         try {

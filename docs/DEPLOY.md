@@ -77,7 +77,12 @@ superuser into an empty `loopmem` database owned by `loopmem`.
 
 ## loopmem
 
-The bots' memory answers on the compose network only, with `LOOPMEM_API_KEY`. It embeds on the
+The bots' memory answers on the compose network only, with `LOOPMEM_API_KEY`. Each bot keeps there
+the instructions the owner asked it to keep, read before every turn, and what LoopMem's extraction
+kept of the owner's messages, recalled when a question matches. The owner's messages are those of
+the app, the private Telegram chat, a Telegram group from `TELEGRAM_OWNER_ID` and Slack from
+`SLACK_OWNER_USER_ID`; each goes through a `remember-owner-message` job, so the answer never waits
+for the extraction. Without `LOOPMEM_URL` the bots run with no memory. It embeds on the
 server with MiniLM and calls Gemini through its OpenAI-compatible endpoint with the app's
 `GEMINI_API_KEY` (`LOOPMEM_CHAT_MODEL` picks the model). On a new `loopmem-models` volume it downloads
 the embedding model first and answers 500 until `GET /v1/health` answers 200. Its `reflect` does not

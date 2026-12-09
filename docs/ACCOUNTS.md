@@ -267,6 +267,13 @@ SLACK_CLIENT_SECRET=
 SLACK_SIGNING_SECRET=
 ```
 
+Optionally, your own Slack member id (in Slack, your profile, then "Copy member ID"). The bots keep
+what you write in Slack in their memory only when it is set; messages from anyone else never are:
+
+```bash
+SLACK_OWNER_USER_ID=
+```
+
 Slack checks the events address with a signed request before it saves it, so the deploy with these
 values has to be up first. A delivery without a valid signature gets 401. To let people outside your
 own workspace add the app, turn on "Manage Distribution" in the app.

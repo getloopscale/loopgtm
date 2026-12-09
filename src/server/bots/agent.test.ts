@@ -71,6 +71,45 @@ describe('the prompt of a bot', () => {
   it('tells the bot to keep its profile with update_my_profile as it learns its job', () => {
     expect(botSystemPrompt(bot('scout'), project, [], 'app')).toContain('update_my_profile')
   })
+
+  it("carries the owner's standing instructions and the notes that match the question", () => {
+    const prompt = botSystemPrompt(bot('gauge'), project, [], 'routine', {
+      instructions: ['Report weekly visits as a line chart.'],
+      notes: ['The main competitor is Render.'],
+    })
+    expect(prompt).toContain('- Report weekly visits as a line chart.')
+    expect(prompt).toContain('- The main competitor is Render.')
+  })
+
+  it('says nothing about memory when the bot remembers nothing', () => {
+    const empty = botSystemPrompt(bot('gauge'), project, [], 'app', { instructions: [], notes: [] })
+    expect(empty).toBe(botSystemPrompt(bot('gauge'), project, [], 'app'))
+  })
+})
+
+describe('the tool that keeps an instruction', () => {
+  const remembers = { remember: true }
+
+  it('is there when the owner talks and the bot has a memory', () => {
+    expect(turnTools(bot('scout'), 'app', 0, [], remembers).map((t) => t.name)).toContain(
+      'remember_instruction',
+    )
+    expect(turnTools(bot('scout'), 'telegram', 0, [], remembers).map((t) => t.name)).toContain(
+      'remember_instruction',
+    )
+  })
+
+  it('is not there in a routine, a hand-off, or without a memory', () => {
+    expect(turnTools(bot('scout'), 'routine', 0, [], remembers).map((t) => t.name)).not.toContain(
+      'remember_instruction',
+    )
+    expect(turnTools(bot('scout'), 'handoff', 0, [], remembers).map((t) => t.name)).not.toContain(
+      'remember_instruction',
+    )
+    expect(turnTools(bot('scout'), 'app', 0).map((t) => t.name)).not.toContain(
+      'remember_instruction',
+    )
+  })
 })
 
 describe('the prompt of an analyst', () => {

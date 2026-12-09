@@ -2,6 +2,8 @@ import { and, desc, eq, isNull, like, or } from 'drizzle-orm'
 
 import type { BotAnswer } from '../analysis/turn'
 import type { Database } from '../db'
+import { NOTHING_REMEMBERED, type BotMemory, type RememberedNotes } from '../memory/bot-memory'
+import { botMemory } from '../memory/default'
 import { analysisCharts, analysisResults, botMessages, bots, projects } from '../db/schema'
 import { runBotTurn, type BotProject } from './agent'
 import { BotError, BotNotFoundError, listBots, type Bot } from './store'
@@ -42,6 +44,8 @@ export type BotRun = (input: {
   depth: number
   /** Who asked, in a Telegram group. */
   author?: string
+  /** The bot's standing instructions and the notes that match the message. */
+  memory: RememberedNotes
 }) => Promise<string | BotAnswer>
 
 /** Options of one question to a bot. */
@@ -61,7 +65,14 @@ export type AskOptions = {
    * A Telegram group the question was asked in: the bot reads and adds to that group's thread
    * only, and keeps who asked. Without it, the owner's own conversation.
    */
-  chat?: { key: string; author: string }
+  chat?: {
+    key: string
+    author: string
+    /** The owner wrote it: what it says goes to the bot's memory, as in the owner's own chat. */
+    fromOwner?: boolean
+  }
+  /** Where the bot remembers what the owner told it; LoopMem when it is set up. */
+  memory?: BotMemory
   /**
    * A thread of its own with no author, such as a routine's: the bot reads and adds to that thread
    * only, so the owner's conversation keeps its room for what the owner said.
@@ -135,16 +146,24 @@ export async function askBotForReply(
   if (opts.welcome && earlier.length > 0) {
     throw new BotError(`@${handle} has greeted the owner already`)
   }
+  const memory = opts.memory ?? botMemory()
+  const remembered = opts.welcome ? NOTHING_REMEMBERED : await memory.read(bot.id, message)
   if (!opts.welcome) {
-    await db.insert(botMessages).values({
-      botId: bot.id,
-      role: 'owner',
-      channel: opts.channel,
-      fromHandle: opts.fromHandle ?? null,
-      chatKey,
-      author: opts.chat?.author ?? null,
-      text: message,
-    })
+    const [asked] = await db
+      .insert(botMessages)
+      .values({
+        botId: bot.id,
+        role: 'owner',
+        channel: opts.channel,
+        fromHandle: opts.fromHandle ?? null,
+        chatKey,
+        author: opts.chat?.author ?? null,
+        text: message,
+      })
+      .returning({ id: botMessages.id })
+    if (ownerWrote(opts)) {
+      await memory.noteOwnerMessage({ botId: bot.id, messageId: asked!.id, text: message })
+    }
   }
   const run: BotRun =
     opts.run ??
@@ -163,6 +182,7 @@ export async function askBotForReply(
     channel: opts.channel,
     depth: opts.depth ?? 0,
     ...(opts.chat ? { author: opts.chat.author } : {}),
+    memory: remembered,
   })
   const answer: BotAnswer = typeof ran === 'string' ? { text: ran, analysis: null } : ran
   const replyId = await storeAnswer(db, {
@@ -173,6 +193,15 @@ export async function askBotForReply(
     answer,
   })
   return { reply: answer.text, replyId, bot, answer }
+}
+
+/**
+ * Whether the owner wrote this message: always in the owner's own chat (the app, the private
+ * Telegram chat), in a group only when the platform said so. A routine or a teammate is not the owner.
+ */
+function ownerWrote(opts: AskOptions): boolean {
+  if (opts.channel === 'app' || opts.channel === 'telegram') return true
+  return opts.channel === 'group' && opts.chat?.fromOwner === true
 }
 
 /**

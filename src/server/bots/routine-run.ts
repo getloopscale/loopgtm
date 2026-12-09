@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm'
 
 import type { Database } from '../db'
+import type { BotMemory } from '../memory/bot-memory'
 import { botRoutineRuns, botRoutines, bots } from '../db/schema'
 import { askBot, routineThread, type BotRun } from './conversation'
 
@@ -12,7 +13,7 @@ import { askBot, routineThread, type BotRun } from './conversation'
 export async function runRoutine(
   db: Database,
   runId: string,
-  opts: { run?: BotRun; signal?: AbortSignal } = {},
+  opts: { run?: BotRun; signal?: AbortSignal; memory?: BotMemory } = {},
 ) {
   const [claimed] = await db
     .update(botRoutineRuns)
@@ -32,6 +33,7 @@ export async function runRoutine(
       thread: routineThread(row.routine.id),
       run: opts.run,
       signal: opts.signal,
+      memory: opts.memory,
     })
     await db
       .update(botRoutineRuns)

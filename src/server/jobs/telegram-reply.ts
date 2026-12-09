@@ -14,7 +14,12 @@ import { publicOrigin } from '../oauth-state'
 import { answerTelegram, ownerIdFrom } from '../telegram/bot'
 import { handleGroupMessage } from '../telegram/group-turn'
 import { linkChat, linkedChat } from '../telegram/groups'
-import { CHAT_BATCH, CHAT_TURN_SECONDS, asOneTelegramMessage } from '../team-chat/inbox'
+import {
+  CHAT_BATCH,
+  CHAT_TURN_SECONDS,
+  asOneTelegramMessage,
+  sentByOwner,
+} from '../team-chat/inbox'
 import { chooseTeammate } from '../team-chat/router'
 import { telegramProjectId } from '../telegram/team'
 import { sharedTransport } from '../telegram/transport'
@@ -46,7 +51,17 @@ export default defineJob('telegram-reply', {
         choose: (projectId, text, team) =>
           chooseTeammate({ platform: 'telegram', projectId, text, team, signal }),
         ask: ({ projectId, handle, text, chat }) =>
-          askBotForReply(db, projectId, handle, text, { channel: 'group', chat, signal }),
+          askBotForReply(db, projectId, handle, text, {
+            channel: 'group',
+            chat: {
+              ...chat,
+              fromOwner: sentByOwner(
+                ownerIdFrom(),
+                inputs.map((m) => m.fromId),
+              ),
+            },
+            signal,
+          }),
         noteSent: (replyId, messageId) => notePlatformMessage(db, replyId, messageId),
         send: (place, text, opts) => transport.send(place, text, opts),
         sendImage: (place, png, caption, opts) => transport.sendImage(place, png, caption, opts),
