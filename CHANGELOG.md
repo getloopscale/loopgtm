@@ -7,6 +7,8 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-09
+
 ### Added
 
 - A task a bot starts from Telegram or from a Slack or Telegram group waits for the owner: the bot
@@ -369,6 +371,7 @@ All notable changes to LoopGTM are recorded here. The format follows
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://gitlab.com/loopscale/loopgtm/-/compare/v0.2.0...develop
+[Unreleased]: https://gitlab.com/loopscale/loopgtm/-/compare/v0.3.0...develop
+[0.3.0]: https://gitlab.com/loopscale/loopgtm/-/compare/v0.2.0...v0.3.0
 [0.2.0]: https://gitlab.com/loopscale/loopgtm/-/compare/v0.1.0...v0.2.0
 [0.1.0]: https://gitlab.com/loopscale/loopgtm/-/tags/v0.1.0
