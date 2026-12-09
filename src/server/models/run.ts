@@ -107,3 +107,35 @@ export async function runChatTurn(input: {
   await recordModelRun(input.ledger, compiled.model ?? agentModel(), run)
   return run.response
 }
+
+/**
+ * One tool-free model call: a prompt in, the answer's text out, booked in the usage ledger. For a
+ * job that only asks the model to write, such as a bot's nightly dream.
+ */
+export async function runText(input: {
+  name: string
+  prompt: string
+  ledger: Ledger
+  signal?: AbortSignal
+  budgetUsd?: number
+  env?: NodeJS.ProcessEnv
+}): Promise<string> {
+  const model = agentModel(input.env)
+  const compiled = compileAgentDefinition(
+    AgentBuilder.create()
+      .input(z.object({ message: z.string() }))
+      .model(model)
+      .plugins(Provider.builtins())
+      .system('Answer exactly as the message asks.')
+      .build(),
+  )
+  const runner = AgentRunner.fromSpec({ name: input.name, compiled, maxIterations: 1 }).build()
+  const { apiKey } = resolveProvider(compiled.model, { plugins: compiled.plugins })
+  const run = await runner.run(input.prompt, {
+    apiKey,
+    budget: input.budgetUsd ?? 1,
+    ...(input.signal ? { signal: input.signal } : {}),
+  })
+  await recordModelRun(input.ledger, model, run)
+  return run.response
+}

@@ -9,6 +9,9 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Added
 
+- Each bot dreams every night at 03:00 in São Paulo: what the owner told it during the week becomes
+  notes in its memory, and a note the owner since corrected is replaced. The `bot-dreams` cron runs
+  once across replicas and keeps each bot's diary in `.data/dreams` (!115)
 - A bot sets a reminder for itself with `remind_me`, at most 90 days ahead. When it comes, the bot
   answers in the conversation it was set in, and the answer goes to that Telegram topic, Slack
   thread or private chat (!113)
