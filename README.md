@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="./assets/loopgtm-header.png" alt="LoopGTM, your marketing team made of agents. 7 agents, 26 modules, MIT." width="100%">
+  <img src="./assets/bots/team.svg" alt="The seven LoopGTM bots: Compass, Atlas, Scout, Quill, Pixel, Relay and Gauge." width="100%">
 </p>
 
-<h1 align="center">Your marketing team, made of agents.</h1>
+<h1 align="center">The open source AI CMO.</h1>
 
 <p align="center">
-  Give LoopGTM your website. It reads every page, writes your strategy and puts seven agents to work on search, AI answers, articles, social posts and the numbers behind them.<br>
-  Nothing leaves without your approval.
+  Seven AI bots read your site, write the strategy and do your SEO, AI search, content and weekly reports.<br>
+  Talk to them in Slack and Telegram. Nothing ships without your OK.
 </p>
 
 <p align="center">
@@ -20,13 +20,13 @@
 
 <p align="center">
   <a href="./LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-C4E34F?style=flat-square&labelColor=111415"></a>
-  <a href="./CHANGELOG.md"><img alt="Version" src="https://img.shields.io/badge/version-0.3.0-C4E34F?style=flat-square&labelColor=111415"></a>
+  <a href="./CHANGELOG.md"><img alt="Version" src="https://img.shields.io/badge/version-0.3.2-C4E34F?style=flat-square&labelColor=111415"></a>
   <a href="https://github.com/getloopscale/loopzero"><img alt="Built with LoopZero" src="https://img.shields.io/badge/built%20with-LoopZero-C4E34F?style=flat-square&labelColor=111415"></a>
 </p>
 
 <table>
   <tr>
-    <td align="center"><strong>7</strong><br>agents on your team</td>
+    <td align="center"><strong>7</strong><br>bots on your team</td>
     <td align="center"><strong>26</strong><br>modules, each with its own test of done</td>
     <td align="center"><strong>Slack + Telegram</strong><br>talk to the team where you work</td>
     <td align="center"><strong>MIT</strong><br>open source, yours to run</td>
@@ -62,17 +62,17 @@ with a chart and a table, and every number opens the query that produced it.
 
 ## Meet the team
 
-Seven agents, each with one job. Mention one in Slack or Telegram and it answers in the thread.
+Seven bots, each with one job. Mention one in Slack or Telegram and it answers in the thread.
 
-| Agent       | Works on    | What it does                                                    |
-| ----------- | ----------- | --------------------------------------------------------------- |
-| **Compass** | strategy    | Keeps the positioning, personas and content plan                |
-| **Atlas**   | research    | Knows the site, its search rankings and its place in AI answers |
-| **Scout**   | trends      | Finds what your market is talking about this week               |
-| **Quill**   | content     | Writes the posts, replies and articles                          |
-| **Pixel**   | visual      | Makes the images and short videos                               |
-| **Relay**   | publishing  | Watches the approval queue and the calendar                     |
-| **Gauge**   | measurement | Measures what each channel brought                              |
+|                                                         | Bot         | Works on    | What it does                                                    |
+| ------------------------------------------------------- | ----------- | ----------- | --------------------------------------------------------------- |
+| <img src="./assets/bots/compass.svg" width="40" alt=""> | **Compass** | strategy    | Keeps the positioning, personas and content plan                |
+| <img src="./assets/bots/atlas.svg" width="40" alt="">   | **Atlas**   | research    | Knows the site, its search rankings and its place in AI answers |
+| <img src="./assets/bots/scout.svg" width="40" alt="">   | **Scout**   | trends      | Finds what your market is talking about this week               |
+| <img src="./assets/bots/quill.svg" width="40" alt="">   | **Quill**   | content     | Writes the posts, replies and articles                          |
+| <img src="./assets/bots/pixel.svg" width="40" alt="">   | **Pixel**   | visual      | Makes the images and short videos                               |
+| <img src="./assets/bots/relay.svg" width="40" alt="">   | **Relay**   | publishing  | Watches the approval queue and the calendar                     |
+| <img src="./assets/bots/gauge.svg" width="40" alt="">   | **Gauge**   | measurement | Measures what each channel brought                              |
 
 They stay on between your messages:
 
