@@ -26,12 +26,14 @@ export default config()
     // The panel has a theme of its own (`src/app/theme.ts`). LoopZero's automatic provider knows only its
     // built-in themes and writes them over any other, so the layout mounts the provider itself.
     ui: false,
-    // A deploy binds 0.0.0.0, and LoopZero refuses that while any write route is public. Three are
+    // A deploy binds 0.0.0.0, and LoopZero refuses that while any write route is public. Four are
     // public on purpose, each behind its own check, and `routes/public-writes.test.ts` fails when
     // another appears (signing in goes through GitHub, with GET routes only):
     // - POST /api/panel/logout only clears the caller's own cookie;
     // - POST /api/channels/telegram needs the secret token given to Telegram's setWebhook;
-    // - POST /api/channels/slack needs Slack's signature, made with the app's signing secret.
+    // - POST /api/channels/slack needs Slack's signature, made with the app's signing secret;
+    // - POST /api/channels/slack-interactions needs the same signature, and a tap decides only
+    //   when it comes from SLACK_OWNER_USER_ID.
     security: { allowUnauthenticatedWrites: true },
   })
   .build()

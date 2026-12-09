@@ -1,9 +1,7 @@
-import {
-  AgentBuilder,
-  AgentRunner,
-  compileAgentDefinition,
-  type HookHandlers,
-} from 'loopzero-agents'
+import { randomUUID } from 'node:crypto'
+import { join } from 'node:path'
+
+import { AgentBuilder, compileAgentDefinition, type HookHandlers } from 'loopzero-agents'
 import { Provider } from 'loopzero-sdk'
 import { resolveProvider } from 'loopzero/server/agent'
 import { z } from 'zod'
@@ -27,6 +25,8 @@ import { modelChoices, withModelFallback, type ModelChoice } from '../models/fal
 import { recordModelRun, type Ledger } from '../models/run'
 import { NO_MEMORY, type RememberedNotes } from '../memory/bot-memory'
 import { botMemory } from '../memory/default'
+import { GATED_TOOLS } from './approvals'
+import { runOnRuntime, type DeferredCall, type ToolDecision } from './runtime-turn'
 import type { BotChannel, HistoryMessage } from './conversation'
 import type { Bot } from './store'
 import { MAX_HANDOFFS } from './handoff'
@@ -237,10 +237,18 @@ export function turnMessage(
   ].join('\n')
 }
 
+/** Where the bots' runtime sessions live: on the app's persistent volume, so a resume survives a restart. */
+export const BOT_SESSIONS_DIR = join('.data', 'agent-sessions', 'bots')
+
+/** What a bot says when it stopped at a call the owner has to approve and wrote nothing itself. */
+export const WAITING_FOR_APPROVAL = 'I asked for your approval before starting it.'
+
 /**
- * One turn of a bot's conversation, with its prompt, its tools and the task guard. When the main
- * model hits a usage limit before the bot called any tool, the turn runs again on the reserve
- * model, and the usage ledger books the model that answered.
+ * One turn of a bot's conversation, with its prompt, its tools and the task guard, on LoopZero's
+ * agent runtime. When the main model hits a usage limit before the bot called any tool, the turn
+ * runs again on the reserve model, and the usage ledger books the model that answered. Given
+ * `approvals`, a gated tool such as `start_task` does not run: the turn stops, `onDefer` asks the
+ * owner, and a later turn with `resume` runs it or not, as the owner answered.
  */
 export async function runBotTurn(input: {
   bot: Bot
@@ -263,6 +271,13 @@ export async function runBotTurn(input: {
   memory?: RememberedNotes
   /** The group thread of this turn, where a reminder set now speaks; null for the owner's own. */
   chatKey?: string | null
+  /**
+   * Where the turn asks the owner before a gated tool runs, such as `start_task`. Without it, every
+   * tool runs at once, as in the app and in routines.
+   */
+  approvals?: { onDefer: (call: DeferredCall & { sessionId: string }) => Promise<void> }
+  /** Resumes a turn that stopped at a gated call, with the owner's answer. */
+  resume?: { sessionId: string; decision: ToolDecision }
 }): Promise<BotAnswer> {
   const guard = botTaskGuard(input.bot)
   const choices = input.choices ?? modelChoices()
@@ -275,28 +290,31 @@ export async function runBotTurn(input: {
   let toolCalls = 0
   const turn = async (choice: ModelChoice, message: string) => {
     toolCalls = 0
-    const definition = AgentBuilder.create()
+    // A fresh session per attempt: the conversation comes from bot_messages, so it survives a
+    // restart and the reserve model reads the same thread. A resumed turn continues its session.
+    const sessionId = input.resume?.sessionId ?? `bot-${input.bot.id}-${randomUUID()}`
+    const tools = turnTools(input.bot, input.channel, input.depth, analysis, {
+      remember: botMemory() !== NO_MEMORY,
+      reported: input.memory?.reported ?? [],
+      reminders: {
+        place: {
+          projectId: input.project.id,
+          handle: input.bot.handle,
+          channel: 'app',
+          chatKey: input.chatKey ?? null,
+        },
+        enqueue: (job) => jobBackend().enqueue(job),
+      },
+    })
+    let builder = AgentBuilder.create()
       .input(z.object({ message: z.string() }))
       .model(choice.model)
       .plugins(Provider.builtins())
+      .maxIterations(8)
       .system(
         botSystemPrompt(input.bot, input.project, input.teammates, input.channel, input.memory),
       )
-      .tools(
-        turnTools(input.bot, input.channel, input.depth, analysis, {
-          remember: botMemory() !== NO_MEMORY,
-          reported: input.memory?.reported ?? [],
-          reminders: {
-            place: {
-              projectId: input.project.id,
-              handle: input.bot.handle,
-              channel: 'app',
-              chatKey: input.chatKey ?? null,
-            },
-            enqueue: (job) => jobBackend().enqueue(job),
-          },
-        }),
-      )
+      .tools(tools)
       .hooks({
         ...toolAuditHooks,
         pre_tool_call: async (ctx) => {
@@ -311,22 +329,24 @@ export async function runBotTurn(input: {
           return toolAuditHooks.post_tool_call?.(ctx)
         },
       })
-      .build()
-    const compiled = compileAgentDefinition(definition)
-    const runner = AgentRunner.fromSpec({
-      name: `bot-${input.bot.handle}`,
-      compiled,
-      maxIterations: 8,
-    }).build()
+    if (input.approvals || input.resume) {
+      for (const [name, options] of Object.entries(GATED_TOOLS)) {
+        if (tools.some((t) => t.name === name)) builder = builder.approval(name, options)
+      }
+    }
+    const compiled = compileAgentDefinition(builder.build())
     const apiKey =
       choice.apiKey ?? resolveProvider(compiled.model, { plugins: compiled.plugins }).apiKey
-    // Each turn starts a fresh session: the conversation comes from bot_messages, so it survives a
-    // restart and the reserve model reads the same thread.
-    return runner.run(turnMessage(input.history, message, input.author), {
-      apiKey,
-      budget: 2,
-      signal: input.signal,
+    const onDefer = input.approvals?.onDefer
+    const ran = await runOnRuntime(compiled, apiKey, {
+      sessionId,
+      message: input.resume ? '' : turnMessage(input.history, message, input.author),
+      baseDir: BOT_SESSIONS_DIR,
+      ...(input.signal ? { signal: input.signal } : {}),
+      ...(onDefer ? { onDefer: (call: DeferredCall) => onDefer({ ...call, sessionId }) } : {}),
+      ...(input.resume ? { decisions: [input.resume.decision] } : {}),
     })
+    return ran
   }
   const runOnce = async (message: string) => {
     const {
@@ -346,10 +366,13 @@ export async function runBotTurn(input: {
         }),
       )
     }
-    await record(model, run)
-    return run.response
+    await record(model, run.usage)
+    return run.deferred && run.text === '' ? WAITING_FOR_APPROVAL : run.text
   }
-  if (!analyst) return { text: await runOnce(input.message), analysis: null }
+  // A resumed turn answers the call it stopped at once; the analyst's checks ran before it stopped.
+  if (!analyst || input.resume) {
+    return { text: await runOnce(input.message), analysis: null }
+  }
   return analystAnswer({
     question: input.message,
     language: replyLanguage(input.message, input.project.language),

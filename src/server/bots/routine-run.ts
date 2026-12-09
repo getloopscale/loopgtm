@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm'
 
-import { answerUrl, piecePng, piecesOf } from '../analysis/delivery'
+import { answerUrl, chartImageUrl, piecePng, piecesOf, slackBlocks } from '../analysis/delivery'
 import type { Database } from '../db'
 import type { BotMemory } from '../memory/bot-memory'
 import { botMemory } from '../memory/default'
@@ -94,7 +94,9 @@ async function deliver(
   const analysis = asked.answer.analysis
   const language = analysis?.language ?? project?.language ?? 'en'
   const pieces = analysis ? piecesOf(analysis.results, analysis.charts, language) : []
-  const link = answerUrl(publicOrigin(process.env), row.bot.projectId, asked.replyId)
+  const origin = publicOrigin(process.env)
+  const link = answerUrl(origin, row.bot.projectId, asked.replyId)
+  const blocks = slackBlocks(pieces, language, (ref) => chartImageUrl(origin, asked.replyId, ref))
   const send = outbox ?? routineOutbox()
   for (const [place, destination] of destinations.entries()) {
     const requests = await deliveryRequests({
@@ -103,6 +105,7 @@ async function deliver(
       text: asked.reply,
       link,
       pieces,
+      slackBlocks: blocks,
       png: (ref) =>
         piecePng(
           pieces.find((p) => p.ref === ref)!,

@@ -9,6 +9,11 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Added
 
+- A task a bot starts from Telegram or from a Slack or Telegram group waits for the owner: the bot
+  asks with Approve and Deny buttons in the same conversation, and the task starts only after the
+  owner taps Approve. A denial, or a day without an answer, leaves it unstarted, and the bot says
+  so. Slack posts the taps to `POST /api/channels/slack-interactions`, the address to set as the
+  app's Interactivity Request URL (!116)
 - Each bot dreams every night at 03:00 in São Paulo: what the owner told it during the week becomes
   notes in its memory, and a note the owner since corrected is replaced. The `bot-dreams` cron runs
   once across replicas and keeps each bot's diary in `.data/dreams` (!115)
@@ -232,6 +237,8 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Fixed
 
+- A routine's charts and tables reach Slack as image blocks under one message, where the app's
+  token had them refused as file uploads (!116)
 - A queue card is marked as sent to Telegram only after Telegram took it, so a restart between the
   two no longer loses the card; a failed send is retried by the `telegram-card` job (!114)
 - A deploy no longer cuts off a bot answer in progress. Docker stopped the app after 10 seconds

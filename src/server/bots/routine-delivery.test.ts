@@ -82,6 +82,27 @@ describe('the messages of one delivery', () => {
     expect(first).toMatchObject({ platform: 'slack', channel: slackDeliveryChannel('T1', 'C1') })
   })
 
+  it('shows the charts and tables in Slack as one message of blocks, since the app uploads no files', async () => {
+    const blocks = [
+      {
+        type: 'image' as const,
+        image_url: 'https://gtm.example/api/chart-images/m/c1?sig=s',
+        alt_text: 'Visits',
+        title: { type: 'plain_text' as const, text: 'Visits over 8 weeks' },
+      },
+    ]
+    const requests = await deliveryRequests({
+      ...answer,
+      destination: { platform: 'slack', teamId: 'T1', channelId: 'C1' },
+      pieces: [{ ref: 'c1', title: 'Visits over 8 weeks' }],
+      png,
+      slackBlocks: blocks,
+    })
+    expect(requests).toHaveLength(2)
+    expect(requests[1]).toMatchObject({ text: 'Visits over 8 weeks', slackBlocks: blocks })
+    expect(requests[1]!.attachments).toBeUndefined()
+  })
+
   it('answers in a Slack thread when the destination names one', async () => {
     const [first] = await deliveryRequests({
       ...answer,

@@ -16,6 +16,12 @@ const queuedMessage = z
   })
   .loose()
 
+/** What a Slack message of blocks needs besides its blocks. */
+const slackQueued = z.object({
+  text: z.string(),
+  channel: z.object({ topicId: z.string().optional() }).loose(),
+})
+
 /**
  * Sends one message a routine queued in the gateway's outbox. A network failure or a rate limit is
  * retried, after the wait the platform asked for; a refusal (a channel the app left, a removed
@@ -38,6 +44,20 @@ export default defineJob(ROUTINE_DELIVERY_JOB, {
       router.register(
         new SlackWorkspaceAdapter({ botToken: token, botUserId: workspace.botUserId }),
       )
+      const blocks = z.array(z.object({ type: z.string() }).loose()).safeParse(input.slackBlocks)
+      if (blocks.success && blocks.data.length > 0) {
+        // The pieces of an answer: images Slack fetches from their signed addresses. The adapter
+        // posts text and buttons only, so blocks go through the Web API with the same target.
+        const queued = slackQueued.parse(input)
+        const { WebClient } = await import('@slack/web-api')
+        await new WebClient(token).chat.postMessage({
+          channel: channelId,
+          ...(queued.channel.topicId ? { thread_ts: queued.channel.topicId } : {}),
+          text: queued.text,
+          blocks: blocks.data,
+        })
+        return
+      }
       message = { ...input, channel: { ...input.channel, id: channelId } }
     } else {
       const transport = sharedTransport()
