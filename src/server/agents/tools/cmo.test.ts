@@ -195,6 +195,7 @@ describe('every agent task over MCP', () => {
     'run-automation',
     'run-routine',
     'slack-reply',
+    'telegram-card',
     'telegram-button',
     'telegram-migrate',
     'telegram-reply',
