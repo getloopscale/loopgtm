@@ -1,7 +1,7 @@
 # Deploy
 
-LoopGTM runs on one Linux server with Docker: the app, Postgres, SearXNG and Caddy, from
-`ops/deploy/compose.yaml`. Caddy is the only service that publishes ports (80 and 443) and gets the
+LoopGTM runs on one Linux server with Docker: the app, Postgres, SearXNG, loopmem (the bots'
+memory, with a Postgres of its own) and Caddy, from `ops/deploy/compose.yaml`. Caddy is the only service that publishes ports (80 and 443) and gets the
 HTTPS certificate on its own.
 
 ## The server
@@ -22,12 +22,26 @@ Clone the repository on the server, then in `ops/deploy` create `.env` with mode
 LOOPGTM_DOMAIN=gtm.example.com
 POSTGRES_PASSWORD=        # openssl rand -hex 24
 SEARXNG_SECRET=           # openssl rand -hex 32
-LOOPGTM_PANEL_TOKEN=      # openssl rand -hex 32
 LOOPGTM_PANEL_SECRET=     # openssl rand -hex 32
+LOOPMEM_API_KEY=          # openssl rand -hex 32
+LOOPMEM_DB_SUPERUSER_PASSWORD=   # openssl rand -hex 24, and the same for the three below
+LOOPMEM_OWNER_PASSWORD=
+LOOPMEM_APP_PASSWORD=
+LOOPMEM_WORKER_PASSWORD=
 ```
 
-Add the integration keys from `docs/ACCOUNTS.md` to the same file. `DATABASE_URL` and
-`LOOPZERO_SEARCH` are set by the compose file and must not be in `.env`. Then:
+Add the GitHub or Google sign in and the integration keys from `docs/ACCOUNTS.md` to the same file;
+without one of them nobody can enter the panel. `DATABASE_URL`, `LOOPZERO_SEARCH` and
+`LOOPMEM_URL` are set by the compose file and must not be in `.env`.
+
+loopmem's image is built on the server from a release tag, since the server pulls from no private
+registry. From a machine with a clone of getloopscale/loop-mem and SSH access to the server:
+
+```bash
+LOOPMEM_SRC=~/src/loopmem ops/deploy/loopmem-image.sh 0.61.0 <ssh-host>
+```
+
+`LOOPMEM_VERSION` in `.env` picks another built version. Then, on the server:
 
 ```bash
 docker compose up -d --build
@@ -39,7 +53,8 @@ needs the callback on the new domain, for example `https://gtm.example.com/api/c
 ## What survives a new image
 
 Named volumes keep the data: `pgdata` (the database), `auth` (the ChatGPT login, so it is not asked
-again after a restart), `sessions` (chat history), `images` and `videos`. `docker compose down`
+again after a restart), `sessions` (chat history), `images`, `videos`, `loopmem-pgdata` (the bots'
+memory) and `loopmem-models` (the embedding model loopmem downloads on its first start). `docker compose down`
 keeps them; `down -v` deletes them.
 
 The `renderer` service makes the short videos of module 18 (`docs/adr/0001-short-video-rendering.md`).
@@ -48,11 +63,30 @@ volume it shares with the app. A render takes about 30 seconds per aspect ratio 
 
 ## Backup
 
-The volumes are the state. A daily dump of the database is enough to rebuild it:
+The volumes are the state. A dump of the two databases is enough to rebuild it, and `backup.sh`
+writes both side by side. Run it before every deploy and daily:
 
 ```bash
-docker compose exec -T postgres pg_dump -U loopgtm loopgtm | gzip > loopgtm-$(date +%F).sql.gz
+./backup.sh /root/backups before-<revision>
 ```
+
+loopmem's database is created on the first start of `loopmem-db` by `ops/loopmem/init-roles.sh`:
+the owner role runs the migrations and the service answers as `loopmem_app`, since loopmem refuses
+to serve as a role that row level security does not bind. To restore a dump, load it as the
+superuser into an empty `loopmem` database owned by `loopmem`.
+
+## loopmem
+
+The bots' memory answers on the compose network only, with `LOOPMEM_API_KEY`. Each bot keeps there
+the instructions the owner asked it to keep, read before every turn, and what LoopMem's extraction
+kept of the owner's messages, recalled when a question matches. The owner's messages are those of
+the app, the private Telegram chat, a Telegram group from `TELEGRAM_OWNER_ID` and Slack from
+`SLACK_OWNER_USER_ID`; each goes through a `remember-owner-message` job, so the answer never waits
+for the extraction. Without `LOOPMEM_URL` the bots run with no memory. It embeds on the
+server with MiniLM and calls Gemini through its OpenAI-compatible endpoint with the app's
+`GEMINI_API_KEY` (`LOOPMEM_CHAT_MODEL` picks the model). On a new `loopmem-models` volume it downloads
+the embedding model first and answers 500 until `GET /v1/health` answers 200. Its `reflect` does not
+work with Gemini yet (getloopscale/loop-mem#368); the bots do not call it.
 
 ## Use it from Claude Code
 

@@ -7,6 +7,291 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-09
+
+### Added
+
+- A task a bot starts from Telegram or from a Slack or Telegram group waits for the owner: the bot
+  asks with Approve and Deny buttons in the same conversation, and the task starts only after the
+  owner taps Approve. A denial, or a day without an answer, leaves it unstarted, and the bot says
+  so. Slack posts the taps to `POST /api/channels/slack-interactions`, the address to set as the
+  app's Interactivity Request URL (!116)
+- Each bot dreams every night at 03:00 in São Paulo: what the owner told it during the week becomes
+  notes in its memory, and a note the owner since corrected is replaced. The `bot-dreams` cron runs
+  once across replicas and keeps each bot's diary in `.data/dreams` (!115)
+- A bot sets a reminder for itself with `remind_me`, at most 90 days ahead. When it comes, the bot
+  answers in the conversation it was set in, and the answer goes to that Telegram topic, Slack
+  thread or private chat (!113)
+- A routine sends its answer to Slack channels and Telegram groups or topics, as listed in its
+  `destinations`, through the gateway's outbox: the answer with the link to it in the panel, then
+  each chart and table as an image. A failed send is retried by the `routine-delivery` job, and a
+  run whose bot answers `NOTHING_NEW` sends nothing (!112)
+- Each bot has a memory in loopmem. It reads the instructions the owner asked it to keep before every
+  turn, however long ago they were given, and the notes from the owner's earlier messages that match
+  the question. The owner's messages go to the memory through a `remember-owner-message` job, and
+  the bot keeps a rule with `remember_instruction`. Messages in Slack count as the owner's only with
+  `SLACK_OWNER_USER_ID` set (!111)
+- A routine reports each news story once: the addresses it cites are remembered, and its next
+  `read_news` leaves those stories out (!111)
+- loopmem runs beside the app in the production compose, as the bots' memory, with a pgvector
+  Postgres of its own on the compose network only. It embeds on the server and calls Gemini with the
+  app's `GEMINI_API_KEY`. A deploy now needs `LOOPMEM_API_KEY` and four database passwords in
+  `.env`, the loopmem image built with `ops/deploy/loopmem-image.sh`, and `ops/deploy/backup.sh`
+  dumps both databases (!109)
+- @gauge and @atlas answer questions about the numbers with figures they cannot make up. They read
+  each metric through a catalog of eight (`traffic`, `signups_by_source`, `search`, `published`,
+  `keyword_ranks`, `ai_citations`, `post_performance`, `audit_findings`) over complete weeks, and
+  write each number as a token the server fills in from the stored result. A number the model types
+  itself is sent back for one rewrite, and if it is still there the answer goes out with a "Not
+  verified" line naming it. Every result an answer cites is kept with its query and the time it was
+  read. On the reference questions with the real model, 12 of 13 now pass in all three runs, against
+  7 of 12 before (!98)
+- Charts and tables in the answers of @gauge and @atlas: in the panel an interactive chart, a
+  sortable table and a CSV download, and each number opens its source, period, query and reading
+  time. In Slack the chart is an image block, in Discord its image address, in Telegram a photo;
+  tables go as monospace text in Slack and Discord and as an image in Telegram. Each chat answer
+  that cites numbers ends with a link to `/answers` in the panel.
+  `GET /api/projects/:id/answers/:messageId` and the signed `GET /api/chart-images/:messageId/:ref`
+  (!98)
+- A "Weekly report" routine for bots that read numbers, on Mondays at 9:00: last week against the
+  week before, with a chart of the last 8 weeks and a table of signups by source (!98)
+- Overview, the new home of the panel: what waits for the owner (cards to approve, failed cards,
+  agent runs that failed in the last day, accounts to connect), the agents' last six runs and new
+  cards with their state, last week's visits, sign ups, Google clicks and position next to the week
+  before, how often ChatGPT and Gemini cite the site, the posts due in the next 7 days, and the SEO
+  audit and tracked keywords. Each block leads to its page, and a week with no data reads "no prior
+  week" instead of a zero. `GET /api/projects/:id/overview` (!96)
+- Setup shows the Google connection with each permission it grants (Search Console, Google
+  Analytics, Google Ads), warns when one is missing, and always offers "Connect Google again".
+  Before, the connect link showed only while Google was not connected, so a permission added later
+  could not be granted from the panel. `GET /api/google/status`, owner only (!95)
+- Keyword research in the CMO chat: the `keyword_research` tool takes words, a competitor page or
+  both and lists Google Ads Keyword Planner ideas with their monthly searches and competition, the
+  searches the site already shows up for in Search Console, and marks a gap when people search for
+  a keyword and no crawled page covers it. Volumes count the United States for a project in English
+  and Brazil for one in Portuguese. It needs `GOOGLE_ADS_CUSTOMER_ID` and connecting Google again,
+  because the connection now asks for the Google Ads scope (!94)
+- Slack and Discord: a connected workspace or server can be locked to one channel from Setup, where
+  each row now shows "Answers in" with the channel ID or "Any channel". While locked, the team
+  answers only in that channel and its threads; a mention anywhere else and a direct message run no
+  model, and the server log says why. This keeps the team private in a workspace or server shared
+  with customers. `PATCH /api/projects/:id/slack/workspaces/:teamId` and
+  `PATCH /api/projects/:id/discord/guilds/:guildId` set it, owner only (!93)
+- Discord: one LoopGTM bot for every server. Each project's Setup page has an "Add to Discord" button
+  that links the server to the project, lists the connected servers and disconnects one after a
+  confirmation, which also makes the bot leave it. In a channel the team answers a mention of
+  `@LoopGTM` in a thread it opens on that message and goes on in the thread without a mention.
+  Naming a teammate (`@quill`) picks who answers, as in Slack. Each teammate posts under its own
+  name and face through a channel webhook; in a direct message, which has no webhooks, the answer
+  opens with the teammate's name (!92)
+- Slack: one LoopGTM app for every workspace. Each project's Setup page has an "Add to Slack" button
+  that links the workspace to the project, lists the connected workspaces and disconnects one after
+  a confirmation. In a channel the team answers a mention of `@LoopGTM` in a thread on that message
+  and goes on in the thread without a mention; a direct message to the app is one conversation.
+  Naming a teammate (`@quill`) picks who answers, the teammate that last answered in the thread goes
+  on, and a short model call picks one for a new thread. The app reacts with 👀 when it starts, and
+  each teammate posts under its own name and face, served as a PNG from `/api/avatars` (!91)
+- Telegram groups: the owner links a group to a project with a one-time invite link from the app
+  (`POST /api/projects/:id/telegram/invites`, valid for one hour), lists the linked groups and
+  unlinks one. In a linked group the bot answers when someone mentions it or replies to it. A
+  message that names a teammate (`@quill`) goes to that bot, a reply keeps talking to the bot that
+  wrote the message, and any other request goes to the teammate a short model call picks. The
+  bot reacts with 👀 when it starts, and each answer opens with the teammate's color, name and
+  handle. Each group and forum topic has its own conversation, apart from the owner's (!87). A
+  group that turns on topics, which Telegram moves to a new chat, keeps its link and its
+  conversations (!88)
+- Setup has a Telegram block for each project: it names the bot people mention, lists the linked
+  groups, makes the invite link with buttons to copy it or open Telegram, and unlinks a group after
+  a confirmation. The Bots page links to that block from each team (!89)
+- A new way to add a bot: the "+" beside the team opens a window with six suggested teammates
+  (Lens, Echo, Herald, Beacon, Tally and Scope) whose job is written already, or a bot the owner
+  describes. Either way the owner names it and picks its face from seven shapes and ten colors,
+  and the face springs into each new shape while picking (!83)
+- A Profile tab in each conversation to change a bot's name, face, role, voice and what it does
+  (!83)
+- A new bot greets the owner first and learns its job by asking one question at a time, with
+  answers the owner can click (or type something else). It saves what it learns to its own role,
+  voice and instructions with the `update_my_profile` tool, in the app and on Telegram, and
+  proposes a routine that it saves only after the owner says yes (!85)
+
+- Mascots for the bots: each bot on the Bots page has an animated face drawn in SVG, with a shape
+  that hints at its job and the color of its stage. It breathes, blinks and glances around, looks
+  up while the bot works on an answer, reads along while the answer appears, and follows the
+  pointer in the open conversation. A bot that is off sleeps. Motion stops when the system asks
+  for reduced motion (!80)
+- The team list shows each bot's newest message, its time and how many replies the owner has not
+  read; opening the conversation marks them read. Routines move to a tab next to the chat, and a
+  message that starts with another bot's handle (`@quill draft a post`) goes to that bot (!80)
+- Scout reads X: the `search_x` tool asks xAI's `x_search` a question about the last 7 days and
+  returns an answer with the links of the posts it read. Each search is booked on the usage page
+  and stops at a month cap, US$10 by default (`XAI_MONTHLY_USD`) (!79)
+- A reserve model for the bots: when the main model answers with a usage limit (HTTP 429, a spent
+  quota) before the bot called any tool, the turn runs again on `LLM_FALLBACK_MODEL`, by default
+  Gemini when `GEMINI_API_KEY` is set. The usage page books the model that answered (!77)
+- The bots on Telegram: a message that starts with a bot's handle (`@quill draft a post`) goes to
+  that bot instead of the CMO, and every new card of the approval queue reaches the owner's chat
+  with Approve and Skip buttons. A press from anyone but the owner decides nothing, and a card
+  already decided in the app says so. The webhook now needs `callback_query` in `allowed_updates`
+  (!76)
+- New bots from a description: the owner describes the bot on the Bots page, a model proposes its
+  name, handle, stage, role, voice, instructions, tools and tasks, and the team checks them before
+  saving. A team has at most 20 bots, and a bot the owner created can be deleted with its
+  conversation and routines; a preset bot is turned off instead (!75)
+- Hand-offs between bots: a bot hands a task that belongs to a teammate with the `hand_off` tool,
+  and the teammate answers in its own conversation, marked with who asked. A chain stops after
+  three hand-offs, a bot that is turned off is refused, and a hand-off never creates a routine
+  (!74)
+- Routines for each bot: the owner gives a bot an instruction to run on a schedule (every day,
+  weekdays, one day a week or a cron expression, at most once an hour), from the Bots page or by
+  asking the bot in the chat. Each answer is kept in the bot's conversation, and a routine can be
+  run once now, paused or deleted. A routine never publishes: what it writes goes to the approval
+  queue (!72)
+- A conversation with each bot: the Bots page lists the team and opens a chat with the bot the
+  owner picks. The bot answers in its own voice with only its own tools, and the conversation is
+  kept per bot. `GET` and `POST /api/projects/:id/bots/:handle/messages` read and continue it; a bot
+  that is turned off refuses with 409, and nothing is published from the chat (!71)
+- A team of bots per project: Scout, Atlas, Compass, Quill, Pixel, Relay and Gauge, one for each
+  stage from trends to measurement, each with a name, a role, a voice, instructions and the tools
+  it may use. `GET /api/projects/:id/bots` lists the team and `PATCH /api/projects/:id/bots/:handle`
+  changes a bot; a tool no bot has is refused, and none of the tools publishes (!70)
+- Metrics of published X posts: every morning LoopGTM reads the impressions, likes, replies,
+  reposts, quotes and bookmarks of each X post of the last 30 days. The analytics page lists the
+  posts, most engaging first, and the X agent sees how its recent posts did when it writes. A count
+  X does not send stays empty instead of zero
+- News on your topics: every morning LoopGTM reads your RSS and Atom feeds, Hacker News and
+  Reddit for stories on the topics of the content strategy, keeps each story once, and joins the
+  same story told by different sources. The strategy page lists the week's stories with the
+  sources that confirm each one, and the X and LinkedIn agents may write about them, through the
+  approval queue. A source that fails five reads in a row is named in the run result and on the
+  page
+- LinkedIn posts with images: an approved card publishes its images with their alt text, one as a
+  picture and two to twenty as a multi-image post. The LinkedIn agent adds a carousel of 3 to 8
+  slides when a post walks through steps, a list or a comparison; each slide is drawn by code from
+  the words the agent wrote, and a slide whose text does not fit is sent back to the agent
+- A card approved without a time of its own goes out at the first time on its channel at least
+  four hours from any other post there, so approving a batch spreads it over the day. Approvals at
+  the same moment take turns, and a time the owner set is kept
+- Links to the project's site in a published social post carry `utm_source` with the channel,
+  `utm_medium=social`, `utm_campaign=loopgtm` and the card id in `utm_content`, so the sign ups a
+  post brings count under its channel. A link the owner already tagged stays as written, and the
+  length limit is checked on the tagged text (!69)
+- Publishing on X through the official API: a card goes out as one post or as a thread, after the
+  owner connects X on the Setup page. When X does not answer, LoopGTM reads the account's recent
+  posts to learn whether the post went out instead of sending it again, and a later attempt skips
+  the posts of a thread already there (!68)
+- A card whose publish may have happened now takes what the owner found on the channel: "It went
+  out", with the post address, or "It did not go out", which sends it again under a new version so
+  the earlier publish can never run twice (#3)
+- A marketing mix model on the analytics page: sign ups each channel brought, apart from the base,
+  with 90% ranges and a weekly plan to simulate. It stays off until the history holds enough weeks
+  and sign ups, and the history is recorded every Monday (!63)
+- Figures in technical articles: the writer adds the folder tree, terminal output or code a how-to
+  shows, each copied word for word from a cited source and refused otherwise. LoopGTM draws each
+  one as a WebP panel, the approval card shows them, and the pull request carries them in both
+  languages beside the cover
+- A published blog card lists the address of its article in each language and links Brave Search's
+  form, since Claude searches the web with Brave and Brave reads no sitemap; the GEO page says the
+  same for every new page (!57)
+
+- Sign in to the panel with Google: OpenID Connect with PKCE, state and nonce, through the
+  existing Google OAuth client. Only a verified email listed in `GOOGLE_ALLOWED_EMAILS` gets in, as
+  the owner (!59)
+- The account menu shows the name and photo of whoever signed in with Google or GitHub. The photo
+  is served by the panel itself, so the browser still loads no image from another site (!60)
+
+### Changed
+
+- A routine reads and writes a thread of its own. It no longer reads the owner's conversation,
+  and its messages no longer push the owner's out of what the bot reads; the app still shows them
+  in the conversation (!111)
+- Three messages typed in a row in Slack or Telegram get one answer. A message waits 3 seconds for
+  the next one of its conversation, each new one restarting the wait up to 12 seconds after the
+  first, and the bot then answers them together instead of answering the first alone (!108)
+- Messages sent to a bot one after another in the same Slack or Telegram conversation get one
+  answer that reads all of them, instead of one answer each (!105)
+- The chat with the CMO moved from `/` to `/chat`. The Chat tab, "New chat", the menu and the
+  palette lead there, and `G then C` still opens it; `G then H` opens the overview (!96)
+- The LoopGTM name at the top of the menu leads to the overview instead of Projects (!97)
+- The Bots page fits the window: the page no longer scrolls, the team list and the conversation
+  scroll on their own, and the message box stays at the bottom. On a phone the team list and the
+  conversation take turns, with a way back to the team. Your messages show in the bot's color
+  (!83)
+- What fits each channel is checked when a post is written, while the owner edits it (the queue
+  shows what is over and holds the save) and again before it is published. X posts are counted the
+  way X counts them, with a link as 23 characters and an emoji as 2, and the posts of an X thread
+  are separated by a line holding only `---` (!67)
+- A new login page: what LoopGTM does and a picture of its approval queue beside the GitHub and
+  Google buttons, animated unless the system asks for less motion, and fitted to phones (!61)
+- The writer writes a how-to or technical article for developers, with real paths, commands and
+  APIs, and keeps everyday words for other articles
+- The production image installs the DejaVu fonts, since the slim base ships none and figures are
+  drawn as text
+
+### Removed
+
+- The description box under the team list; describing a bot now happens in the New bot window
+  (!83)
+- Signing in to the panel with `LOOPGTM_PANEL_TOKEN`: the panel is entered only through GitHub or
+  Google, so no shared secret can be guessed or leaked from a login form. `POST /api/panel/login`
+  is gone, and one of the two sign ins must be configured (!58)
+- Publishing without approval: an automation can no longer approve its own drafts. Every card
+  waits in the approval queue until a person approves it (!72)
+
+### Fixed
+
+- A tap on a bot's Approve or Deny button in Slack reaches the app: loopzero 0.7.2 reads the
+  form-encoded body Slack posts, which the interactivity address answered with 415 before (!118)
+- A routine's charts and tables reach Slack as image blocks under one message, where the app's
+  token had them refused as file uploads (!116)
+- A queue card is marked as sent to Telegram only after Telegram took it, so a restart between the
+  two no longer loses the card; a failed send is retried by the `telegram-card` job (!114)
+- A deploy no longer cuts off a bot answer in progress. Docker stopped the app after 10 seconds
+  and the job worker waited 20, so an answer still being written was lost; the worker now waits up
+  to three minutes and the container gets 200 seconds to stop (!106). The server also runs as the
+  container's first process instead of under `npx`, which exited on the stop signal and took the
+  server down with it in under a second (!107)
+- A bot routine whose job failed to be stored stayed "queued" for good: it never ran, and the
+  owner could not test it again because a run was still waiting. The run and its job are now written
+  in one transaction, so a failure leaves neither and the next minute tries again (!105)
+- A message sent to a bot in Slack or Telegram while the app restarted, during a deploy for
+  instance, could go unanswered: it was queued only after Slack or Telegram had been told it
+  arrived. It is now stored first, and a message that cannot be stored is refused so the platform
+  delivers it again. A delivery the platform repeats within a day of the answer gets no second
+  answer (!105)
+- A chart in a bot answer whose code failed to load showed "Failed to fetch dynamically imported
+  module", and every other chart of the page failed until a reload. The load is retried once, and a
+  chart that still cannot load says so with a button to try again (!103)
+- A conversation with a bot in the panel no longer says "The bot could not answer" when the
+  connection drops while the bot works. The server still stores the answer, and the panel now says
+  the connection dropped and shows the answer when it arrives (!102)
+- A panel link posted in Slack, Discord or Telegram previewed as "LoopZero App, Built with LoopZero":
+  the page title and description were still the template's. They now name LoopGTM (!99)
+- A bot keeps its conversation after a restart or a deploy, and follows it across the app,
+  Telegram, routines and hand-offs: each turn reads the last 20 messages kept for the bot. A turn
+  on the reserve model reads the same conversation (!78)
+- Scout can read the news it collects: the new `read_news` tool gives the week's top stories on
+  the project topics, and existing teams get it on their preset Scout (!73)
+- Two video clips asked at the same time could both pass the monthly fal cap: the cost is now
+  booked under a lock before fal is asked, and given back only when fal refused the clip at
+  submission
+- Reading the X account's own posts asks for its fields as `tweet.fields` and, when X refuses that
+  name, once more as `post.fields`, since X's documentation uses both; the check after a lost
+  answer no longer depends on which one X accepts
+- The community agent leaves out a subreddit whose rules Reddit did not return, instead of
+  answering it as if it had no rules, and names it in the run result (#2)
+- The analytics no longer fail over long ranges: visits are read from Cloudflare in windows it
+  accepts, and weeks older than the six months it keeps show "Not kept" instead of a zero (!63, !64)
+- The login no longer leaves three 403 errors in the browser console: the panel reads the setup and
+  the queue only after the sign in says it is the owner (!62)
+- Someone already signed in who opens `/login` is sent to the app instead of seeing the login form
+  inside the panel (!60)
+- An edit to a blog card in the approval queue reaches both languages: when the English title or
+  body changed, the Portuguese version is translated again from it before the pull request opens
+  (getloopscale/loopgtm#1)
+- The writer sends back an article that leaves a note for an editor in its text, such as an
+  editorial review or a to-do, instead of letting it reach the pull request
+  (getloopscale/loopgtm#2)
+
 ## [0.2.0] - 2026-12-04
 
 ### Added
@@ -86,6 +371,7 @@ All notable changes to LoopGTM are recorded here. The format follows
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://gitlab.com/loopscale/loopgtm/-/compare/v0.2.0...develop
+[Unreleased]: https://gitlab.com/loopscale/loopgtm/-/compare/v0.3.0...develop
+[0.3.0]: https://gitlab.com/loopscale/loopgtm/-/compare/v0.2.0...v0.3.0
 [0.2.0]: https://gitlab.com/loopscale/loopgtm/-/compare/v0.1.0...v0.2.0
 [0.1.0]: https://gitlab.com/loopscale/loopgtm/-/tags/v0.1.0

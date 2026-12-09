@@ -18,6 +18,8 @@ import { useCopy } from '../lib/copy'
 import { dateTime, pathOf } from '../lib/format'
 import { useResource } from '../lib/live'
 
+import { News } from './News'
+
 /** What the list shows for a document: its state on the server, or what the page knows ahead of it. */
 export type Shown = DocumentView['state'] | 'queued' | 'missing'
 
@@ -471,6 +473,7 @@ function ProjectDocuments({
             onSave={(content) => save(selected, content)}
           />
         ) : null}
+        <News projectId={project.id} />
       </Pane>
     </>
   )

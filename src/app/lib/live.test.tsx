@@ -46,6 +46,21 @@ describe('useResource', () => {
     await waitFor(() => expect(result.current.signedOut).toBe(true))
     expect(result.current.error).toBeUndefined()
   })
+  it('asks nothing while held, and reads as soon as it is let go', async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ n: 1 })))
+    vi.stubGlobal('fetch', fetch)
+    const { result, rerender } = renderHook(
+      ({ enabled }) => useResource<{ n: number }>('/z', { everyMs: 600_000, enabled }),
+      { initialProps: { enabled: false } },
+    )
+    await act(() => result.current.reload())
+    expect(fetch).not.toHaveBeenCalled()
+    expect(result.current.data).toBeUndefined()
+
+    rerender({ enabled: true })
+    await waitFor(() => expect(result.current.data).toEqual({ n: 1 }))
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe('answers that arrive out of order', () => {

@@ -59,3 +59,15 @@ export function storageFromEnv(env: NodeJS.ProcessEnv = process.env): StorageCon
   if (!env.DATABASE_URL) return undefined
   return storageFromUrl(readDatabaseUrl(env))
 }
+
+/**
+ * How the job worker runs. A deploy stops the app while a bot may be answering, and a reply job
+ * runs once, so the worker waits up to three minutes for the answer in progress before the process
+ * exits; `stop_grace_period` in `ops/deploy/compose.yaml` gives the container longer than that.
+ */
+export const JOB_WORKER = {
+  pollIntervalMs: 2_000,
+  batchSize: 1,
+  lockSeconds: 120,
+  shutdownTimeoutMs: 180_000,
+}

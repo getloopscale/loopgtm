@@ -8,6 +8,9 @@ import { useCopy } from '../lib/copy'
 import { ACCOUNTS_DOC } from '../lib/docs'
 import { useResource } from '../lib/live'
 
+import { MarketingMix } from './MarketingMix'
+import { PostMetrics } from './PostMetrics'
+
 /** How many weeks the page shows, counting the current one. */
 const WEEKS = 8
 
@@ -32,8 +35,8 @@ function WeekRow({ week, published }: { week: AnalyticsWeekView; published: Publ
   return (
     <tr className={TABLE.row}>
       <td className={`${TABLE.td} font-mono`}>{week.week}</td>
-      <td className={TABLE.number}>{week.visits}</td>
-      <td className={TABLE.number}>{week.pageViews}</td>
+      <td className={TABLE.number}>{week.visits ?? t.analytics.notKept}</td>
+      <td className={TABLE.number}>{week.pageViews ?? t.analytics.notKept}</td>
       <td className={TABLE.number}>{week.signups}</td>
       <td className={TABLE.number}>{percent(week.conversion)}</td>
       <td className={TABLE.td}>{sources(week.bySource)}</td>
@@ -181,6 +184,8 @@ function ProjectAnalytics({ projectId }: { projectId: string }) {
     <div className={STACK}>
       <Traffic view={analytics.data} />
       <GoogleSearch state={analytics.data.searchConsole} />
+      <MarketingMix projectId={projectId} />
+      <PostMetrics projectId={projectId} />
       <Quiet>{t.analytics.notYet}</Quiet>
     </div>
   )

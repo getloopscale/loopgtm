@@ -5,9 +5,11 @@ import { commands, GO_KEYS, targetOf } from './commands'
 import { en } from './copy/en'
 
 describe('what the palette offers', () => {
-  it('starts with the projects and names the key of each place', () => {
+  it('starts with the overview and names the key of each place', () => {
     const [
+      overview,
       first,
+      bots,
       second,
       queue,
       calendar,
@@ -23,7 +25,9 @@ describe('what the palette offers', () => {
       t: en,
       dark: true,
     })
+    expect(overview).toMatchObject({ id: 'go:/', label: en.places.overview, hint: 'G then H' })
     expect(first).toMatchObject({ id: 'go:/projects', label: en.places.projects, hint: 'G then P' })
+    expect(bots).toMatchObject({ id: 'go:/bots', label: en.places.bots, hint: 'G then B' })
     expect(second).toMatchObject({
       id: 'go:/strategy',
       label: en.places.strategy,
@@ -54,7 +58,7 @@ describe('what the palette offers', () => {
       hint: 'G then U',
     })
     expect(third).toMatchObject({ id: 'go:/setup', label: en.places.setup, hint: 'G then S' })
-    expect(fourth).toMatchObject({ id: 'go:/', label: en.places.chat, hint: 'G then C' })
+    expect(fourth).toMatchObject({ id: 'go:/chat', label: en.places.chat, hint: 'G then C' })
   })
 
   it('has a place for every key, and a key for every place', () => {
@@ -69,7 +73,9 @@ describe('what the palette offers', () => {
       '/',
       '/analytics',
       '/automations',
+      '/bots',
       '/calendar',
+      '/chat',
       '/geo',
       '/influencers',
       '/projects',

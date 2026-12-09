@@ -1,0 +1,1 @@
+ALTER TABLE "bot_routines" ADD COLUMN "destinations" jsonb DEFAULT '[]'::jsonb NOT NULL;

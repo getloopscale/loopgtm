@@ -50,6 +50,7 @@ describe('writeArticle', () => {
         bytes: new Uint8Array([1, 2, 3]),
         mimeType: `image/png;${prompt}`,
       }),
+      drawFigure: async () => new Uint8Array(),
     })
     expect(asked).toEqual(['What does an always-on agent cost?'])
     expect(prompts[0]).toContain('Plain words.')
@@ -65,6 +66,84 @@ describe('writeArticle', () => {
       { title: 'Rival pricing', url: 'https://rival.example/pricing' },
     ])
     expect(result.cover.mimeType).toBe('image/png;A coin and a robot')
+  })
+
+  it('places each figure as an image of the article, with its caption cited, in both languages', async () => {
+    const drawn: string[] = []
+    const result = await writeArticle({
+      topic: 'How do I start?',
+      plan: null,
+      pages: [page],
+      voice: null,
+      search: async () => [{ url: 'https://docs.example/start', title: 'Start', snippet: '' }],
+      readPage: async () => 'Run this: npx create-loopzero my-agent and open the folder.',
+      generate: async ({ system }) => {
+        expect(system).toContain('figures')
+        return {
+          title: 'Start an agent app',
+          description: 'Create the project and open it in a minute.',
+          markdown: '## Create it\n\nRun the creator [S1].\n\n[[figure:1]]',
+          coverPrompt: 'A terminal',
+          coverAlt: 'A terminal window',
+          figures: [
+            {
+              kind: 'terminal' as const,
+              ref: 'S1',
+              text: 'npx create-loopzero\nmy-agent',
+              caption: 'The command',
+              alt: 'A terminal running npx create-loopzero my-agent',
+            },
+          ],
+        }
+      },
+      translate: async (draft) => ({
+        ...draft,
+        body: draft.body.replace('The command', 'O comando'),
+      }),
+      cover: async () => ({ bytes: new Uint8Array([1]), mimeType: 'image/png' }),
+      drawFigure: async (figure) => {
+        drawn.push(figure.text)
+        return new Uint8Array([9])
+      },
+    })
+    expect(result.versions.en.body).toBe(
+      '## Create it\n\nRun the creator [[1]](https://docs.example/start).\n\n' +
+        '![A terminal running npx create-loopzero my-agent](/blog/start-an-agent-app-1.webp)\n\n' +
+        '*The command* [[1]](https://docs.example/start)',
+    )
+    expect(result.versions['pt-br'].body).toContain('*O comando*')
+    expect(drawn).toEqual(['npx create-loopzero\nmy-agent'])
+    expect(result.figures).toEqual([
+      { bytes: new Uint8Array([9]), alt: 'A terminal running npx create-loopzero my-agent' },
+    ])
+  })
+
+  it('refuses a translation that drops a figure', async () => {
+    const run = writeArticle({
+      topic: 't',
+      plan: null,
+      pages: [page],
+      voice: null,
+      search: async () => [],
+      readPage: async () => null,
+      generate: async () => ({
+        title: 'Title of it',
+        description: 'Description long enough.',
+        markdown: 'Pro costs $20 [P1].\n\n[[figure:1]]',
+        coverPrompt: 'x',
+        coverAlt: 'y',
+        figures: [
+          { kind: 'code' as const, ref: 'P1', text: 'Pro costs $20', caption: 'c', alt: 'a' },
+        ],
+      }),
+      translate: async (draft) => ({
+        ...draft,
+        body: draft.body.replace(/!\[[^\]]*\]\([^)]*\)/, ''),
+      }),
+      cover: async () => ({ bytes: new Uint8Array(), mimeType: 'image/png' }),
+      drawFigure: async () => new Uint8Array([1]),
+    })
+    await expect(run).rejects.toThrow(/translation .* figure/)
   })
 
   it('refuses a translation that changes the links, since each one is a cited source', async () => {
@@ -84,6 +163,7 @@ describe('writeArticle', () => {
       }),
       translate: async (draft) => ({ ...draft, body: 'Pro custa $20.' }),
       cover: async () => ({ bytes: new Uint8Array(), mimeType: 'image/png' }),
+      drawFigure: async () => new Uint8Array(),
     })
     await expect(run).rejects.toThrow(/translation .* links/)
   })

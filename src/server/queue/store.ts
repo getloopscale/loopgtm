@@ -1,12 +1,15 @@
-import { and, asc, desc, eq, gte, inArray, lt, lte, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, lt, lte, ne, or, sql } from 'drizzle-orm'
 
 import type { Database } from '../db'
-import { automationRules, drafts, projects } from '../db/schema'
+import { articles, drafts, projects } from '../db/schema'
+import { postIssues } from '../../shared/limits'
 import { classifyPublishError } from './publish'
+import { tagLinks } from './utm'
 import {
-  coveringRule,
   decide,
   DecisionError,
+  DoesNotFitError,
+  POST_GAP_MS,
   publishGate,
   reschedule,
   type Decision,
@@ -37,17 +40,9 @@ const asState = (row: typeof drafts.$inferSelect): DraftState => ({
   version: row.version,
 })
 
-async function rulesOf(db: Database, projectId: string) {
-  return db.select().from(automationRules).where(eq(automationRules.projectId, projectId))
-}
-
-/**
- * Puts an agent's draft in the queue. When an automation rule covers its agent and channel, the card
- * is approved by that rule and its publish is queued; otherwise it waits for the owner.
- */
+/** Puts an agent's draft in the queue, where it waits for the owner to approve, edit or skip it. */
 export async function addDraft(
   db: Database,
-  enqueue: EnqueuePublish,
   input: {
     projectId: string
     agent: string
@@ -59,23 +54,44 @@ export async function addDraft(
     scheduledFor?: Date | null
     payload?: Record<string, unknown>
   },
-  now = new Date(),
 ) {
-  const rule = coveringRule(input, await rulesOf(db, input.projectId))
-  const later = input.scheduledFor && input.scheduledFor > now
   const [row] = await db
     .insert(drafts)
-    .values({
-      ...input,
-      media: input.media ?? [],
-      status: rule ? (later ? 'scheduled' : 'approved') : 'draft',
-      approvedBy: rule ? `automation:${rule.id}` : null,
-      decidedAt: rule ? now : null,
-    })
+    .values({ ...input, media: input.media ?? [], status: 'draft' })
     .returning()
   if (!row) throw new Error('Could not add the draft to the queue')
-  if (rule) await enqueue(row.id, row.version, later ? input.scheduledFor! : now)
   return row
+}
+
+/**
+ * When the other posts of the card's channel go out or went out, within a gap of `now`. The blog
+ * is left out: an article opens a pull request on the site, not a post in a feed. A transaction
+ * lock on the project and channel makes two approvals at once take turns, so they cannot both
+ * take the same free time.
+ */
+async function takenTimes(
+  tx: Database,
+  card: { id: string; projectId: string; channel: string },
+  now: Date,
+): Promise<Date[]> {
+  if (card.channel === 'blog') return []
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtext(${`publish-slot:${card.projectId}:${card.channel}`}))`,
+  )
+  const at = sql`coalesce(${drafts.publishedAt}, ${drafts.scheduledFor}, ${drafts.decidedAt})`
+  const rows = await tx
+    .select({ at: at.mapWith((v: string | Date) => new Date(v)) })
+    .from(drafts)
+    .where(
+      and(
+        eq(drafts.projectId, card.projectId),
+        eq(drafts.channel, card.channel),
+        ne(drafts.id, card.id),
+        inArray(drafts.status, ['approved', 'scheduled', 'publishing', 'published']),
+        gte(at, new Date(now.getTime() - POST_GAP_MS)),
+      ),
+    )
+  return rows.map((r) => r.at)
 }
 
 /** Applies the owner's decision to one card, under a row lock, and queues its publish when approved. */
@@ -89,13 +105,36 @@ export async function decideDraft(
   const updated = await db.transaction(async (tx) => {
     const [row] = await tx.select().from(drafts).where(eq(drafts.id, draftId)).for('update')
     if (!row) return undefined
-    const result = decide(asState(row), decision, now)
+    const taken =
+      decision.action === 'approve' ? await takenTimes(tx as unknown as Database, row, now) : []
+    const result = decide(asState(row), decision, now, taken)
     const set =
       result.status === 'draft'
         ? { body: result.body, version: result.version }
         : result.status === 'skipped'
           ? { status: 'skipped', skipReason: result.skipReason, decidedAt: now }
-          : { status: result.status, approvedBy: result.approvedBy, decidedAt: now }
+          : result.status === 'published'
+            ? {
+                status: 'published',
+                externalUrl: result.externalUrl,
+                publishedAt: result.publishedAt,
+                error: null,
+                decidedAt: now,
+              }
+            : 'version' in result
+              ? {
+                  status: result.status,
+                  approvedBy: result.approvedBy,
+                  version: result.version,
+                  error: null,
+                  decidedAt: now,
+                }
+              : {
+                  status: result.status,
+                  approvedBy: result.approvedBy,
+                  decidedAt: now,
+                  ...(result.status === 'scheduled' ? { scheduledFor: result.publishAt } : {}),
+                }
     const [next] = await tx.update(drafts).set(set).where(eq(drafts.id, draftId)).returning()
     return { row: next!, publishAt: 'publishAt' in result ? result.publishAt : undefined }
   })
@@ -104,14 +143,20 @@ export async function decideDraft(
   return updated.row
 }
 
-export { DecisionError }
+export { DecisionError, DoesNotFitError }
 
 /** The queue: every card waiting for the owner, and the cards decided or published since `since`. */
 export async function listQueue(db: Database, since: Date) {
   return db
-    .select({ draft: drafts, projectName: projects.name })
+    .select({
+      draft: drafts,
+      projectName: projects.name,
+      siteUrl: projects.siteUrl,
+      articleSlug: articles.slug,
+    })
     .from(drafts)
     .innerJoin(projects, eq(projects.id, drafts.projectId))
+    .leftJoin(articles, eq(articles.draftId, drafts.id))
     .where(
       or(
         eq(drafts.status, 'draft'),
@@ -145,8 +190,25 @@ export async function publishDraft(
         done: { state: 'skipped', reason: `the card changed to version ${row.version}` } as const,
       }
     }
-    const gate = publishGate(asState(row), await rulesOf(tx as unknown as Database, row.projectId))
+    const gate = publishGate(asState(row))
     if (!gate.allowed) return { done: { state: 'refused', reason: gate.reason } as const }
+    // A social post carries links to the site tagged with its channel; the card keeps the text
+    // as written. The blog is the site itself, so its article goes untouched.
+    const [project] = await tx
+      .select({ siteUrl: projects.siteUrl })
+      .from(projects)
+      .where(eq(projects.id, row.projectId))
+    const body =
+      row.channel === 'blog' || !project
+        ? row.body
+        : tagLinks(row.body, { site: project.siteUrl, channel: row.channel, cardId: row.id })
+    // Checked again here, on the text the platform gets: text that does not fit never reaches it.
+    const issues = postIssues(row.channel, body)
+    if (issues.length) {
+      const reason = `The text does not fit ${row.channel}: ${issues.join('; ')}`
+      await tx.update(drafts).set({ status: 'failed', error: reason }).where(eq(drafts.id, draftId))
+      return { done: { state: 'failed', reason } as const }
+    }
     const [next] = await tx
       .update(drafts)
       .set({
@@ -156,7 +218,7 @@ export async function publishDraft(
       })
       .where(eq(drafts.id, draftId))
       .returning()
-    return { row: next! }
+    return { row: { ...next!, body } }
   })
   if (claimed.done) return claimed.done
   const row = claimed.row!

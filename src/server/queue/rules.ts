@@ -1,3 +1,5 @@
+import { postIssues } from '../../shared/limits'
+
 /** Where a card is. `needs_check` means a publish may or may not have reached the platform. */
 export type DraftStatus =
   | 'draft'
@@ -14,26 +16,54 @@ export type DraftState = {
   agent: string
   channel: string
   scheduledFor: Date | null
-  /** `owner`, or `automation:<rule id>` when a rule published it without a person. */
+  /** Who approved the card: always a person (`owner`). Older cards may say `automation:<rule id>`. */
   approvedBy: string | null
   version: number
 }
 
-export type AutomationRule = {
-  id: string
-  agent: string
-  channel: string
-  publishWithoutApproval: boolean
-  enabled: boolean
-}
-
 export type Decision =
-  { action: 'approve' } | { action: 'edit'; body: string } | { action: 'skip'; reason: string }
+  | { action: 'approve' }
+  | { action: 'edit'; body: string }
+  | { action: 'skip'; reason: string }
+  /** After checking the channel: the post is there, at this address. */
+  | { action: 'confirm-published'; url: string }
+  /** After checking the channel: the post is not there, so it can go out again. */
+  | { action: 'confirm-not-published' }
 
 export type DecisionResult =
   | { status: 'approved' | 'scheduled'; approvedBy: 'owner'; publishAt: Date }
   | { status: 'draft'; body: string; version: number }
   | { status: 'skipped'; skipReason: string }
+  | { status: 'published'; externalUrl: string; publishedAt: Date }
+  | { status: 'approved'; approvedBy: string; publishAt: Date; version: number }
+
+/** Thrown for an edit whose text no longer fits the card's channel; the message says what is over. */
+export class DoesNotFitError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'DoesNotFitError'
+  }
+}
+
+/**
+ * The least time between two posts on one channel. Approving a batch of cards then spreads them
+ * over the day instead of posting them in the same minute. A product choice, not a measured best.
+ */
+export const POST_GAP_MS = 4 * 3_600_000
+
+/**
+ * The first time from `now` that is at least `gap` away from every time in `taken`. A wide enough
+ * hole between two posts is used; otherwise the time moves past each post in the way.
+ */
+export function nextFreeSlot(taken: readonly Date[], now: Date, gap = POST_GAP_MS): Date {
+  let at = now.getTime()
+  for (const time of [...taken].map((d) => d.getTime()).sort((a, b) => a - b)) {
+    if (time > at - gap && time < at + gap) at = time + gap
+  }
+  return new Date(at)
+}
+
+const CHECKS = new Set<Decision['action']>(['confirm-published', 'confirm-not-published'])
 
 /** Thrown for a decision the card cannot take in its current state. */
 export class DecisionError extends Error {
@@ -43,22 +73,60 @@ export class DecisionError extends Error {
   }
 }
 
-/** What the owner's decision on a waiting card changes. Only a card still in the queue can be decided. */
-export function decide(draft: DraftState, decision: Decision, now: Date): DecisionResult {
-  if (draft.status !== 'draft') {
+/**
+ * What the owner's decision on a card changes. A waiting card can be approved, edited or skipped;
+ * approved without a time of its own, it goes out at the first free time on its channel. A
+ * card in `needs_check` takes only what the owner found on the channel: published, with the post
+ * address, or not published, which sends it again under a new version so the earlier publish job
+ * can never run a second time.
+ */
+export function decide(
+  draft: DraftState,
+  decision: Decision,
+  now: Date,
+  /** When the other posts of the card's channel go out or went out, near `now`. */
+  taken: readonly Date[] = [],
+): DecisionResult {
+  if (CHECKS.has(decision.action)) {
+    if (draft.status !== 'needs_check') {
+      throw new DecisionError(`The card is ${draft.status}, not waiting for a check of the channel`)
+    }
+  } else if (draft.status !== 'draft') {
     throw new DecisionError(`The card is ${draft.status}, not waiting for a decision`)
   }
   switch (decision.action) {
-    case 'approve': {
-      const later = draft.scheduledFor && draft.scheduledFor > now
+    case 'confirm-published': {
+      if (!isWebAddress(decision.url)) {
+        throw new DecisionError(`The post address must be a web address, got ${decision.url}`)
+      }
+      return { status: 'published', externalUrl: decision.url, publishedAt: now }
+    }
+    case 'confirm-not-published':
       return {
-        status: later ? 'scheduled' : 'approved',
+        status: 'approved',
+        approvedBy: draft.approvedBy ?? 'owner',
+        publishAt: now,
+        version: draft.version + 1,
+      }
+    case 'approve': {
+      // A time the owner set is kept; otherwise the card takes the first free time on its channel.
+      const at =
+        draft.scheduledFor && draft.scheduledFor > now
+          ? draft.scheduledFor
+          : nextFreeSlot(taken, now)
+      return {
+        status: at > now ? 'scheduled' : 'approved',
         approvedBy: 'owner',
-        publishAt: later ? draft.scheduledFor! : now,
+        publishAt: at,
       }
     }
-    case 'edit':
+    case 'edit': {
+      const issues = postIssues(draft.channel, decision.body)
+      if (issues.length) {
+        throw new DoesNotFitError(`The edit does not fit ${draft.channel}: ${issues.join('; ')}`)
+      }
       return { status: 'draft', body: decision.body, version: draft.version + 1 }
+    }
     case 'skip': {
       const reason = decision.reason.trim()
       if (!reason) throw new DecisionError('Skipping a card needs a reason, which is kept with it')
@@ -67,35 +135,27 @@ export function decide(draft: DraftState, decision: Decision, now: Date): Decisi
   }
 }
 
-/** The enabled rule that lets this agent publish on this channel without a person, if any. */
-export function coveringRule(
-  draft: Pick<DraftState, 'agent' | 'channel'>,
-  rules: readonly AutomationRule[],
-): AutomationRule | undefined {
-  return rules.find(
-    (r) =>
-      r.enabled &&
-      r.publishWithoutApproval &&
-      r.agent === draft.agent &&
-      r.channel === draft.channel,
-  )
+function isWebAddress(value: string): boolean {
+  try {
+    const { protocol } = new URL(value)
+    return protocol === 'https:' || protocol === 'http:'
+  } catch {
+    return false
+  }
 }
 
 /**
- * The one check before anything reaches an external service: the card was approved, or an enabled
- * rule covers its agent and channel. A skipped, published or failed card never passes.
+ * The one check before anything reaches an external service: a person approved the card. A card
+ * waiting for a decision, skipped, published or failed never passes.
  */
 export function publishGate(
   draft: DraftState,
-  rules: readonly AutomationRule[],
 ): { allowed: true; by: string } | { allowed: false; reason: string } {
   if (['approved', 'scheduled', 'publishing'].includes(draft.status) && draft.approvedBy) {
     return { allowed: true, by: draft.approvedBy }
   }
   if (draft.status === 'draft') {
-    const rule = coveringRule(draft, rules)
-    if (rule) return { allowed: true, by: `automation:${rule.id}` }
-    return { allowed: false, reason: 'the card is not approved and no automation rule covers it' }
+    return { allowed: false, reason: 'the card is waiting for a person to approve it' }
   }
   return { allowed: false, reason: `the card is ${draft.status}` }
 }

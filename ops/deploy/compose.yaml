@@ -1,4 +1,5 @@
-# Production on a single server: the app, Postgres, SearXNG, the video renderer and Caddy for HTTPS.
+# Production on a single server: the app, Postgres, SearXNG, the video renderer, loopmem (the
+# bots' memory, with its own Postgres) and Caddy for HTTPS.
 # Run from this directory with a `.env` next to it (0600); see docs/DEPLOY.md.
 #   docker compose up -d --build
 # The project name differs from the development compose, so both can run on one machine without
@@ -9,6 +10,9 @@ services:
   app:
     build: ../..
     restart: unless-stopped
+    # Longer than the job worker waits for a bot answer in progress (JOB_WORKER in
+    # src/server/db/config.ts), so a deploy does not kill an answer halfway.
+    stop_grace_period: 200s
     env_file: .env
     environment:
       DATABASE_URL: postgres://loopgtm:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/loopgtm
@@ -16,6 +20,7 @@ services:
       # set LOOPZERO_SEARCH=tavily and TAVILY_API_KEY in .env for steady results; see docs/ACCOUNTS.md.
       LOOPZERO_SEARCH: ${LOOPZERO_SEARCH:-searxng:http://searxng:8080}
       LOOPGTM_RENDERER_URL: http://renderer:8090
+      LOOPMEM_URL: http://loopmem:8080
     depends_on:
       postgres:
         condition: service_healthy
@@ -68,6 +73,56 @@ services:
     mem_limit: 2560m
     networks: [internal, egress]
 
+  # The bots' memory (getloopscale/loop-mem). Its image is built on this server from a release
+  # tag by loopmem-image.sh. It answers on the compose network only, with LOOPMEM_API_KEY, and
+  # needs a way out for its chat model and for the embedding model it downloads on first start.
+  loopmem:
+    image: loopmem:${LOOPMEM_VERSION:-0.61.0}
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      HOST: 0.0.0.0
+      PORT: '8080'
+      LOOPMEM_REQUIRE_CREDENTIAL: 'true'
+      LOOPMEM_API_KEY: ${LOOPMEM_API_KEY:?set LOOPMEM_API_KEY in .env}
+      # The owner migrates; requests go through loopmem_app (ops/loopmem/init-roles.sh).
+      LOOPMEM_MIGRATE_PG_URI: postgres://loopmem:${LOOPMEM_OWNER_PASSWORD:?set LOOPMEM_OWNER_PASSWORD in .env}@loopmem-db:5432/loopmem
+      LOOPMEM_PG_URI: postgres://loopmem_app:${LOOPMEM_APP_PASSWORD:?set LOOPMEM_APP_PASSWORD in .env}@loopmem-db:5432/loopmem
+      LOOPMEM_WORKER_PG_URI: postgres://loopmem_worker:${LOOPMEM_WORKER_PASSWORD:?set LOOPMEM_WORKER_PASSWORD in .env}@loopmem-db:5432/loopmem
+      # MiniLM on this machine: no embedding bill and no second key. The dimension follows the
+      # embedder, so changing it later rebuilds the vectors.
+      LOOPMEM_EMBEDDER: local
+      # Gemini through its OpenAI-compatible endpoint, with the key the app already has.
+      OPENAI_BASE_URL: https://generativelanguage.googleapis.com/v1beta/openai/
+      OPENAI_API_KEY: ${GEMINI_API_KEY:?set GEMINI_API_KEY in .env}
+      OPENAI_CHAT_MODEL: ${LOOPMEM_CHAT_MODEL:-gemini-3.5-flash}
+    depends_on:
+      loopmem-db:
+        condition: service_healthy
+    volumes:
+      - loopmem-models:/tmp/.transformers-cache
+    mem_limit: 1g
+    networks: [internal, egress]
+
+  loopmem-db:
+    image: pgvector/pgvector:0.8.7-pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${LOOPMEM_DB_SUPERUSER_PASSWORD:?set LOOPMEM_DB_SUPERUSER_PASSWORD in .env}
+      LOOPMEM_OWNER_PASSWORD: ${LOOPMEM_OWNER_PASSWORD:?set LOOPMEM_OWNER_PASSWORD in .env}
+      LOOPMEM_APP_PASSWORD: ${LOOPMEM_APP_PASSWORD:?set LOOPMEM_APP_PASSWORD in .env}
+      LOOPMEM_WORKER_PASSWORD: ${LOOPMEM_WORKER_PASSWORD:?set LOOPMEM_WORKER_PASSWORD in .env}
+    volumes:
+      - loopmem-pgdata:/var/lib/postgresql/data
+      - ../loopmem/init-roles.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d loopmem']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 512m
+    networks: [internal]
+
   caddy:
     image: caddy:2.10-alpine
     restart: unless-stopped
@@ -97,3 +152,5 @@ volumes:
   videos:
   caddy-data:
   caddy-config:
+  loopmem-pgdata:
+  loopmem-models:

@@ -28,12 +28,13 @@ function publicWriteRoutes(): string[] {
 }
 
 describe('routes anyone can write to', () => {
-  it('are only the three that loopzero.config.ts allows, each with its own check', () => {
+  it('are only the four that loopzero.config.ts allows, each with its own check', () => {
     // A new entry here means a new open endpoint on the public address: give it a real policy,
     // or add it to the comment on `allowUnauthenticatedWrites` with the check that guards it.
     expect(publicWriteRoutes()).toEqual([
+      'channels/slack-interactions.ts',
+      'channels/slack.ts',
       'channels/telegram.ts',
-      'panel/login.ts',
       'panel/logout.ts',
     ])
   })
@@ -59,6 +60,21 @@ const OWNER_WRITES = [
   'PUT projects/[id]/members.ts',
   'DELETE projects/[id]/members/[login].ts',
   'PUT projects/[id]/language.ts',
+  'POST projects/[id]/bots.ts',
+  'DELETE projects/[id]/bots/[handle].ts',
+  'POST projects/[id]/bots/[handle]/messages.ts',
+  'POST projects/[id]/bots/[handle]/welcome.ts',
+  'POST projects/[id]/bots/[handle]/read.ts',
+  'POST projects/[id]/bots/[handle]/routines.ts',
+  'PATCH projects/[id]/bots/[handle]/routines/[routineId].ts',
+  'DELETE projects/[id]/bots/[handle]/routines/[routineId].ts',
+  'POST projects/[id]/bots/[handle]/routines/[routineId]/test.ts',
+  'POST projects/[id]/telegram/invites.ts',
+  'DELETE projects/[id]/telegram/groups/[chatId].ts',
+  'DELETE projects/[id]/slack/workspaces/[teamId].ts',
+  'PATCH projects/[id]/slack/workspaces/[teamId].ts',
+  'DELETE projects/[id]/discord/guilds/[guildId].ts',
+  'PATCH projects/[id]/discord/guilds/[guildId].ts',
 ]
 
 describe('what a team member can reach', () => {

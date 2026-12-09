@@ -4,7 +4,13 @@ import { join } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { GenerationError, clipGenerator, falVideo, generatorConfig } from './generate'
+import {
+  FalRefusedError,
+  GenerationError,
+  clipGenerator,
+  falVideo,
+  generatorConfig,
+} from './generate'
 
 const json = (body: unknown, status = 200) => Response.json(body, { status })
 
@@ -115,18 +121,21 @@ describe('a generated clip within the month cap', () => {
     monthlyCapUsd: 1,
   }
 
-  function make(spent: number) {
-    const record = vi.fn(async () => {})
-    const generate = vi.fn(async () => 'https://v3b.fal.media/files/a.mp4')
+  function make(spent: number, generate = vi.fn(async () => 'https://v3b.fal.media/files/a.mp4')) {
+    const reserve = vi.fn(async (cost: number) =>
+      spent + cost <= config.monthlyCapUsd ? 'reservation-1' : null,
+    )
+    const release = vi.fn(async () => {})
     const download = vi.fn(async () => new Uint8Array([1, 2, 3]))
     const gen = clipGenerator(config, {
       spentThisMonth: async () => spent,
-      record,
+      reserve,
+      release,
       client: { generate },
       download,
       cacheDir: dir,
     })
-    return { gen, record, generate, download }
+    return { gen, reserve, release, generate, download }
   }
 
   it('is available while one more clip fits under the cap', async () => {
@@ -134,19 +143,23 @@ describe('a generated clip within the month cap', () => {
     expect(await make(0.6).gen.available()).toBe(false)
   })
 
-  it('pays for a prompt once, records the cost and reuses the file afterwards', async () => {
-    const { gen, record, generate } = make(0)
+  it('pays for a prompt once, reserving the cost before fal is asked, and reuses the file', async () => {
+    const order: string[] = []
+    const generate = vi.fn(async () => {
+      order.push('generate')
+      return 'https://v3b.fal.media/files/a.mp4'
+    })
+    const { gen, reserve } = make(0, generate)
+    reserve.mockImplementation(async () => {
+      order.push('reserve')
+      return 'reservation-1'
+    })
     const first = join(dir, 'out-1.mp4')
     const second = join(dir, 'out-2.mp4')
     await gen.make('a laptop on a desk at night', first)
     await gen.make('a laptop on a desk at night', second)
-    expect(generate).toHaveBeenCalledTimes(1)
-    expect(record).toHaveBeenCalledTimes(1)
-    expect(record).toHaveBeenCalledWith({
-      provider: 'fal',
-      model: 'kling/v4/flash/text-to-video',
-      costUsd: 0.47,
-    })
+    expect(order).toEqual(['reserve', 'generate'])
+    expect(reserve).toHaveBeenCalledWith(0.47)
     expect([...(await readFile(second))]).toEqual([1, 2, 3])
   })
 
@@ -156,5 +169,27 @@ describe('a generated clip within the month cap', () => {
       /month cap of US\$1/,
     )
     expect(generate).not.toHaveBeenCalled()
+  })
+
+  it('gives the reservation back when fal refused the clip, since nothing was queued', async () => {
+    const { gen, release } = make(
+      0,
+      vi.fn(async () => {
+        throw new FalRefusedError('fal refused the clip with 401: {}')
+      }),
+    )
+    await expect(gen.make('a prompt', join(dir, 'x.mp4'))).rejects.toThrow(FalRefusedError)
+    expect(release).toHaveBeenCalledWith('reservation-1')
+  })
+
+  it('keeps the reservation when fal queued the clip and then failed, since it may be charged', async () => {
+    const { gen, release } = make(
+      0,
+      vi.fn(async () => {
+        throw new GenerationError('fal did not finish the clip in 10 minutes')
+      }),
+    )
+    await expect(gen.make('a prompt', join(dir, 'x.mp4'))).rejects.toThrow(GenerationError)
+    expect(release).not.toHaveBeenCalled()
   })
 })

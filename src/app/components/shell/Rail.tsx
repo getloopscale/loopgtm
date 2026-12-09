@@ -15,6 +15,8 @@ import {
   Search,
   Settings2,
   SquarePen,
+  Bot as BotIcon,
+  LayoutDashboard,
 } from 'lucide-react'
 import type { ComponentType, ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
@@ -25,6 +27,7 @@ import { useCopy } from '../../lib/copy'
 import { BrandMark } from './BrandMark'
 import { ACTIVE, useOnNewChat, usePlace, type Place as PlaceId } from './active'
 import type { SetupAttention } from './SetupCount'
+import { CHAT_PATH } from '../../lib/paths'
 
 type Icon = ComponentType<{ className?: string }>
 
@@ -137,7 +140,9 @@ export function Rail({
       </div>
 
       <nav aria-label={t.menu.main} className="flex flex-col items-center gap-1 pt-3">
+        <Place id="overview" to="/" icon={LayoutDashboard} label={t.places.overview} />
         <Place id="projects" to="/projects" icon={FolderKanban} label={t.places.projects} />
+        <Place id="bots" to="/bots" icon={BotIcon} label={t.places.bots} />
         <Place id="strategy" to="/strategy" icon={BookOpenText} label={t.places.strategy} />
         <Place id="queue" to="/queue" icon={Inbox} label={t.places.queue} />
         <Place id="calendar" to="/calendar" icon={CalendarDays} label={t.places.calendar} />
@@ -158,7 +163,7 @@ export function Rail({
             aria-label={t.menu.newChat}
             onClick={() => {
               startNewChat()
-              void navigate('/')
+              void navigate(CHAT_PATH)
             }}
             aria-current={onNewChat ? 'page' : undefined}
             className={`${item} ${onNewChat ? HERE : ''}`}

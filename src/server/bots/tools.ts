@@ -1,0 +1,182 @@
+import { tool } from 'loopzero/server/define'
+import { z } from 'zod'
+
+import { getDb } from '../db'
+import { jobBackend } from '../db/job-backend'
+import { botMemory } from '../memory/default'
+import { handOff, HandOffError } from './handoff'
+import { createRoutine, INSTRUCTION_MAX, listRoutines, RoutineError } from './routines'
+import { BotError, BotNotFoundError, updateBot, type Bot } from './store'
+
+/**
+ * The tools a bot uses to keep its own routines, bound to the bot: a routine it saves is always its
+ * own, on its own project, whatever the model writes.
+ */
+export function routineTools(bot: Pick<Bot, 'projectId' | 'handle'>) {
+  const schedule = tool('schedule_routine')
+    .describe(
+      'Save a routine: an instruction you run by yourself on a schedule, as if the owner sent it. Use it when the owner asks for something every day, every week or at set times. At most once an hour. Its answers show in this conversation.',
+    )
+    .input(
+      z.object({
+        instruction: z
+          .string()
+          .min(1)
+          .max(INSTRUCTION_MAX)
+          .describe('What to do each time, written as the owner would ask it.'),
+        schedule: z
+          .string()
+          .describe(
+            'A five field cron expression in the time zone below, such as "0 9 * * 1-5" for weekdays at 9:00.',
+          ),
+        timezone: z
+          .string()
+          .describe(
+            'The IANA time zone of the owner, such as "America/Sao_Paulo". Ask when unknown.',
+          ),
+      }),
+    )
+    .execute(async (input) => {
+      try {
+        const routine = await createRoutine(getDb(), bot.projectId, bot.handle, input)
+        return `Saved routine ${routine.id}: cron "${routine.schedule}" in ${routine.timezone}. The owner can test, pause or delete it on the Bots page.`
+      } catch (error) {
+        if (error instanceof RoutineError) return `Not saved: ${error.message}`
+        throw error
+      }
+    })
+    .build()
+
+  const list = tool('list_routines')
+    .describe(
+      'List your routines: each instruction, its schedule, whether it is on, and its last run.',
+    )
+    .input(z.object({}))
+    .execute(async () => {
+      const routines = await listRoutines(getDb(), bot.projectId, bot.handle)
+      if (routines.length === 0) return 'You have no routines.'
+      return JSON.stringify(
+        routines.map((r) => ({
+          id: r.id,
+          instruction: r.instruction,
+          schedule: r.schedule,
+          timezone: r.timezone,
+          enabled: r.enabled,
+          lastRun: r.runs[0] ? { state: r.runs[0].state, at: r.runs[0].scheduledFor } : null,
+        })),
+      )
+    })
+    .build()
+
+  return [schedule, list]
+}
+
+/**
+ * The tool a bot uses to hand a task to a teammate. `depth` is the number of hand-offs already
+ * made in the chain this turn belongs to; the teammate's turn starts one higher.
+ */
+export function handOffTool(bot: Pick<Bot, 'projectId' | 'handle'>, depth: number) {
+  return tool('hand_off')
+    .describe(
+      'Hand a task to a teammate when the work is theirs, such as a post for @quill or numbers for @gauge. Write the task so it stands alone: what to do, for which story or page, and what you found. The teammate answers in its own conversation on the Bots page; you do not get the answer back.',
+    )
+    .input(
+      z.object({
+        to: z.string().describe('The handle of the teammate, without @.'),
+        task: z.string().min(1).max(INSTRUCTION_MAX).describe('What the teammate should do.'),
+      }),
+    )
+    .execute(async ({ to, task }) => {
+      const handle = to.replace(/^@/, '')
+      try {
+        await handOff(
+          getDb(),
+          { projectId: bot.projectId, from: bot.handle, to: handle, task, depth },
+          (job) => jobBackend().enqueue({ name: 'bot-handoff', input: job }),
+        )
+        return `Handed to @${handle}. Its answer will show in its conversation on the Bots page.`
+      } catch (error) {
+        if (error instanceof HandOffError || error instanceof BotNotFoundError) {
+          return `Not handed: ${error.message}`
+        }
+        throw error
+      }
+    })
+    .build()
+}
+
+/**
+ * The tool a bot uses to keep its own profile while the owner teaches it its job. It changes the
+ * role, voice and instructions of this bot only; its tools, tasks, name and face stay the owner's.
+ */
+export function profileTool(bot: Pick<Bot, 'projectId' | 'handle'>) {
+  return tool('update_my_profile')
+    .describe(
+      'Rewrite your own role, voice or instructions from what the owner just told you about your job. Send only the fields that change, each as the whole new text. The owner sees and edits them in your Profile tab.',
+    )
+    .input(
+      z.object({
+        role: z.string().min(1).max(200).optional().describe('Your job in one line.'),
+        voice: z.string().min(1).max(4000).optional().describe('How you write and talk.'),
+        instructions: z
+          .string()
+          .min(1)
+          .max(4000)
+          .optional()
+          .describe('What you do, what you focus on, where you look and how often.'),
+      }),
+    )
+    .execute(async (change) => {
+      const fields = Object.entries(change).filter(([, v]) => v !== undefined)
+      if (fields.length === 0) return 'Nothing to change: send role, voice or instructions.'
+      try {
+        const saved = await updateBot(getDb(), bot.projectId, bot.handle, change)
+        if (!saved) return `Not saved: there is no bot @${bot.handle} on this project.`
+        return `Saved your ${fields.map(([k]) => k).join(', ')}. The owner can edit it in the Profile tab.`
+      } catch (error) {
+        if (error instanceof BotError) return `Not saved: ${error.message}`
+        throw error
+      }
+    })
+    .build()
+}
+
+/** At most this many characters in one kept instruction. */
+const KEPT_INSTRUCTION_MAX = 500
+
+/**
+ * The tool a bot keeps one of the owner's instructions with, read before every later turn however
+ * long ago it was given. Bound to the bot, so the instruction is always its own.
+ */
+export function instructionTool(bot: Pick<Bot, 'id' | 'handle'>) {
+  return tool('remember_instruction')
+    .describe(
+      'Keep an instruction the owner gave you about how to work from now on ("from now on", "always", "never", "stop doing"). It is read before every later turn, even long after this conversation. Write it as one short rule in English. When it replaces an earlier instruction listed under "What the owner told you to keep doing", copy that one into replaces.',
+    )
+    .input(
+      z.object({
+        instruction: z
+          .string()
+          .min(1)
+          .max(KEPT_INSTRUCTION_MAX)
+          .describe('The rule, as one sentence.'),
+        replaces: z
+          .string()
+          .min(1)
+          .max(KEPT_INSTRUCTION_MAX)
+          .optional()
+          .describe('The earlier instruction this one replaces, copied as it is listed.'),
+      }),
+    )
+    .execute(async ({ instruction, replaces }) => {
+      const { replaced } = await botMemory().rememberInstruction(bot.id, {
+        text: instruction,
+        ...(replaces ? { replaces } : {}),
+      })
+      if (replaces && !replaced) {
+        return `Kept. No earlier instruction matched "${replaces}", so nothing was retired; tell the owner if one still conflicts.`
+      }
+      return replaced ? 'Kept, and the earlier instruction was retired.' : 'Kept.'
+    })
+    .build()
+}

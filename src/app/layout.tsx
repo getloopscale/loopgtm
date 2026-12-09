@@ -122,10 +122,16 @@ function Shell() {
   const location = useLocation()
   const navigate = useNavigate()
   const onLogin = location.pathname === '/login'
-  const me = useResource<{ owner: boolean }>('/api/panel/me', { everyMs: 60_000 })
-  const setupNow = useSetup()
+  const me = useResource<{ owner: boolean; name?: string | null; picture?: string | null }>(
+    '/api/panel/me',
+    { everyMs: 60_000 },
+  )
+  // Only the owner may read the setup and the queue: asking before the sign in is known, or for a
+  // visitor, would only collect refusals in the browser console.
+  const signedIn = me.data?.owner === true
+  const setupNow = useSetup({ enabled: signedIn })
   // The cards that wait for the owner's decision, which is what the status bar and the tab title count.
-  const queue = useResource<QueueEntry[]>('/api/queue', { everyMs: 30_000 })
+  const queue = useResource<QueueEntry[]>('/api/queue', { everyMs: 30_000, enabled: signedIn })
   const reloadQueue = queue.reload
   useEffect(() => {
     const again = () => void reloadQueue()
@@ -149,9 +155,10 @@ function Shell() {
 
   useEffect(() => {
     if (me.data && !me.data.owner && !onLogin) void navigate('/login', { replace: true })
+    // Someone already signed in has nothing to do on the login, which would show inside the shell.
+    if (me.data?.owner && onLogin) void navigate('/', { replace: true })
   }, [me.data, onLogin, navigate])
 
-  const signedIn = me.data?.owner === true
   const [palette, setPalette] = useState(false)
   const openPalette = useCallback(() => setPalette(true), [])
   const goTo = useCallback((path: string) => void navigate(path), [navigate])
@@ -163,7 +170,7 @@ function Shell() {
 
   const waiting = signedIn ? waitingCards(queue.data) : 0
   useTabSigns(waiting)
-  const name = t.layout.ownerName
+  const name = me.data?.name || t.layout.ownerName
   const signOut = () =>
     void post('/api/panel/logout').then(() => {
       void me.reload()
@@ -179,6 +186,7 @@ function Shell() {
       }}
       startSearching={searchOnOpen}
       name={name}
+      picture={me.data?.picture ?? null}
       plan={t.layout.ownerRole}
       onSignOut={signOut}
       setup={setup}

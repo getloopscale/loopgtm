@@ -1,0 +1,55 @@
+# The checks that gate a merge into develop, run on GitHub Actions because standard runners are free
+# for public repositories. The GitLab pipeline in .gitlab-ci.yml runs the same checks but draws on a
+# monthly compute quota; a merge request is ready to merge when this workflow is green on its head.
+# While GitHub has the getloopscale organization flagged, no workflow runs there and the GitLab
+# pipeline on the project runner is the gate.
+#
+# Every push to workspace, develop and main, and every tag, runs the full suite: types, lint,
+# formatting, the tests against a real Postgres, and the production build. Node is pinned to the
+# version create-loopzero requires, and each action is pinned to a commit.
+name: ci
+
+on:
+  push:
+    branches: [workspace, develop, main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: loopgtm
+          POSTGRES_PASSWORD: loopgtm
+          POSTGRES_DB: loopgtm
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U loopgtm" --health-interval 5s --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://loopgtm:loopgtm@localhost:5432/loopgtm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.12.0
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
+      - run: npm run build

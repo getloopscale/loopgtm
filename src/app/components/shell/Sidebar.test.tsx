@@ -10,7 +10,7 @@ import { CopyProvider, LANGUAGE_KEY } from '../../lib/copy'
 import { en } from '../../lib/copy/en'
 import { STORAGE_KEY, upsertConversation, type Conversation } from '../../lib/conversations'
 
-import { filterChats, Sidebar } from './Sidebar'
+import { filterChats, initials, Sidebar } from './Sidebar'
 import type { SetupAttention } from './SetupCount'
 
 beforeEach(() => {
@@ -53,7 +53,9 @@ describe('the places of the menu', () => {
       'link',
     )
     expect(links.map((l) => l.getAttribute('href'))).toEqual([
+      '/',
       '/projects',
+      '/bots',
       '/strategy',
       '/queue',
       '/calendar',
@@ -65,13 +67,18 @@ describe('the places of the menu', () => {
       '/automations',
       '/setup',
     ])
-    expect(links[0]?.getAttribute('aria-current')).toBe('page')
-    expect(links[1]?.getAttribute('aria-current')).toBeNull()
+    expect(links[1]?.getAttribute('aria-current')).toBe('page')
+    expect(links[0]?.getAttribute('aria-current')).toBeNull()
   })
 
   it('carry the name LoopGTM at the top', () => {
     mount()
     expect(screen.getByText('LoopGTM')).toBeDefined()
+  })
+
+  it('lead home to the overview from the name at the top', () => {
+    mount('/setup')
+    expect(screen.getByRole('link', { name: 'LoopGTM' }).getAttribute('href')).toBe('/')
   })
 })
 
@@ -94,7 +101,7 @@ describe('the setup entry of the menu', () => {
 
 describe('the chats of the menu', () => {
   it('says there is none yet, and marks New chat on the empty chat', () => {
-    mount('/')
+    mount('/chat')
     expect(screen.getByText(en.menu.noneYet)).toBeDefined()
     expect(screen.getByRole('button', { name: en.menu.newChat }).getAttribute('aria-current')).toBe(
       'page',
@@ -110,7 +117,7 @@ describe('the chats of the menu', () => {
       .filter((text) => text === 'Plan the launch' || text === 'Write the post')
     expect(titles).toEqual(['Write the post', 'Plan the launch'])
     fireEvent.click(screen.getByRole('button', { name: 'Plan the launch' }))
-    expect(screen.getByLabelText('where').textContent).toBe('/')
+    expect(screen.getByLabelText('where').textContent).toBe('/chat')
     expect(
       screen.getByRole('button', { name: 'Plan the launch' }).getAttribute('aria-current'),
     ).toBe('page')
@@ -160,5 +167,14 @@ describe('filterChats', () => {
   it('keeps every chat for an empty search, and matches words in any case', () => {
     expect(filterChats(chats, '  ')).toBe(chats)
     expect(filterChats(chats, 'POST').map((c) => c.id)).toEqual(['b'])
+  })
+})
+
+describe('the initials in the account button', () => {
+  it('take the first and last name, or the first two letters of one word', () => {
+    expect(initials('Ada Lovelace')).toBe('AL')
+    expect(initials('Paulo Henrique Vieira Nascimento')).toBe('PN')
+    expect(initials('owner')).toBe('OW')
+    expect(initials('  ')).toBe('')
   })
 })

@@ -95,6 +95,35 @@ export function searchConsoleQueryDays(opts: DaysQuery & { query: string }): Pro
   return queryDays(opts, { query: opts.query })
 }
 
+export type SearchQuery = { query: string; clicks: number; impressions: number; position: number }
+
+/** The searches the site already shows up for, most impressions first, up to `limit` of them. */
+export async function searchConsoleQueries(
+  opts: DaysQuery & { limit?: number },
+): Promise<SearchQuery[]> {
+  const { rows = [] } = await call<{
+    rows?: { keys: string[]; clicks: number; impressions: number; position: number }[]
+  }>(
+    `${SITES}/${encodeURIComponent(opts.site)}/searchAnalytics/query`,
+    opts.token,
+    opts.fetch ?? globalThis.fetch,
+    {
+      startDate: opts.from,
+      endDate: opts.to,
+      dimensions: ['query'],
+      rowLimit: opts.limit ?? 250,
+    },
+  )
+  return rows
+    .map((r) => ({
+      query: r.keys[0]!,
+      clicks: r.clicks,
+      impressions: r.impressions,
+      position: Math.round(r.position * 10) / 10,
+    }))
+    .sort((a, b) => b.impressions - a.impressions)
+}
+
 /** Days added up per week, oldest first; the position is the average weighted by impressions. */
 export function searchConsoleWeeks(days: SearchDay[]): SearchWeekView[] {
   const weeks = new Map<string, { clicks: number; impressions: number; weighted: number }>()

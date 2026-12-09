@@ -3,6 +3,10 @@
  * because that is what JSON carries.
  */
 
+import type { ChartSpec, MetricResult } from './analysis'
+import type { BotLook } from './bot-look'
+import type { MmmCurve } from './mmm'
+
 /** A site LoopGTM works on, as `GET /api/projects` lists it. */
 export type ProjectView = {
   id: string
@@ -22,6 +26,48 @@ export type MemberView = {
   login: string
   role: 'viewer' | 'editor'
   invitedAt: string
+}
+
+/** The Telegram groups linked to a project, and the bot people mention there. */
+export type TelegramGroupsView = {
+  /** False while the server has no TELEGRAM_BOT_TOKEN: no group can be linked then. */
+  configured: boolean
+  /** The bot's username, without the @; null while it is not configured. */
+  botUsername: string | null
+  groups: { chatId: number; title: string; linkedAt: string }[]
+}
+
+/** A one-time link that adds the bot to a group and links that group to the project. */
+export type TelegramInviteView = { url: string; expiresAt: string }
+
+/** The Slack workspaces whose members talk to a project's bots. */
+export type SlackWorkspacesView = {
+  /** False while the server has no Slack app credentials: no workspace can add the app then. */
+  configured: boolean
+  /** Where the owner starts adding the app to a workspace for this project. */
+  connectPath: string
+  workspaces: {
+    teamId: string
+    name: string
+    /** The one channel the team answers in, or null for any channel and direct messages. */
+    answerChannelId: string | null
+    installedAt: string
+  }[]
+}
+
+/** The Discord servers whose members talk to a project's bots. */
+export type DiscordGuildsView = {
+  /** False while the server has no Discord bot credentials: no server can add the bot then. */
+  configured: boolean
+  /** Where the owner starts adding the bot to a server for this project. */
+  connectPath: string
+  guilds: {
+    guildId: string
+    name: string
+    /** The one channel the team answers in, with its threads, or null for any channel. */
+    answerChannelId: string | null
+    installedAt: string
+  }[]
 }
 
 /** One page of a project's sitemap, as the last crawl that reached it saw it. */
@@ -160,11 +206,20 @@ export type DraftView = {
 }
 
 /** One row of `GET /api/queue`. */
-export type QueueEntry = { draft: DraftView; projectName: string }
+export type QueueEntry = {
+  draft: DraftView
+  projectName: string
+  /** For a blog card, where the site serves its article in each language once it is deployed. */
+  articleUrls?: string[]
+}
 
 /** What the owner can do to a waiting card, as `POST /api/queue/:id` takes it. */
 export type QueueDecision =
-  { action: 'approve' } | { action: 'edit'; body: string } | { action: 'skip'; reason: string }
+  | { action: 'approve' }
+  | { action: 'edit'; body: string }
+  | { action: 'skip'; reason: string }
+  | { action: 'confirm-published'; url: string }
+  | { action: 'confirm-not-published' }
 
 /** The statuses a card can be moved from, as `POST /api/queue/:id/reschedule` accepts. */
 export const MOVABLE: readonly DraftStatus[] = ['draft', 'approved', 'scheduled']
@@ -203,7 +258,7 @@ export type AutomationRunView = {
   finishedAt: string | null
 }
 
-/** One automation: which agent, on which channel, when, and whether its drafts skip the queue. */
+/** One automation: which agent, on which channel, and when it runs. */
 export type AutomationView = {
   id: string
   projectId: string
@@ -212,7 +267,6 @@ export type AutomationView = {
   /** A five field cron expression; null means the agent only runs when asked. */
   schedule: string | null
   timezone: string
-  publishWithoutApproval: boolean
   enabled: boolean
   lastFiredAt: string | null
   createdAt: string
@@ -230,7 +284,6 @@ export type AutomationInput = {
   channel: string
   schedule: string | null
   timezone: string
-  publishWithoutApproval: boolean
   enabled: boolean
 }
 
@@ -352,11 +405,12 @@ export type GeoView = {
 /** One week of the site's traffic and sign ups (module 20). `week` is the Monday it starts on. */
 export type AnalyticsWeekView = {
   week: string
-  visits: number
-  pageViews: number
+  /** Null for a week older than Cloudflare keeps visits (about six months). */
+  visits: number | null
+  pageViews: number | null
   signups: number
   bySource: Record<string, number>
-  /** Sign ups divided by visits; null in a week without visits. */
+  /** Sign ups divided by visits; null in a week without visits or with visits no longer kept. */
   conversion: number | null
 }
 
@@ -445,4 +499,255 @@ export type VideoView = {
   error: string | null
   ratios: ('9:16' | '1:1' | '16:9')[]
   createdAt: string
+}
+
+/** Whether there is enough history to fit the marketing mix model, and what is still missing. */
+export type MmmReadinessView = {
+  /** Complete weeks in the history. */
+  weeks: number
+  /** Weeks the model needs before it shows anything. */
+  required: number
+  outcomeTotal: number
+  outcomeRequired: number
+  channels: { channel: string; activeWeeks: number; usable: boolean }[]
+  /** Weeks with items a channel needs before it enters the model. */
+  activeWeeksRequired: number
+  ready: boolean
+  /** Ready, but with less than a year of weeks: the page marks the result as preliminary. */
+  preliminary: boolean
+}
+
+/** One channel of the fitted model: its curve and what it added over the history. */
+export type MmmChannelView = MmmCurve & {
+  contribution: number
+  contributionLow: number
+  contributionHigh: number
+  /** Contribution divided by all the sign ups of the history. */
+  share: number
+  /** Sign ups per week one more item a week would add, at the recent pace. */
+  marginal: number
+  /** Items per week over the last weeks, the pace the marginal is measured at. */
+  recentPerWeek: number
+  /**
+   * The channel never went quiet long enough for its effect to fade, so part of it cannot be told
+   * apart from the base: its contribution may be underestimated.
+   */
+  neverPaused: boolean
+}
+
+export type MmmResultView = {
+  r2: number
+  /** Mean absolute error per week on held out blocks of weeks. */
+  holdoutError: number
+  baseTotal: number
+  outcomeTotal: number
+  base: number
+  baseDraws: number[]
+  channels: MmmChannelView[]
+  weeks: { week: string; outcome: number; fitted: number; base: number }[]
+}
+
+/** The marketing mix model of a project: sign ups explained by what each channel published. */
+export type MmmView = {
+  readiness: MmmReadinessView
+  result: MmmResultView | null
+}
+
+/** A story of the week on the project's topics, with every source that carries it. */
+export type NewsStoryView = {
+  title: string
+  summary: string
+  url: string
+  sources: string[]
+  publishedAt: string
+  relevance: number
+  heat: number
+  sourceCount: number
+  confidence: 'confirmed' | 'single source'
+}
+
+/** The news block of the strategy page. */
+export type NewsView = {
+  strategyReady: boolean
+  stories: NewsStoryView[]
+  sources: {
+    id: string
+    kind: string
+    target: string
+    failures: number
+    lastError: string | null
+    lastReadAt: string | null
+  }[]
+}
+
+/** The published posts block of the analytics page. */
+export type PostMetricsView = {
+  posts: {
+    draftId: string
+    channel: string
+    body: string
+    url: string
+    publishedAt: string
+    day: string
+    impressions: number | null
+    engagements: number | null
+  }[]
+}
+
+/** A bot of a project's team, as `GET /api/projects/:id/bots` lists it. */
+export type BotView = {
+  id: string
+  handle: string
+  name: string
+  stage: string
+  role: string
+  voice: string
+  instructions: string
+  tools: string[]
+  tasks: string[]
+  preset: boolean
+  enabled: boolean
+  /** The face the owner picked; null draws the one its handle and stage give it. */
+  look: BotLook | null
+  /** The newest message of its conversation, from any channel. */
+  lastMessage: { role: 'owner' | 'bot'; text: string; createdAt: string } | null
+  /** Its replies since the owner last opened the conversation. */
+  unread: number
+}
+
+/** A teammate the New bot window suggests, with its job written already. */
+export type BotTemplateView = { id: string; name: string; role: string; look: BotLook }
+
+export type BotsView = { bots: BotView[]; tools: string[]; templates: BotTemplateView[] }
+
+/** One message of a conversation with a bot. */
+export type BotMessageView = {
+  id: string
+  role: 'owner' | 'bot'
+  channel: string
+  /** On a hand-off, the teammate that asked; null when the owner did. */
+  fromHandle: string | null
+  text: string
+  createdAt: string
+  /** The answer cites metrics: the panel shows it from its stored results, numbers linked. */
+  analyzed?: boolean
+}
+
+/** One run of a bot routine, on its schedule or as a test. */
+export type BotRoutineRunView = {
+  id: string
+  routineId: string
+  scheduledFor: string
+  trigger: 'schedule' | 'test'
+  state: AutomationRunState
+  result: string | null
+  error: string | null
+  startedAt: string | null
+  finishedAt: string | null
+}
+
+/** A bot routine: an instruction the bot runs on a schedule, with its latest runs. */
+export type BotRoutineView = {
+  id: string
+  botId: string
+  instruction: string
+  schedule: string
+  timezone: string
+  enabled: boolean
+  lastFiredAt: string | null
+  createdAt: string
+  runs: BotRoutineRunView[]
+}
+
+/** `GET /api/projects/:id/bots/:handle/routines`. */
+export type BotRoutinesView = { routines: BotRoutineView[] }
+
+/** The owner's Google connection on Setup (`GET /api/google/status`). */
+export type GooglePermissions = { searchConsole: boolean; analytics: boolean; ads: boolean }
+
+export type GoogleStatus =
+  | { state: 'not_configured'; missing: string[] }
+  | { state: 'not_connected'; connectPath: string }
+  | { state: 'connected'; connectPath: string; permissions: GooglePermissions }
+  | { state: 'failed'; connectPath: string; error: string }
+
+/** One thing on the overview that waits for the owner (`GET /api/projects/:id/overview`). */
+export type OverviewNeed =
+  | { kind: 'cards'; count: number }
+  | { kind: 'failed_cards'; count: number }
+  | { kind: 'failed_runs'; count: number }
+  | { kind: 'chatgpt' }
+  | { kind: 'connect'; platform: 'linkedin' | 'x' }
+  | { kind: 'google'; reason: 'not_connected' | 'missing_permission' | 'failed' }
+
+/** One thing an agent did, is doing or is about to do. */
+export type OverviewActivity = {
+  id: string
+  source: 'automation' | 'routine' | 'crawl' | 'audit' | 'draft'
+  /** The agent, bot or job, as the owner knows it: `writer`, `Quill`, `crawl`. */
+  who: string
+  state: 'queued' | 'running' | 'done' | 'failed'
+  /** What it was about: a card title, a routine instruction, the pages a crawl found. */
+  subject: string | null
+  /** The channel a card or an automation writes for, as stored: `x`, `linkedin`, `blog`. */
+  channel: string | null
+  error: string | null
+  at: string
+}
+
+/** A number of the last full week next to the week before it, and the full weeks behind it. */
+export type OverviewMetric = { current: number | null; previous: number | null; series: number[] }
+
+export type OverviewSource<T> = { state: 'ok'; value: T } | { state: 'missing'; reason: string }
+
+export type OverviewView = {
+  projectId: string
+  generatedAt: string
+  /** The last full week, Monday to Sunday, the numbers count. */
+  week: string
+  needs: OverviewNeed[]
+  activity: OverviewActivity[]
+  traffic: OverviewSource<{ visits: OverviewMetric; signups: OverviewMetric }>
+  search: OverviewSource<{ clicks: OverviewMetric; position: OverviewMetric }>
+  upcoming: {
+    id: string
+    agent: string
+    channel: string
+    title: string | null
+    status: DraftStatus
+    at: string
+  }[]
+  audit: { state: string; findings: number; finishedAt: string | null } | null
+  keywords: { tracked: number; up: number; down: number }
+  geo: { engine: string; cited: number; asked: number }[]
+}
+
+/** A piece of an analyst answer: Markdown whose numbers link to `#cite-<n>`, or a placed chart. */
+export type AnswerPartView = { kind: 'text'; markdown: string } | { kind: 'chart'; ref: string }
+
+/** One number of an answer and the value of the result it was read from. */
+export type CitationView = {
+  result: string
+  /** A row number, from 1, or the figure (`total`, `last`, `change_pct`...). */
+  at: string
+  column: string
+  text: string
+}
+
+/** An analyst answer with every result it cites, as stored when it was sent. */
+export type AnswerView = {
+  messageId: string
+  language: string
+  bot: { handle: string; name: string }
+  createdAt: string
+  parts: AnswerPartView[]
+  citations: CitationView[]
+  unverified: string[]
+  results: {
+    ref: string
+    query: Record<string, unknown>
+    result: MetricResult
+    readAt: string
+  }[]
+  charts: { ref: string; spec: ChartSpec }[]
 }

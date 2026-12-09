@@ -24,10 +24,19 @@ declare module 'loopzero/server/jobs' {
     'code-fix': { fixId: string }
     'geo-run': { projectId: string }
     'track-ranks': { projectId: string }
+    'read-news': { projectId: string }
+    'read-metrics': { day: string }
+    'fit-marketing-mix': { projectId: string }
     'audit-site': { projectId: string }
     'run-automation': { runId: string }
+    'run-routine': { runId: string }
+    'bot-handoff': { projectId: string; from: string; to: string; task: string; depth: number }
     'publish-draft': { draftId: string; version: number }
-    'telegram-reply': import('../src/server/telegram/bot').TelegramMessage
+    'telegram-reply': import('../src/server/telegram/updates').TelegramMessage
+    'discord-reply': import('../src/server/discord/message').DiscordMessage
+    'slack-reply': import('../src/server/slack/webhook').SlackMessage
+    'telegram-button': import('../src/server/telegram/updates').ButtonPress
+    'telegram-migrate': import('../src/server/telegram/updates').ChatMigration
     'write-documents': {
       projectId: string
       kinds?: import('../src/server/strategy/kinds').DocumentKind[]

@@ -1,6 +1,7 @@
 import type { AnalyticsView } from '../../shared/panel'
 
 import {
+  visitsKeptFrom,
   weeklyReport,
   weekStart,
   type CloudflareConfig,
@@ -34,9 +35,13 @@ export async function analyticsReport(deps: {
     cloudflare = { state: 'not_configured', missing: deps.cloudflare.missing }
   } else {
     try {
-      const visits = await deps.visits({ from, to: deps.today })
+      const visitsFrom = visitsKeptFrom(deps.today)
+      const visits = await deps.visits({
+        from: from > visitsFrom ? from : visitsFrom,
+        to: deps.today,
+      })
       const signups = await deps.signups({ from })
-      cloudflare = { state: 'ok', weeks: weeklyReport(visits, signups) }
+      cloudflare = { state: 'ok', weeks: weeklyReport(visits, signups, visitsFrom) }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       console.error(JSON.stringify({ level: 'error', msg: 'analytics.cloudflare', error: message }))

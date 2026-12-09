@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Input } from '@getloopscale/ui'
+import { Alert, Badge, Button } from '@getloopscale/ui'
 import { History, Workflow } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 
@@ -12,21 +12,13 @@ import {
   type ProjectView,
 } from '../../shared/panel'
 import { ProjectScope } from '../components/ProjectScope'
+import { ScheduleFields } from '../components/ScheduleFields'
 import { PageHeader, Quiet, READABLE, STACK, Surface, type Tone } from '../components/ui/Surface'
 import { put } from '../lib/api'
-import { useCopy, type Language } from '../lib/copy'
-import type { Copy } from '../lib/copy/en'
+import { useCopy } from '../lib/copy'
 import { dateTime } from '../lib/format'
 import { useResource } from '../lib/live'
-import {
-  browserTimeZone,
-  cronOf,
-  presetOf,
-  timeZones,
-  weekdayName,
-  type Preset,
-  type PresetKind,
-} from '../lib/schedule'
+import { browserTimeZone, cronOf, describeSchedule, presetOf, type Preset } from '../lib/schedule'
 
 /** How often the automations are read again: a run that is due shows up without a reload. */
 export const AUTOMATIONS_EVERY_MS = 15_000
@@ -43,26 +35,6 @@ export function slotsOf(view: AutomationsView): Slot[] {
       automation: view.automations.find((a) => a.agent === agent.name && a.channel === channel),
     })),
   )
-}
-
-/** A schedule in the owner's words. */
-export function describeSchedule(schedule: string | null, t: Copy, language: Language): string {
-  const preset = presetOf(schedule)
-  const d = t.automations.describe
-  switch (preset.kind) {
-    case 'manual':
-      return d.manual
-    case 'daily':
-      return d.daily(preset.time)
-    case 'weekdays':
-      return d.weekdays(preset.time)
-    case 'weekly':
-      return d.weekly(weekdayName(preset.day, language), preset.time)
-    case 'custom': {
-      const hourly = /^(\d{1,2}) \* \* \* \*$/.exec(preset.cron.trim())
-      return hourly && Number(hourly[1]) < 60 ? d.hourly(Number(hourly[1])) : d.custom(preset.cron)
-    }
-  }
 }
 
 const RUN_TONE: Record<
@@ -111,7 +83,7 @@ function ScheduleForm({
   onSave: (input: AutomationInput) => Promise<void>
   onCancel: () => void
 }) {
-  const { t, language } = useCopy()
+  const { t } = useCopy()
   const a = t.automations
   const saved = slot.automation
   const [preset, setPreset] = useState<Preset>(() => {
@@ -121,19 +93,10 @@ function ScheduleForm({
   })
   const [timezone, setTimezone] = useState(saved?.timezone ?? browserTimeZone())
   const [enabled, setEnabled] = useState(saved?.enabled ?? true)
-  const [publish, setPublish] = useState(saved?.publishWithoutApproval ?? false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const hasChannel = slot.channel !== NO_CHANNEL
   const id = `${slot.agent.name}-${slot.channel}`
-  const time = 'time' in preset ? preset.time : '09:00'
-
-  function choose(kind: PresetKind) {
-    if (kind === 'manual') setPreset({ kind })
-    else if (kind === 'custom') setPreset({ kind, cron: cronOf(preset) ?? '0 9 * * *' })
-    else if (kind === 'weekly') setPreset({ kind, day: 'day' in preset ? preset.day : 1, time })
-    else setPreset({ kind, time })
-  }
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -145,7 +108,6 @@ function ScheduleForm({
         channel: slot.channel,
         schedule: cronOf(preset),
         timezone: timezone.trim(),
-        publishWithoutApproval: hasChannel && publish,
         enabled,
       })
     } catch (e) {
@@ -154,97 +116,19 @@ function ScheduleForm({
     }
   }
 
-  const field = 'block space-y-1 text-sm'
-  const select =
-    'h-9 w-full rounded-md border border-border bg-background px-2 text-sm text-foreground'
   return (
     <form
       onSubmit={submit}
       aria-label={a.form(t.agents[slot.agent.name]?.label ?? slot.agent.label)}
       className="space-y-3 border-t border-border bg-muted/30 px-4 py-3"
     >
-      <div className="grid gap-3 sm:grid-cols-3">
-        <label className={field}>
-          <span className="text-muted-foreground">{a.when}</span>
-          <select
-            value={preset.kind}
-            onChange={(e) => choose(e.target.value as PresetKind)}
-            className={select}
-          >
-            {(['manual', 'daily', 'weekdays', 'weekly', 'custom'] as const).map((kind) => (
-              <option key={kind} value={kind}>
-                {a.presets[kind]}
-              </option>
-            ))}
-          </select>
-        </label>
-        {preset.kind === 'weekly' ? (
-          <label className={field}>
-            <span className="text-muted-foreground">{a.day}</span>
-            <select
-              value={preset.day}
-              onChange={(e) => setPreset({ ...preset, day: Number(e.target.value) })}
-              className={select}
-            >
-              {[1, 2, 3, 4, 5, 6, 0].map((day) => (
-                <option key={day} value={day}>
-                  {weekdayName(day, language)}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
-        {preset.kind === 'daily' || preset.kind === 'weekdays' || preset.kind === 'weekly' ? (
-          <label className={field}>
-            <span className="text-muted-foreground">{a.time}</span>
-            <Input
-              type="time"
-              required
-              value={preset.time}
-              onChange={(e) => setPreset({ ...preset, time: e.target.value })}
-            />
-          </label>
-        ) : null}
-        {preset.kind === 'custom' ? (
-          <div className={`${field} sm:col-span-2`}>
-            <label className={field}>
-              <span className="text-muted-foreground">{a.cron}</span>
-              <Input
-                required
-                value={preset.cron}
-                onChange={(e) => setPreset({ kind: 'custom', cron: e.target.value })}
-                aria-describedby={`${id}-cron-hint`}
-                className="font-mono"
-              />
-            </label>
-            <p id={`${id}-cron-hint`} className="text-xs text-muted-foreground">
-              {a.cronHint}
-            </p>
-          </div>
-        ) : null}
-      </div>
-      {preset.kind !== 'manual' ? (
-        <div className={`${field} ${READABLE}`}>
-          <label className={field}>
-            <span className="text-muted-foreground">{a.timezone}</span>
-            <Input
-              required
-              list={`${id}-zones`}
-              value={timezone}
-              onChange={(e) => setTimezone(e.target.value)}
-              aria-describedby={`${id}-zone-hint`}
-            />
-          </label>
-          <datalist id={`${id}-zones`}>
-            {timeZones().map((zone) => (
-              <option key={zone} value={zone} />
-            ))}
-          </datalist>
-          <p id={`${id}-zone-hint`} className="text-xs text-muted-foreground">
-            {a.timezoneHint}
-          </p>
-        </div>
-      ) : null}
+      <ScheduleFields
+        id={id}
+        preset={preset}
+        onPreset={setPreset}
+        timezone={timezone}
+        onTimezone={setTimezone}
+      />
       <label className="flex items-center gap-2 text-sm">
         <input
           type="checkbox"
@@ -254,24 +138,9 @@ function ScheduleForm({
         />
         {a.enabled}
       </label>
-      <div className="space-y-1">
-        <label
-          className={`flex items-center gap-2 text-sm ${hasChannel ? '' : 'text-muted-foreground'}`}
-        >
-          <input
-            type="checkbox"
-            checked={hasChannel && publish}
-            disabled={!hasChannel}
-            onChange={(e) => setPublish(e.target.checked)}
-            aria-describedby={`${id}-publish-hint`}
-            className="size-4 accent-primary"
-          />
-          {a.publish}
-        </label>
-        <p id={`${id}-publish-hint`} className={`text-xs text-muted-foreground ${READABLE}`}>
-          {hasChannel ? a.publishHint : a.publishNoChannel}
-        </p>
-      </div>
+      {hasChannel ? (
+        <p className={`text-xs text-muted-foreground ${READABLE}`}>{a.queueNote}</p>
+      ) : null}
       {error ? <Alert intent="destructive" title={a.saveError} description={error} /> : null}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" size="sm" disabled={busy}>
@@ -313,7 +182,6 @@ function AgentCard({
         channel: auto.channel,
         schedule: auto.schedule,
         timezone: auto.timezone,
-        publishWithoutApproval: auto.publishWithoutApproval,
         enabled: !auto.enabled,
       })
     } catch (e) {

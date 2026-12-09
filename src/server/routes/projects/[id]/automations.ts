@@ -32,7 +32,6 @@ export const PUT = route()
       channel: z.string().min(1).max(60),
       schedule: z.string().trim().min(1).max(100).nullable(),
       timezone: z.string().min(1).max(60).default('UTC'),
-      publishWithoutApproval: z.boolean().default(false),
       enabled: z.boolean().default(true),
     }),
   )

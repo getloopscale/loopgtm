@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { BRAVE_SUBMIT_URL } from '../../shared/brave'
 import type { DraftStatus, DraftView, QueueEntry } from '../../shared/panel'
 import { CopyProvider, LANGUAGE_KEY } from '../lib/copy'
 import { en } from '../lib/copy/en'
@@ -168,6 +169,37 @@ describe('the queue page', () => {
     )
   })
 
+  it('says while typing what no longer fits the channel, and holds the save until it does', async () => {
+    serve({ 'GET /api/queue': { body: [WAITING] } })
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: en.queue.edit }))
+    const box = screen.getByLabelText(en.queue.editor)
+    fireEvent.change(box, { target: { value: 'a'.repeat(281) } })
+    expect(
+      screen.getByText('Post 1 of the X thread has 281 of 280 characters, as X counts them'),
+    ).toBeDefined()
+    expect(screen.getByRole('button', { name: en.queue.save }).hasAttribute('disabled')).toBe(true)
+    fireEvent.change(box, { target: { value: 'a'.repeat(280) } })
+    expect(screen.queryByText(/as X counts them/)).toBeNull()
+    expect(screen.getByRole('button', { name: en.queue.save }).hasAttribute('disabled')).toBe(false)
+  })
+
+  it('shows the reason the server refused an edit, without claiming the card changed', async () => {
+    serve({
+      'GET /api/queue': { body: [WAITING] },
+      'POST /api/queue/w1': {
+        status: 422,
+        body: { error: 'invalid', message: 'The edit does not fit x: too long' },
+      },
+    })
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: en.queue.edit }))
+    fireEvent.change(screen.getByLabelText(en.queue.editor), { target: { value: 'Short' } })
+    fireEvent.click(screen.getByRole('button', { name: en.queue.save }))
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toBe('The edit does not fit x: too long')
+  })
+
   it('skips a card only with a reason', async () => {
     const calls = serve({
       'GET /api/queue': { body: [WAITING] },
@@ -231,6 +263,47 @@ describe('the queue page', () => {
     expect(screen.queryByRole('button', { name: en.queue.approve })).toBeNull()
   })
 
+  it('records that a post in doubt went out, with its address', async () => {
+    const unsure = entry(draft('n1', 'needs_check', { approvedBy: 'owner', publishAttempts: 1 }))
+    const calls = serve({
+      'GET /api/queue': { body: [unsure] },
+      'POST /api/queue/n1': { body: { ...unsure.draft, status: 'published' } },
+    })
+    mount()
+    const card = within(await section(en.queue.attention))
+    fireEvent.change(card.getByLabelText(en.queue.postAddress), {
+      target: { value: 'https://x.com/getloopscale/status/1' },
+    })
+    fireEvent.click(card.getByRole('button', { name: en.queue.wentOut }))
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === 'POST')).toMatchObject({
+        url: '/api/queue/n1',
+        body: JSON.stringify({
+          action: 'confirm-published',
+          url: 'https://x.com/getloopscale/status/1',
+        }),
+      }),
+    )
+  })
+
+  it('sends a post in doubt again once the owner says it did not go out', async () => {
+    const unsure = entry(draft('n1', 'needs_check', { approvedBy: 'owner', publishAttempts: 1 }))
+    const calls = serve({
+      'GET /api/queue': { body: [unsure] },
+      'POST /api/queue/n1': { body: { ...unsure.draft, status: 'approved', version: 2 } },
+    })
+    mount()
+    const card = within(await section(en.queue.attention))
+    expect(card.getByRole('button', { name: en.queue.wentOut }).hasAttribute('disabled')).toBe(true)
+    fireEvent.click(card.getByRole('button', { name: en.queue.didNotGoOut }))
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === 'POST')).toMatchObject({
+        url: '/api/queue/n1',
+        body: JSON.stringify({ action: 'confirm-not-published' }),
+      }),
+    )
+  })
+
   it('shows who approved each decided card, the skip reason, and the link to what went out', async () => {
     serve({
       'GET /api/queue': {
@@ -257,6 +330,54 @@ describe('the queue page', () => {
     )
     expect(decided.getByText(en.queue.byOwner)).toBeDefined()
     expect(decided.getByText('Off topic')).toBeDefined()
+  })
+
+  it('asks to send a published article to Brave Search, with its address in each language', async () => {
+    serve({
+      'GET /api/queue': {
+        body: [
+          {
+            ...entry(
+              draft('b1', 'published', {
+                channel: 'blog',
+                externalUrl: 'https://github.com/getloopscale/website/pull/7',
+                publishedAt: '2026-12-04T10:00:00Z',
+              }),
+            ),
+            articleUrls: [
+              'https://www.getloopscale.com/blog/a/',
+              'https://www.getloopscale.com/pt-br/blog/a/',
+            ],
+          },
+        ],
+      },
+    })
+    mount()
+    const decided = within(await section(en.queue.decided))
+    expect(decided.getByText(en.queue.brave.lede)).toBeDefined()
+    expect(decided.getByText('https://www.getloopscale.com/blog/a/')).toBeDefined()
+    expect(decided.getByText('https://www.getloopscale.com/pt-br/blog/a/')).toBeDefined()
+    expect(decided.getByRole('link', { name: en.queue.brave.open }).getAttribute('href')).toBe(
+      BRAVE_SUBMIT_URL,
+    )
+  })
+
+  it('asks nothing of Brave for a post that is not a blog article', async () => {
+    serve({
+      'GET /api/queue': {
+        body: [
+          entry(
+            draft('p1', 'published', {
+              externalUrl: 'https://x.com/loopscale/status/1',
+              publishedAt: '2026-12-03T10:00:00Z',
+            }),
+          ),
+        ],
+      },
+    })
+    mount()
+    const decided = within(await section(en.queue.decided))
+    expect(decided.queryByText(en.queue.brave.lede)).toBeNull()
   })
 
   it('says the queue could not be read, instead of waiting for ever', async () => {

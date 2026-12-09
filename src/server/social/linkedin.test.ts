@@ -55,7 +55,7 @@ function api(post: () => Response | Promise<Response>) {
   return { calls, fetch }
 }
 
-const card = { id: 'c1', title: null, body: 'Hello from LoopGTM', media: [] }
+const card = { id: 'c1', title: null, body: 'Hello from LoopGTM', media: [], attempt: 1 }
 const failure = (fetch: Fetch) => linkedinPublisher({ env, fetch })(card).catch((e: unknown) => e)
 
 describe('connecting LinkedIn', () => {
@@ -144,5 +144,125 @@ describe('publishing on LinkedIn', () => {
     const fetch = vi.fn()
     expect(await failure(fetch)).toMatchObject({ created: false, retryable: false })
     expect(fetch).not.toHaveBeenCalled()
+  })
+})
+
+/** LinkedIn with the images API: each upload gets its own image URN, the post answers `post`. */
+function withImages(opts: {
+  post?: () => Response
+  upload?: (n: number) => Response
+  initialize?: () => Response
+}) {
+  const calls: { url: string; init?: RequestInit }[] = []
+  let images = 0
+  const fetch: Fetch = async (url, init) => {
+    calls.push({ url, init })
+    if (url.endsWith('/v2/userinfo')) return Response.json({ sub: 'member123' })
+    if (url === 'https://api.linkedin.com/rest/images?action=initializeUpload') {
+      if (opts.initialize) return opts.initialize()
+      images++
+      return Response.json({
+        value: { uploadUrl: `https://upload.example/${images}`, image: `urn:li:image:${images}` },
+      })
+    }
+    if (url.startsWith('https://upload.example/')) {
+      const n = Number(url.split('/').pop())
+      return opts.upload ? opts.upload(n) : new Response(null, { status: 201 })
+    }
+    return (
+      opts.post ??
+      (() => new Response(null, { status: 201, headers: { 'x-restli-id': 'urn:li:share:9' } }))
+    )()
+  }
+  return { calls, fetch }
+}
+
+const png = async () => {
+  const sharp = (await import('sharp')).default
+  return new Uint8Array(
+    await sharp({ create: { width: 4, height: 4, channels: 3, background: '#fff' } })
+      .webp()
+      .toBuffer(),
+  )
+}
+const withMedia = (n: number) => ({
+  ...card,
+  media: Array.from({ length: n }, (_, i) => ({
+    url: `/api/images/${i + 1}`,
+    alt: `Slide ${i + 1}`,
+  })),
+})
+
+describe('publishing images on LinkedIn', () => {
+  it('uploads one image as PNG and posts it with its alt text', async () => {
+    await connect()
+    const { calls, fetch } = withImages({})
+    const loaded: string[] = []
+    const image = async (url: string) => {
+      loaded.push(url)
+      return png()
+    }
+    expect(await linkedinPublisher({ env, fetch, image })(withMedia(1))).toEqual({
+      externalUrl: 'https://www.linkedin.com/feed/update/urn:li:share:9/',
+    })
+    expect(loaded).toEqual(['/api/images/1'])
+    const init = calls.find((c) => c.url.includes('initializeUpload'))!
+    expect(JSON.parse(String(init.init!.body))).toEqual({
+      initializeUploadRequest: { owner: 'urn:li:person:member123' },
+    })
+    const upload = calls.find((c) => c.url === 'https://upload.example/1')!
+    expect(upload.init!.method).toBe('PUT')
+    expect(new Headers(upload.init!.headers).get('authorization')).toBe('Bearer tok')
+    const bytes = new Uint8Array(upload.init!.body as ArrayBuffer)
+    expect([...bytes.slice(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47])
+    const post = calls.find((c) => c.url === 'https://api.linkedin.com/rest/posts')!
+    expect(JSON.parse(String(post.init!.body)).content).toEqual({
+      media: { id: 'urn:li:image:1', altText: 'Slide 1' },
+    })
+  })
+
+  it('posts two or more images as one multi-image post, in order', async () => {
+    await connect()
+    const { calls, fetch } = withImages({})
+    await linkedinPublisher({ env, fetch, image: png })(withMedia(3))
+    const post = calls.find((c) => c.url === 'https://api.linkedin.com/rest/posts')!
+    expect(JSON.parse(String(post.init!.body)).content).toEqual({
+      multiImage: {
+        images: [1, 2, 3].map((n) => ({ id: `urn:li:image:${n}`, altText: `Slide ${n}` })),
+      },
+    })
+  })
+
+  it('says nothing was created when an upload fails, and never posts the text alone', async () => {
+    await connect()
+    const { calls, fetch } = withImages({ upload: () => new Response('down', { status: 503 }) })
+    const error = await linkedinPublisher({ env, fetch, image: png })(withMedia(2)).catch(
+      (e: unknown) => e,
+    )
+    expect(error).toMatchObject({ created: false, retryable: true })
+    expect((error as Error).message).toContain('LinkedIn did not take image 1 of 2')
+    expect(calls.some((c) => c.url === 'https://api.linkedin.com/rest/posts')).toBe(false)
+  })
+
+  it('allows the one retry when LinkedIn refuses a post with images it may still be processing', async () => {
+    await connect()
+    const { fetch } = withImages({ post: () => new Response('{}', { status: 422 }) })
+    const error = await linkedinPublisher({ env, fetch, image: png })(withMedia(1)).catch(
+      (e: unknown) => e,
+    )
+    expect(error).toMatchObject({ created: false, retryable: true })
+  })
+
+  it('refuses more than 20 images before calling LinkedIn', async () => {
+    await connect()
+    const { calls, fetch } = withImages({})
+    const error = await linkedinPublisher({ env, fetch, image: png })(withMedia(21)).catch(
+      (e: unknown) => e,
+    )
+    expect(error).toMatchObject({ created: false, retryable: false })
+    expect((error as Error).message).toBe(
+      'A LinkedIn post takes at most 20 images, this card has 21',
+    )
+    expect(calls.filter((c) => !c.url.endsWith('/v2/userinfo'))).toHaveLength(0)
   })
 })

@@ -92,6 +92,160 @@
       "when": 1796372980701,
       "tag": "0012_videos",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796414362127,
+      "tag": "0013_article_figures",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796468863117,
+      "tag": "0014_marketing_mix",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796481317361,
+      "tag": "0015_news",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796481882915,
+      "tag": "0016_post_metrics",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796513346443,
+      "tag": "0017_bots",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796513927880,
+      "tag": "0018_bot_messages",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796516883853,
+      "tag": "0019_drop_publish_without_approval",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796517114316,
+      "tag": "0020_bot_routines",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796517762355,
+      "tag": "0021_scout_reads_news",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796542961276,
+      "tag": "0022_bot_message_sender",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796544019259,
+      "tag": "0023_telegram_card_sent",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796546014188,
+      "tag": "0024_scout_searches_x",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796547065546,
+      "tag": "0025_bot_last_read",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796561816532,
+      "tag": "0026_bot_look",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796571825784,
+      "tag": "0027_telegram_groups",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796580065776,
+      "tag": "0028_message_id_per_platform",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796585038282,
+      "tag": "0029_slack_workspaces",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796645617561,
+      "tag": "0030_discord_guilds",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796661017776,
+      "tag": "0031_answer_channel",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796731677072,
+      "tag": "0032_bot_analysis",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796793520770,
+      "tag": "0033_routine_destinations",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796819992954,
+      "tag": "0034_bot_approvals",
+      "breakpoints": true
     }
   ]
 }

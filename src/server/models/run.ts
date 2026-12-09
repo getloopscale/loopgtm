@@ -16,7 +16,12 @@ import { settleRun, stoppingCapture } from './settle'
 /** Who a model call is for, so the usage ledger can add it up per agent and project. */
 export type Ledger = { agent: string; projectId: string | null }
 
-async function record(ledger: Ledger, model: string, run: Parameters<typeof usageOfRun>[0]) {
+/** Books one model run in the usage ledger. */
+export async function recordModelRun(
+  ledger: Ledger,
+  model: string,
+  run: Parameters<typeof usageOfRun>[0],
+) {
   const [provider = model, ...rest] = model.split('/')
   await recordUsage(getDb(), {
     ...ledger,
@@ -70,7 +75,7 @@ export async function runForResult<T>(input: {
     }),
   )
   // A run stopped or failed after a valid answer reports no usage: the call counts with no tokens.
-  await record(input.ledger, model, run ?? { cost: 0, costUnknown: true, tokens: 0 })
+  await recordModelRun(input.ledger, model, run ?? { cost: 0, costUnknown: true, tokens: 0 })
   return {
     result,
     model,
@@ -99,6 +104,38 @@ export async function runChatTurn(input: {
     sessionId: input.sessionId,
     signal: input.signal,
   })
-  await record(input.ledger, compiled.model ?? agentModel(), run)
+  await recordModelRun(input.ledger, compiled.model ?? agentModel(), run)
+  return run.response
+}
+
+/**
+ * One tool-free model call: a prompt in, the answer's text out, booked in the usage ledger. For a
+ * job that only asks the model to write, such as a bot's nightly dream.
+ */
+export async function runText(input: {
+  name: string
+  prompt: string
+  ledger: Ledger
+  signal?: AbortSignal
+  budgetUsd?: number
+  env?: NodeJS.ProcessEnv
+}): Promise<string> {
+  const model = agentModel(input.env)
+  const compiled = compileAgentDefinition(
+    AgentBuilder.create()
+      .input(z.object({ message: z.string() }))
+      .model(model)
+      .plugins(Provider.builtins())
+      .system('Answer exactly as the message asks.')
+      .build(),
+  )
+  const runner = AgentRunner.fromSpec({ name: input.name, compiled, maxIterations: 1 }).build()
+  const { apiKey } = resolveProvider(compiled.model, { plugins: compiled.plugins })
+  const run = await runner.run(input.prompt, {
+    apiKey,
+    budget: input.budgetUsd ?? 1,
+    ...(input.signal ? { signal: input.signal } : {}),
+  })
+  await recordModelRun(input.ledger, model, run)
   return run.response
 }

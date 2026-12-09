@@ -10,13 +10,13 @@ the side-effecting one. Run it and you are talking to your agent.
 
 ```bash
 npm install
-cp .env.example .env    # fill in the panel token and secret: openssl rand -hex 32
+cp .env.example .env    # the panel secret (openssl rand -hex 32) and a GitHub or Google sign in
 docker compose up -d    # Postgres on localhost:54330
 npm run db:migrate
 npm run dev
 ```
 
-Sign in with the panel token, then connect the ChatGPT subscription the agents run on. Every
+Sign in with GitHub or Google ([docs/ACCOUNTS.md](docs/ACCOUNTS.md) sets up the OAuth apps), then connect the ChatGPT subscription the agents run on. Every
 variable is described in [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md).
 
 ## Project Structure

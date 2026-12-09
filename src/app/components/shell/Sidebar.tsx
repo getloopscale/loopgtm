@@ -18,6 +18,8 @@ import {
   Settings2,
   SquarePen,
   Trash2,
+  Bot as BotIcon,
+  LayoutDashboard,
 } from 'lucide-react'
 import { useState, type ComponentType, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
@@ -29,6 +31,7 @@ import type { Conversation } from '../../lib/conversations'
 import { BrandMark } from './BrandMark'
 import { ACTIVE, useOnChat, useOnNewChat, usePlace, type Place as PlaceId } from './active'
 import { SetupCount, type SetupAttention } from './SetupCount'
+import { CHAT_PATH } from '../../lib/paths'
 
 type Icon = ComponentType<{ className?: string }>
 
@@ -147,10 +150,21 @@ export function filterChats(chats: Conversation[], filter: string): Conversation
   return words === '' ? chats : chats.filter((c) => c.title.toLowerCase().includes(words))
 }
 
+/** Up to two initials of a name: "Ada Lovelace" is AL, "owner" is OW. */
+export function initials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean)
+  const letters =
+    words.length > 1
+      ? `${words[0]![0]}${words[words.length - 1]![0]}`
+      : (words[0] ?? '').slice(0, 2)
+  return letters.toUpperCase()
+}
+
 /** The menu on the left: each part of LoopGTM, the way to a new conversation, and the saved chats. */
 export function Sidebar({
   onToggle,
   name,
+  picture = null,
   plan,
   onSignOut,
   startSearching = false,
@@ -158,6 +172,8 @@ export function Sidebar({
 }: {
   onToggle: () => void
   name: string
+  /** The photo from the sign in, served by `/api/panel/avatar`; the initials show without it. */
+  picture?: string | null
   plan: string
   onSignOut: () => void
   /** Open with the search box showing, when the owner came from the folded menu's search. */
@@ -179,7 +195,7 @@ export function Sidebar({
       className="flex h-full w-64 max-w-[40vw] shrink-0 flex-col border-r border-border bg-card"
     >
       <div className="flex h-12 shrink-0 items-center justify-between border-b border-border pl-3 pr-2">
-        <Link to="/projects" className="flex min-w-0 items-center gap-2.5">
+        <Link to="/" className="flex min-w-0 items-center gap-2.5">
           <BrandMark />
           <span className="truncate text-[15px] font-semibold tracking-tight">LoopGTM</span>
         </Link>
@@ -197,7 +213,9 @@ export function Sidebar({
       <ScrollArea className="min-h-0 flex-1 px-2 pb-3">
         <nav aria-label={t.menu.main}>
           <Section title={t.menu.groups.workspace}>
+            <Place id="overview" to="/" icon={LayoutDashboard} label={t.places.overview} />
             <Place id="projects" to="/projects" icon={FolderKanban} label={t.places.projects} />
+            <Place id="bots" to="/bots" icon={BotIcon} label={t.places.bots} />
             <Place id="strategy" to="/strategy" icon={BookOpenText} label={t.places.strategy} />
             <Place id="queue" to="/queue" icon={Inbox} label={t.places.queue} />
             <Place id="calendar" to="/calendar" icon={CalendarDays} label={t.places.calendar} />
@@ -247,7 +265,7 @@ export function Sidebar({
             aria-current={onNewChat ? 'page' : undefined}
             onClick={() => {
               startNewChat()
-              void navigate('/')
+              void navigate(CHAT_PATH)
             }}
             className={`${row} ${onNewChat ? HERE : ''}`}
           >
@@ -273,7 +291,7 @@ export function Sidebar({
                   chat={c}
                   onOpen={() => {
                     openConversation(c.id)
-                    void navigate('/')
+                    void navigate(CHAT_PATH)
                   }}
                 />
               ))
@@ -295,7 +313,8 @@ export function Sidebar({
               className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/60"
             >
               <Avatar className="size-7 text-[11px]">
-                <Avatar.Fallback>{name.slice(0, 2).toUpperCase()}</Avatar.Fallback>
+                {picture ? <Avatar.Image src={picture} alt="" /> : null}
+                <Avatar.Fallback>{initials(name)}</Avatar.Fallback>
               </Avatar>
               <span className="min-w-0">
                 <span className="block truncate text-[13px] font-medium">{name}</span>

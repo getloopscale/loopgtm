@@ -62,7 +62,7 @@ describe('the CSRF header', () => {
 
   it('goes with every call that changes something, which LoopZero refuses without it', async () => {
     const seen = capture()
-    await post('/api/panel/login', { token: 't' })
+    await post('/api/projects', { name: 't' })
     await put('/x', {})
     await patch('/x', {})
     await del('/x')

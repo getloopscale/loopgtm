@@ -44,6 +44,24 @@ export function cloudflareConfig(
   }
 }
 
+/**
+ * Web Analytics keeps 26 weeks and 2 days of visits and refuses a request for anything older, so
+ * LoopGTM asks for 26 weeks at most.
+ */
+const VISITS_KEPT_DAYS = 182
+
+/**
+ * The first Monday whose whole week Cloudflare still keeps on `today`. Weeks before it have no
+ * visits to show: they are unknown, not zero.
+ */
+export function visitsKeptFrom(today: string): string {
+  const oldest = new Date(Date.parse(`${today}T00:00:00Z`) - VISITS_KEPT_DAYS * 86_400_000)
+  const day = oldest.toISOString().slice(0, 10)
+  const monday = weekStart(day)
+  if (monday === day) return day
+  return new Date(Date.parse(`${monday}T00:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10)
+}
+
 /** The Monday of the week a `YYYY-MM-DD` day is in. */
 export function weekStart(day: string): string {
   const date = new Date(`${day}T00:00:00Z`)
@@ -67,8 +85,48 @@ const VISITS_QUERY = `query ($account: String!, $site: String!, $from: Date!, $t
   }
 }`
 
-/** Page views and visits per day, from `from` to `to` inclusive. */
+/**
+ * Web Analytics refuses a range wider than 13 weeks and 2 days (93 days), so a longer one is asked
+ * for in consecutive windows of this many days.
+ */
+const VISITS_WINDOW_DAYS = 91
+
+/** Consecutive `YYYY-MM-DD` windows of at most `days` days that cover `from` to `to` inclusive. */
+function windowsOf(from: string, to: string, days: number): { from: string; to: string }[] {
+  const out: { from: string; to: string }[] = []
+  const first = Date.parse(`${from}T00:00:00Z`)
+  const end = Date.parse(`${to}T00:00:00Z`)
+  if (Number.isNaN(first) || Number.isNaN(end)) {
+    throw new Error(`Visits range is not two YYYY-MM-DD days: ${from}..${to}`)
+  }
+  for (let start = first; start <= end; start += days * 86_400_000) {
+    const last = Math.min(start + (days - 1) * 86_400_000, end)
+    out.push({
+      from: new Date(start).toISOString().slice(0, 10),
+      to: new Date(last).toISOString().slice(0, 10),
+    })
+  }
+  return out
+}
+
+/** Page views and visits per day, from `from` to `to` inclusive, however wide the range. */
 export async function fetchVisits(opts: {
+  token: string
+  accountId: string
+  siteTag: string
+  from: string
+  to: string
+  fetch?: Fetch
+}): Promise<DayVisits[]> {
+  const rows: DayVisits[] = []
+  for (const window of windowsOf(opts.from, opts.to, VISITS_WINDOW_DAYS)) {
+    rows.push(...(await fetchVisitsWindow({ ...opts, ...window })))
+  }
+  return rows.sort((a, b) => a.day.localeCompare(b.day))
+}
+
+/** One request to Web Analytics, for a range Cloudflare accepts. */
+async function fetchVisitsWindow(opts: {
   token: string
   accountId: string
   siteTag: string
@@ -147,20 +205,36 @@ export async function fetchSignups(opts: {
   return rows.map(({ day, source, signups }) => ({ day, source, signups: Number(signups) }))
 }
 
-/** Visits and sign ups added up per week, oldest first. */
-export function weeklyReport(visits: DayVisits[], signups: DaySignups[]): WeekReport[] {
+/**
+ * Visits and sign ups added up per week, oldest first. A week before `visitsFrom` has no visits,
+ * page views or conversion: Cloudflare no longer keeps them.
+ */
+export function weeklyReport(
+  visits: DayVisits[],
+  signups: DaySignups[],
+  visitsFrom?: string,
+): WeekReport[] {
   const weeks = new Map<string, WeekReport>()
   const weekFor = (day: string) => {
     const week = weekStart(day)
     let row = weeks.get(week)
     if (!row) {
-      row = { week, visits: 0, pageViews: 0, signups: 0, bySource: {}, conversion: null }
+      const kept = !visitsFrom || week >= visitsFrom
+      row = {
+        week,
+        visits: kept ? 0 : null,
+        pageViews: kept ? 0 : null,
+        signups: 0,
+        bySource: {},
+        conversion: null,
+      }
       weeks.set(week, row)
     }
     return row
   }
   for (const v of visits) {
     const row = weekFor(v.day)
+    if (row.visits === null || row.pageViews === null) continue
     row.visits += v.visits
     row.pageViews += v.pageViews
   }
@@ -171,5 +245,8 @@ export function weeklyReport(visits: DayVisits[], signups: DaySignups[]): WeekRe
   }
   return [...weeks.values()]
     .sort((a, b) => a.week.localeCompare(b.week))
-    .map((row) => ({ ...row, conversion: row.visits > 0 ? row.signups / row.visits : null }))
+    .map((row) => ({
+      ...row,
+      conversion: row.visits !== null && row.visits > 0 ? row.signups / row.visits : null,
+    }))
 }

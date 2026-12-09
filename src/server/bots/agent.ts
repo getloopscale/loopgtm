@@ -1,0 +1,382 @@
+import { randomUUID } from 'node:crypto'
+import { join } from 'node:path'
+
+import { AgentBuilder, compileAgentDefinition, type HookHandlers } from 'loopzero-agents'
+import { Provider } from 'loopzero-sdk'
+import { resolveProvider } from 'loopzero/server/agent'
+import { z } from 'zod'
+
+import { toolAuditHooks } from '../agents/hooks/tool-audit'
+import type { AnalysisSources } from '../analysis/catalog'
+import { Workbench } from '../analysis/citations'
+import { projectSources } from '../analysis/sources'
+import { ANALYSIS_TOOL_NAMES, analysisTools } from '../analysis/tools'
+import {
+  ANALYST_RULES,
+  analystAnswer,
+  isAnalyst,
+  REPLACED_TOOLS,
+  replyLanguage,
+  type BotAnswer,
+} from '../analysis/turn'
+import { CMO_TOOLS, readNewsLeavingOut } from '../agents/tools/cmo'
+import { currentTimeTool } from '../agents/tools/current-time'
+import { modelChoices, withModelFallback, type ModelChoice } from '../models/fallback'
+import { recordModelRun, type Ledger } from '../models/run'
+import { NO_MEMORY, type RememberedNotes } from '../memory/bot-memory'
+import { botMemory } from '../memory/default'
+import { GATED_TOOLS } from './approvals'
+import { runOnRuntime, type DeferredCall, type ToolDecision } from './runtime-turn'
+import type { BotChannel, HistoryMessage } from './conversation'
+import type { Bot } from './store'
+import { MAX_HANDOFFS } from './handoff'
+import { jobBackend } from '../db/job-backend'
+import { reminderTool, type ReminderPlace, type ReminderQueue } from './reminders'
+import { NOTHING_NEW } from './routine-delivery'
+import { handOffTool, instructionTool, profileTool, routineTools } from './tools'
+
+const ALL_TOOLS = [...CMO_TOOLS, currentTimeTool]
+
+type PreToolCall = NonNullable<HookHandlers['pre_tool_call']>
+
+/** The project a bot works for, as its prompt needs it. */
+export type BotProject = { id: string; name: string; language: string }
+
+/** Rules every bot follows, whatever its voice. */
+const SHARED_RULES = `## Rules for every bot
+- Facts about the site come from your tools: its strategy documents, crawled pages, audit, rankings, AI visibility and analytics. Call them; never answer about the site from memory. Say where each fact came from. If the tools do not have it, say that plainly.
+- Nothing is published from this chat. Posts, replies and articles go to the approval queue, where the owner approves, edits or skips each card.
+- Work you start runs in the background; say what you started and where its result will show.
+- When the owner asks for something on a schedule (every morning, each Monday), save it as a routine with schedule_routine, then say when it runs. Ask for their time zone if you do not know it.
+- When the work belongs to a teammate, hand it to them with hand_off and tell the owner you did. Without hand_off (a chain of hand-offs is at most three steps), name the teammate by @handle instead.
+- Short answers in Markdown. Answer in the language the owner writes in. Write anything meant for the project (a document, a post, an article topic) in the project's language: "en" is English, "pt-BR" is Brazilian Portuguese.`
+
+/** Rules for a turn the owner is in, in the app or on Telegram: the bot may change its profile. */
+const OWNER_RULES = `## Keeping your profile
+- Your role, voice and instructions above are your profile. When the owner tells you what to focus on, where to look, how to sound or what to leave alone, save it with update_my_profile, rewriting the whole field so it still reads as one text, and tell the owner in one line what you changed.
+- Never change your profile on your own guess; change it only from what the owner said.`
+
+/** Rules for the app, where the owner can click the answers a bot offers. */
+const APP_RULES = `## Offering answers
+- When you ask the owner a question with a few likely answers, end the message with a choices block, one short answer per line, two to four lines. The app shows each line as a button; the owner can still type something else.
+\`\`\`choices
+Every Monday
+Every weekday
+Not now
+\`\`\`
+- One question per message. Never put anything after the choices block, and never offer choices when the answer is open text such as a link or a name.
+
+## Getting to know the owner
+- When the owner just created you, or your conversation has nothing from the owner yet, greet them in one or two sentences, say what you can do, and ask the first question with choices.
+- Learn your job one question at a time: what to focus on first, which sources or competitors matter, and how often the owner wants to hear from you. Save each answer with update_my_profile as you go.
+- When you know enough, propose one routine that does your job on the cadence the owner chose, as a question with choices. Save it with schedule_routine only after the owner says yes, then say when it first runs.`
+
+/** Rules for a Telegram group, where several people talk to the team and see every answer. */
+const GROUP_RULES = `## Talking in a group
+- You are answering in a group chat linked to this project (a Telegram group or a Slack channel). Several people talk there; each message says who wrote it. Answer the person who asked, by name when it helps.
+- Keep answers short: a few lines, Markdown that chat apps show (bold, italics, links, lists). No Markdown tables.
+- Only this project is yours to talk about. Your profile and routines change only in the LoopGTM app, so when someone asks for that, say the owner can do it there.`
+
+const ROUTINE_RULES = `## Running a routine
+- This message is one of your routines, on its schedule. Your answer may be sent to a Slack channel or a Telegram topic as it is, so write it for the whole team.
+- When there is nothing new since your last run, answer exactly ${NOTHING_NEW} and nothing else: then nothing is sent.`
+
+/**
+ * The system prompt of one bot: who it is, how it talks, what it does, the shared rules, and the
+ * rules of the channel the turn comes from. Only the app shows answers the owner can click.
+ */
+export function botSystemPrompt(
+  bot: Bot,
+  project: BotProject,
+  teammates: readonly string[] = [],
+  channel: BotChannel = 'app',
+  memory?: RememberedNotes,
+): string {
+  const team = teammates.filter((h) => h !== bot.handle)
+  return [
+    `You are ${bot.name} (@${bot.handle}), part of the LoopGTM marketing team of the project "${project.name}". Your job: ${bot.role}.`,
+    `The project id is ${project.id} and its language is "${project.language}". Use this id in every tool call.`,
+    `## Your voice\n${bot.voice}`,
+    `## What you do\n${bot.instructions}`,
+    team.length > 0 ? `## Your teammates\n${team.map((h) => `@${h}`).join(', ')}` : '',
+    memory ? rememberedSection(memory) : '',
+    SHARED_RULES,
+    isAnalyst(bot) ? ANALYST_RULES : '',
+    ownerTalks(channel) ? OWNER_RULES : '',
+    channel === 'app' ? APP_RULES : '',
+    channel === 'group' ? GROUP_RULES : '',
+    channel === 'routine' ? ROUTINE_RULES : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n')
+}
+
+/**
+ * What the bot remembers, read from its memory before the turn: the instructions the owner asked it
+ * to keep, oldest first, and the notes that match this message. Empty when it remembers nothing.
+ */
+function rememberedSection(memory: RememberedNotes): string {
+  const parts: string[] = []
+  if (memory.instructions.length > 0) {
+    parts.push(
+      `## What the owner told you to keep doing\nFollow these until the owner says otherwise. When two disagree, the later one wins.\n${list(memory.instructions)}`,
+    )
+  }
+  if (memory.notes.length > 0) {
+    parts.push(
+      `## What you remember about the owner and the project\nNotes from earlier conversations that match this message. Use them as context, not as facts about the site.\n${list(memory.notes)}`,
+    )
+  }
+  return parts.join('\n\n')
+}
+
+function list(lines: readonly string[]): string {
+  return lines.map((line) => `- ${line}`).join('\n')
+}
+
+/** Whether the owner is the one talking in this turn, rather than a routine or a teammate. */
+function ownerTalks(channel: BotChannel): boolean {
+  return channel === 'app' || channel === 'telegram'
+}
+
+/**
+ * The chat agent's tools that are on the bot's list, and no others. An analyst reads analytics and
+ * rankings through the metric catalog instead, so it never copies numbers out of raw data.
+ */
+export function botTools(bot: Bot) {
+  const analyst = isAnalyst(bot)
+  return ALL_TOOLS.filter(
+    (t) => bot.tools.includes(t.name) && !(analyst && REPLACED_TOOLS.includes(t.name)),
+  )
+}
+
+/**
+ * The tools of one turn: the bot's own, its routine tools when the owner is talking (in the app or
+ * on Telegram), the tool that keeps an instruction when the bot has a memory, and hand_off while the chain of hand-offs is below its limit. Only the owner
+ * schedules recurring work: a routine or a teammate's hand-off never creates a routine.
+ */
+export function turnTools(
+  bot: Bot,
+  channel: BotChannel,
+  depth: number,
+  analysis: ReturnType<typeof analysisTools> = [],
+  opts: {
+    remember?: boolean
+    reported?: readonly string[]
+    /** Where the conversation is and how a reminder is queued, so the bot can set one. */
+    reminders?: { place: ReminderPlace; enqueue: ReminderQueue }
+  } = {},
+) {
+  const owner = ownerTalks(channel)
+  // A routine reads the news without what it already reported, so a story goes out once.
+  const own = botTools(bot).map((t) =>
+    channel === 'routine' && t.name === 'read_news' ? readNewsLeavingOut(opts.reported ?? []) : t,
+  )
+  return [
+    ...own,
+    ...analysis,
+    ...(owner ? [...routineTools(bot), profileTool(bot)] : []),
+    ...(owner && opts.remember ? [instructionTool(bot)] : []),
+    ...(opts.reminders && isTalk(channel)
+      ? [reminderTool({ ...opts.reminders.place, channel }, { enqueue: opts.reminders.enqueue })]
+      : []),
+    ...(depth < MAX_HANDOFFS ? [handOffTool(bot, depth)] : []),
+  ]
+}
+
+/** Whether people talk to the bot in this channel, rather than a routine or a teammate. */
+function isTalk(channel: BotChannel): channel is ReminderPlace['channel'] {
+  return channel === 'app' || channel === 'telegram' || channel === 'group'
+}
+
+/** Refuses a start_task call for a task that is not on the bot's list. */
+export function botTaskGuard(bot: Bot): PreToolCall {
+  return (ctx) => {
+    if (ctx.name !== 'start_task') return undefined
+    const task = typeof ctx.args.task === 'string' ? ctx.args.task : ''
+    if (bot.tasks.includes(task)) return undefined
+    return {
+      block: true,
+      message: `@${bot.handle} cannot start "${task}". Its tasks are: ${bot.tasks.join(', ') || 'none'}. Tell the owner which teammate does it.`,
+    }
+  }
+}
+
+/** Characters of one earlier message a bot reads; a long article is cut. */
+const HISTORY_MESSAGE_CHARS = 1_500
+
+function speaker(m: HistoryMessage) {
+  if (m.role === 'bot') return 'You'
+  if (m.fromHandle) return `@${m.fromHandle} (hand-off)`
+  if (m.author) return `${m.author} (group)`
+  return `Owner (${m.channel})`
+}
+
+/** The text of one turn: the conversation so far, when there is one, then the new message. */
+export function turnMessage(
+  history: readonly HistoryMessage[],
+  message: string,
+  author?: string,
+): string {
+  const asked = author ? `${author} (group): ${message}` : message
+  if (history.length === 0) return asked
+  const lines = history.map((m) => {
+    const text =
+      m.text.length > HISTORY_MESSAGE_CHARS
+        ? `${m.text.slice(0, HISTORY_MESSAGE_CHARS)} [cut]`
+        : m.text
+    return `${speaker(m)}: ${text}`
+  })
+  return [
+    'The conversation so far, oldest first. Use it as context and answer only the new message.',
+    '',
+    ...lines,
+    '',
+    'New message:',
+    asked,
+  ].join('\n')
+}
+
+/** Where the bots' runtime sessions live: on the app's persistent volume, so a resume survives a restart. */
+export const BOT_SESSIONS_DIR = join('.data', 'agent-sessions', 'bots')
+
+/** What a bot says when it stopped at a call the owner has to approve and wrote nothing itself. */
+export const WAITING_FOR_APPROVAL = 'I asked for your approval before starting it.'
+
+/**
+ * One turn of a bot's conversation, with its prompt, its tools and the task guard, on LoopZero's
+ * agent runtime. When the main model hits a usage limit before the bot called any tool, the turn
+ * runs again on the reserve model, and the usage ledger books the model that answered. Given
+ * `approvals`, a gated tool such as `start_task` does not run: the turn stops, `onDefer` asks the
+ * owner, and a later turn with `resume` runs it or not, as the owner answered.
+ */
+export async function runBotTurn(input: {
+  bot: Bot
+  project: BotProject
+  teammates: readonly string[]
+  message: string
+  history: readonly HistoryMessage[]
+  channel: BotChannel
+  depth: number
+  /** Who asked, in a Telegram group. */
+  author?: string
+  ledger: Ledger
+  signal?: AbortSignal
+  choices?: readonly ModelChoice[]
+  /** Where the model's usage is booked; the usage ledger unless a caller such as the evaluation keeps its own. */
+  record?: (model: string, run: Parameters<typeof recordModelRun>[2]) => Promise<void>
+  /** Where an analyst reads the project's metrics; the database and the analytics APIs by default. */
+  sources?: AnalysisSources
+  /** What the bot remembers before this turn. */
+  memory?: RememberedNotes
+  /** The group thread of this turn, where a reminder set now speaks; null for the owner's own. */
+  chatKey?: string | null
+  /**
+   * Where the turn asks the owner before a gated tool runs, such as `start_task`. Without it, every
+   * tool runs at once, as in the app and in routines.
+   */
+  approvals?: { onDefer: (call: DeferredCall & { sessionId: string }) => Promise<void> }
+  /** Resumes a turn that stopped at a gated call, with the owner's answer. */
+  resume?: { sessionId: string; decision: ToolDecision }
+}): Promise<BotAnswer> {
+  const guard = botTaskGuard(input.bot)
+  const choices = input.choices ?? modelChoices()
+  const analyst = isAnalyst(input.bot)
+  const bench = new Workbench()
+  const analysis = analyst
+    ? analysisTools(input.sources ?? projectSources(input.project.id), bench)
+    : []
+  const record = input.record ?? ((m, r) => recordModelRun(input.ledger, m, r))
+  let toolCalls = 0
+  const turn = async (choice: ModelChoice, message: string) => {
+    toolCalls = 0
+    // A fresh session per attempt: the conversation comes from bot_messages, so it survives a
+    // restart and the reserve model reads the same thread. A resumed turn continues its session.
+    const sessionId = input.resume?.sessionId ?? `bot-${input.bot.id}-${randomUUID()}`
+    const tools = turnTools(input.bot, input.channel, input.depth, analysis, {
+      remember: botMemory() !== NO_MEMORY,
+      reported: input.memory?.reported ?? [],
+      reminders: {
+        place: {
+          projectId: input.project.id,
+          handle: input.bot.handle,
+          channel: 'app',
+          chatKey: input.chatKey ?? null,
+        },
+        enqueue: (job) => jobBackend().enqueue(job),
+      },
+    })
+    let builder = AgentBuilder.create()
+      .input(z.object({ message: z.string() }))
+      .model(choice.model)
+      .plugins(Provider.builtins())
+      .maxIterations(8)
+      .system(
+        botSystemPrompt(input.bot, input.project, input.teammates, input.channel, input.memory),
+      )
+      .tools(tools)
+      .hooks({
+        ...toolAuditHooks,
+        pre_tool_call: async (ctx) => {
+          toolCalls++
+          return (await guard(ctx)) ?? toolAuditHooks.pre_tool_call?.(ctx)
+        },
+        post_tool_call: (ctx) => {
+          // What another tool answered is a source too: a number copied from it is not invented.
+          if (analyst && !(ANALYSIS_TOOL_NAMES as readonly string[]).includes(ctx.name)) {
+            bench.toolOutputs.push(ctx.result.stdout)
+          }
+          return toolAuditHooks.post_tool_call?.(ctx)
+        },
+      })
+    if (input.approvals || input.resume) {
+      for (const [name, options] of Object.entries(GATED_TOOLS)) {
+        if (tools.some((t) => t.name === name)) builder = builder.approval(name, options)
+      }
+    }
+    const compiled = compileAgentDefinition(builder.build())
+    const apiKey =
+      choice.apiKey ?? resolveProvider(compiled.model, { plugins: compiled.plugins }).apiKey
+    const onDefer = input.approvals?.onDefer
+    const ran = await runOnRuntime(compiled, apiKey, {
+      sessionId,
+      message: input.resume ? '' : turnMessage(input.history, message, input.author),
+      baseDir: BOT_SESSIONS_DIR,
+      ...(input.signal ? { signal: input.signal } : {}),
+      ...(onDefer ? { onDefer: (call: DeferredCall) => onDefer({ ...call, sessionId }) } : {}),
+      ...(input.resume ? { decisions: [input.resume.decision] } : {}),
+    })
+    return ran
+  }
+  const runOnce = async (message: string) => {
+    const {
+      value: run,
+      model,
+      fellBackFrom,
+    } = await withModelFallback(choices, (choice) => turn(choice, message), {
+      toolWasCalled: () => toolCalls > 0,
+    })
+    if (fellBackFrom) {
+      console.warn(
+        JSON.stringify({
+          event: 'model_fallback',
+          agent: `bot:${input.bot.handle}`,
+          from: fellBackFrom,
+          to: model,
+        }),
+      )
+    }
+    await record(model, run.usage)
+    return run.deferred && run.text === '' ? WAITING_FOR_APPROVAL : run.text
+  }
+  // A resumed turn answers the call it stopped at once; the analyst's checks ran before it stopped.
+  if (!analyst || input.resume) {
+    return { text: await runOnce(input.message), analysis: null }
+  }
+  return analystAnswer({
+    question: input.message,
+    language: replyLanguage(input.message, input.project.language),
+    bench,
+    run: runOnce,
+  })
+}

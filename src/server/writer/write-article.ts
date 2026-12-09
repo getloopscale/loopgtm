@@ -1,5 +1,6 @@
 import { sourcePack, type SearchResult, type SourcePage } from '../strategy/sources'
 import { numberCitations, slugify, type ArticleSource } from './article'
+import { imagePathsOf, placeFigures, type Figure } from './figures'
 
 /** One language version of an article, as it is published. */
 export type ArticleDraft = { title: string; description: string; body: string; coverAlt: string }
@@ -11,6 +12,8 @@ export type WrittenArticle = {
   versions: Record<ArticleLanguage, ArticleDraft>
   sources: { title: string; url: string }[]
   cover: { bytes: Uint8Array; mimeType: string; prompt: string }
+  /** The figures as images, in the order the bodies number them. */
+  figures: { bytes: Uint8Array; alt: string }[]
 }
 
 /** Search results read per article; each one is fetched and read as a source. */
@@ -27,10 +30,12 @@ Rules:
 - Use only the numbered sources. A fact about the company comes only from its own pages (P); a fact about anything else comes from a source too.
 - End every line that states a fact with the reference of its source, like [P3] or [S1]. Headings need none.
 - Never write a testimonial, a customer, a usage number or a result the sources do not state.
-- Write for a reader with no technical background: everyday words, short paragraphs, a list where items are parallel. No em dashes.
+- For a how-to or technical article, write for a developer: name the real files, folders, commands and APIs the sources show, with their full paths. For any other article, write for a reader with no technical background. Either way: everyday words, short paragraphs, a list where items are parallel. No em dashes.
+- Write only for the reader. Never leave a note for an editor or reviewer in the article (an editorial review, a to-do, a reminder to check something). When a source does not show a fact or a figure, leave it out.
+- A how-to or technical article shows what the reader will see. Add figures: the folder tree of the project, what the terminal prints, or the code to write, each copied word for word from one source and citing it in ref. Put [[figure:n]] alone on a line where figure n belongs, numbered from 1 in the order of the figures list. Give each a caption and alt text. Any other article has no figures.
 - Between 700 and 1500 words. Start with a "## " heading, not with the title.
 - coverPrompt describes a flat illustration for the cover, with no text in it; coverAlt describes it for a screen reader.
-- Finish by calling submit_result with title, description, markdown (the article body), coverPrompt and coverAlt.
+- Finish by calling submit_result with title, description, markdown (the article body), coverPrompt, coverAlt and figures (an empty list when there are none).
 ${voice ? `\nThe brand voice to follow:\n${voice}` : ''}`
 
 const LINK = /\]\((https?:\/\/[^)\s]+)\)/g
@@ -43,15 +48,22 @@ export async function writeArticle(input: {
   voice: string | null
   search: (query: string) => Promise<SearchResult[]>
   readPage: (url: string) => Promise<string | null>
-  generate: (prompt: { system: string; message: string; refs: ReadonlySet<string> }) => Promise<{
+  generate: (prompt: {
+    system: string
+    message: string
+    refs: ReadonlySet<string>
+    sourceBodies: ReadonlyMap<string, string>
+  }) => Promise<{
     title: string
     description: string
     markdown: string
     coverPrompt: string
     coverAlt: string
+    figures?: Figure[]
   }>
   translate: (draft: ArticleDraft) => Promise<ArticleDraft>
   cover: (prompt: string) => Promise<{ bytes: Uint8Array; mimeType: string }>
+  drawFigure: (figure: Figure) => Promise<Uint8Array>
 }): Promise<WrittenArticle> {
   const found = (await input.search(input.topic)).slice(0, SEARCH_RESULTS_READ)
   const read = await Promise.all(
@@ -85,8 +97,11 @@ export async function writeArticle(input: {
     system: ARTICLE_SYSTEM(input.voice),
     message,
     refs: new Set(pack.sources.map((s) => s.ref)),
+    sourceBodies: pack.bodies,
   })
-  const numbered = numberCitations(written.markdown, sources)
+  const slug = slugify(written.title)
+  const figures = written.figures ?? []
+  const numbered = numberCitations(placeFigures(written.markdown, figures, slug), sources)
   const en: ArticleDraft = {
     title: written.title,
     description: written.description,
@@ -99,11 +114,18 @@ export async function writeArticle(input: {
       'The translation changed the links of the article, and each link is a cited source',
     )
   }
+  if (imagePathsOf(pt.body).join(' ') !== imagePathsOf(en.body).join(' ')) {
+    throw new Error('The translation dropped or moved a figure of the article')
+  }
   const cover = await input.cover(written.coverPrompt)
+  const drawn = []
+  for (const figure of figures)
+    drawn.push({ bytes: await input.drawFigure(figure), alt: figure.alt })
   return {
-    slug: slugify(written.title),
+    slug,
     versions: { en, 'pt-br': pt },
     sources: numbered.sources,
     cover: { ...cover, prompt: written.coverPrompt },
+    figures: drawn,
   }
 }

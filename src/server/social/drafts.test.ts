@@ -34,6 +34,45 @@ describe('the social drafter prompt', () => {
     expect(prompt.system).toContain('in English')
   })
 
+  it('lists the news of the week on the topics, with its link and how many sources confirm it', () => {
+    const { system, message } = socialPrompt({
+      channel: 'x',
+      ...docs,
+      recent: [],
+      language: 'en',
+      news: [
+        {
+          title: 'Agent runtime ships sandboxes',
+          url: 'https://news.example/runtime',
+          sourceCount: 2,
+          confidence: 'confirmed',
+        },
+        { title: 'Rumor', url: 'https://r.example', sourceCount: 1, confidence: 'single source' },
+      ],
+    })
+    expect(message).toContain(
+      '- Agent runtime ships sandboxes: https://news.example/runtime (confirmed by 2 sources)',
+    )
+    expect(message).toContain('- Rumor: https://r.example (single source)')
+    expect(system).toContain('state no more about it than its title says')
+  })
+
+  it('shows how the recent posts did, so the agent writes more of what worked', () => {
+    const { system, message } = socialPrompt({
+      channel: 'x',
+      ...docs,
+      recent: [],
+      language: 'en',
+      performance: [
+        { body: 'Ship agents\nfast', impressions: 900, engagements: 18 },
+        { body: 'Quiet post', impressions: null, engagements: null },
+      ],
+    })
+    expect(message).toContain('- 900 impressions, 18 engagements: Ship agents fast')
+    expect(message).toContain('- not measured: Quiet post')
+    expect(system).toContain('Lean toward the subjects and forms of the posts that did best')
+  })
+
   it('forbids made up proof and Hacker News', () => {
     const { system } = socialPrompt({ channel: 'x', ...docs, recent: [], language: 'en' })
     expect(system).toContain('Never invent a number, a customer, a testimonial or a result')
@@ -42,14 +81,14 @@ describe('the social drafter prompt', () => {
 })
 
 describe('turning the agent answer into queue cards', () => {
-  it('keeps an X thread as its posts, each within the limit, with the whole text as the body', () => {
+  it('keeps an X thread as its posts, with a line of three dashes between them in the body', () => {
     const posts: SocialPost[] = [
       { posts: ['First post', 'Second post'], rationale: 'From the plan on agent hosting' },
     ]
     expect(toDrafts('x', posts)).toEqual([
       {
         channel: 'x',
-        body: 'First post\n\nSecond post',
+        body: 'First post\n\n---\n\nSecond post',
         payload: { thread: ['First post', 'Second post'] },
         rationale: 'From the plan on agent hosting',
       },
@@ -58,6 +97,10 @@ describe('turning the agent answer into queue cards', () => {
 
   it('refuses an X post over 280 characters and a LinkedIn post over 3000', () => {
     expect(() => toDrafts('x', [{ posts: ['a'.repeat(281)], rationale: 'r' }])).toThrow(/280/)
+    // X counts an emoji as two characters: 141 of them do not fit.
+    expect(() => toDrafts('x', [{ posts: ['🚀'.repeat(141)], rationale: 'r' }])).toThrow(
+      /282 of 280/,
+    )
     expect(() => toDrafts('linkedin', [{ posts: ['a'.repeat(3001)], rationale: 'r' }])).toThrow(
       /3000/,
     )
@@ -86,5 +129,31 @@ describe('the answer the model must give', () => {
   it('asks X for the posts of each item, a single post or a thread', () => {
     const ok = answerSchema('x').safeParse({ items: [{ posts: ['a', 'b'], rationale: 'r' }] })
     expect(ok.success).toBe(true)
+  })
+})
+
+describe('a LinkedIn carousel', () => {
+  const slides = [1, 2, 3].map((n) => ({ heading: `Step ${n}`, body: `Do thing ${n}.` }))
+
+  it('takes 3 to 8 slides next to the post, and keeps them on the card', () => {
+    const ok = answerSchema('linkedin').safeParse({
+      items: [{ post: 'A post.', slides, rationale: 'r' }],
+    })
+    expect(ok.success).toBe(true)
+    expect(toDrafts('linkedin', toItems('linkedin', ok.data!))[0]!.slides).toEqual(slides)
+    expect(
+      answerSchema('linkedin').safeParse({
+        items: [{ post: 'A post.', slides: slides.slice(0, 2), rationale: 'r' }],
+      }).success,
+    ).toBe(false)
+  })
+
+  it('refuses a slide whose text does not fit, naming it', () => {
+    const long = [...slides, { heading: 'Long', body: 'word '.repeat(200).trim() }]
+    const result = answerSchema('linkedin').safeParse({
+      items: [{ post: 'A post.', slides: long, rationale: 'r' }],
+    })
+    expect(result.success).toBe(false)
+    expect(JSON.stringify(result.error!.issues)).toContain('Slide 4: The body')
   })
 })

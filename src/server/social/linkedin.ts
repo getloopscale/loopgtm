@@ -10,12 +10,33 @@ import { homedir } from 'node:os'
 
 import { generateOAuthState, verifyOAuthState } from 'loopzero/server/auth'
 import { readAuthFile, writeCredential, type CredentialStoreConfig } from 'loopzero-agents/auth'
+import sharp from 'sharp'
+
+import { getDb } from '../db'
+import { readImage } from '../images/library'
 
 import { cookieValue, publicOrigin, redirect, stateCookie } from '../oauth-state'
 import { PublishError, type Publisher } from '../queue/publish'
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>
-type Deps = { env?: NodeJS.ProcessEnv; fetch?: Fetch }
+type Deps = {
+  env?: NodeJS.ProcessEnv
+  fetch?: Fetch
+  /** The bytes of a card image, by its address in the panel (`/api/images/<id>`). */
+  image?: (url: string) => Promise<Uint8Array>
+}
+
+/** LinkedIn takes 2 to 20 images in a multi-image post (Posts API, MultiImage). */
+const MAX_IMAGES = 20
+
+/** A card image from the library, which keeps every image as WebP. */
+async function libraryImage(url: string): Promise<Uint8Array> {
+  const id = /^\/api\/images\/([0-9a-f-]{36})$/.exec(url)?.[1]
+  if (!id) throw new Error(`Not an image of the library: ${url}`)
+  const found = await readImage(getDb(), id)
+  if (!found) throw new Error(`The image ${id} is not in the library`)
+  return new Uint8Array(found.file)
+}
 
 export const LINKEDIN_STORE: CredentialStoreConfig = {
   home: homedir(),
@@ -176,21 +197,47 @@ export function linkedinPublisher(deps: Deps = {}): Publisher {
         retryable: false,
       })
     }
+    if (card.media.length > MAX_IMAGES) {
+      throw new PublishError(
+        `A LinkedIn post takes at most ${MAX_IMAGES} images, this card has ${card.media.length}`,
+        { created: false, retryable: false },
+      )
+    }
     const member = await memberId(token, fetch)
+    const headers = {
+      authorization: `Bearer ${token}`,
+      'content-type': 'application/json',
+      'linkedin-version': env.LINKEDIN_API_VERSION ?? DEFAULT_API_VERSION,
+      'x-restli-protocol-version': '2.0.0',
+    }
+    // Every image is uploaded before the post, so a failed upload leaves nothing on LinkedIn.
+    const images: { id: string; altText: string }[] = []
+    for (const [i, media] of card.media.entries()) {
+      const id = await uploadImage(media.url, `image ${i + 1} of ${card.media.length}`, {
+        member,
+        token,
+        headers,
+        fetch,
+        load: deps.image ?? libraryImage,
+      })
+      images.push({ id, altText: media.alt })
+    }
+    const content =
+      images.length === 1
+        ? { content: { media: images[0] } }
+        : images.length > 1
+          ? { content: { multiImage: { images } } }
+          : {}
     const text = card.title ? `${card.title}\n\n${card.body}` : card.body
     let res: Response
     try {
       res = await fetch('https://api.linkedin.com/rest/posts', {
         method: 'POST',
-        headers: {
-          authorization: `Bearer ${token}`,
-          'content-type': 'application/json',
-          'linkedin-version': env.LINKEDIN_API_VERSION ?? DEFAULT_API_VERSION,
-          'x-restli-protocol-version': '2.0.0',
-        },
+        headers,
         body: JSON.stringify({
           author: `urn:li:person:${member}`,
           commentary: text,
+          ...content,
           visibility: 'PUBLIC',
           distribution: {
             feedDistribution: 'MAIN_FEED',
@@ -215,11 +262,67 @@ export function linkedinPublisher(deps: Deps = {}): Publisher {
     if (res.status >= 400 && res.status < 500) {
       throw new PublishError(`LinkedIn refused the post: HTTP ${res.status} ${detail}`, {
         created: false,
-        retryable: res.status === 429,
+        // An image LinkedIn is still processing is refused too; one retry later covers it.
+        retryable: res.status === 429 || images.length > 0,
       })
     }
     throw new PublishError(`LinkedIn answered HTTP ${res.status}; the post may exist`, {
       created: 'unknown',
     })
   }
+}
+
+/**
+ * Uploads one card image to LinkedIn as PNG, since LinkedIn takes JPG, GIF and PNG and the library
+ * keeps WebP. Nothing is posted yet, so any failure here proves no post was created.
+ */
+async function uploadImage(
+  url: string,
+  label: string,
+  ctx: {
+    member: string
+    token: string
+    headers: Record<string, string>
+    fetch: Fetch
+    load: (url: string) => Promise<Uint8Array>
+  },
+): Promise<string> {
+  const fail = (reason: string, retryable = true) =>
+    new PublishError(`LinkedIn did not take ${label}: ${reason}`, { created: false, retryable })
+  let bytes: Uint8Array<ArrayBuffer>
+  try {
+    bytes = new Uint8Array(
+      await sharp(await ctx.load(url))
+        .png()
+        .toBuffer(),
+    )
+  } catch (error) {
+    throw fail(`it could not be read (${(error as Error).message})`, false)
+  }
+  let image: string | undefined
+  let uploadUrl: string | undefined
+  try {
+    const res = await ctx.fetch('https://api.linkedin.com/rest/images?action=initializeUpload', {
+      method: 'POST',
+      headers: ctx.headers,
+      body: JSON.stringify({ initializeUploadRequest: { owner: `urn:li:person:${ctx.member}` } }),
+    })
+    if (res.status === 401) throw reconnect(401)
+    const { value } = (await res.json().catch(() => ({}))) as {
+      value?: { uploadUrl?: string; image?: string }
+    }
+    if (!res.ok || !value?.uploadUrl || !value.image) throw fail(`HTTP ${res.status} on initialize`)
+    image = value.image
+    uploadUrl = value.uploadUrl
+    const put = await ctx.fetch(uploadUrl, {
+      method: 'PUT',
+      headers: { authorization: `Bearer ${ctx.token}`, 'content-type': 'image/png' },
+      body: bytes,
+    })
+    if (!put.ok) throw fail(`HTTP ${put.status} on upload`)
+  } catch (error) {
+    if (error instanceof PublishError) throw error
+    throw fail((error as Error).message)
+  }
+  return image
 }

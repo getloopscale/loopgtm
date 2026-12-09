@@ -1,6 +1,6 @@
 import { config } from 'loopzero'
 
-import { storageFromEnv } from './src/server/db/config'
+import { JOB_WORKER, storageFromEnv } from './src/server/db/config'
 import { jobBackend } from './src/server/db/job-backend'
 import { useOwnCredentialHome } from './src/server/models/credential-home'
 
@@ -20,20 +20,20 @@ export default config()
   .agentsDir('src/server/agents')
   .set({
     storage: storageFromEnv(),
-    jobs: storageFromEnv()
-      ? { backend: jobBackend(), worker: { pollIntervalMs: 2_000, batchSize: 1, lockSeconds: 120 } }
-      : undefined,
+    jobs: storageFromEnv() ? { backend: jobBackend(), worker: JOB_WORKER } : undefined,
     // The devtools button only exists in development. The chat screen keeps this corner empty for it.
     devtools: { position: 'top-right' },
     // The panel has a theme of its own (`src/app/theme.ts`). LoopZero's automatic provider knows only its
     // built-in themes and writes them over any other, so the layout mounts the provider itself.
     ui: false,
-    // A deploy binds 0.0.0.0, and LoopZero refuses that while any write route is public. Three are
-    // public on purpose, each behind its own check, and `routes/public-writes.test.ts` fails when a
-    // fourth appears:
-    // - POST /api/panel/login takes LOOPGTM_PANEL_TOKEN and nothing else signs anyone in;
+    // A deploy binds 0.0.0.0, and LoopZero refuses that while any write route is public. Four are
+    // public on purpose, each behind its own check, and `routes/public-writes.test.ts` fails when
+    // another appears (signing in goes through GitHub, with GET routes only):
     // - POST /api/panel/logout only clears the caller's own cookie;
-    // - POST /api/channels/telegram needs the secret token given to Telegram's setWebhook.
+    // - POST /api/channels/telegram needs the secret token given to Telegram's setWebhook;
+    // - POST /api/channels/slack needs Slack's signature, made with the app's signing secret;
+    // - POST /api/channels/slack-interactions needs the same signature, and a tap decides only
+    //   when it comes from SLACK_OWNER_USER_ID.
     security: { allowUnauthenticatedWrites: true },
   })
   .build()

@@ -49,7 +49,9 @@ describe('the folded menu', () => {
     for (const name of [t.menu.show, t.menu.newChat, t.menu.searchChats, t.menu.account])
       expect(screen.getByRole('button', { name })).toBeDefined()
     const places: [string, string][] = [
+      [t.places.overview, '/'],
       [t.places.projects, '/projects'],
+      [t.places.bots, '/bots'],
       [t.places.strategy, '/strategy'],
       [t.places.queue, '/queue'],
       [t.places.calendar, '/calendar'],
@@ -87,7 +89,7 @@ describe('the folded menu', () => {
   it('starts a new chat from the strip, without opening the menu', () => {
     const props = mount('/setup')
     fireEvent.click(screen.getByRole('button', { name: t.menu.newChat }))
-    expect(screen.getByLabelText('where').textContent).toBe('/')
+    expect(screen.getByLabelText('where').textContent).toBe('/chat')
     expect(props.onExpand).not.toHaveBeenCalled()
   })
 
@@ -111,7 +113,7 @@ describe('the folded menu', () => {
       'page',
     )
     cleanup()
-    mount('/')
+    mount('/chat')
     expect(screen.getByRole('button', { name: t.menu.newChat }).getAttribute('aria-current')).toBe(
       'page',
     )

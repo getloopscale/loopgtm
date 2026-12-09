@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
 import {
+  bigint,
   boolean,
   date,
   doublePrecision,
@@ -14,6 +15,12 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
+
+import type { ChartSpec } from '../../shared/analysis'
+import type { BotLook } from '../../shared/bot-look'
+import type { MetricQuery, MetricResult } from '../analysis/catalog'
+import type { RoutineDestination } from '../bots/routine-delivery'
+import type { MmmResultView } from '../../shared/panel'
 
 /** A site LoopGTM works on. A workspace holds several; every other table hangs from one. */
 export const projects = pgTable(
@@ -173,6 +180,8 @@ export const drafts = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     publishedAt: timestamp('published_at', { withTimezone: true }),
+    /** When the card went to the owner's Telegram with its Approve and Skip buttons. */
+    telegramSentAt: timestamp('telegram_sent_at', { withTimezone: true }),
   },
   (t) => [
     index('drafts_status_idx').on(t.status, t.createdAt),
@@ -180,7 +189,7 @@ export const drafts = pgTable(
   ],
 )
 
-/** Per agent and channel, whether its drafts publish without a person approving each one. */
+/** Per agent and channel, when the agent runs by itself. What it writes waits in the approval queue. */
 export const automationRules = pgTable(
   'automation_rules',
   {
@@ -190,7 +199,6 @@ export const automationRules = pgTable(
       .references(() => projects.id, { onDelete: 'cascade' }),
     agent: text('agent').notNull(),
     channel: text('channel').notNull(),
-    publishWithoutApproval: boolean('publish_without_approval').notNull().default(false),
     enabled: boolean('enabled').notNull().default(true),
     /** A five field cron expression; null means the agent only runs when asked. */
     schedule: text('schedule'),
@@ -399,6 +407,11 @@ export const articles = pgTable(
       .notNull()
       .default(sql`'[]'::jsonb`),
     coverImageId: uuid('cover_image_id').references(() => images.id, { onDelete: 'set null' }),
+    /** The figures of a technical article, in the order the bodies number them. */
+    figureImageIds: jsonb('figure_image_ids')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
     /** The approval queue card that publishes it. */
     draftId: uuid('draft_id'),
     error: text('error'),
@@ -570,4 +583,361 @@ export const videos = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('videos_project_idx').on(t.projectId, t.createdAt)],
+)
+
+/**
+ * One complete week (starting Monday, UTC) of a project's marketing history, for the marketing mix
+ * model: the sign ups and the items published per channel. Kept here because Cloudflare answers at
+ * most 13 weeks of visits per request and the model needs one to two years. `visits` and
+ * `searchClicks` are context for the page, not inputs of the model, and are null when the source
+ * was not configured or had no data for the week.
+ */
+export const marketingWeeks = pgTable(
+  'marketing_weeks',
+  {
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    week: date('week', { mode: 'string' }).notNull(),
+    signups: integer('signups').notNull(),
+    /** Items published per channel that week, `{ blog: 4, x: 2 }`. */
+    published: jsonb('published').$type<Record<string, number>>().notNull().default({}),
+    visits: integer('visits'),
+    searchClicks: integer('search_clicks'),
+    recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.week] })],
+)
+
+/** The last marketing mix model fitted for a project, refitted each week once the history allows. */
+export const marketingModels = pgTable('marketing_models', {
+  projectId: uuid('project_id')
+    .primaryKey()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  /** How many weeks of history the model was fitted on. */
+  weeks: integer('weeks').notNull(),
+  result: jsonb('result').$type<MmmResultView>().notNull(),
+  fittedAt: timestamp('fitted_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+/**
+ * Where the news agent reads stories for a project: an RSS or Atom feed the owner added, or the
+ * Hacker News and Reddit searches over the strategy's topics. `failures` counts reads that failed
+ * in a row, so a broken source is reported instead of going quiet.
+ */
+export const newsSources = pgTable(
+  'news_sources',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    /** `rss`, `hn` or `reddit`. */
+    kind: text('kind').notNull(),
+    /** The feed address for `rss`; `topics` for a search over the strategy's topics. */
+    target: text('target').notNull(),
+    failures: integer('failures').notNull().default(0),
+    lastError: text('last_error'),
+    lastReadAt: timestamp('last_read_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('news_sources_project_target_idx').on(t.projectId, t.kind, t.target)],
+)
+
+/** One story the news agent read, by its canonical address, once per source and project. */
+export const newsItems = pgTable(
+  'news_items',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    url: text('url').notNull(),
+    title: text('title').notNull(),
+    summary: text('summary').notNull().default(''),
+    /** Where it was read: `hn`, `reddit` or `rss:<host of the feed>`. */
+    source: text('source').notNull(),
+    publishedAt: timestamp('published_at', { withTimezone: true }).notNull(),
+    firstSeenAt: timestamp('first_seen_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('news_items_project_source_url_idx').on(t.projectId, t.source, t.url),
+    index('news_items_recent_idx').on(t.projectId, t.publishedAt),
+  ],
+)
+
+/**
+ * What a published post showed on its platform on one day, read from the platform's API. A count
+ * the platform did not return is null, never zero.
+ */
+export const postMetrics = pgTable(
+  'post_metrics',
+  {
+    draftId: uuid('draft_id')
+      .notNull()
+      .references(() => drafts.id, { onDelete: 'cascade' }),
+    day: date('day', { mode: 'string' }).notNull(),
+    impressions: integer('impressions'),
+    likes: integer('likes'),
+    replies: integer('replies'),
+    reposts: integer('reposts'),
+    quotes: integer('quotes'),
+    bookmarks: integer('bookmarks'),
+    readAt: timestamp('read_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.draftId, t.day] })],
+)
+
+/**
+ * A member of a project's marketing team: a name, a voice and the tools it may use. Every project
+ * starts with the preset team (`bots/presets.ts`); the owner can change it.
+ */
+export const bots = pgTable(
+  'bots',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    /** What follows the @, unique in the project. */
+    handle: text('handle').notNull(),
+    name: text('name').notNull(),
+    /** One of the seven stages, or `custom`. */
+    stage: text('stage').notNull(),
+    role: text('role').notNull(),
+    voice: text('voice').notNull(),
+    instructions: text('instructions').notNull(),
+    tools: jsonb('tools').$type<string[]>().notNull(),
+    /** The start_task tasks it may start. */
+    tasks: jsonb('tasks').$type<string[]>().notNull(),
+    /** True for a bot that came with the project. */
+    preset: boolean('preset').notNull().default(false),
+    enabled: boolean('enabled').notNull().default(true),
+    /** The face the owner picked; null draws the face its handle and stage give it. */
+    look: jsonb('look').$type<BotLook>(),
+    /** When the owner last opened the conversation: later replies count as unread. */
+    lastReadAt: timestamp('last_read_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('bots_handle_idx').on(t.projectId, t.handle)],
+)
+
+/** One message of a conversation with a bot, kept so the interface can show it again. */
+export const botMessages = pgTable(
+  'bot_messages',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    botId: uuid('bot_id')
+      .notNull()
+      .references(() => bots.id, { onDelete: 'cascade' }),
+    /** `owner` or `bot`. */
+    role: text('role').notNull(),
+    /** Where it was said: `app`, `telegram`, `routine` or `handoff`. */
+    channel: text('channel').notNull(),
+    /** On a hand-off, the teammate that asked; null when the owner did. */
+    fromHandle: text('from_handle'),
+    /**
+     * The chat the message was said in, such as a Telegram group and forum topic as
+     * `telegram:<chat>[:<topic>]`; null for the owner's own conversation, which the app and the
+     * private chat share.
+     */
+    chatKey: text('chat_key'),
+    /** Who wrote it in a group, by their name in the chat app; null for the owner. */
+    author: text('author'),
+    /**
+     * The id the chat app gave the message the bot sent, so a reply to it reaches the same bot. It
+     * is text because each app has its own kind: a number on Telegram, a timestamp on Slack.
+     */
+    platformMessageId: text('platform_message_id'),
+    text: text('text').notNull(),
+    /**
+     * For an answer that cites metrics: the answer with its tokens (`[[q1.last.visits]]`, `[[c1]]`)
+     * and the numbers that were sent unverified. Its results and charts hang from this message.
+     */
+    analysis: jsonb('analysis').$type<{ template: string; unverified: string[] }>(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('bot_messages_bot_idx').on(t.botId, t.createdAt),
+    index('bot_messages_chat_idx').on(t.chatKey, t.platformMessageId),
+  ],
+)
+
+/**
+ * One metric a bot read for an answer, kept as it was read: the query, the rows, the period and the
+ * source. Every number the answer cites points here, so the owner can see where it came from.
+ */
+export const analysisResults = pgTable(
+  'analysis_results',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    botMessageId: uuid('bot_message_id')
+      .notNull()
+      .references(() => botMessages.id, { onDelete: 'cascade' }),
+    /** The name the answer cites it by: `q1`, `q2`... */
+    ref: text('ref').notNull(),
+    query: jsonb('query').$type<MetricQuery>().notNull(),
+    result: jsonb('result').$type<MetricResult>().notNull(),
+    readAt: timestamp('read_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [uniqueIndex('analysis_results_message_ref_idx').on(t.botMessageId, t.ref)],
+)
+
+/** A chart or table a bot drew for an answer, from one of its results. */
+export const analysisCharts = pgTable(
+  'analysis_charts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    botMessageId: uuid('bot_message_id')
+      .notNull()
+      .references(() => botMessages.id, { onDelete: 'cascade' }),
+    /** The name the answer places it by: `c1`, `c2`... */
+    ref: text('ref').notNull(),
+    spec: jsonb('spec').$type<ChartSpec>().notNull(),
+  },
+  (t) => [uniqueIndex('analysis_charts_message_ref_idx').on(t.botMessageId, t.ref)],
+)
+
+/** A Telegram group the owner linked to a project, whose members can talk to its bots. */
+export const telegramChats = pgTable('telegram_chats', {
+  /** Telegram's id of the group. */
+  chatId: bigint('chat_id', { mode: 'number' }).primaryKey(),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  /** The Telegram account that linked it: the owner, who may change the bots from the group. */
+  linkedBy: bigint('linked_by', { mode: 'number' }).notNull(),
+  linkedAt: timestamp('linked_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+/** A one-time code that links the Telegram group it is sent in to a project. */
+export const telegramInvites = pgTable('telegram_invites', {
+  code: text('code').primaryKey(),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  /** Set when a group used it; a used code links nothing again. */
+  usedAt: timestamp('used_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+/**
+ * A Slack workspace that added the LoopGTM app from a project's Setup block, whose members can talk
+ * to that project's bots. The workspace's bot token is a secret and lives in the credential store,
+ * not here.
+ */
+export const slackWorkspaces = pgTable('slack_workspaces', {
+  /** Slack's id of the workspace (`team_id`). */
+  teamId: text('team_id').primaryKey(),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  /** The app's bot user in this workspace, which people mention as `<@id>`. */
+  botUserId: text('bot_user_id').notNull(),
+  /**
+   * The one channel the team answers in, or null to answer in any channel the app is in and in
+   * direct messages. Set it when the workspace has people who must not reach the team.
+   */
+  answerChannelId: text('answer_channel_id'),
+  installedAt: timestamp('installed_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+/**
+ * A Discord server the LoopGTM bot was added to from a project's Setup block. Its members talk to
+ * that project's bots. One bot token serves every server, so nothing secret is kept per server.
+ */
+export const discordGuilds = pgTable('discord_guilds', {
+  /** Discord's id of the server (`guild_id`). */
+  guildId: text('guild_id').primaryKey(),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  /**
+   * The one channel the team answers in (and the threads opened in it), or null to answer in any
+   * channel. While set, direct messages reach no project, since anyone in the server can send one.
+   */
+  answerChannelId: text('answer_channel_id'),
+  installedAt: timestamp('installed_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+/** A bot's routine: an instruction it runs on a schedule, as if the owner had sent it. */
+export const botRoutines = pgTable(
+  'bot_routines',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    botId: uuid('bot_id')
+      .notNull()
+      .references(() => bots.id, { onDelete: 'cascade' }),
+    instruction: text('instruction').notNull(),
+    /** A five field cron expression, at most once an hour. */
+    schedule: text('schedule').notNull(),
+    timezone: text('timezone').notNull().default('UTC'),
+    enabled: boolean('enabled').notNull().default(true),
+    /** Where each run's answer is sent besides the panel; empty keeps it in the panel only. */
+    destinations: jsonb('destinations').$type<RoutineDestination[]>().notNull().default([]),
+    /** The last fire time already dispatched, so a fire time runs once. */
+    lastFiredAt: timestamp('last_fired_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('bot_routines_bot_idx').on(t.botId)],
+)
+
+/**
+ * A bot's action waiting for the owner's tap: where the conversation was, so the answer goes back
+ * there once the owner approves or denies it. The call itself waits in LoopZero's approval store and
+ * in the run's session.
+ */
+export const botApprovals = pgTable(
+  'bot_approvals',
+  {
+    approvalId: text('approval_id').primaryKey(),
+    botId: uuid('bot_id')
+      .notNull()
+      .references(() => bots.id, { onDelete: 'cascade' }),
+    /** The runtime session the run stopped in, which the resume continues. */
+    sessionId: text('session_id').notNull(),
+    toolName: text('tool_name').notNull(),
+    /** What the model asked the tool to do, shown to the owner in the request. */
+    input: jsonb('input').$type<Record<string, unknown>>().notNull(),
+    channel: text('channel').notNull(),
+    /** The group thread the conversation is in, or null for the owner's own conversation. */
+    chatKey: text('chat_key'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('bot_approvals_bot_idx').on(t.botId)],
+)
+
+/** One run of a routine, on its schedule or as a test, and its result. */
+export const botRoutineRuns = pgTable(
+  'bot_routine_runs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    routineId: uuid('routine_id')
+      .notNull()
+      .references(() => botRoutines.id, { onDelete: 'cascade' }),
+    scheduledFor: timestamp('scheduled_for', { withTimezone: true }).notNull(),
+    /** schedule or test. */
+    trigger: text('trigger').notNull().default('schedule'),
+    /** queued, running, done or failed. */
+    state: text('state').notNull().default('queued'),
+    result: text('result'),
+    error: text('error'),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('bot_routine_runs_fire_idx').on(t.routineId, t.scheduledFor),
+    index('bot_routine_runs_recent_idx').on(t.routineId, t.scheduledFor),
+  ],
 )

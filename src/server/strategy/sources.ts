@@ -16,7 +16,12 @@ export type Stylesheet = { url: string; summary: string }
 /** One numbered source. Only crawled pages have a content hash, which is what makes a document stale. */
 export type Source = { ref: string; url: string; contentHash?: string }
 
-export type SourcePack = { text: string; sources: Source[] }
+export type SourcePack = {
+  text: string
+  sources: Source[]
+  /** The text each source shows the model, by reference, to check what is quoted from it. */
+  bodies: Map<string, string>
+}
 
 /** Enough for a site of a few dozen pages; a larger site is cut evenly, page by page. */
 const DEFAULT_MAX_CHARS = 120_000
@@ -63,5 +68,9 @@ export function sourcePack(input: {
     .map((b, i) => `${headers[i]}${b.body.slice(0, perBlock)}`)
     .join('\n\n')
     .slice(0, maxChars)
-  return { text, sources: blocks.map((b) => b.source) }
+  return {
+    text,
+    sources: blocks.map((b) => b.source),
+    bodies: new Map(blocks.map((b) => [b.source.ref, b.body.slice(0, perBlock)])),
+  }
 }

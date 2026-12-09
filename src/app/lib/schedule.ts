@@ -1,3 +1,6 @@
+import type { Language } from './copy'
+import type { Copy } from './copy/en'
+
 /**
  * The schedules an owner picks without writing cron, and the cron each one stands for. Anything else is
  * kept as written, in the advanced field.
@@ -68,4 +71,24 @@ export function weekdayName(day: number, language: string): string {
   return new Intl.DateTimeFormat(language, { weekday: 'long', timeZone: 'UTC' }).format(
     new Date(Date.UTC(2026, 10, 29 + day)),
   )
+}
+
+/** A schedule in the owner's words. */
+export function describeSchedule(schedule: string | null, t: Copy, language: Language): string {
+  const preset = presetOf(schedule)
+  const d = t.automations.describe
+  switch (preset.kind) {
+    case 'manual':
+      return d.manual
+    case 'daily':
+      return d.daily(preset.time)
+    case 'weekdays':
+      return d.weekdays(preset.time)
+    case 'weekly':
+      return d.weekly(weekdayName(preset.day, language), preset.time)
+    case 'custom': {
+      const hourly = /^(\d{1,2}) \* \* \* \*$/.exec(preset.cron.trim())
+      return hourly && Number(hourly[1]) < 60 ? d.hourly(Number(hourly[1])) : d.custom(preset.cron)
+    }
+  }
 }

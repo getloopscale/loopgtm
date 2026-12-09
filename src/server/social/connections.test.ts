@@ -2,13 +2,14 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { writeCredential } from 'loopzero-agents/auth'
+import { persistOAuthTokens, writeCredential } from 'loopzero-agents/auth'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { publisherFor } from '../queue/publishers'
 
 import { connections } from './connections'
 import { LINKEDIN_STORE } from './linkedin'
+import { X_STORE } from './x'
 
 let home: string
 beforeEach(() => {
@@ -38,7 +39,25 @@ describe('the social connections', () => {
     })
   })
 
-  it('gives approved LinkedIn cards a publisher', () => {
+  it('lists X as connected once its tokens are stored', () => {
+    const env = { LOOPZERO_AUTH_HOME: home, X_CLIENT_ID: 'a', X_CLIENT_SECRET: 'b' }
+    expect(connections(env).find((c) => c.platform === 'x')).toEqual({
+      platform: 'x',
+      configured: true,
+      connected: false,
+      connectPath: '/api/connect/x',
+    })
+    persistOAuthTokens(
+      'x',
+      { access: 'a', refresh: 'r', expires: 1, accountId: '42' },
+      X_STORE,
+      env,
+    )
+    expect(connections(env).find((c) => c.platform === 'x')?.connected).toBe(true)
+  })
+
+  it('gives approved LinkedIn and X cards a publisher', () => {
     expect(publisherFor('linkedin')).toBeTypeOf('function')
+    expect(publisherFor('x')).toBeTypeOf('function')
   })
 })

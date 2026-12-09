@@ -1,0 +1,1 @@
+ALTER TABLE "articles" ADD COLUMN "figure_image_ids" jsonb DEFAULT '[]'::jsonb NOT NULL;

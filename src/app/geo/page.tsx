@@ -6,12 +6,14 @@ import {
   Lightbulb,
   MessageSquareQuote,
   Plus,
+  Search,
   Sparkles,
   Tag,
   Trash2,
 } from 'lucide-react'
 import { useEffect, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
 
+import { BRAVE_SUBMIT_URL } from '../../shared/brave'
 import type {
   EngineView,
   GeoAnswerView,
@@ -750,6 +752,18 @@ function ProjectGeo({ project, choice }: { project: ProjectView; choice: ReactNo
               className="inline-flex items-center gap-1 text-sm underline underline-offset-2"
             >
               {g.enginesHowTo} ({t.docs.accounts})
+              <ExternalLink aria-hidden className="size-3" />
+            </a>
+          </Surface>
+          <Surface title={g.braveTitle} icon={Search} padded>
+            <p className="text-sm text-muted-foreground">{g.braveNote}</p>
+            <a
+              href={BRAVE_SUBMIT_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-sm underline underline-offset-2"
+            >
+              {g.braveOpen}
               <ExternalLink aria-hidden className="size-3" />
             </a>
           </Surface>

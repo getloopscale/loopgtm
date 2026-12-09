@@ -20,6 +20,8 @@ export type Publisher = (card: {
   title: string | null
   body: string
   media: { url: string; alt: string }[]
+  /** Which publish attempt of this card this is, from 1; a later one may follow a lost answer. */
+  attempt: number
   /** What the channel needs besides the text, such as the article of a blog card. */
   payload?: Record<string, unknown>
 }) => Promise<{ externalUrl: string }>

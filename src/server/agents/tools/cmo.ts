@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { projectAnalytics } from '../../analytics/project'
 import { latestAudit } from '../../audit/run'
 import { geoHistory } from '../../geo/store'
+import { topNews } from '../../news/store'
 import { rankHistory } from '../../ranks/store'
 import { queueVideo } from '../../video/make'
 import { queueArticle } from '../../writer/run'
@@ -11,7 +12,11 @@ import { CodeFixError, queueCodeFix } from '../../codefix/store'
 import { listProjects, pendingCards, readDocument, searchPages } from '../../cmo/knowledge'
 import { getDb } from '../../db'
 import { jobBackend } from '../../db/job-backend'
+import { GoogleAdsScopeMissingError } from '../../google/keyword-planner'
+import { GoogleNotConnectedError } from '../../google/oauth'
+import { KeywordPlannerNotConfiguredError, researchKeywords } from '../../keywords/research'
 import { DOCUMENT_KINDS, type DocumentKind } from '../../strategy/kinds'
+import { runXSearch, xSearchConfig } from '../../xsearch/search'
 
 const KINDS = DOCUMENT_KINDS.map((k) => k.kind) as [DocumentKind, ...DocumentKind[]]
 const projectId = z.uuid().describe('The project id, from list_projects.')
@@ -125,31 +130,112 @@ export const rankingsTool = tool('rankings')
   )
   .build()
 
+export const keywordResearchTool = tool('keyword_research')
+  .describe(
+    "Research keywords for a topic or a competitor's page: each idea with its average monthly Google searches and competition from the Google Ads Keyword Planner, the project's page that already covers it, how the site does for it in Search Console, and gap=true when people search for it and the site has no page for it. Also lists the searches the site already shows up for. Volumes count the United States for a project in English and Brazil for one in Portuguese.",
+  )
+  .input(
+    z.object({
+      projectId,
+      keywords: z
+        .array(z.string().min(2).max(80))
+        .max(10)
+        .optional()
+        .describe('Words that describe the topic, for example ["ai agent hosting"].'),
+      competitorUrl: z.url().optional().describe("A competitor's page to take ideas from."),
+    }),
+  )
+  .execute(async ({ projectId, keywords, competitorUrl }) => {
+    try {
+      return JSON.stringify(
+        await researchKeywords(getDb(), projectId, { keywords, url: competitorUrl }),
+      )
+    } catch (error) {
+      // The owner can fix these three, so the answer says how instead of failing the turn.
+      if (
+        error instanceof GoogleNotConnectedError ||
+        error instanceof GoogleAdsScopeMissingError ||
+        error instanceof KeywordPlannerNotConfiguredError
+      ) {
+        return `Keyword research is not available: ${error.message}`
+      }
+      throw error
+    }
+  })
+  .build()
+
+const READ_NEWS_ABOUT =
+  "Read the week's top news stories on the project's topics, ranked, each with its address and the sources that carry it. The news task refreshes them every morning; start it with start_task when this list is empty or old."
+
+/**
+ * read_news for a routine, leaving out the stories it already reported, so a story is reported once
+ * and the list still holds ten.
+ */
+export function readNewsLeavingOut(reported: readonly string[]) {
+  const known = new Set(reported)
+  return tool('read_news')
+    .describe(
+      `${READ_NEWS_ABOUT} Stories you already reported are left out; when nothing new is left, say there is nothing new.`,
+    )
+    .input(z.object({ projectId }))
+    .execute(async ({ projectId }) =>
+      JSON.stringify(await topNews(getDb(), projectId, new Date(), 10, known)),
+    )
+    .build()
+}
+
+export const readNewsTool = tool('read_news')
+  .describe(READ_NEWS_ABOUT)
+  .input(z.object({ projectId }))
+  .execute(async ({ projectId }) => JSON.stringify(await topNews(getDb(), projectId)))
+  .build()
+
+export const searchXTool = tool('search_x')
+  .describe(
+    "Search what people said on X in the last 7 days, through xAI's x_search. Ask one plain question (for example: what problems vibe coders mention when they deploy). Returns an answer, the links of the posts it is based on, and the cost. Each search costs about US$0.10 and stops at the month cap.",
+  )
+  .input(z.object({ projectId, question: z.string().min(5).max(500) }))
+  .execute(async ({ projectId, question }) => {
+    const config = xSearchConfig()
+    if (!config) return 'X search is not set up: XAI_API_KEY is missing.'
+    const result = await runXSearch(getDb(), { projectId, question, config })
+    return JSON.stringify(result)
+  })
+  .build()
+
 export const pendingCardsTool = tool('pending_cards')
   .describe('List the cards in the approval queue that wait for the owner.')
   .input(z.object({}))
   .execute(async () => JSON.stringify(await pendingCards(getDb())))
   .build()
 
+/** Every task start_task can start; a bot may be limited to some of them. */
+export const START_TASKS = [
+  'crawl',
+  'write-documents',
+  'seo-audit',
+  'geo',
+  'track-ranks',
+  'marketing-mix',
+  'news',
+  'post-metrics',
+  'x-posts',
+  'linkedin-posts',
+  'reddit-replies',
+  'find-creators',
+] as const
+
+export type StartTask = (typeof START_TASKS)[number]
+
 /** The tasks the chat can start. Each one is a job, so it runs after the answer and survives a restart. */
 export const startTaskTool = tool('start_task')
   .describe(
-    "Start an agent's task: crawl a project's site again, audit its SEO and speed, ask the AI assistants its GEO prompts, read the Google position of its tracked keywords, write its strategy documents (all six, or the kinds named), write new X or LinkedIn posts from the content strategy, draft replies to recent Reddit threads on its topics, or find creators on X and LinkedIn who reach its personas; posts and replies go to the approval queue.",
+    "Start an agent's task: crawl a project's site again, audit its SEO and speed, ask the AI assistants its GEO prompts, read the Google position of its tracked keywords, record its weekly marketing history and refit its marketing mix model, read the news on its topics from its feeds, Hacker News and Reddit, read the metrics of the recent X posts now, write its strategy documents (all six, or the kinds named), write new X or LinkedIn posts from the content strategy, draft replies to recent Reddit threads on its topics, or find creators on X and LinkedIn who reach its personas; posts and replies go to the approval queue.",
   )
   .input(
     z.object({
       projectId,
-      task: z.enum([
-        'crawl',
-        'write-documents',
-        'seo-audit',
-        'geo',
-        'track-ranks',
-        'x-posts',
-        'linkedin-posts',
-        'reddit-replies',
-        'find-creators',
-      ]),
+      task: z.enum(START_TASKS),
       kinds: z.array(z.enum(KINDS)).min(1).optional(),
     }),
   )
@@ -163,19 +249,31 @@ export const startTaskTool = tool('start_task')
             ? await jobBackend().enqueue({ name: 'geo-run', input: { projectId } })
             : task === 'track-ranks'
               ? await jobBackend().enqueue({ name: 'track-ranks', input: { projectId } })
-              : task === 'find-creators'
-                ? await jobBackend().enqueue({ name: 'find-creators', input: { projectId } })
-                : task === 'reddit-replies'
-                  ? await jobBackend().enqueue({ name: 'reddit-replies', input: { projectId } })
-                  : task === 'x-posts' || task === 'linkedin-posts'
+              : task === 'marketing-mix'
+                ? await jobBackend().enqueue({ name: 'fit-marketing-mix', input: { projectId } })
+                : task === 'news'
+                  ? await jobBackend().enqueue({ name: 'read-news', input: { projectId } })
+                  : task === 'post-metrics'
                     ? await jobBackend().enqueue({
-                        name: 'draft-social',
-                        input: { projectId, channel: task === 'x-posts' ? 'x' : 'linkedin' },
+                        name: 'read-metrics',
+                        input: { day: new Date().toISOString().slice(0, 10) },
                       })
-                    : await jobBackend().enqueue({
-                        name: 'write-documents',
-                        input: { projectId, kinds },
-                      })
+                    : task === 'find-creators'
+                      ? await jobBackend().enqueue({ name: 'find-creators', input: { projectId } })
+                      : task === 'reddit-replies'
+                        ? await jobBackend().enqueue({
+                            name: 'reddit-replies',
+                            input: { projectId },
+                          })
+                        : task === 'x-posts' || task === 'linkedin-posts'
+                          ? await jobBackend().enqueue({
+                              name: 'draft-social',
+                              input: { projectId, channel: task === 'x-posts' ? 'x' : 'linkedin' },
+                            })
+                          : await jobBackend().enqueue({
+                              name: 'write-documents',
+                              input: { projectId, kinds },
+                            })
     return `Started ${task} (job ${jobId}). It runs in the background; the result shows in the panel.`
   })
   .build()
@@ -238,6 +336,9 @@ export const CMO_TOOLS = [
   analyticsTool,
   geoTool,
   rankingsTool,
+  keywordResearchTool,
+  readNewsTool,
+  searchXTool,
   pendingCardsTool,
   startTaskTool,
   writeArticleTool,

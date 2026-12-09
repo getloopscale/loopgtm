@@ -54,6 +54,35 @@ describe('the analytics report', () => {
     })
   })
 
+  it('asks Cloudflare only for the weeks it keeps, and leaves older weeks without visits', async () => {
+    const asked: string[] = []
+    const report = await analyticsReport({
+      weeks: 52,
+      today: '2026-12-05',
+      cloudflare: { config },
+      visits: async ({ from, to }) => {
+        asked.push(`visits ${from}..${to}`)
+        return [{ day: '2026-06-09', pageViews: 4, visits: 3 }]
+      },
+      signups: async () => [{ day: '2026-01-14', source: 'direct', signups: 2 }],
+      published: async () => [],
+      searchConsole: async () => ({ state: 'not_connected' }),
+    })
+    expect(asked).toEqual(['visits 2026-06-08..2026-12-05'])
+    if (report.cloudflare.state !== 'ok') throw new Error(report.cloudflare.state)
+    expect(report.cloudflare.weeks).toEqual([
+      {
+        week: '2026-01-12',
+        visits: null,
+        pageViews: null,
+        signups: 2,
+        bySource: { direct: 2 },
+        conversion: null,
+      },
+      { week: '2026-06-08', visits: 3, pageViews: 4, signups: 0, bySource: {}, conversion: 0 },
+    ])
+  })
+
   it('says which variables are missing instead of calling Cloudflare', async () => {
     const report = await analyticsReport({
       weeks: 1,

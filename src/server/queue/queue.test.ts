@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  coveringRule,
   decide,
+  DoesNotFitError,
+  nextFreeSlot,
+  POST_GAP_MS,
   publishGate,
   reschedule,
-  type AutomationRule,
   type DraftState,
 } from './rules'
 import { classifyPublishError, PublishError } from './publish'
@@ -18,14 +19,6 @@ const draft = (over: Partial<DraftState> = {}): DraftState => ({
   scheduledFor: null,
   approvedBy: null,
   version: 1,
-  ...over,
-})
-const rule = (over: Partial<AutomationRule> = {}): AutomationRule => ({
-  id: 'r1',
-  agent: 'x',
-  channel: 'x',
-  publishWithoutApproval: true,
-  enabled: true,
   ...over,
 })
 
@@ -44,6 +37,16 @@ describe('decide', () => {
     })
   })
 
+  it('approving a draft without a date waits for the first free time on its channel', () => {
+    const hour = 3_600_000
+    const taken = [new Date(now.getTime() - hour)]
+    expect(decide(draft(), { action: 'approve' }, now, taken)).toEqual({
+      status: 'scheduled',
+      approvedBy: 'owner',
+      publishAt: new Date(now.getTime() + 3 * hour),
+    })
+  })
+
   it('an edit keeps the card in the queue with a new version; skipping needs a reason and keeps it', () => {
     expect(decide(draft(), { action: 'edit', body: 'New text' }, now)).toEqual({
       status: 'draft',
@@ -57,40 +60,80 @@ describe('decide', () => {
     })
   })
 
+  it('refuses an edit that no longer fits the channel, saying what is over', () => {
+    expect(() => decide(draft(), { action: 'edit', body: 'a'.repeat(281) }, now)).toThrow(
+      DoesNotFitError,
+    )
+    expect(() => decide(draft(), { action: 'edit', body: 'a'.repeat(281) }, now)).toThrow(
+      'The edit does not fit x: Post 1 of the X thread has 281 of 280 characters, as X counts them',
+    )
+    expect(() =>
+      decide(draft({ channel: 'linkedin' }), { action: 'edit', body: 'One\n---\nTwo' }, now),
+    ).toThrow(/one post, not a thread/)
+  })
+
   it('refuses to decide a card that is no longer waiting', () => {
     for (const status of ['skipped', 'published', 'approved'] as const) {
       expect(() => decide(draft({ status }), { action: 'approve' }, now)).toThrow(/not waiting/)
     }
   })
+
+  it('records what the owner found on the channel for a card that may have been published', () => {
+    const unsure = draft({ status: 'needs_check', approvedBy: 'owner', version: 3 })
+    expect(
+      decide(
+        unsure,
+        { action: 'confirm-published', url: 'https://x.com/getloopscale/status/1' },
+        now,
+      ),
+    ).toEqual({
+      status: 'published',
+      externalUrl: 'https://x.com/getloopscale/status/1',
+      publishedAt: now,
+    })
+    expect(decide(unsure, { action: 'confirm-not-published' }, now)).toEqual({
+      status: 'approved',
+      approvedBy: 'owner',
+      publishAt: now,
+      version: 4,
+    })
+  })
+
+  it('takes a channel check only for a card that is waiting for one, and only a web address', () => {
+    expect(() => decide(draft(), { action: 'confirm-not-published' }, now)).toThrow(
+      /not waiting for a check/,
+    )
+    expect(() =>
+      decide(
+        draft({ status: 'needs_check', approvedBy: 'owner' }),
+        { action: 'confirm-published', url: 'javascript:alert(1)' },
+        now,
+      ),
+    ).toThrow(/web address/)
+    expect(() =>
+      decide(draft({ status: 'needs_check', approvedBy: 'owner' }), { action: 'approve' }, now),
+    ).toThrow(/not waiting for a decision/)
+  })
 })
 
 describe('the publish gate', () => {
   it('lets an approved card through and records who approved it', () => {
-    expect(publishGate(draft({ status: 'approved', approvedBy: 'owner' }), [])).toEqual({
+    expect(publishGate(draft({ status: 'approved', approvedBy: 'owner' }))).toEqual({
       allowed: true,
       by: 'owner',
     })
   })
 
-  it('lets a draft through only when an enabled rule for its agent and channel covers it', () => {
-    expect(publishGate(draft(), [rule()])).toEqual({ allowed: true, by: 'automation:r1' })
-    expect(publishGate(draft(), [rule({ enabled: false })]).allowed).toBe(false)
-    expect(publishGate(draft(), [rule({ publishWithoutApproval: false })]).allowed).toBe(false)
-    expect(publishGate(draft(), [rule({ channel: 'linkedin' })]).allowed).toBe(false)
+  it('keeps a card no person approved out of every channel', () => {
+    expect(publishGate(draft())).toEqual({
+      allowed: false,
+      reason: 'the card is waiting for a person to approve it',
+    })
   })
 
-  it('never lets a skipped or published card through, whatever the rules say', () => {
-    expect(publishGate(draft({ status: 'skipped' }), [rule()]).allowed).toBe(false)
-    expect(publishGate(draft({ status: 'published' }), [rule()]).allowed).toBe(false)
-  })
-
-  it('finds the rule that covers a new draft', () => {
-    expect(
-      coveringRule({ agent: 'x', channel: 'x' }, [
-        rule({ id: 'a', enabled: false }),
-        rule({ id: 'b' }),
-      ])?.id,
-    ).toBe('b')
+  it('never lets a skipped or published card through', () => {
+    expect(publishGate(draft({ status: 'skipped' })).allowed).toBe(false)
+    expect(publishGate(draft({ status: 'published' })).allowed).toBe(false)
   })
 })
 
@@ -143,5 +186,22 @@ describe('reschedule', () => {
     for (const status of ['published', 'publishing', 'skipped'] as const) {
       expect(() => reschedule(draft({ status }), at, now)).toThrow(/cannot move/)
     }
+  })
+})
+
+describe('the next free time on a channel', () => {
+  const at = (hours: number) => new Date(now.getTime() + hours * 3_600_000)
+
+  it('is now when no post of the channel is near', () => {
+    expect(POST_GAP_MS).toBe(4 * 3_600_000)
+    expect(nextFreeSlot([at(-4), at(4)], now)).toEqual(now)
+  })
+
+  it('is the gap after the post that is too close, and skips every post in the way', () => {
+    expect(nextFreeSlot([at(5), at(-1), at(2)], now)).toEqual(at(9))
+  })
+
+  it('takes a hole between two posts when the hole is wide enough', () => {
+    expect(nextFreeSlot([at(-1), at(7)], now)).toEqual(at(3))
   })
 })

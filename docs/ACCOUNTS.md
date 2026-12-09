@@ -23,8 +23,27 @@ GITHUB_ALLOWED_LOGINS=
 ```
 
 LoopGTM asks only for `read:user`, to learn the login. An account outside the list is sent back to
-the login page. Without these variables the panel token in `LOOPGTM_PANEL_TOKEN` is the only way in,
-and it keeps working after GitHub is set up.
+the login page. GitHub and Google (next section) are the only ways into the panel, so set up at
+least one of them or nobody can sign in. Turn on two-factor authentication on every account in
+either list: the panel trusts the provider's check and asks for nothing else.
+
+## Sign in with Google
+
+Google sign in reuses the OAuth client of the Search Console connection below, so set that client up
+first. Then add this redirect URI to it, plus `http://localhost:3000/api/auth/google/callback` for
+local development:
+
+`https://<your-domain>/api/auth/google/callback`
+
+and list the Google accounts allowed in as the owner:
+
+```bash
+GOOGLE_ALLOWED_EMAILS=
+```
+
+LoopGTM asks only for `openid email`, with PKCE, a state and a nonce. A Google account gets in only
+when Google says its email is verified and the email is on the list. While the client's audience is
+in **Testing**, the account must also be one of its test users.
 
 ## Google Search Console, Analytics and PageSpeed (modules 8, 9, 20)
 
@@ -41,10 +60,32 @@ GOOGLE_OAUTH_CLIENT_ID=
 GOOGLE_OAUTH_CLIENT_SECRET=
 ```
 
-LoopGTM asks for read-only scopes: `webmasters.readonly` and `analytics.readonly`. Add
+LoopGTM asks for `webmasters.readonly`, `analytics.readonly` and `adwords` (below). Add
 `https://<your-domain>/api/connect/google/callback` as a redirect URI for the deployed app, then
-press **Connect Google** on the analytics page once. The tokens are kept in the LoopZero credential
+press **Connect Google** on the Setup page once. The same block lists which permissions the
+connection grants and keeps a button to connect again. The tokens are kept in the LoopZero credential
 file `google.json` (mode 0600) next to the ChatGPT login, never in the database.
+
+### Keyword Planner (module 7)
+
+The keyword research tool reads monthly search volume from the Google Ads Keyword Planner with the
+same Google connection. Since September 2026 the Google Ads API takes no developer token: the access
+level belongs to the Google Cloud project that owns the OAuth client.
+
+1. In that project, enable the **Google Ads API** and ask for **Basic** access on its overview page.
+   Google reviews the request; the default level, Explorer, cannot call the Keyword Planner.
+2. Put the Google Ads account the ideas are planned in into `.env`, ten digits with or without
+   dashes. When the call goes through a manager account, name the manager too:
+
+```bash
+GOOGLE_ADS_CUSTOMER_ID=
+# GOOGLE_ADS_LOGIN_CUSTOMER_ID=
+```
+
+3. Press **Connect Google again** on the Setup page. Google Ads has no read-only scope, so the consent screen asks to
+   manage the Google Ads account; LoopGTM only reads keyword ideas with it. A connection made before
+   this scope existed shows Google Ads as missing on Setup, and the tool answers that Google has to
+   be connected again.
 
 In the same project, enable the **PageSpeed Insights API** and create an **API key** restricted to
 it, for the speed scores of the SEO audit (module 9). Without a key the API shares one daily quota
@@ -58,7 +99,9 @@ PAGESPEED_API_KEY=
 
 1. In the [X developer portal](https://developer.x.com/), create a project and an app.
 2. Under **User authentication settings**, turn on OAuth 2.0, type **Web App**, permissions
-   **Read and write**, callback `http://localhost:3000/api/connect/x/callback`.
+   **Read and write**, callback `http://localhost:3000/api/connect/x/callback`. In production add
+   the callback on the deployed domain too, for example
+   `https://gtm.getloopscale.com/api/connect/x/callback`.
 3. Put the OAuth 2.0 client in `.env`:
 
 ```bash
@@ -67,6 +110,13 @@ X_CLIENT_SECRET=
 ```
 
 Scopes: `tweet.read tweet.write users.read offline.access`.
+
+4. Buy credits at console.x.com, then open the Setup page and click **Connect X**. Approved cards on
+   the `x` channel then publish as that account, a thread as replies to its first post.
+
+When X does not answer a post, LoopGTM reads the account's posts of the last ten minutes to learn
+whether it went out, and a later attempt reads the last seven days so it skips the posts already
+there. Those reads also spend credits.
 
 Since late 2026 the X API is pay per use: you buy credits at [console.x.com](https://console.x.com/)
 and each call spends them, so posting costs money from the first post. Apps created on or after
@@ -123,6 +173,8 @@ TIKTOK_CLIENT_SECRET=
 TELEGRAM_BOT_TOKEN=
 TELEGRAM_OWNER_ID=
 TELEGRAM_WEBHOOK_SECRET=
+# Only with more than one project: the project whose bots answer in the owner's private chat.
+TELEGRAM_PROJECT_ID=
 ```
 
 `TELEGRAM_WEBHOOK_SECRET` is any long random string. Telegram only reaches a public HTTPS address,
@@ -132,11 +184,180 @@ so point the bot at LoopGTM's deployed domain, or at a temporary tunnel while yo
 curl "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/setWebhook" \
   --data-urlencode "url=https://<your-domain>/api/channels/telegram" \
   --data-urlencode "secret_token=$TELEGRAM_WEBHOOK_SECRET" \
-  -d 'allowed_updates=["message"]'
+  -d 'allowed_updates=["message","callback_query"]'
 ```
 
-A delivery without the secret gets 401. Messages from anyone but the owner get no answer and never
-reach the model.
+`callback_query` carries the presses on the Approve and Skip buttons; without it the buttons do
+nothing. A delivery without the secret gets 401. Messages from anyone but the owner get no answer
+and never reach the model, and their button presses decide nothing.
+
+A message that starts with a bot's handle goes to that bot (`@quill draft a post on the launch`);
+any other message goes to the CMO. Every new card of the approval queue reaches the owner's chat
+within a minute, with Approve and Skip buttons.
+
+### Groups
+
+A project's team also works in Telegram groups. On the project's Telegram page, the owner makes an
+invite link, which works once, for an hour. It opens Telegram, lets the owner pick a group and adds
+the bot there with the code, and that group is then linked to the project. Nothing goes in the
+environment.
+
+In a linked group the bot answers only a message that mentions it (`@yourbot how did the launch
+post do?`) or replies to one of its messages. Everything else people say to each other is left
+alone and runs no model. A teammate's handle after the mention picks who answers
+(`@yourbot @gauge numbers for last week`); a reply keeps going with the teammate that wrote the
+message; with no handle, a short model call picks the teammate whose job it is. Each answer starts
+with the teammate's color, name and handle, and each group, and each topic of a forum group, keeps
+its own conversation, apart from the owner's.
+
+Telegram's privacy mode, on by default, delivers commands and replies to a bot but not a plain
+mention. Turn it off with BotFather (`/setprivacy`, then Disable) or make the bot an admin of the
+group; either way the bot reads every message of the group and answers only the ones for it.
+Telegram applies the change to a group as soon as it is made; the bot does not need to be added
+again.
+
+Turning on topics makes Telegram move a group to a new supergroup with another chat id. The link
+and the group's conversations follow it, so there is nothing to link again.
+
+People in a linked group can run the project's bots, so link only groups whose members you trust.
+Profiles and routines change only in the app.
+
+## Slack
+
+One Slack app serves every workspace: each project's Setup page has an "Add to Slack" button, and
+the workspace that adds the app is linked to that project. Create the app once at
+[api.slack.com/apps](https://api.slack.com/apps) with "From a manifest", using LoopGTM's domain:
+
+```yaml
+display_information:
+  name: LoopGTM
+features:
+  bot_user:
+    display_name: LoopGTM
+    always_online: true
+oauth_config:
+  redirect_urls:
+    - https://<your-domain>/api/connect/slack/callback
+  scopes:
+    bot:
+      - chat:write
+      - chat:write.customize
+      - reactions:write
+      - channels:history
+      - groups:history
+      - im:history
+      - users:read
+settings:
+  event_subscriptions:
+    request_url: https://<your-domain>/api/channels/slack
+    bot_events:
+      - message.channels
+      - message.groups
+      - message.im
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false
+```
+
+Then copy three values from the app's Basic Information page:
+
+```bash
+SLACK_CLIENT_ID=
+SLACK_CLIENT_SECRET=
+SLACK_SIGNING_SECRET=
+```
+
+Optionally, your own Slack member id (in Slack, your profile, then "Copy member ID"). The bots keep
+what you write in Slack in their memory only when it is set; messages from anyone else never are:
+
+```bash
+SLACK_OWNER_USER_ID=
+```
+
+Slack checks the events address with a signed request before it saves it, so the deploy with these
+values has to be up first. A delivery without a valid signature gets 401. To let people outside your
+own workspace add the app, turn on "Manage Distribution" in the app.
+
+Each workspace's bot token goes to `<LOOPZERO_AUTH_HOME>/.loopzero/slack/`, one 0600 file per
+workspace, and never to the database. Disconnecting a workspace in Setup blanks its token; the app
+stays in the workspace until someone removes it there.
+
+In a workspace, invite the app to a channel (`/invite @LoopGTM`). The team answers a message that
+mentions `@LoopGTM`, in a thread on that message, and goes on answering in that thread without a
+mention. A thread no teammate answered in, and the rest of the channel, run no model. Naming a
+teammate after the mention picks who answers (`@LoopGTM @gauge numbers for last week`); with no
+name, the teammate that last answered in the thread goes on, and a new thread goes to the teammate
+a short model call picks. A direct message to the app is one conversation. Each teammate posts
+under its own name and face (the `chat:write.customize` scope); the face is a PNG at
+`/api/avatars/<shape>-<color>-<0|1>.png`, public so Slack can fetch it.
+
+People in a connected workspace can run the project's bots. In a workspace shared with people
+outside the team, such as a customer community, lock it to one channel: in Setup, "Choose one
+channel" on the workspace's row takes the channel ID (channel details in Slack, it starts with C).
+Make that a private channel with only the team in it. While locked, the team answers only in that
+channel and its threads, a mention in any other channel and a direct message to the app run no
+model, and the log names the channel the workspace is locked to.
+
+## Discord
+
+One Discord bot serves every server: each project's Setup page has an "Add to Discord" button, and
+the server that adds the bot is linked to that project. Create the application once at
+[discord.com/developers/applications](https://discord.com/developers/applications):
+
+1. New Application, named LoopGTM.
+2. On the Bot page, turn on the Message Content Intent. Without it Discord delivers every message
+   with empty text, and the team answers nothing.
+3. On the OAuth2 page, add the redirect `https://<your-domain>/api/connect/discord/callback`.
+4. Copy three values: the Client ID and Client Secret from the OAuth2 page, and the token from the
+   Bot page (Reset Token shows it once).
+
+```bash
+DISCORD_CLIENT_ID=
+DISCORD_CLIENT_SECRET=
+DISCORD_BOT_TOKEN=
+```
+
+The bot holds one connection to Discord from the server process, opened by `loopzero start` when
+`DISCORD_BOT_TOKEN` is set, so run a single LoopGTM process with the token: a second one would
+answer every message twice. Linking a server keeps nothing secret, since the one token serves
+every server; the link is a row in `discord_guilds`. Disconnecting a server in Setup removes the row
+and the bot leaves the server.
+
+The install asks for the permissions the team uses: see and send messages, send in threads, start
+public threads, read the history, add reactions and manage webhooks. The owner who adds the bot
+needs the Manage Server permission in that server.
+
+In a server, the team answers a message that mentions `@LoopGTM` in a channel the bot can see: it
+opens a thread on that message and answers there, and goes on answering in that thread without a
+mention. A thread no teammate answered in, and the rest of the channel, run no model. Naming a
+teammate after the mention picks who answers (`@LoopGTM @gauge numbers for last week`); with no
+name, the teammate that last answered in the thread goes on, and a new thread goes to the teammate
+a short model call picks. Each teammate posts under its own name and face through a webhook the
+bot makes in the channel; the face is the same public PNG Slack uses.
+
+A direct message to the bot is one conversation. Discord has no webhooks there, so the answer comes
+from the bot with the teammate's name in bold at the top. A direct message names no server, so it
+reaches a project only while the servers linked to Discord all belong to one project; otherwise it
+is left unanswered and the log says why.
+
+People in a connected server can run the project's bots. In a server shared with people outside
+the team, lock it to one channel: in Setup, "Choose one channel" on the server's row takes the
+channel ID (Copy Channel ID in Discord, with Developer Mode on). Make that a private channel only
+the team can see. While locked, the team answers only in that channel and the threads opened in it,
+and a mention anywhere else runs no model. Anyone in the server can send the bot a direct message,
+so a direct message reaches no project while one of its servers is locked.
+
+## xAI (module 26, Scout)
+
+Scout reads what people say on X with xAI's `x_search` tool. In the [xAI console](https://console.x.ai),
+create a Grok API key (a requests-per-minute limit of 30 is enough) and add credit.
+
+```bash
+XAI_API_KEY=
+```
+
+A search costs about US$0.10 (US$5 per 1,000 posts read, plus tokens). `XAI_MONTHLY_USD` caps the
+month, 10 by default; the cap is checked before each search, so a month can pass it by one search.
 
 ## Cloudflare (module 20)
 

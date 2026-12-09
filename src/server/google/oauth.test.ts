@@ -2,6 +2,7 @@ import { mkdtempSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { persistOAuthTokens } from 'loopzero-agents/auth'
 import { describe, expect, it, vi } from 'vitest'
 
 import {
@@ -11,6 +12,7 @@ import {
   googleConfig,
   googleConnected,
   GoogleNotConnectedError,
+  GOOGLE_STORE,
   startGoogleConnect,
 } from './oauth'
 
@@ -50,13 +52,13 @@ describe('connecting Google', () => {
     })
   })
 
-  it('asks Google for read only scopes, offline access and a state kept in a cookie', () => {
+  it('asks Google for Search Console, Analytics and Google Ads, offline access and a state kept in a cookie', () => {
     const res = startGoogleConnect(setup().env)
     expect(res.status).toBe(302)
     const to = new URL(res.headers.get('location')!)
     expect(to.origin + to.pathname).toBe('https://accounts.google.com/o/oauth2/v2/auth')
     expect(to.searchParams.get('scope')).toBe(
-      'https://www.googleapis.com/auth/webmasters.readonly https://www.googleapis.com/auth/analytics.readonly',
+      'https://www.googleapis.com/auth/webmasters.readonly https://www.googleapis.com/auth/analytics.readonly https://www.googleapis.com/auth/adwords',
     )
     expect(to.searchParams.get('access_type')).toBe('offline')
     expect(to.searchParams.get('prompt')).toBe('consent')
@@ -153,6 +155,17 @@ describe('the Google access token', () => {
     await expect(googleAccessToken({ env: setup().env })).rejects.toBeInstanceOf(
       GoogleNotConnectedError,
     )
+  })
+
+  it('says Google is not connected when the expired credential has no refresh token', async () => {
+    const { env } = setup()
+    persistOAuthTokens('google', { access: 'ya29.only', expires: 3_600_000 }, GOOGLE_STORE, env)
+    const { fetch } = tokenEndpoint([])
+
+    const answer = googleAccessToken({ env, fetch, now: () => 7_200_000 })
+
+    await expect(answer).rejects.toBeInstanceOf(GoogleNotConnectedError)
+    expect(fetch).not.toHaveBeenCalled()
   })
 
   it('names what Google answered when the refresh fails, without the token', async () => {

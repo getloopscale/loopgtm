@@ -1,6 +1,6 @@
 /**
- * The owner's Google account, connected once for Search Console and Google Analytics (modules 7, 8
- * and 20). The tokens live in the LoopZero credential file `google.json` (0600), next to the
+ * The owner's Google account, connected once for Search Console, Google Analytics and Google Ads
+ * (modules 7, 8 and 20). The tokens live in the LoopZero credential file `google.json` (0600), next to the
  * ChatGPT login, and never in the database. LoopZero's own refresh sends no client secret, which a
  * Google web client requires, so the refresh is done here and written back through LoopZero.
  */
@@ -30,6 +30,8 @@ const TOKEN_URL = 'https://oauth2.googleapis.com/token'
 const SCOPES = [
   'https://www.googleapis.com/auth/webmasters.readonly',
   'https://www.googleapis.com/auth/analytics.readonly',
+  // Google Ads has no read only scope; LoopGTM only reads keyword ideas with it (module 7).
+  'https://www.googleapis.com/auth/adwords',
 ]
 /** Refresh a minute before Google's expiry, so a call never leaves with a dead token. */
 const SKEW_MS = 60_000
@@ -64,7 +66,7 @@ const cookieFor = (value: string, maxAge: number, config: GoogleConfig) =>
     secure: config.redirectUri.startsWith('https://'),
   })
 
-/** `GET /api/connect/google`: off to Google's consent screen, read only scopes. */
+/** `GET /api/connect/google`: off to Google's consent screen. */
 export function startGoogleConnect(env: NodeJS.ProcessEnv = process.env): Response {
   const found = googleConfig(env)
   if ('missing' in found) {
@@ -169,6 +171,9 @@ export async function googleAccessToken(deps: Deps = {}): Promise<string> {
   const stored = readStoredOAuth(GOOGLE_STORE, env)
   if (!stored) throw new GoogleNotConnectedError()
   if (stored.expires - SKEW_MS > now()) return stored.access
+  // An expired token with nothing to refresh it is a connection that has to be made again.
+  const refresh = stored.refresh
+  if (refresh === undefined) throw new GoogleNotConnectedError()
   const found = googleConfig(env)
   if ('missing' in found) {
     throw new Error(`Google is not configured: ${found.missing.join(', ')} missing`)
@@ -176,7 +181,7 @@ export async function googleAccessToken(deps: Deps = {}): Promise<string> {
   const answer = await postToken(
     {
       grant_type: 'refresh_token',
-      refresh_token: stored.refresh,
+      refresh_token: refresh,
       client_id: found.config.clientId,
       client_secret: found.config.clientSecret,
     },
@@ -187,7 +192,7 @@ export async function googleAccessToken(deps: Deps = {}): Promise<string> {
     {
       access: answer.access_token!,
       // Google keeps the refresh token unless it sends a new one.
-      refresh: answer.refresh_token ?? stored.refresh,
+      refresh: answer.refresh_token ?? refresh,
       expires: now() + (answer.expires_in ?? 0) * 1000,
     },
     GOOGLE_STORE,

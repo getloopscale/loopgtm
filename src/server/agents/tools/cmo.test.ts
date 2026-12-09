@@ -27,6 +27,12 @@ vi.mock('../../ranks/store', () => ({
   ]),
 }))
 
+const researchKeywords = vi.fn()
+vi.mock('../../keywords/research', async (original) => ({
+  ...(await original<typeof import('../../keywords/research')>()),
+  researchKeywords,
+}))
+
 vi.mock('../../codefix/store', () => ({
   CodeFixError: class extends Error {},
   queueCodeFix: vi.fn(
@@ -47,6 +53,18 @@ vi.mock('../../writer/run', () => ({
   }),
 }))
 
+vi.mock('../../news/store', () => ({
+  topNews: vi.fn(async () => [
+    {
+      title: 'Agent hosting gets cheaper',
+      summary: 'Prices fell.',
+      url: 'https://news.example/a',
+      sources: ['Hacker News'],
+      publishedAt: new Date('2026-12-05T10:00:00Z'),
+    },
+  ]),
+}))
+
 vi.mock('../../video/make', () => ({
   queueVideo: vi.fn(async (_db: unknown, _input: unknown, job: (id: string) => unknown) => {
     await job('video-1')
@@ -58,8 +76,10 @@ const {
   analyticsTool,
   CMO_TOOLS,
   fixTool,
+  keywordResearchTool,
   makeVideoTool,
   rankingsTool,
+  readNewsTool,
   startTaskTool,
   writeArticleTool,
 } = await import('./cmo')
@@ -80,6 +100,61 @@ describe('rank tracking from the chat', () => {
   it('starts the rank tracking job', async () => {
     await startTaskTool.handler({ projectId: PROJECT, task: 'track-ranks' })
     expect(enqueue).toHaveBeenCalledWith({ name: 'track-ranks', input: { projectId: PROJECT } })
+  })
+})
+
+describe('keyword research from the chat', () => {
+  it('answers with the ideas, their volume and the gaps for the topic asked', async () => {
+    expect(CMO_TOOLS.map((t) => t.name)).toContain('keyword_research')
+    researchKeywords.mockResolvedValueOnce({ gaps: 1, keywords: [{ keyword: 'agent hosting' }] })
+
+    const answer = JSON.parse(
+      String(
+        await keywordResearchTool.handler({ projectId: PROJECT, keywords: ['agent hosting'] }),
+      ),
+    )
+
+    expect(researchKeywords).toHaveBeenCalledWith({}, PROJECT, {
+      keywords: ['agent hosting'],
+      url: undefined,
+    })
+    expect(answer).toEqual({ gaps: 1, keywords: [{ keyword: 'agent hosting' }] })
+  })
+
+  it('tells the owner to connect Google again when the sign in lacks Google Ads', async () => {
+    const { GoogleAdsScopeMissingError } = await import('../../google/keyword-planner')
+    researchKeywords.mockRejectedValueOnce(new GoogleAdsScopeMissingError())
+
+    const answer = await keywordResearchTool.handler({
+      projectId: PROJECT,
+      competitorUrl: 'https://render.com/',
+    })
+
+    expect(answer).toBe(
+      'Keyword research is not available: The Google sign in does not include Google Ads: press "Connect Google again" on the Setup page',
+    )
+  })
+
+  it('lets any other failure reach the turn', async () => {
+    researchKeywords.mockRejectedValueOnce(new Error('Keyword Planner request failed (500)'))
+    await expect(
+      keywordResearchTool.handler({ projectId: PROJECT, keywords: ['x y'] }),
+    ).rejects.toThrow('Keyword Planner request failed (500)')
+  })
+})
+
+describe('the news from the chat', () => {
+  it("reads the week's top stories with their address and sources", async () => {
+    const answer = JSON.parse(String(await readNewsTool.handler({ projectId: PROJECT })))
+    expect(answer).toEqual([
+      {
+        title: 'Agent hosting gets cheaper',
+        summary: 'Prices fell.',
+        url: 'https://news.example/a',
+        sources: ['Hacker News'],
+        publishedAt: '2026-12-05T10:00:00.000Z',
+      },
+    ])
   })
 })
 
@@ -108,8 +183,24 @@ describe('the analytics tool of the CMO', () => {
 
 describe('every agent task over MCP', () => {
   // Jobs that are not an agent's task: they publish an approved card, run what an automation
-  // already chose, or answer a chat message.
-  const NOT_AGENT_TASKS = ['publish-draft', 'run-automation', 'telegram-reply']
+  // already chose, answer a chat message, apply a button pressed on Telegram or follow a Telegram
+  // group that became a supergroup.
+  const NOT_AGENT_TASKS = [
+    'bot-approval',
+    'bot-handoff',
+    'bot-reminder',
+    'discord-reply',
+    'publish-draft',
+    'remember-owner-message',
+    'routine-delivery',
+    'run-automation',
+    'run-routine',
+    'slack-reply',
+    'telegram-card',
+    'telegram-button',
+    'telegram-migrate',
+    'telegram-reply',
+  ]
 
   it('can start each agent job from a chat tool, so Claude Code reaches all of them', async () => {
     enqueue.mockClear()
@@ -119,6 +210,9 @@ describe('every agent task over MCP', () => {
       'seo-audit',
       'geo',
       'track-ranks',
+      'marketing-mix',
+      'news',
+      'post-metrics',
       'x-posts',
       'linkedin-posts',
       'reddit-replies',

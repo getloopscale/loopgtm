@@ -2,6 +2,8 @@ import { Alert, Button, Input, Textarea } from '@getloopscale/ui'
 import { CheckCheck, CircleAlert, ExternalLink, Inbox } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 
+import { BRAVE_SUBMIT_URL } from '../../shared/brave'
+import { postIssues } from '../../shared/limits'
 import type { DraftView, QueueDecision, QueueEntry } from '../../shared/panel'
 import { ChannelTag, StatusBadge } from '../components/drafts'
 import { PageHeader, Quiet, READABLE, STACK, Surface } from '../components/ui/Surface'
@@ -124,15 +126,24 @@ function WaitingCard({
     void act({ action: 'skip', reason: reason.trim() })
   }
 
+  // The same check the server runs, so the owner sees what is over before saving.
+  const issues = mode === 'edit' ? postIssues(draft.channel, body) : []
   const editor =
     mode === 'edit' ? (
-      <Textarea
-        aria-label={t.queue.editor}
-        value={body}
-        onChange={(e) => setBody(e.target.value)}
-        rows={Math.min(14, Math.max(4, body.split('\n').length + 1))}
-        className="w-full"
-      />
+      <div className="space-y-1">
+        <Textarea
+          aria-label={t.queue.editor}
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          rows={Math.min(14, Math.max(4, body.split('\n').length + 1))}
+          className="w-full"
+        />
+        {issues.map((issue) => (
+          <p key={issue} className="text-sm text-destructive">
+            {issue}
+          </p>
+        ))}
+      </div>
     ) : undefined
 
   return (
@@ -166,7 +177,7 @@ function WaitingCard({
         <div className="flex flex-wrap gap-2">
           <Button
             size="sm"
-            disabled={busy || !body.trim() || body === draft.body}
+            disabled={busy || !body.trim() || body === draft.body || issues.length > 0}
             onClick={() => void act({ action: 'edit', body })}
           >
             {t.queue.save}
@@ -213,10 +224,37 @@ function WaitingCard({
 }
 
 /** A card whose publish failed or may have happened: what went wrong, said before anything else. */
-function AttentionCard({ entry }: { entry: QueueEntry }) {
+function AttentionCard({
+  entry,
+  onDecide,
+}: {
+  entry: QueueEntry
+  onDecide: (id: string, decision: QueueDecision) => Promise<void>
+}) {
   const { t } = useCopy()
   const { draft } = entry
   const check = draft.status === 'needs_check'
+  const [address, setAddress] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<string>()
+
+  async function act(decision: QueueDecision) {
+    setBusy(true)
+    setMessage(undefined)
+    try {
+      await onDecide(draft.id, decision)
+    } catch (e) {
+      setMessage(
+        e instanceof ApiError && e.status === 409
+          ? `${t.queue.conflict}: ${e.message}`
+          : e instanceof Error
+            ? e.message
+            : String(e),
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
   return (
     <li className={`space-y-3 px-4 py-3 ${check ? 'bg-warning/10' : ''}`}>
       <Alert
@@ -239,7 +277,70 @@ function AttentionCard({ entry }: { entry: QueueEntry }) {
       </div>
       <Meta entry={entry} />
       <Content draft={draft} />
+      {check ? (
+        <div className={`flex flex-wrap items-end gap-2 ${READABLE}`}>
+          <label className="min-w-56 flex-1 text-sm">
+            <span>{t.queue.postAddress}</span>
+            <Input
+              type="url"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              placeholder="https://"
+              className="mt-1 w-full"
+            />
+          </label>
+          <Button
+            size="sm"
+            disabled={busy || !/^https?:\/\/\S+$/.test(address.trim())}
+            onClick={() => void act({ action: 'confirm-published', url: address.trim() })}
+          >
+            {t.queue.wentOut}
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={busy}
+            onClick={() => void act({ action: 'confirm-not-published' })}
+          >
+            {t.queue.didNotGoOut}
+          </Button>
+        </div>
+      ) : null}
+      {message ? (
+        <p role="alert" className="text-sm text-destructive">
+          {message}
+        </p>
+      ) : null}
     </li>
+  )
+}
+
+/**
+ * The step a person takes after a blog article goes live: Brave Search reads no sitemap and its form
+ * is behind a captcha, so the card lists the addresses to paste into it.
+ */
+function BraveStep({ urls }: { urls: string[] }) {
+  const { t } = useCopy()
+  return (
+    <div className="space-y-1.5 rounded-md border border-border px-3 py-2 text-sm">
+      <p className={READABLE}>{t.queue.brave.lede}</p>
+      <ul className="space-y-0.5">
+        {urls.map((url) => (
+          <li key={url}>
+            <code className="select-all break-all text-xs">{url}</code>
+          </li>
+        ))}
+      </ul>
+      <a
+        href={BRAVE_SUBMIT_URL}
+        target="_blank"
+        rel="noreferrer"
+        className="inline-flex items-center gap-1 underline underline-offset-2"
+      >
+        <ExternalLink aria-hidden className="size-3" />
+        {t.queue.brave.open}
+      </a>
+    </div>
   )
 }
 
@@ -272,6 +373,9 @@ function DecidedCard({ entry }: { entry: QueueEntry }) {
         ) : null}
       </div>
       <Meta entry={entry} />
+      {draft.channel === 'blog' && draft.status === 'published' && entry.articleUrls?.length ? (
+        <BraveStep urls={entry.articleUrls} />
+      ) : null}
       {draft.skipReason ? (
         <p className="text-sm">
           <span className="text-muted-foreground">{t.queue.skipped} </span>
@@ -325,7 +429,7 @@ export default function QueuePage() {
             >
               <ul className="divide-y divide-border">
                 {groups.attention.map((entry) => (
-                  <AttentionCard key={entry.draft.id} entry={entry} />
+                  <AttentionCard key={entry.draft.id} entry={entry} onDecide={decide} />
                 ))}
               </ul>
             </Surface>
