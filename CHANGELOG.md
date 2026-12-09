@@ -2,10 +2,18 @@
 
 All notable changes to LoopGTM are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
-[Semantic Versioning](https://semver.org/). References like `(!8)` are GitLab merge requests of
-`loopscale/loopgtm`.
+[Semantic Versioning](https://semver.org/). References like `(#8)` are pull requests of
+`getloopscale/loopgtm` on GitHub. Up to 0.3.0 the project lived on GitLab, and references like `(!8)`
+in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
+
+## [0.3.1] - 2026-12-09
+
+### Changed
+
+- The project lives on GitHub again, at `getloopscale/loopgtm`: open pull requests and issues there.
+  GitHub Actions is the only CI, and the GitLab pipeline and its mirror to GitHub are gone (#4)
 
 ## [0.3.0] - 2026-12-09
 
@@ -371,7 +379,8 @@ All notable changes to LoopGTM are recorded here. The format follows
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://gitlab.com/loopscale/loopgtm/-/compare/v0.3.0...develop
-[0.3.0]: https://gitlab.com/loopscale/loopgtm/-/compare/v0.2.0...v0.3.0
-[0.2.0]: https://gitlab.com/loopscale/loopgtm/-/compare/v0.1.0...v0.2.0
-[0.1.0]: https://gitlab.com/loopscale/loopgtm/-/tags/v0.1.0
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.3.1...develop
+[0.3.1]: https://github.com/getloopscale/loopgtm/compare/v0.3.0...v0.3.1
+[0.3.0]: https://github.com/getloopscale/loopgtm/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/getloopscale/loopgtm/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/getloopscale/loopgtm/releases/tag/v0.1.0
