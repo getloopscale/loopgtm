@@ -75,7 +75,8 @@ export function slackTargetOf(id: string): { teamId: string; channelId: string }
 /** A message of a delivery: what the gateway sends, and for Slack the blocks of the pieces. */
 export type RoutineDeliveryRequest = DeliveryRequest & { slackBlocks?: readonly SlackBlock[] }
 
-function channelOf(destination: RoutineDestination): DeliveryRequest['channel'] {
+/** Where a destination's messages go, as the gateway names the channel. */
+export function deliveryChannel(destination: RoutineDestination): DeliveryRequest['channel'] {
   if (destination.platform === 'slack') {
     const channel = slackDeliveryChannel(destination.teamId, destination.channelId)
     return destination.threadTs === undefined
@@ -105,7 +106,10 @@ export async function deliveryRequests(input: {
    */
   slackBlocks?: readonly SlackBlock[]
 }): Promise<RoutineDeliveryRequest[]> {
-  const target = { platform: input.destination.platform, channel: channelOf(input.destination) }
+  const target = {
+    platform: input.destination.platform,
+    channel: deliveryChannel(input.destination),
+  }
   const requests: RoutineDeliveryRequest[] = [
     {
       ...target,

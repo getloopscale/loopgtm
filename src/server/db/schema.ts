@@ -893,6 +893,31 @@ export const botRoutines = pgTable(
   (t) => [index('bot_routines_bot_idx').on(t.botId)],
 )
 
+/**
+ * A bot's action waiting for the owner's tap: where the conversation was, so the answer goes back
+ * there once the owner approves or denies it. The call itself waits in LoopZero's approval store and
+ * in the run's session.
+ */
+export const botApprovals = pgTable(
+  'bot_approvals',
+  {
+    approvalId: text('approval_id').primaryKey(),
+    botId: uuid('bot_id')
+      .notNull()
+      .references(() => bots.id, { onDelete: 'cascade' }),
+    /** The runtime session the run stopped in, which the resume continues. */
+    sessionId: text('session_id').notNull(),
+    toolName: text('tool_name').notNull(),
+    /** What the model asked the tool to do, shown to the owner in the request. */
+    input: jsonb('input').$type<Record<string, unknown>>().notNull(),
+    channel: text('channel').notNull(),
+    /** The group thread the conversation is in, or null for the owner's own conversation. */
+    chatKey: text('chat_key'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('bot_approvals_bot_idx').on(t.botId)],
+)
+
 /** One run of a routine, on its schedule or as a test, and its result. */
 export const botRoutineRuns = pgTable(
   'bot_routine_runs',

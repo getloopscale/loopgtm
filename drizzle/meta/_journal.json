@@ -239,6 +239,13 @@
       "when": 1796793520770,
       "tag": "0033_routine_destinations",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796819992954,
+      "tag": "0034_bot_approvals",
+      "breakpoints": true
     }
   ]
 }

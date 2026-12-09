@@ -1,11 +1,25 @@
 import { and, desc, eq, isNull, like, or } from 'drizzle-orm'
+import { z } from 'zod'
 
 import type { BotAnswer } from '../analysis/turn'
 import type { Database } from '../db'
 import { NOTHING_REMEMBERED, type BotMemory, type RememberedNotes } from '../memory/bot-memory'
 import { botMemory } from '../memory/default'
 import { analysisCharts, analysisResults, botMessages, bots, projects } from '../db/schema'
+import { answerUrl } from '../analysis/delivery'
+import type { ModelChoice } from '../models/fallback'
+import { publicOrigin } from '../oauth-state'
 import { runBotTurn, type BotProject } from './agent'
+import {
+  askForApproval,
+  defaultApprovalDeps,
+  hasApprovalButtons,
+  type ApprovalDeps,
+  type PendingApproval,
+} from './approvals'
+import { destinationOfPlace } from './reminders'
+import { deliveryRequests } from './routine-delivery'
+import type { ToolDecision } from './runtime-turn'
 import { BotError, BotNotFoundError, listBots, type Bot } from './store'
 
 export { BotNotFoundError }
@@ -75,6 +89,15 @@ export type AskOptions = {
   }
   /** Where the bot remembers what the owner told it; LoopMem when it is set up. */
   memory?: BotMemory
+  /** The models the turn runs on, the main one first; the configured ones unless given. */
+  choices?: readonly ModelChoice[]
+  /** Where the model's usage is booked; the usage ledger unless given. */
+  record?: RecordRun
+  /**
+   * Where a gated tool asks the owner, in Telegram and the groups; the approval store, the outbox
+   * and the owner's chat unless given.
+   */
+  approvals?: ApprovalDeps
   /**
    * A thread of its own with no author, such as a routine's: the bot reads and adds to that thread
    * only, so the owner's conversation keeps its room for what the owner said.
@@ -167,6 +190,7 @@ export async function askBotForReply(
       await memory.noteOwnerMessage({ botId: bot.id, messageId: asked!.id, text: message })
     }
   }
+  const place = { botId: bot.id, botName: bot.name, channel: opts.channel, chatKey }
   const run: BotRun =
     opts.run ??
     ((input) =>
@@ -174,6 +198,17 @@ export async function askBotForReply(
         ...input,
         ledger: { agent: `bot:${bot.handle}`, projectId },
         signal: opts.signal,
+        ...(opts.choices ? { choices: opts.choices } : {}),
+        ...(opts.record ? { record: opts.record } : {}),
+        // Where the chat has buttons, a task waits for the owner's tap before it starts.
+        ...(hasApprovalButtons(opts.channel)
+          ? {
+              approvals: {
+                onDefer: async (call) =>
+                  askForApproval(db, place, call, opts.approvals ?? (await defaultApprovalDeps())),
+              },
+            }
+          : {}),
       }))
   const ran = await run({
     bot,
@@ -197,6 +232,84 @@ export async function askBotForReply(
   })
   return { reply: answer.text, replyId, bot, answer }
 }
+
+/**
+ * Resumes a turn that stopped for the owner's approval, with the owner's answer: the bot runs the
+ * call or not, says what came of it, and the answer is kept and sent to the conversation the bot
+ * was asked in.
+ */
+export async function resumeBotTurn(
+  db: Database,
+  pending: PendingApproval,
+  decision: ToolDecision,
+  opts: {
+    approvals?: ApprovalDeps
+    choices?: readonly ModelChoice[]
+    record?: RecordRun
+    memory?: BotMemory
+    signal?: AbortSignal
+  } = {},
+): Promise<{ reply: string; replyId: string }> {
+  const [row] = await db
+    .select({ projectId: bots.projectId })
+    .from(bots)
+    .where(eq(bots.id, pending.botId))
+  if (!row) throw new BotError(`The bot of request ${pending.approvalId} no longer exists`)
+  const team = await listBots(db, row.projectId)
+  const bot = team.find((b) => b.id === pending.botId)!
+  const [project] = await db
+    .select({ id: projects.id, name: projects.name, language: projects.language })
+    .from(projects)
+    .where(eq(projects.id, row.projectId))
+  const channel = botChannelSchema.parse(pending.channel)
+  const answer = await runBotTurn({
+    bot,
+    project: project!,
+    teammates: team.filter((b) => b.enabled).map((b) => b.handle),
+    message: '',
+    history: [],
+    channel,
+    depth: 0,
+    memory: await (opts.memory ?? botMemory()).read(bot.id, ''),
+    chatKey: pending.chatKey,
+    ledger: { agent: `bot:${bot.handle}`, projectId: row.projectId },
+    ...(opts.signal ? { signal: opts.signal } : {}),
+    ...(opts.choices ? { choices: opts.choices } : {}),
+    ...(opts.record ? { record: opts.record } : {}),
+    resume: { sessionId: pending.sessionId, decision },
+  })
+  const replyId = await storeAnswer(db, {
+    projectId: row.projectId,
+    botId: bot.id,
+    channel,
+    chatKey: pending.chatKey,
+    answer,
+  })
+  const deps = opts.approvals ?? (await defaultApprovalDeps())
+  const destination = destinationOfPlace(
+    { channel: channel === 'telegram' ? 'telegram' : 'group', chatKey: pending.chatKey },
+    deps.ownerChatId,
+  )
+  if (destination) {
+    const requests = await deliveryRequests({
+      destination,
+      botName: bot.name,
+      text: answer.text,
+      link: answerUrl(publicOrigin(process.env), row.projectId, replyId),
+      pieces: [],
+      png: async () => Buffer.alloc(0),
+    })
+    for (const [part, request] of requests.entries()) {
+      await deps.outbox.send(request, { key: `approval:${pending.approvalId}:answer:${part}` })
+    }
+  }
+  return { reply: answer.text, replyId }
+}
+
+/** Books a turn's model usage, as `runBotTurn` takes it. */
+type RecordRun = NonNullable<Parameters<typeof runBotTurn>[0]['record']>
+
+const botChannelSchema = z.enum(['app', 'telegram', 'group', 'routine', 'handoff'])
 
 /**
  * Whether the owner wrote this message: always in the owner's own chat (the app, the private

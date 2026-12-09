@@ -186,6 +186,7 @@ describe('every agent task over MCP', () => {
   // already chose, answer a chat message, apply a button pressed on Telegram or follow a Telegram
   // group that became a supergroup.
   const NOT_AGENT_TASKS = [
+    'bot-approval',
     'bot-handoff',
     'bot-reminder',
     'discord-reply',
