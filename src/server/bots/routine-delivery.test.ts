@@ -82,6 +82,16 @@ describe('the messages of one delivery', () => {
     expect(first).toMatchObject({ platform: 'slack', channel: slackDeliveryChannel('T1', 'C1') })
   })
 
+  it('answers in a Slack thread when the destination names one', async () => {
+    const [first] = await deliveryRequests({
+      ...answer,
+      destination: { platform: 'slack', teamId: 'T1', channelId: 'C1', threadTs: '1796.01' },
+      pieces: [],
+      png,
+    })
+    expect(first!.channel).toEqual({ id: 'T1/C1', type: 'thread', topicId: '1796.01' })
+  })
+
   it('sends to a Telegram group without a topic as a group message', async () => {
     const [first] = await deliveryRequests({
       ...answer,

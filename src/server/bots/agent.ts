@@ -30,6 +30,8 @@ import { botMemory } from '../memory/default'
 import type { BotChannel, HistoryMessage } from './conversation'
 import type { Bot } from './store'
 import { MAX_HANDOFFS } from './handoff'
+import { jobBackend } from '../db/job-backend'
+import { reminderTool, type ReminderPlace, type ReminderQueue } from './reminders'
 import { NOTHING_NEW } from './routine-delivery'
 import { handOffTool, instructionTool, profileTool, routineTools } from './tools'
 
@@ -158,7 +160,12 @@ export function turnTools(
   channel: BotChannel,
   depth: number,
   analysis: ReturnType<typeof analysisTools> = [],
-  opts: { remember?: boolean; reported?: readonly string[] } = {},
+  opts: {
+    remember?: boolean
+    reported?: readonly string[]
+    /** Where the conversation is and how a reminder is queued, so the bot can set one. */
+    reminders?: { place: ReminderPlace; enqueue: ReminderQueue }
+  } = {},
 ) {
   const owner = ownerTalks(channel)
   // A routine reads the news without what it already reported, so a story goes out once.
@@ -170,8 +177,16 @@ export function turnTools(
     ...analysis,
     ...(owner ? [...routineTools(bot), profileTool(bot)] : []),
     ...(owner && opts.remember ? [instructionTool(bot)] : []),
+    ...(opts.reminders && isTalk(channel)
+      ? [reminderTool({ ...opts.reminders.place, channel }, { enqueue: opts.reminders.enqueue })]
+      : []),
     ...(depth < MAX_HANDOFFS ? [handOffTool(bot, depth)] : []),
   ]
+}
+
+/** Whether people talk to the bot in this channel, rather than a routine or a teammate. */
+function isTalk(channel: BotChannel): channel is ReminderPlace['channel'] {
+  return channel === 'app' || channel === 'telegram' || channel === 'group'
 }
 
 /** Refuses a start_task call for a task that is not on the bot's list. */
@@ -246,6 +261,8 @@ export async function runBotTurn(input: {
   sources?: AnalysisSources
   /** What the bot remembers before this turn. */
   memory?: RememberedNotes
+  /** The group thread of this turn, where a reminder set now speaks; null for the owner's own. */
+  chatKey?: string | null
 }): Promise<BotAnswer> {
   const guard = botTaskGuard(input.bot)
   const choices = input.choices ?? modelChoices()
@@ -269,6 +286,15 @@ export async function runBotTurn(input: {
         turnTools(input.bot, input.channel, input.depth, analysis, {
           remember: botMemory() !== NO_MEMORY,
           reported: input.memory?.reported ?? [],
+          reminders: {
+            place: {
+              projectId: input.project.id,
+              handle: input.bot.handle,
+              channel: 'app',
+              chatKey: input.chatKey ?? null,
+            },
+            enqueue: (job) => jobBackend().enqueue(job),
+          },
         }),
       )
       .hooks({
