@@ -3,6 +3,7 @@ import { z } from 'zod'
 
 import { getDb } from '../db'
 import { jobBackend } from '../db/job-backend'
+import { botMemory } from '../memory/default'
 import { handOff, HandOffError } from './handoff'
 import { createRoutine, INSTRUCTION_MAX, listRoutines, RoutineError } from './routines'
 import { BotError, BotNotFoundError, updateBot, type Bot } from './store'
@@ -136,6 +137,46 @@ export function profileTool(bot: Pick<Bot, 'projectId' | 'handle'>) {
         if (error instanceof BotError) return `Not saved: ${error.message}`
         throw error
       }
+    })
+    .build()
+}
+
+/** At most this many characters in one kept instruction. */
+const KEPT_INSTRUCTION_MAX = 500
+
+/**
+ * The tool a bot keeps one of the owner's instructions with, read before every later turn however
+ * long ago it was given. Bound to the bot, so the instruction is always its own.
+ */
+export function instructionTool(bot: Pick<Bot, 'id' | 'handle'>) {
+  return tool('remember_instruction')
+    .describe(
+      'Keep an instruction the owner gave you about how to work from now on ("from now on", "always", "never", "stop doing"). It is read before every later turn, even long after this conversation. Write it as one short rule in English. When it replaces an earlier instruction listed under "What the owner told you to keep doing", copy that one into replaces.',
+    )
+    .input(
+      z.object({
+        instruction: z
+          .string()
+          .min(1)
+          .max(KEPT_INSTRUCTION_MAX)
+          .describe('The rule, as one sentence.'),
+        replaces: z
+          .string()
+          .min(1)
+          .max(KEPT_INSTRUCTION_MAX)
+          .optional()
+          .describe('The earlier instruction this one replaces, copied as it is listed.'),
+      }),
+    )
+    .execute(async ({ instruction, replaces }) => {
+      const { replaced } = await botMemory().rememberInstruction(bot.id, {
+        text: instruction,
+        ...(replaces ? { replaces } : {}),
+      })
+      if (replaces && !replaced) {
+        return `Kept. No earlier instruction matched "${replaces}", so nothing was retired; tell the owner if one still conflicts.`
+      }
+      return replaced ? 'Kept, and the earlier instruction was retired.' : 'Kept.'
     })
     .build()
 }

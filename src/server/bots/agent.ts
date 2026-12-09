@@ -21,14 +21,16 @@ import {
   replyLanguage,
   type BotAnswer,
 } from '../analysis/turn'
-import { CMO_TOOLS } from '../agents/tools/cmo'
+import { CMO_TOOLS, readNewsLeavingOut } from '../agents/tools/cmo'
 import { currentTimeTool } from '../agents/tools/current-time'
 import { modelChoices, withModelFallback, type ModelChoice } from '../models/fallback'
 import { recordModelRun, type Ledger } from '../models/run'
+import { NO_MEMORY, type RememberedNotes } from '../memory/bot-memory'
+import { botMemory } from '../memory/default'
 import type { BotChannel, HistoryMessage } from './conversation'
 import type { Bot } from './store'
 import { MAX_HANDOFFS } from './handoff'
-import { handOffTool, profileTool, routineTools } from './tools'
+import { handOffTool, instructionTool, profileTool, routineTools } from './tools'
 
 const ALL_TOOLS = [...CMO_TOOLS, currentTimeTool]
 
@@ -81,6 +83,7 @@ export function botSystemPrompt(
   project: BotProject,
   teammates: readonly string[] = [],
   channel: BotChannel = 'app',
+  memory?: RememberedNotes,
 ): string {
   const team = teammates.filter((h) => h !== bot.handle)
   return [
@@ -89,6 +92,7 @@ export function botSystemPrompt(
     `## Your voice\n${bot.voice}`,
     `## What you do\n${bot.instructions}`,
     team.length > 0 ? `## Your teammates\n${team.map((h) => `@${h}`).join(', ')}` : '',
+    memory ? rememberedSection(memory) : '',
     SHARED_RULES,
     isAnalyst(bot) ? ANALYST_RULES : '',
     ownerTalks(channel) ? OWNER_RULES : '',
@@ -97,6 +101,29 @@ export function botSystemPrompt(
   ]
     .filter(Boolean)
     .join('\n\n')
+}
+
+/**
+ * What the bot remembers, read from its memory before the turn: the instructions the owner asked it
+ * to keep, oldest first, and the notes that match this message. Empty when it remembers nothing.
+ */
+function rememberedSection(memory: RememberedNotes): string {
+  const parts: string[] = []
+  if (memory.instructions.length > 0) {
+    parts.push(
+      `## What the owner told you to keep doing\nFollow these until the owner says otherwise. When two disagree, the later one wins.\n${list(memory.instructions)}`,
+    )
+  }
+  if (memory.notes.length > 0) {
+    parts.push(
+      `## What you remember about the owner and the project\nNotes from earlier conversations that match this message. Use them as context, not as facts about the site.\n${list(memory.notes)}`,
+    )
+  }
+  return parts.join('\n\n')
+}
+
+function list(lines: readonly string[]): string {
+  return lines.map((line) => `- ${line}`).join('\n')
 }
 
 /** Whether the owner is the one talking in this turn, rather than a routine or a teammate. */
@@ -117,7 +144,7 @@ export function botTools(bot: Bot) {
 
 /**
  * The tools of one turn: the bot's own, its routine tools when the owner is talking (in the app or
- * on Telegram), and hand_off while the chain of hand-offs is below its limit. Only the owner
+ * on Telegram), the tool that keeps an instruction when the bot has a memory, and hand_off while the chain of hand-offs is below its limit. Only the owner
  * schedules recurring work: a routine or a teammate's hand-off never creates a routine.
  */
 export function turnTools(
@@ -125,11 +152,18 @@ export function turnTools(
   channel: BotChannel,
   depth: number,
   analysis: ReturnType<typeof analysisTools> = [],
+  opts: { remember?: boolean; reported?: readonly string[] } = {},
 ) {
+  const owner = ownerTalks(channel)
+  // A routine reads the news without what it already reported, so a story goes out once.
+  const own = botTools(bot).map((t) =>
+    channel === 'routine' && t.name === 'read_news' ? readNewsLeavingOut(opts.reported ?? []) : t,
+  )
   return [
-    ...botTools(bot),
+    ...own,
     ...analysis,
-    ...(ownerTalks(channel) ? [...routineTools(bot), profileTool(bot)] : []),
+    ...(owner ? [...routineTools(bot), profileTool(bot)] : []),
+    ...(owner && opts.remember ? [instructionTool(bot)] : []),
     ...(depth < MAX_HANDOFFS ? [handOffTool(bot, depth)] : []),
   ]
 }
@@ -204,6 +238,8 @@ export async function runBotTurn(input: {
   record?: (model: string, run: Parameters<typeof recordModelRun>[2]) => Promise<void>
   /** Where an analyst reads the project's metrics; the database and the analytics APIs by default. */
   sources?: AnalysisSources
+  /** What the bot remembers before this turn. */
+  memory?: RememberedNotes
 }): Promise<BotAnswer> {
   const guard = botTaskGuard(input.bot)
   const choices = input.choices ?? modelChoices()
@@ -220,8 +256,15 @@ export async function runBotTurn(input: {
       .input(z.object({ message: z.string() }))
       .model(choice.model)
       .plugins(Provider.builtins())
-      .system(botSystemPrompt(input.bot, input.project, input.teammates, input.channel))
-      .tools(turnTools(input.bot, input.channel, input.depth, analysis))
+      .system(
+        botSystemPrompt(input.bot, input.project, input.teammates, input.channel, input.memory),
+      )
+      .tools(
+        turnTools(input.bot, input.channel, input.depth, analysis, {
+          remember: botMemory() !== NO_MEMORY,
+          reported: input.memory?.reported ?? [],
+        }),
+      )
       .hooks({
         ...toolAuditHooks,
         pre_tool_call: async (ctx) => {

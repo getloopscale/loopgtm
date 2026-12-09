@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { SlackMessage } from '../slack/webhook'
 import type { TelegramMessage } from '../telegram/updates'
-import { asOneSlackMessage, asOneTelegramMessage } from './inbox'
+import { asOneSlackMessage, asOneTelegramMessage, sentByOwner, slackOwnerIdFrom } from './inbox'
 
 /** Several messages sent in a row are answered as one turn: their texts in order, replying to the last. */
 
@@ -54,5 +54,24 @@ describe('messages sent in a row', () => {
 
   it('refuse an empty run, which the queue never hands over', () => {
     expect(() => asOneSlackMessage([])).toThrow(/no message/)
+  })
+})
+
+describe("whether a turn is the owner's", () => {
+  it('is when every message of the burst came from the owner', () => {
+    expect(sentByOwner(7, [7, 7])).toBe(true)
+  })
+
+  it('is not when one message of the burst came from someone else', () => {
+    expect(sentByOwner(7, [7, 8])).toBe(false)
+  })
+
+  it('is never when the owner is not known', () => {
+    expect(sentByOwner(null, ['U1'])).toBe(false)
+  })
+
+  it("reads the owner's Slack user id from SLACK_OWNER_USER_ID", () => {
+    expect(slackOwnerIdFrom({ SLACK_OWNER_USER_ID: ' U0CPZ136P99 ' })).toBe('U0CPZ136P99')
+    expect(slackOwnerIdFrom({})).toBeNull()
   })
 })

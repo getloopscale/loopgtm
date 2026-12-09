@@ -9,6 +9,13 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Added
 
+- Each bot has a memory in loopmem. It reads the instructions the owner asked it to keep before every
+  turn, however long ago they were given, and the notes from the owner's earlier messages that match
+  the question. The owner's messages go to the memory through a `remember-owner-message` job, and
+  the bot keeps a rule with `remember_instruction`. Messages in Slack count as the owner's only with
+  `SLACK_OWNER_USER_ID` set (!111)
+- A routine reports each news story once: the addresses it cites are remembered, and its next
+  `read_news` leaves those stories out (!111)
 - loopmem runs beside the app in the production compose, as the bots' memory, with a pgvector
   Postgres of its own on the compose network only. It embeds on the server and calls Gemini with the
   app's `GEMINI_API_KEY`. A deploy now needs `LOOPMEM_API_KEY` and four database passwords in
@@ -177,6 +184,9 @@ All notable changes to LoopGTM are recorded here. The format follows
 
 ### Changed
 
+- A routine reads and writes a thread of its own. It no longer reads the owner's conversation,
+  and its messages no longer push the owner's out of what the bot reads; the app still shows them
+  in the conversation (!111)
 - Three messages typed in a row in Slack or Telegram get one answer. A message waits 3 seconds for
   the next one of its conversation, each new one restarting the wait up to 12 seconds after the
   first, and the bot then answers them together instead of answering the first alone (!108)

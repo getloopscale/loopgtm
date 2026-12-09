@@ -164,10 +164,28 @@ export const keywordResearchTool = tool('keyword_research')
   })
   .build()
 
+const READ_NEWS_ABOUT =
+  "Read the week's top news stories on the project's topics, ranked, each with its address and the sources that carry it. The news task refreshes them every morning; start it with start_task when this list is empty or old."
+
+/**
+ * read_news for a routine, leaving out the stories it already reported, so a story is reported once
+ * and the list still holds ten.
+ */
+export function readNewsLeavingOut(reported: readonly string[]) {
+  const known = new Set(reported)
+  return tool('read_news')
+    .describe(
+      `${READ_NEWS_ABOUT} Stories you already reported are left out; when nothing new is left, say there is nothing new.`,
+    )
+    .input(z.object({ projectId }))
+    .execute(async ({ projectId }) =>
+      JSON.stringify(await topNews(getDb(), projectId, new Date(), 10, known)),
+    )
+    .build()
+}
+
 export const readNewsTool = tool('read_news')
-  .describe(
-    "Read the week's top news stories on the project's topics, ranked, each with its address and the sources that carry it. The news task refreshes them every morning; start it with start_task when this list is empty or old.",
-  )
+  .describe(READ_NEWS_ABOUT)
   .input(z.object({ projectId }))
   .execute(async ({ projectId }) => JSON.stringify(await topNews(getDb(), projectId)))
   .build()

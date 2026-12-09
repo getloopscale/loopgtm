@@ -101,3 +101,19 @@ export function asOneSlackMessage(messages: readonly SlackMessage[]): SlackMessa
 export function asOneTelegramMessage(messages: readonly TelegramMessage[]): TelegramMessage {
   return asOne('telegram', messages)
 }
+
+/**
+ * Whether a turn is the owner's: every message of its burst came from the owner. Only then does
+ * what it says go to the bot's memory; a teammate in a group does not teach the bot.
+ */
+export function sentByOwner<Id extends string | number>(
+  owner: Id | null,
+  senders: readonly Id[],
+): boolean {
+  return owner !== null && senders.length > 0 && senders.every((sender) => sender === owner)
+}
+
+/** The owner's Slack user id, from `SLACK_OWNER_USER_ID`; null when it is not set. */
+export function slackOwnerIdFrom(env: NodeJS.ProcessEnv = process.env): string | null {
+  return env.SLACK_OWNER_USER_ID?.trim() || null
+}

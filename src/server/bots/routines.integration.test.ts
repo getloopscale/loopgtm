@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { PooledDatabase } from '../db'
 import * as schema from '../db/schema'
-import { BotNotFoundError, listMessages, type BotRun } from './conversation'
+import { askBot, BotNotFoundError, listMessages, type BotRun } from './conversation'
 import {
   createRoutine,
   deleteRoutine,
@@ -181,6 +181,45 @@ describe.skipIf(!url)('bot routines in Postgres', () => {
       ['owner', 'routine'],
       ['bot', 'routine'],
     ])
+  })
+
+  it("reads its own earlier runs and none of the owner's conversation", async () => {
+    const routine = await createRoutine(db, projectId, 'scout', {
+      ...daily,
+      instruction: 'List the new stories on agent hosting.',
+    })
+    await askBot(db, projectId, 'scout', 'Owner note: my favourite colour is teal.', {
+      channel: 'app',
+      run: async () => 'Noted.',
+    })
+    const seen: string[][] = []
+    const run: BotRun = async ({ history }) => {
+      seen.push(history.map((m) => m.text))
+      return `Run ${seen.length} of the routine`
+    }
+    for (let i = 0; i < 2; i++) {
+      const runId = await testRoutine(db, projectId, 'scout', routine.id, async () => {})
+      await runRoutine(db, runId, { run })
+    }
+    expect(seen[1]).toContain('Run 1 of the routine')
+    expect(seen.flat().join('\n')).not.toContain('favourite colour')
+  })
+
+  it("leaves a routine's messages out of what the bot reads when the owner talks", async () => {
+    const routine = await createRoutine(db, projectId, 'compass', daily)
+    const runId = await testRoutine(db, projectId, 'compass', routine.id, async () => {})
+    await runRoutine(db, runId, { run: async () => 'Three stories from the routine.' })
+    let history: readonly { channel: string }[] = []
+    await askBot(db, projectId, 'compass', 'What did we decide yesterday?', {
+      channel: 'app',
+      run: async (input) => {
+        history = input.history
+        return 'We decided nothing.'
+      },
+    })
+    expect(history.map((m) => m.channel)).not.toContain('routine')
+    const shown = await listMessages(db, projectId, 'compass')
+    expect(shown.map((m) => m.text)).toContain('Three stories from the routine.')
   })
 
   it('records a failed run instead of throwing', async () => {
