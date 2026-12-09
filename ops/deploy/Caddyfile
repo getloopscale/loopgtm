@@ -1,4 +1,7 @@
+# The app is a signed-in panel, not a page for search. The product page lives at
+# https://www.getloopscale.com/loopgtm/, and noindex keeps the panel from competing with it.
 {$LOOPGTM_DOMAIN} {
 	encode zstd gzip
+	header X-Robots-Tag "noindex, nofollow"
 	reverse_proxy app:3000
 }
