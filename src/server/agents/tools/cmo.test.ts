@@ -213,6 +213,7 @@ describe('every agent task over MCP', () => {
       'marketing-mix',
       'news',
       'post-metrics',
+      'github-metrics',
       'x-posts',
       'linkedin-posts',
       'reddit-replies',
