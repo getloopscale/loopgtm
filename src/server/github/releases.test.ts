@@ -49,12 +49,13 @@ describe('which releases become posts', () => {
     expect(tooOld).toEqual([])
   })
 
-  it('writes about the three newest at most, leaving the rest for the next run', () => {
-    const { write } = releasesToWrite(
-      [1, 2, 3, 4, 5].map((id) => release(id, daysAgo(6 - id))),
+  it('writes about the newest release only, and marks the older ones of the window as superseded', () => {
+    const { write, superseded } = releasesToWrite(
+      [1, 2, 3, 4].map((id) => release(id, daysAgo(5 - id))),
       new Set(),
       now,
     )
-    expect(write.map((r) => r.id)).toEqual([5, 4, 3])
+    expect(write.map((r) => r.id)).toEqual([4])
+    expect(superseded.map((r) => r.id)).toEqual([3, 2, 1])
   })
 })

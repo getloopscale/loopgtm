@@ -8,6 +8,11 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Fixed
+
+- A repository that shipped several releases within 14 days got an X and a LinkedIn post for each
+  of them; only its newest release gets posts now (#18)
+
 ## [0.4.0] - 2026-12-09
 
 ### Added
