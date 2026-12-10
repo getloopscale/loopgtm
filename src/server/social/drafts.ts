@@ -38,6 +38,19 @@ export const CHANNEL_RULES: Record<SocialChannel, string> = {
     "LinkedIn: each item is one post of at most 3000 characters, in the founder's first person, opening with a line that makes the reader stop. Short paragraphs. At most 3 hashtags at the end.",
 }
 
+/** A release as the X and LinkedIn agents see it. */
+export type ReleaseInput = {
+  repo: string
+  tag: string
+  name: string | null
+  url: string
+  notes: string
+  description: string | null
+}
+
+/** Release notes past this length are cut: the agent needs what changed, not the whole changelog. */
+const RELEASE_NOTES_CHARS = 4000
+
 export type SocialPost = { posts: string[]; slides?: Slide[]; rationale: string }
 
 export function socialPrompt(input: {
@@ -50,14 +63,23 @@ export function socialPrompt(input: {
   news?: { title: string; url: string; sourceCount: number; confidence: string }[]
   /** The channel's posts of the last 30 days with their latest metrics, most engaging first. */
   performance?: { body: string; impressions: number | null; engagements: number | null }[]
+  /** A release of a followed repository: the run writes one post about it and nothing else. */
+  release?: ReleaseInput
 }) {
-  const count = POSTS_PER_RUN[input.channel]
+  const count = input.release ? 1 : POSTS_PER_RUN[input.channel]
   const system = [
     `You are the ${input.channel === 'x' ? 'X' : 'LinkedIn'} agent of LoopGTM, an AI marketing team for one company.`,
-    `Write ${count} new ${count === 1 ? 'post' : 'posts'} in ${languageName(input.language)}, taken from the content strategy and in the brand voice.`,
+    input.release
+      ? `Write 1 new post in ${languageName(input.language)} about the release under "## The release", and only about it, in the brand voice and serving the content strategy.`
+      : `Write ${count} new ${count === 1 ? 'post' : 'posts'} in ${languageName(input.language)}, taken from the content strategy and in the brand voice.`,
     CHANNEL_RULES[input.channel],
     'Rules:',
     '- State only what the strategy or the voice documents say about the product. Never invent a number, a customer, a testimonial or a result.',
+    ...(input.release
+      ? [
+          '- About the release, state only what its notes say. Lead with what a user can now do, not with the version number. Include the release address exactly once.',
+        ]
+      : []),
     '- Do not repeat a topic or an opening of the recent posts.',
     '- No em dashes. Plain words; no hype the documents do not use.',
     '- Never write for Hacker News.',
@@ -74,6 +96,19 @@ export function socialPrompt(input: {
       : 'Finish by calling submit_result with "items": each item has "post" (the whole text of the post, paragraphs separated by blank lines), "slides" when it has a carousel, and "rationale".',
   ].join('\n')
   const message = [
+    ...(input.release
+      ? [
+          '## The release',
+          `Repository: ${input.release.repo}${input.release.description ? ` (${input.release.description})` : ''}`,
+          `Version: ${input.release.tag}${input.release.name && input.release.name !== input.release.tag ? `, "${input.release.name}"` : ''}`,
+          `Address: ${input.release.url}`,
+          'Notes:',
+          input.release.notes.trim()
+            ? input.release.notes.slice(0, RELEASE_NOTES_CHARS)
+            : 'No notes.',
+          '',
+        ]
+      : []),
     '## Content strategy',
     input.strategy,
     '',
@@ -206,7 +241,30 @@ export async function runSocialDrafts(
   { db, signal }: TaskContext,
   deps: { generate?: Generate; now?: Date; storage?: string } = {},
 ): Promise<string> {
+  const count = await queueSocialPosts(db, projectId, channel, { signal, ...deps })
+  return `Queued ${count} ${channel === 'x' ? 'X' : 'LinkedIn'} ${count === 1 ? 'post' : 'posts'} for approval.`
+}
+
+/**
+ * Writes posts for one channel from the strategy and the voice, or about one release, and puts them
+ * in the approval queue. Returns how many cards were queued.
+ */
+export async function queueSocialPosts(
+  db: Database,
+  projectId: string,
+  channel: SocialChannel,
+  deps: {
+    signal: AbortSignal
+    generate?: Generate
+    now?: Date
+    storage?: string
+    release?: ReleaseInput
+    /** The agent the cards and the model calls are counted under; the channel by default. */
+    agent?: string
+  },
+): Promise<number> {
   const now = deps.now ?? new Date()
+  const agent = deps.agent ?? channel
   const [project] = await db.select().from(projects).where(eq(projects.id, projectId))
   if (!project) throw new Error(`Project ${projectId} does not exist`)
   const strategy = await readyDocument(db, projectId, 'content-strategy')
@@ -232,26 +290,31 @@ export async function runSocialDrafts(
     voice,
     recent: recent.map((r) => r.body.slice(0, 280)),
     language: project.language === 'pt-BR' ? 'pt-BR' : 'en',
-    news: await topNews(db, projectId, now, NEWS_IN_PROMPT),
+    news: deps.release ? [] : await topNews(db, projectId, now, NEWS_IN_PROMPT),
     performance: (await postsWithMetrics(db, projectId, now))
       .filter((p) => p.channel === channel)
       .slice(0, PERFORMANCE_IN_PROMPT),
+    release: deps.release,
   })
   const generate: Generate =
     deps.generate ??
     (async ({ system, message }) => {
       const run = await runForResult({
-        name: `${channel}-posts`,
-        ledger: { agent: channel, projectId },
+        name: `${agent}-posts`,
+        ledger: { agent, projectId },
         system,
         message,
         schema: answerSchema(channel),
-        signal,
+        signal: deps.signal,
         maxIterations: 8,
       })
       return toItems(channel, run.result)
     })
-  const cards = toDrafts(channel, await generate(prompt))
+  const items = await generate(prompt)
+  const cards = toDrafts(
+    channel,
+    deps.release ? items.map((item) => withAddress(item, deps.release!.url)) : items,
+  )
   for (const card of cards) {
     const media = []
     for (const [i, slide] of (card.slides ?? []).entries()) {
@@ -270,13 +333,25 @@ export async function runSocialDrafts(
     }
     await addDraft(db, {
       projectId,
-      agent: channel,
+      agent,
       channel,
       body: card.body,
       media,
-      payload: card.payload,
+      payload: deps.release ? { ...card.payload, release: deps.release.url } : card.payload,
       rationale: card.rationale,
     })
   }
-  return `Queued ${cards.length} ${channel === 'x' ? 'X' : 'LinkedIn'} ${cards.length === 1 ? 'post' : 'posts'} for approval.`
+  return cards.length
+}
+
+/**
+ * A post about a release carries the release's address. When the model left it out, it goes on its
+ * own line at the end of the last post, so the reader can always reach the notes.
+ */
+export function withAddress(item: SocialPost, url: string): SocialPost {
+  if (item.posts.some((post) => post.includes(url))) return item
+  const posts = [...item.posts]
+  const last = posts.length - 1
+  posts[last] = `${posts[last]}\n\n${url}`
+  return { ...item, posts }
 }

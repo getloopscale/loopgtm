@@ -496,6 +496,28 @@ export const ptBR: Copy = {
       'As notícias seguem os temas da estratégia de conteúdo. Escreva a estratégia primeiro.',
     error: 'Não deu certo',
   },
+  githubRepos: {
+    heading: 'Repositórios no GitHub',
+    lede: 'Estrelas, visitas, clones e os sites que mandam gente para cada repositório que você segue, lidos toda manhã. Cada release nova também vira um post de X e um de LinkedIn na fila de aprovação.',
+    table: 'Repositórios no GitHub',
+    repo: 'Repositório',
+    stars: 'Estrelas',
+    starsWeek: 'Estrelas em 7 dias',
+    views: 'Visitas em 7 dias',
+    viewers: 'Visitantes únicos por dia, somados',
+    clones: 'Clones em 7 dias',
+    referrers: 'Principais origens, 14 dias',
+    trafficHelp:
+      'Visitas, clones e origens precisam de um token do GitHub (GITHUB_TOKEN) com acesso de escrita ao repositório e a permissão Administration: read. As estrelas são lidas sem ele.',
+    noTraffic: 'Sem tráfego',
+    notYet: 'Ainda não lido',
+    remove: 'Deixar de seguir',
+    addLabel: 'Repositórios para seguir, um por linha (dono/nome ou o endereço)',
+    add: 'Seguir',
+    error: 'Não foi possível alterar os repositórios',
+    empty:
+      'Nenhum repositório seguido ainda. Adicione aqueles cujas releases e números devem contar.',
+  },
   postMetrics: {
     heading: 'Posts publicados',
     lede: 'Como cada post foi na sua rede, lido toda manhã por 30 dias depois que sai. Os agentes do X e do LinkedIn veem esses números quando escrevem.',

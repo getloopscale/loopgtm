@@ -1,0 +1,203 @@
+import { and, eq } from 'drizzle-orm'
+import { drizzle } from 'drizzle-orm/node-postgres'
+import { migrate } from 'drizzle-orm/node-postgres/migrator'
+import pg from 'pg'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { Database } from '../db'
+import * as schema from '../db/schema'
+import { queueSocialPosts } from '../social/drafts'
+
+import { GitHubReadError, TRAFFIC_PERMISSION, type GitHubApi, type GitHubRelease } from './api'
+import { runReleasePosts } from './releases'
+import {
+  followRepos,
+  GitHubRepoError,
+  readGitHubMetrics,
+  repoSummaries,
+  unfollowRepo,
+} from './store'
+
+const url = process.env.DATABASE_URL
+const now = new Date('2026-12-09T12:00:00Z')
+const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000).toISOString()
+
+const release = (
+  id: number,
+  published: string,
+  extra: Partial<GitHubRelease> = {},
+): GitHubRelease => ({
+  id,
+  tag_name: `v1.${id}.0`,
+  name: `1.${id}.0`,
+  html_url: `https://github.com/acme/tool/releases/tag/v1.${id}.0`,
+  body: `Adds feature ${id}.`,
+  draft: false,
+  prerelease: false,
+  published_at: published,
+  ...extra,
+})
+
+function fakeApi(overrides: Partial<GitHubApi> = {}): GitHubApi {
+  return {
+    releases: async () => [],
+    counts: async () => ({ stars: 10, forks: 1 }),
+    views: async () => [],
+    clones: async () => [],
+    referrers: async () => [],
+    ...overrides,
+  }
+}
+
+describe.skipIf(!url)('GitHub repositories of a project in Postgres', () => {
+  let pool: pg.Pool
+  let db: Database
+  let project: string
+  const projects: string[] = []
+  const ctx = () => ({ db, signal: new AbortController().signal, extendLease: async () => {} })
+
+  beforeAll(async () => {
+    pool = new pg.Pool({ connectionString: url })
+    db = drizzle(pool, { schema })
+    await migrate(db, { migrationsFolder: 'drizzle' })
+  })
+
+  // Each test gets its own project that already follows acme/tool and has a strategy written.
+  beforeEach(async () => {
+    const [row] = await db
+      .insert(schema.projects)
+      .values({ name: 'Releases', siteUrl: `https://releases-${crypto.randomUUID()}.example/` })
+      .returning()
+    project = row!.id
+    projects.push(project)
+    await db.insert(schema.documents).values([
+      {
+        projectId: project,
+        kind: 'content-strategy',
+        state: 'ready',
+        content: 'Talk about releases.',
+      },
+      { projectId: project, kind: 'brand-voice', state: 'ready', content: 'Plain words.' },
+    ])
+    await followRepos(db, project, ['acme/tool'])
+  })
+
+  afterAll(async () => {
+    for (const id of projects) await db.delete(schema.projects).where(eq(schema.projects.id, id))
+    await pool?.end()
+  })
+
+  it('follows repositories by name or address, once each, and refuses a name that is not one', async () => {
+    expect(
+      await followRepos(db, project, ['Acme/Tool', 'https://github.com/acme/tool', 'acme/other']),
+    ).toEqual({ added: ['acme/other'] })
+    await expect(followRepos(db, project, ['not a repo'])).rejects.toBeInstanceOf(GitHubRepoError)
+    const other = (await repoSummaries(db, project)).find((r) => r.fullName === 'acme/other')!
+    expect(await unfollowRepo(db, project, other.id)).toBe(true)
+    expect((await repoSummaries(db, project)).map((r) => r.fullName)).toEqual(['acme/tool'])
+  })
+
+  it('turns a new release into one X and one LinkedIn card, only once', async () => {
+    const generate = vi.fn(async (prompt: { system: string; message: string }) => {
+      expect(prompt.message).toContain('Adds feature 7.')
+      return [{ posts: ['Feature 7 is out.'], rationale: 'Release v1.7.0 of acme/tool' }]
+    })
+    const queue: typeof queueSocialPosts = (database, id, channel, deps) =>
+      queueSocialPosts(database, id, channel, { ...deps, generate })
+    const api = fakeApi({
+      releases: async () => [
+        release(7, daysAgo(1)),
+        release(6, daysAgo(30)),
+        release(8, daysAgo(0), { prerelease: true }),
+      ],
+    })
+    expect(await runReleasePosts(project, ctx(), { api, now, queue })).toBe(
+      'Queued 2 posts about 1 release for approval.',
+    )
+    expect(await runReleasePosts(project, ctx(), { api, now, queue })).toBe(
+      'No new release to write about.',
+    )
+    const cards = await db
+      .select()
+      .from(schema.drafts)
+      .where(and(eq(schema.drafts.projectId, project), eq(schema.drafts.agent, 'releases')))
+    expect(cards.map((c) => c.channel).sort()).toEqual(['linkedin', 'x'])
+    for (const card of cards) {
+      expect(card.status).toBe('draft')
+      expect(card.body).toContain('https://github.com/acme/tool/releases/tag/v1.7.0')
+    }
+    const [repo] = await db
+      .select()
+      .from(schema.githubRepos)
+      .where(eq(schema.githubRepos.projectId, project))
+    const seen = await db
+      .select()
+      .from(schema.githubReleases)
+      .where(eq(schema.githubReleases.repoId, repo!.id))
+    expect(seen.map((r) => [r.tag, r.outcome]).sort()).toEqual([
+      ['v1.6.0', 'too-old'],
+      ['v1.7.0', 'posts'],
+    ])
+  })
+
+  it('does not write the X card again when only the LinkedIn card failed', async () => {
+    let calls = 0
+    const queue: typeof queueSocialPosts = async (database, id, channel, deps) => {
+      calls++
+      if (channel === 'linkedin' && calls === 2) throw new Error('model timed out')
+      return queueSocialPosts(database, id, channel, {
+        ...deps,
+        generate: async () => [{ posts: [`${channel} about 9`], rationale: 'v1.9.0' }],
+      })
+    }
+    const api = fakeApi({ releases: async () => [release(9, daysAgo(1))] })
+    await expect(runReleasePosts(project, ctx(), { api, now, queue })).rejects.toThrow(
+      'model timed out',
+    )
+    await runReleasePosts(project, ctx(), { api, now, queue })
+    const cards = await db
+      .select({ channel: schema.drafts.channel })
+      .from(schema.drafts)
+      .where(and(eq(schema.drafts.projectId, project), eq(schema.drafts.channel, 'x')))
+    expect(cards).toHaveLength(1)
+  })
+
+  it('stores stars, daily traffic and referrers, and shows the last 7 days', async () => {
+    const api = fakeApi({
+      counts: async () => ({ stars: 42, forks: 3 }),
+      views: async () => [
+        { day: '2026-12-07', count: 30, uniques: 12 },
+        { day: '2026-12-08', count: 10, uniques: 5 },
+      ],
+      clones: async () => [{ day: '2026-12-08', count: 4, uniques: 2 }],
+      referrers: async () => [{ referrer: 'news.ycombinator.com', views: 25, viewers: 20 }],
+    })
+    expect(await readGitHubMetrics(db, { api, now })).toMatch(/^Read (\d+) of \1 GitHub/)
+    const [summary] = await repoSummaries(db, project, now)
+    expect(summary).toMatchObject({
+      fullName: 'acme/tool',
+      stars: 42,
+      views: 40,
+      viewers: 17,
+      clones: 4,
+      referrers: [{ referrer: 'news.ycombinator.com', views: 25, viewers: 20 }],
+      trafficError: null,
+    })
+  })
+
+  it('keeps the stars and says what is missing when the token cannot read traffic', async () => {
+    const denied = async () => {
+      throw new GitHubReadError(`${TRAFFIC_PERMISSION}. GitHub answered 403`, 403)
+    }
+    const api = fakeApi({
+      counts: async () => ({ stars: 43, forks: 3 }),
+      views: denied,
+      clones: denied,
+      referrers: denied,
+    })
+    await readGitHubMetrics(db, { api, now })
+    const [summary] = await repoSummaries(db, project, now)
+    expect(summary!.stars).toBe(43)
+    expect(summary!.trafficError).toMatch(/Administration read permission/)
+  })
+})

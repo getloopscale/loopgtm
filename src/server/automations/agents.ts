@@ -1,6 +1,7 @@
 import { runAudit } from '../audit/run'
 import { runGeo } from '../geo/store'
 import { runNews } from '../news/store'
+import { runReleasePosts } from '../github/releases'
 import { runFindCreators } from '../influencers/find'
 import { runCommunity } from '../reddit/community'
 import { runSocialDrafts } from '../social/drafts'
@@ -33,6 +34,12 @@ export const AGENTS: Record<string, AgentSpec> = {
     label: 'LinkedIn posts',
     channels: ['linkedin'],
     run: (id, ctx) => runSocialDrafts(id, 'linkedin', ctx),
+  },
+  releases: {
+    label: 'Release posts',
+    // Writes for X and LinkedIn in one run, one post each per release; not one channel's agent.
+    channels: [],
+    run: (id, ctx) => runReleasePosts(id, ctx),
   },
   influencers: { label: 'Creator list', channels: [], run: (id, ctx) => runFindCreators(id, ctx) },
   reddit: {

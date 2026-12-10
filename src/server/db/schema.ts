@@ -941,3 +941,83 @@ export const botRoutineRuns = pgTable(
     index('bot_routine_runs_recent_idx').on(t.routineId, t.scheduledFor),
   ],
 )
+
+/** A GitHub repository the project follows: its releases become posts and its numbers are read daily. */
+export const githubRepos = pgTable(
+  'github_repos',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    /** `owner/name`, lower case. */
+    fullName: text('full_name').notNull(),
+    /**
+     * Why the last daily read had no traffic numbers, such as a token without the Administration
+     * read permission; null when the traffic was read.
+     */
+    trafficError: text('traffic_error'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('github_repos_project_name_idx').on(t.projectId, t.fullName)],
+)
+
+/**
+ * A release of a followed repository that LoopGTM has seen. `draftedAt` is set once its posts are in
+ * the approval queue, or when it was too old to write about, so a release never becomes posts twice.
+ */
+export const githubReleases = pgTable(
+  'github_releases',
+  {
+    repoId: uuid('repo_id')
+      .notNull()
+      .references(() => githubRepos.id, { onDelete: 'cascade' }),
+    /** GitHub's numeric id of the release. */
+    releaseId: bigint('release_id', { mode: 'number' }).notNull(),
+    tag: text('tag').notNull(),
+    url: text('url').notNull(),
+    publishedAt: timestamp('published_at', { withTimezone: true }).notNull(),
+    draftedAt: timestamp('drafted_at', { withTimezone: true }),
+    /** `posts` when its cards were queued, `too-old` when it was seen after the window to write. */
+    outcome: text('outcome').$type<'posts' | 'too-old'>(),
+  },
+  (t) => [primaryKey({ columns: [t.repoId, t.releaseId] })],
+)
+
+/**
+ * One day of a followed repository. Stars and forks are the count when it was read; views and
+ * clones are GitHub's numbers for that day, which its traffic API keeps for 14 days only, so each
+ * daily read stores them before they are gone. They stay null when the token cannot read traffic.
+ */
+export const githubRepoDays = pgTable(
+  'github_repo_days',
+  {
+    repoId: uuid('repo_id')
+      .notNull()
+      .references(() => githubRepos.id, { onDelete: 'cascade' }),
+    day: date('day', { mode: 'string' }).notNull(),
+    stars: integer('stars'),
+    forks: integer('forks'),
+    views: integer('views'),
+    viewers: integer('viewers'),
+    clones: integer('clones'),
+    cloners: integer('cloners'),
+    recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.repoId, t.day] })],
+)
+
+/** GitHub's top referring sites of a repository over the 14 days before `day`, as read that day. */
+export const githubReferrers = pgTable(
+  'github_referrers',
+  {
+    repoId: uuid('repo_id')
+      .notNull()
+      .references(() => githubRepos.id, { onDelete: 'cascade' }),
+    day: date('day', { mode: 'string' }).notNull(),
+    referrer: text('referrer').notNull(),
+    views: integer('views').notNull(),
+    viewers: integer('viewers').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.repoId, t.day, t.referrer] })],
+)
