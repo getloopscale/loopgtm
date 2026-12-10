@@ -25,6 +25,7 @@ import { useState, type ComponentType, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 
 import { useConversations } from '../../hooks/use-conversations'
+import { useWeek } from '../../hooks/use-week'
 import { useCopy } from '../../lib/copy'
 import type { Conversation } from '../../lib/conversations'
 
@@ -56,6 +57,7 @@ function Place({
 }) {
   const { t } = useCopy()
   const active = usePlace() === id
+  const working = useWeek().workingIn === id
   return (
     <Link
       to={to}
@@ -67,7 +69,20 @@ function Place({
     >
       <Icon className={`size-4 shrink-0 ${active ? '' : 'opacity-80'}`} />
       <span className="truncate">{label}</span>
-      {attention ? <SetupCount attention={attention} className="ml-auto" /> : null}
+      {working ? (
+        <span
+          role="status"
+          aria-label={t.week.workingHere}
+          data-week-working=""
+          className="relative ml-auto flex size-2"
+        >
+          <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-60 motion-reduce:animate-none" />
+          <span className="relative inline-flex size-2 rounded-full bg-primary" />
+        </span>
+      ) : null}
+      {attention ? (
+        <SetupCount attention={attention} className={working ? 'ml-1.5' : 'ml-auto'} />
+      ) : null}
     </Link>
   )
 }

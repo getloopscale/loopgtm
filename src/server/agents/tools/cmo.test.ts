@@ -183,7 +183,7 @@ describe('the analytics tool of the CMO', () => {
 
 describe('every agent task over MCP', () => {
   // Jobs that are not an agent's task: they publish an approved card, run what an automation
-  // already chose, answer a chat message, apply a button pressed on Telegram or follow a Telegram
+  // already chose or the agents of a week one after the other, answer a chat message, apply a button pressed on Telegram or follow a Telegram
   // group that became a supergroup.
   const NOT_AGENT_TASKS = [
     'bot-approval',
@@ -195,6 +195,7 @@ describe('every agent task over MCP', () => {
     'routine-delivery',
     'run-automation',
     'run-routine',
+    'run-week',
     'slack-reply',
     'telegram-card',
     'telegram-button',

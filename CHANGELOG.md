@@ -8,6 +8,18 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- Run the week: one button on the Overview runs the site crawl, the strategy, the news, the SEO
+  audit, GEO, the X and LinkedIn posts and the blog article one agent after the other, shows each
+  step live, and ends on what the week produced. A project with no GEO question gets five
+  suggested ones first. Nothing is published without approval
+  (`POST /api/projects/:id/week`, `GET /api/projects/:id/week`)
+
+### Fixed
+
+- The news read no longer reports "Read 1 sources"; one source and one new story are singular
+
 ## [0.4.2] - 2026-12-09
 
 ### Fixed

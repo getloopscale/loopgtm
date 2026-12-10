@@ -13,6 +13,7 @@ import { Sidebar } from './components/shell/Sidebar'
 import { StatusBar } from './components/shell/StatusBar'
 import { inWork, TopBar } from './components/shell/TopBar'
 import { ConversationsProvider } from './hooks/use-conversations'
+import { WeekProvider } from './hooks/use-week'
 import { post } from './lib/api'
 import { GO_KEYS } from './lib/commands'
 import { CopyProvider, useCopy } from './lib/copy'
@@ -197,58 +198,62 @@ function Shell() {
     <WidthContext.Provider value={width}>
       <ThemeProvider themes={THEMES} defaultTheme={loopscale.name} defaultMode="dark">
         <ConversationsProvider>
-          <div
-            data-width={width}
-            className="flex h-screen overflow-x-hidden bg-background text-foreground"
-          >
-            {signedIn ? (
-              <Docked
-                width={width}
-                hidden={menuHidden}
-                menu={menu}
-                rail={
-                  <Rail
-                    onExpand={(search = false) => {
-                      setSearchOnOpen(search)
-                      if (width === 'medium') setOverlay(true)
-                      else setMenuHidden(false)
-                    }}
-                    name={name}
-                    onSignOut={signOut}
-                    setup={setup}
-                  />
-                }
-              />
-            ) : null}
-            {signedIn && width !== 'expanded' && overlay ? (
-              <div className="fixed inset-0 z-50 flex">
-                <div className="relative z-10 h-full w-[min(338px,100vw)] [&>aside]:w-full [&>aside]:max-w-none">
-                  {menu}
-                </div>
-                <button
-                  type="button"
-                  aria-label={t.topBar.closeMenu}
-                  onClick={closeOverlay}
-                  className="flex-1 bg-background/80"
+          <WeekProvider enabled={signedIn}>
+            <div
+              data-width={width}
+              className="flex h-screen overflow-x-hidden bg-background text-foreground"
+            >
+              {signedIn ? (
+                <Docked
+                  width={width}
+                  hidden={menuHidden}
+                  menu={menu}
+                  rail={
+                    <Rail
+                      onExpand={(search = false) => {
+                        setSearchOnOpen(search)
+                        if (width === 'medium') setOverlay(true)
+                        else setMenuHidden(false)
+                      }}
+                      name={name}
+                      onSignOut={signOut}
+                      setup={setup}
+                    />
+                  }
                 />
-              </div>
-            ) : null}
-            <div className="flex min-w-0 flex-1 flex-col">
-              {signedIn ? <TopBar onMenu={() => setOverlay(true)} onSearch={openPalette} /> : null}
-              <main data-loopzero-scroll="main" className="min-h-0 flex-1 overflow-y-auto">
-                <Page
-                  signedIn={signedIn}
-                  onLogin={onLogin}
-                  compact={compact}
-                  pathname={location.pathname}
-                />
-              </main>
-              {signedIn && !compact ? (
-                <StatusBar waiting={waiting} projects={setupNow.projects?.length} />
               ) : null}
+              {signedIn && width !== 'expanded' && overlay ? (
+                <div className="fixed inset-0 z-50 flex">
+                  <div className="relative z-10 h-full w-[min(338px,100vw)] [&>aside]:w-full [&>aside]:max-w-none">
+                    {menu}
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={t.topBar.closeMenu}
+                    onClick={closeOverlay}
+                    className="flex-1 bg-background/80"
+                  />
+                </div>
+              ) : null}
+              <div className="flex min-w-0 flex-1 flex-col">
+                {signedIn ? (
+                  <TopBar onMenu={() => setOverlay(true)} onSearch={openPalette} />
+                ) : null}
+                <main data-loopzero-scroll="main" className="min-h-0 flex-1 overflow-y-auto">
+                  <Page
+                    signedIn={signedIn}
+                    onLogin={onLogin}
+                    compact={compact}
+                    pathname={location.pathname}
+                  />
+                </main>
+                {signedIn && !compact ? (
+                  <StatusBar waiting={waiting} projects={setupNow.projects?.length} />
+                ) : null}
+              </div>
+              {signedIn ? <Palette open={palette} onOpenChange={setPalette} /> : null}
             </div>
-            {signedIn ? <Palette open={palette} onOpenChange={setPalette} /> : null}
-          </div>
+          </WeekProvider>
         </ConversationsProvider>
       </ThemeProvider>
     </WidthContext.Provider>

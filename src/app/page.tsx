@@ -14,11 +14,13 @@ import {
   SearchCheck,
   TriangleAlert,
 } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import type { OverviewActivity, OverviewMetric, OverviewNeed, OverviewView } from '../shared/panel'
 import { ProjectScope } from './components/ProjectScope'
+import { RunWeek } from './components/RunWeek'
+import { useWeek } from './hooks/use-week'
 import {
   PageHeader,
   Quiet,
@@ -524,6 +526,13 @@ function ProjectOverview({ projectId }: { projectId: string }) {
   )
 }
 
+/** Points the shared "Run the week" read at the project the Overview shows. */
+function FollowWeek({ projectId }: { projectId: string }) {
+  const { follow } = useWeek()
+  useEffect(() => follow(projectId), [follow, projectId])
+  return null
+}
+
 export default function OverviewPage() {
   const { t } = useCopy()
   const o = t.overview
@@ -545,6 +554,8 @@ export default function OverviewPage() {
         {({ project, choice }) => (
           <>
             {choice}
+            <FollowWeek projectId={project.id} />
+            <RunWeek projectId={project.id} />
             <ProjectOverview key={project.id} projectId={project.id} />
           </>
         )}
