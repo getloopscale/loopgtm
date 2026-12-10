@@ -171,6 +171,15 @@ export async function weekSummary(
   }
 }
 
+/**
+ * The work behind each step: the automation agent of the same name, except GEO, which first adds the
+ * buyer questions a new project lacks (`./geo`).
+ */
+export const WEEK_TASKS: Partial<Record<WeekStepKey, AgentTask>> = {
+  ...Object.fromEntries(WEEK_STEP_KEYS.map((key) => [key, AGENTS[key]?.run])),
+  geo: weekGeoTask,
+}
+
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 /**
@@ -183,10 +192,7 @@ export async function runWeek(
   db: Database,
   runId: string,
   ctx: Omit<TaskContext, 'db'>,
-  tasks: Partial<Record<WeekStepKey, AgentTask>> = {
-    ...Object.fromEntries(WEEK_STEP_KEYS.map((key) => [key, AGENTS[key]?.run])),
-    geo: weekGeoTask,
-  },
+  tasks: Partial<Record<WeekStepKey, AgentTask>> = WEEK_TASKS,
 ): Promise<void> {
   const startedAt = new Date()
   const [claimed] = await db

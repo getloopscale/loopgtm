@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { AGENTS } from '../automations/agents'
 import { PRESET_BOTS } from '../bots/presets'
 import { WEEK_STEP_BOT, WEEK_STEP_KEYS } from '../../shared/week'
-import { weekGeo } from './geo'
+import { weekGeo, weekGeoTask } from './geo'
+import { WEEK_TASKS } from './run'
 
 describe('the steps of a week', () => {
   it('are agents an automation can run, so each step calls real work', () => {
@@ -21,6 +22,18 @@ describe('the steps of a week', () => {
     expect(at('crawler')).toBeLessThan(at('strategy'))
     for (const reader of ['news', 'geo', 'x', 'linkedin', 'writer'] as const) {
       expect(at('strategy'), reader).toBeLessThan(at(reader))
+    }
+  })
+})
+
+describe('the tasks a week runs', () => {
+  it('use the GEO step of the week, which adds buyer questions first', () => {
+    expect(WEEK_TASKS.geo).toBe(weekGeoTask)
+  })
+
+  it('use the automation agent for every other step', () => {
+    for (const key of WEEK_STEP_KEYS.filter((k) => k !== 'geo')) {
+      expect(WEEK_TASKS[key], key).toBe(AGENTS[key]!.run)
     }
   })
 })
