@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-09
+
 ### Fixed
 
 - The newest release of a repository whose GitHub release list is not sorted by date, such as
@@ -408,7 +410,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.4.1...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.4.2...develop
+[0.4.2]: https://github.com/getloopscale/loopgtm/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/getloopscale/loopgtm/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/getloopscale/loopgtm/compare/v0.3.3...v0.4.0
 [0.3.3]: https://github.com/getloopscale/loopgtm/compare/v0.3.2...v0.3.3
