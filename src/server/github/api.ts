@@ -91,8 +91,21 @@ export function githubApi(deps: { token?: string; fetch?: Fetch } = {}) {
     rows.map((r) => ({ day: r.timestamp.slice(0, 10), count: r.count, uniques: r.uniques }))
 
   return {
-    /** The 30 most recent releases, newest first. */
-    releases: (repo: string) => get<GitHubRelease[]>(`/repos/${repo}/releases?per_page=30`),
+    /**
+     * The first 30 releases GitHub lists, plus the latest one. The list is not sorted by date on
+     * every repository (getloopscale/loop-mem lists v0.55.1 first while its latest is v0.59.2), so
+     * the latest is asked for on its own. A repository with no full release answers 404 there.
+     */
+    async releases(repo: string) {
+      const [list, latest] = await Promise.all([
+        get<GitHubRelease[]>(`/repos/${repo}/releases?per_page=30`),
+        get<GitHubRelease>(`/repos/${repo}/releases/latest`).catch((error: unknown) => {
+          if (error instanceof GitHubReadError && error.status === 404) return null
+          throw error
+        }),
+      ])
+      return latest && !list.some((r) => r.id === latest.id) ? [latest, ...list] : list
+    },
     async counts(repo: string) {
       const data = await get<{ stargazers_count: number; forks_count: number }>(`/repos/${repo}`)
       return { stars: data.stargazers_count, forks: data.forks_count }
