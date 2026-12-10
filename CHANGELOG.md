@@ -8,17 +8,19 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-10
+
 ### Added
 
 - Run the week: one button on the Overview runs the site crawl, the strategy, the news, the SEO
   audit, GEO, the X and LinkedIn posts and the blog article one agent after the other, shows each
   step live, and ends on what the week produced. A project with no GEO question gets five
   suggested ones first. Nothing is published without approval
-  (`POST /api/projects/:id/week`, `GET /api/projects/:id/week`)
+  (`POST /api/projects/:id/week`, `GET /api/projects/:id/week`) (#27)
 
 ### Fixed
 
-- The news read no longer reports "Read 1 sources"; one source and one new story are singular
+- The news read no longer reports "Read 1 sources"; one source and one new story are singular (#27)
 
 ## [0.4.2] - 2026-12-09
 
@@ -422,7 +424,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.4.2...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.5.0...develop
+[0.5.0]: https://github.com/getloopscale/loopgtm/compare/v0.4.2...v0.5.0
 [0.4.2]: https://github.com/getloopscale/loopgtm/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/getloopscale/loopgtm/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/getloopscale/loopgtm/compare/v0.3.3...v0.4.0
