@@ -715,6 +715,15 @@ export const ptBR: Copy = {
     connect: (name: string) => `Conectar ${name}`,
     reconnect: (name: string) => `Conectar ${name} de novo`,
   },
+  signupSource: {
+    heading: (project: string) => `Inscrições de ${project}`,
+    lede: 'O Analytics lê as inscrições deste projeto de uma lista de espera no Cloudflare D1, na mesma conta das visitas. Cole o ID do banco, que aparece na página do D1 no painel do Cloudflare.',
+    label: 'ID do banco D1',
+    save: 'Salvar',
+    clear: 'Desconectar',
+    none: 'Nenhuma fonte de inscrições. O Analytics mostra só as visitas.',
+    current: (id: string) => `As inscrições são lidas de ${id}.`,
+  },
   team: {
     heading: (project: string) => `Time e idioma de ${project}`,
     lede: 'Convide pessoas pelo login do GitHub. Um leitor vê todas as telas do projeto; um editor também roda os agentes e aprova os cards. Configurações, conexões e gastos continuam só seus.',
@@ -1059,6 +1068,12 @@ export const ptBR: Copy = {
     missing: (names: string) => `Defina ${names} no .env e reinicie o app.`,
     failed: 'Não foi possível ler o Cloudflare',
     howTo: 'Como conectar o Cloudflare',
+    noData: 'O Cloudflare Web Analytics não tem visitas deste site',
+    noDataHosts: (hosts: string) =>
+      `Nenhuma visualização de página foi registrada para ${hosts} nessas semanas. Adicione o site ao Web Analytics na mesma conta do Cloudflare para ver as visitas aqui.`,
+    notConnected: 'Não conectado',
+    signupsNotConnected: 'As inscrições não estão conectadas neste projeto.',
+    connectSignups: 'Defina a lista de espera no Setup',
     notYet: 'O Google Analytics ainda não aparece nesta página.',
     google: {
       heading: 'Busca no Google',

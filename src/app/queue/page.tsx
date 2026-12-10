@@ -1,4 +1,5 @@
 import { Alert, Button, Input, Textarea } from '@getloopscale/ui'
+import { Markdown } from 'loopzero-ui/markdown'
 import { CheckCheck, CircleAlert, ExternalLink, Inbox } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 
@@ -10,6 +11,7 @@ import { PageHeader, Quiet, READABLE, STACK, Surface } from '../components/ui/Su
 import { ApiError, post } from '../lib/api'
 import { useCopy } from '../lib/copy'
 import { dateTime } from '../lib/format'
+import { openOutside } from '../lib/links'
 import { useResource } from '../lib/live'
 import { announceQueueChange } from '../lib/queue'
 
@@ -55,13 +57,24 @@ function Meta({ entry }: { entry: QueueEntry }) {
   return <p className="font-mono text-[11px] text-muted-foreground">{parts.join(' · ')}</p>
 }
 
+/**
+ * The text of a card. A blog article is Markdown and is read as the page it will become; a post for
+ * X or LinkedIn goes out as plain text, so it is shown exactly as it will be published.
+ */
+function Body({ draft }: { draft: DraftView }) {
+  if (draft.channel === 'blog') {
+    return <Markdown source={draft.body} onClick={openOutside} className={`text-sm ${READABLE}`} />
+  }
+  return <p className={`whitespace-pre-wrap text-sm ${READABLE}`}>{draft.body}</p>
+}
+
 /** What the card says: its title, its text (or the box to edit it), its images and why it was written. */
 function Content({ draft, editor }: { draft: DraftView; editor?: ReactNode }) {
   const { t } = useCopy()
   return (
     <div className="space-y-2">
       {draft.title ? <h3 className="text-sm font-semibold">{draft.title}</h3> : null}
-      {editor ?? <p className={`whitespace-pre-wrap text-sm ${READABLE}`}>{draft.body}</p>}
+      {editor ?? <Body draft={draft} />}
       {draft.media.length > 0 ? (
         <ul aria-label={t.queue.media} className="flex flex-wrap gap-2">
           {draft.media.map((m) => (
@@ -382,10 +395,17 @@ function DecidedCard({ entry }: { entry: QueueEntry }) {
           {draft.skipReason}
         </p>
       ) : null}
-      <p className={`line-clamp-3 whitespace-pre-wrap text-sm text-foreground/80 ${READABLE}`}>
-        {draft.title ? `${draft.title}\n` : ''}
-        {draft.body}
-      </p>
+      {draft.channel === 'blog' ? (
+        <div className="line-clamp-3 text-foreground/80">
+          {draft.title ? <p className="text-sm">{draft.title}</p> : null}
+          <Body draft={draft} />
+        </div>
+      ) : (
+        <p className={`line-clamp-3 whitespace-pre-wrap text-sm text-foreground/80 ${READABLE}`}>
+          {draft.title ? `${draft.title}\n` : ''}
+          {draft.body}
+        </p>
+      )}
     </li>
   )
 }

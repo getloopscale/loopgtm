@@ -1,0 +1,1 @@
+ALTER TABLE "projects" ADD COLUMN "signups_database_id" text;

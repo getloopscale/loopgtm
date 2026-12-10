@@ -4,6 +4,7 @@ import {
   cloudflareConfig,
   fetchSignups,
   fetchVisits,
+  siteHosts,
   visitsKeptFrom,
   weeklyReport,
   weekStart,
@@ -20,11 +21,11 @@ describe('the week a day belongs to', () => {
 })
 
 describe('visits from Cloudflare Web Analytics', () => {
-  it('asks the GraphQL API for page loads per day of the site and reads visits and page views', async () => {
-    let sent: { query: string; variables: Record<string, string> } | undefined
+  it('asks the GraphQL API for page loads per day of the project hosts and reads visits and page views', async () => {
+    let sent: { query: string; variables: Record<string, unknown> } | undefined
     const rows = await fetchVisits({
       ...base,
-      siteTag: 'site',
+      hosts: ['www.acme.test', 'acme.test'],
       from: '2026-11-30',
       to: '2026-12-03',
       fetch: async (url, init) => {
@@ -48,7 +49,12 @@ describe('visits from Cloudflare Web Analytics', () => {
       },
     })
     expect(sent?.query).toContain('rumPageloadEventsAdaptiveGroups')
-    expect(sent?.variables).toMatchObject({ account: 'acc', site: 'site', from: '2026-11-30' })
+    expect(sent?.query).toContain('requestHost_in: $hosts')
+    expect(sent?.variables).toMatchObject({
+      account: 'acc',
+      hosts: ['www.acme.test', 'acme.test'],
+      from: '2026-11-30',
+    })
     expect(rows).toEqual([
       { day: '2026-11-30', pageViews: 551, visits: 486 },
       { day: '2026-12-03', pageViews: 29, visits: 24 },
@@ -59,7 +65,7 @@ describe('visits from Cloudflare Web Analytics', () => {
     const windows: { from: string; to: string }[] = []
     const rows = await fetchVisits({
       ...base,
-      siteTag: 'site',
+      hosts: ['acme.test'],
       from: '2025-12-08',
       to: '2026-12-05',
       fetch: async (_url, init) => {
@@ -96,7 +102,7 @@ describe('visits from Cloudflare Web Analytics', () => {
     await expect(
       fetchVisits({
         ...base,
-        siteTag: 's',
+        hosts: ['acme.test'],
         from: '2026-11-30',
         to: '2026-12-03',
         fetch: async () => Response.json({ data: null, errors: [{ message: 'not authorized' }] }),
@@ -106,9 +112,9 @@ describe('visits from Cloudflare Web Analytics', () => {
 
   it('refuses a range that is not two days, before asking Cloudflare', async () => {
     const fetch = vi.fn()
-    await expect(fetchVisits({ ...base, siteTag: 's', from: 'a', to: 'b', fetch })).rejects.toThrow(
-      /not two YYYY-MM-DD days: a\.\.b/,
-    )
+    await expect(
+      fetchVisits({ ...base, hosts: ['acme.test'], from: 'a', to: 'b', fetch }),
+    ).rejects.toThrow(/not two YYYY-MM-DD days: a\.\.b/)
     expect(fetch).not.toHaveBeenCalled()
   })
 })
@@ -186,6 +192,31 @@ describe('the weekly report', () => {
   })
 })
 
+describe('the hosts of a project site', () => {
+  it('are the host of the address and its www twin', () => {
+    expect(siteHosts('https://www.getloopscale.com/')).toEqual([
+      'www.getloopscale.com',
+      'getloopscale.com',
+    ])
+    expect(siteHosts('https://acme.pages.dev/')).toEqual(['acme.pages.dev', 'www.acme.pages.dev'])
+  })
+})
+
+describe('the weekly report without a sign up source', () => {
+  it('leaves sign ups and conversion unknown instead of zero', () => {
+    expect(weeklyReport([{ day: '2026-12-01', pageViews: 5, visits: 4 }], null)).toEqual([
+      {
+        week: '2026-11-30',
+        visits: 4,
+        pageViews: 5,
+        signups: null,
+        bySource: {},
+        conversion: null,
+      },
+    ])
+  })
+})
+
 describe('the visits Cloudflare keeps', () => {
   it('start on the first Monday inside the 26 weeks it keeps', () => {
     // 2026-12-05 minus 182 days is Saturday 2026-06-06.
@@ -196,24 +227,15 @@ describe('the visits Cloudflare keeps', () => {
 })
 
 describe('the configuration', () => {
-  it('names every missing variable', () => {
+  it('names every missing credential', () => {
     expect(cloudflareConfig({ CLOUDFLARE_API_TOKEN: 't' })).toEqual({
-      missing: [
-        'CLOUDFLARE_ACCOUNT_ID',
-        'CLOUDFLARE_WEB_ANALYTICS_SITE_TAG',
-        'CLOUDFLARE_WAITLIST_DATABASE_ID',
-      ],
+      missing: ['CLOUDFLARE_ACCOUNT_ID'],
     })
   })
 
-  it('reads all four when they are set', () => {
-    expect(
-      cloudflareConfig({
-        CLOUDFLARE_API_TOKEN: 't',
-        CLOUDFLARE_ACCOUNT_ID: 'a',
-        CLOUDFLARE_WEB_ANALYTICS_SITE_TAG: 's',
-        CLOUDFLARE_WAITLIST_DATABASE_ID: 'd',
-      }),
-    ).toEqual({ config: { token: 't', accountId: 'a', siteTag: 's', databaseId: 'd' } })
+  it('needs only the token and the account, since each project brings its own site', () => {
+    expect(cloudflareConfig({ CLOUDFLARE_API_TOKEN: 't', CLOUDFLARE_ACCOUNT_ID: 'a' })).toEqual({
+      config: { token: 't', accountId: 'a' },
+    })
   })
 })

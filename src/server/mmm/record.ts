@@ -5,6 +5,7 @@ import {
   cloudflareConfig,
   fetchSignups,
   fetchVisits,
+  siteHosts,
   visitsKeptFrom,
   type DayVisits,
 } from '../analytics/cloudflare'
@@ -30,12 +31,24 @@ export async function recordHistory(db: Database, projectId: string, today: stri
       `Marketing history needs the waiting list: missing ${cloudflare.missing.join(', ')}`,
     )
   }
+  const [project] = await db
+    .select({ siteUrl: projects.siteUrl, signupsDatabaseId: projects.signupsDatabaseId })
+    .from(projects)
+    .where(eq(projects.id, projectId))
+  if (!project) throw new Error(`Marketing history: no project ${projectId}`)
+  if (!project.signupsDatabaseId) {
+    throw new Error(
+      `Marketing history needs a sign up source: project ${projectId} has no sign up database set on Setup`,
+    )
+  }
   const weeks = completeWeeks(today, HISTORY_WEEKS)
   const from = weeks[0]!
   const lastDay = new Date(Date.parse(`${weeks.at(-1)}T00:00:00Z`) + 6 * 86_400_000)
   const to = lastDay.toISOString().slice(0, 10)
 
-  const signups = (await fetchSignups({ ...cloudflare.config, from })).filter((s) => s.day <= to)
+  const signups = (
+    await fetchSignups({ ...cloudflare.config, databaseId: project.signupsDatabaseId, from })
+  ).filter((s) => s.day <= to)
   const published = await publishedByWeek(db, projectId, from)
 
   let visits: DayVisits[] | null = null
@@ -43,6 +56,7 @@ export async function recordHistory(db: Database, projectId: string, today: stri
   try {
     visits = await fetchVisits({
       ...cloudflare.config,
+      hosts: siteHosts(project.siteUrl),
       from: from > visitsFrom ? from : visitsFrom,
       to,
     })
@@ -51,11 +65,6 @@ export async function recordHistory(db: Database, projectId: string, today: stri
   }
 
   let search: SearchWeekView[] | null = null
-  const [project] = await db
-    .select({ siteUrl: projects.siteUrl })
-    .from(projects)
-    .where(eq(projects.id, projectId))
-  if (!project) throw new Error(`Marketing history: no project ${projectId}`)
   const state = await searchConsoleState({ siteUrl: project.siteUrl, from, to })
   if (state.state === 'ok') search = state.weeks
   else if (state.state === 'failed') {

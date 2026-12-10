@@ -246,6 +246,7 @@ export function evalWorld(now = new Date()): EvalWorld {
       from: shown[0]!.week,
       cloudflare: {
         state: 'ok',
+        signupsConnected: true,
         weeks: shown.map((w) => ({
           week: w.week,
           visits: w.visits,

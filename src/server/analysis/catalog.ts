@@ -190,10 +190,13 @@ async function traffic(sources: AnalysisSources, q: MetricQuery): Promise<Metric
     throw new MetricUnavailableError(
       view.cloudflare.state === 'not_configured'
         ? `Cloudflare Web Analytics is not configured (missing ${view.cloudflare.missing.join(', ')}), so there are no visits or sign ups.`
-        : `Cloudflare Web Analytics failed: ${view.cloudflare.error}`,
+        : view.cloudflare.state === 'no_data'
+          ? `Cloudflare Web Analytics has no page views for ${view.cloudflare.hosts.join(' or ')} in this period, so there are no visits or sign ups.`
+          : `Cloudflare Web Analytics failed: ${view.cloudflare.error}`,
     )
   }
   const byWeek = new Map(view.cloudflare.weeks.map((w) => [w.week, w]))
+  const { signupsConnected } = view.cloudflare
   const columns: Column[] = [
     week(),
     { key: 'visits', label: 'visits', role: 'measure', unit: 'count', additive: true },
@@ -207,7 +210,7 @@ async function traffic(sources: AnalysisSources, q: MetricQuery): Promise<Metric
       week: w,
       visits: found?.visits ?? null,
       page_views: found?.pageViews ?? null,
-      signups: found?.signups ?? 0,
+      signups: found ? found.signups : signupsConnected ? 0 : null,
       conversion: found?.conversion ?? null,
     }
   })
@@ -215,6 +218,11 @@ async function traffic(sources: AnalysisSources, q: MetricQuery): Promise<Metric
   if (rows.some((r) => r.visits === null)) {
     notes.push(
       'A week with no visits value is older than Cloudflare keeps (about six months) or had no data.',
+    )
+  }
+  if (!signupsConnected) {
+    notes.push(
+      'The project has no sign up source connected, so sign ups and conversion are unknown.',
     )
   }
   if (q.include_current_week) notes.push(`The week of ${wanted[wanted.length - 1]} is in progress.`)
@@ -240,6 +248,11 @@ async function signupsBySource(sources: AnalysisSources, q: MetricQuery): Promis
   if (view.cloudflare.state !== 'ok') {
     throw new MetricUnavailableError(
       'Sign ups by source come from Cloudflare, which is not available now.',
+    )
+  }
+  if (!view.cloudflare.signupsConnected) {
+    throw new MetricUnavailableError(
+      'The project has no sign up source connected, so there are no sign ups by source.',
     )
   }
   const inRange = view.cloudflare.weeks.filter((w) => wanted.includes(w.week))

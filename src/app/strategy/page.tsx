@@ -2,7 +2,7 @@
 import { Alert, Badge, Button, Textarea } from '@getloopscale/ui'
 import { Markdown } from 'loopzero-ui/markdown'
 import { BookOpenText, FileText, Link2, PenLine, RefreshCw } from 'lucide-react'
-import { useEffect, useState, type MouseEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 
 import {
@@ -15,6 +15,7 @@ import { ProjectChoice } from '../components/ProjectScope'
 import { PageHeader, Pane, Quiet, Surface, type Tone, Workbench } from '../components/ui/Surface'
 import { post, put } from '../lib/api'
 import { useCopy } from '../lib/copy'
+import { openOutside } from '../lib/links'
 import { dateTime, pathOf } from '../lib/format'
 import { useResource } from '../lib/live'
 
@@ -54,15 +55,6 @@ export const QUEUED_FOR_MS = 120_000
 export function shownState(row: DocumentView | undefined, queued: boolean): Shown {
   if (queued && row?.state !== 'writing') return 'queued'
   return row?.state ?? 'missing'
-}
-
-/** A click on a link to another site opens it in a new tab, so reading a source does not leave the document. */
-function openOutside(event: MouseEvent<HTMLElement>) {
-  const anchor = (event.target as HTMLElement).closest('a')
-  const href = anchor?.getAttribute('href')
-  if (!href || !/^https?:\/\//i.test(href)) return
-  event.preventDefault()
-  window.open(href, '_blank', 'noopener,noreferrer')
 }
 
 /** The six documents of the project, each a button that shows it beside the list. */

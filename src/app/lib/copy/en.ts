@@ -701,6 +701,15 @@ export const en = {
     connect: (name: string) => `Connect ${name}`,
     reconnect: (name: string) => `Connect ${name} again`,
   },
+  signupSource: {
+    heading: (project: string) => `Sign ups of ${project}`,
+    lede: 'Analytics reads the sign ups of this project from a Cloudflare D1 waiting list in the same account as the visits. Paste its database ID, shown on the D1 page of the Cloudflare dashboard.',
+    label: 'D1 database ID',
+    save: 'Save',
+    clear: 'Disconnect',
+    none: 'No sign up source. Analytics shows visits only.',
+    current: (id: string) => `Sign ups are read from ${id}.`,
+  },
   team: {
     heading: (project: string) => `Team and language of ${project}`,
     lede: 'Invite people by GitHub login. A viewer reads every screen of the project; an editor also runs its agents and approves its cards. Settings, connections and spending stay yours.',
@@ -1039,6 +1048,12 @@ export const en = {
     missing: (names: string) => `Set ${names} in .env and restart the app.`,
     failed: 'Cloudflare could not be read',
     howTo: 'How to connect Cloudflare',
+    noData: 'Cloudflare Web Analytics has no visits for this site',
+    noDataHosts: (hosts: string) =>
+      `No page view was recorded for ${hosts} in these weeks. Add the site to Web Analytics in the same Cloudflare account to see its visits here.`,
+    notConnected: 'Not connected',
+    signupsNotConnected: 'Sign ups are not connected for this project.',
+    connectSignups: 'Set the waiting list on Setup',
     notYet: 'Google Analytics is not on this page yet.',
     google: {
       heading: 'Google search',
