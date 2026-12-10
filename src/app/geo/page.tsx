@@ -11,7 +11,7 @@ import {
   Tag,
   Trash2,
 } from 'lucide-react'
-import { useEffect, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 
 import { BRAVE_SUBMIT_URL } from '../../shared/brave'
 import type {
@@ -27,6 +27,7 @@ import { ProjectScope } from '../components/ProjectScope'
 import { PageHeader, Quiet, READABLE, STACK, Stats, Surface } from '../components/ui/Surface'
 import { patch, post, put } from '../lib/api'
 import { useCopy } from '../lib/copy'
+import { openOutside } from '../lib/links'
 import { ACCOUNTS_DOC } from '../lib/docs'
 import { dateTime, shortDateTime } from '../lib/format'
 import { useResource } from '../lib/live'
@@ -78,15 +79,6 @@ export function lastRound(view: GeoView): string | undefined {
     .flatMap((p) => p.answers.map((a) => a.askedAt))
     .sort()
     .at(-1)
-}
-
-/** A click on a link inside an answer opens it in a new tab, so reading a source does not leave the page. */
-function openOutside(event: MouseEvent<HTMLElement>) {
-  const anchor = (event.target as HTMLElement).closest('a')
-  const href = anchor?.getAttribute('href')
-  if (!href || !/^https?:\/\//i.test(href)) return
-  event.preventDefault()
-  window.open(href, '_blank', 'noopener,noreferrer')
 }
 
 /** A cited address without its scheme, so sources from one site still tell their pages apart. */

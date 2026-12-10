@@ -14,6 +14,12 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
   "Introducing" and the name, say what it is in one sentence, list what it does and end with where
   to get it, with no hype or exclamation marks. Everyday posts keep the brand voice (#30)
 
+### Fixed
+
+- Blog articles in the approval queue are shown as formatted text, with headings and links to
+  their sources, instead of raw Markdown. X and LinkedIn posts still show the exact text that will
+  go out (#26)
+
 ## [0.5.0] - 2026-12-10
 
 ### Added
