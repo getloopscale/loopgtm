@@ -8,6 +8,12 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- Follow GitHub repositories from the Analytics page: each new release becomes an X post and a
+  LinkedIn post in the approval queue, and stars, forks, visits, clones and referring sites are
+  read every morning and kept past GitHub's 14 day window (#15)
+
 ## [0.3.3] - 2026-12-09
 
 ## [0.3.2] - 2026-12-09
