@@ -39,9 +39,15 @@ export const BOT_TOOLS = [
   'make_video',
   'fix_with_pull_request',
   'current_time',
+  // The bot's own Chrome (ops/browser): turning it on for a goal waits for the owner where the chat
+  // has buttons, and signing in is always the owner's.
+  'browser',
 ] as const
 
 export type BotTool = (typeof BOT_TOOLS)[number]
+
+/** Names on a bot's list that stand for tools its turn builds, rather than one chat agent tool. */
+export const TURN_BUILT_TOOLS: readonly BotTool[] = ['browser']
 
 export type PresetBot = {
   handle: string

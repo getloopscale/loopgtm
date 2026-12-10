@@ -3,5 +3,16 @@
 {$LOOPGTM_DOMAIN} {
 	encode zstd gzip
 	header X-Robots-Tag "noindex, nofollow"
+	# A bot's screen (noVNC, ops/browser). The app answers whether the one asking is the signed-in
+	# owner and a bot's Chrome is on; anyone else gets its refusal and no frame.
+	handle_path /computer/* {
+		forward_auth app:3000 {
+			uri /api/computer/viewer-access
+			# The screen's WebSocket asks too; the check itself is a plain request.
+			header_up -Upgrade
+			header_up -Connection
+		}
+		reverse_proxy browser:6080
+	}
 	reverse_proxy app:3000
 }

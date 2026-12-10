@@ -54,12 +54,35 @@ needs the callback on the new domain, for example `https://gtm.example.com/api/c
 
 Named volumes keep the data: `pgdata` (the database), `auth` (the ChatGPT login, so it is not asked
 again after a restart), `sessions` (chat history), `images`, `videos`, `loopmem-pgdata` (the bots'
-memory) and `loopmem-models` (the embedding model loopmem downloads on its first start). `docker compose down`
+memory), `browser-profiles` (the bots' Chrome profiles) and `loopmem-models` (the embedding model loopmem downloads on its first start). `docker compose down`
 keeps them; `down -v` deletes them.
 
 The `renderer` service makes the short videos of module 18 (`docs/adr/0001-short-video-rendering.md`).
 It has no setting of its own: it answers only on the compose network and writes into the `videos`
 volume it shares with the app. A render takes about 30 seconds per aspect ratio on a 2 CPU server.
+
+## The bots' browser
+
+The `browser` service (`ops/browser`) is the bots' own Chrome. It runs one at a time, with a profile
+per bot in the `browser-profiles` volume, so a bot signed in to a site stays signed in. A bot with
+`browser` on its tools turns it on for a goal, reads pages and fills fields, and asks the owner when
+it meets a sign in, a captcha or a code. On Telegram the owner approves the goal with a button
+first. The owner watches it on the bot's Computer tab and takes over keyboard and mouse there.
+
+- While the bot drives, Chrome has its DevTools port open to the app and the screen only shows.
+  While the owner holds it, the DevTools port is closed and the screen takes input. Signing in is
+  done in that mode, so no password passes through the app or the model.
+- Caddy serves the screen at `/computer/` and asks `GET /api/computer/viewer-access` first: the
+  owner's session and a Chrome that is on, or no frame.
+- The service, the app and Caddy share the `browser` network, which nothing else joins. The
+  renderer, which opens other people's sites, cannot reach the DevTools port.
+- `ops/browser/seccomp-chrome.json` is Docker's default seccomp profile with `clone`, `unshare`
+  and `setns` allowed, which Chrome's sandbox needs. The container gets no added capability.
+  `ops/browser/smoke.sh` checks the modes, the screen and the capabilities against a running
+  container.
+- Chrome closes after 15 minutes without use. A bot's profile holds its sessions in a form anyone
+  who reads the volume can use; the database backup leaves it out on purpose. A lost profile
+  means signing the bot in again.
 
 ## Backup
 
