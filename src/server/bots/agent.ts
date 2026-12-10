@@ -26,6 +26,7 @@ import { recordModelRun, type Ledger } from '../models/run'
 import { NO_MEMORY, type RememberedNotes } from '../memory/bot-memory'
 import { botMemory } from '../memory/default'
 import { GATED_TOOLS } from './approvals'
+import { browserDeps, browserTools, type BrowserToolDeps } from './browser-tools'
 import { runOnRuntime, type DeferredCall, type ToolDecision } from './runtime-turn'
 import type { BotChannel, HistoryMessage } from './conversation'
 import type { Bot } from './store'
@@ -165,6 +166,8 @@ export function turnTools(
     reported?: readonly string[]
     /** Where the conversation is and how a reminder is queued, so the bot can set one. */
     reminders?: { place: ReminderPlace; enqueue: ReminderQueue }
+    /** The bots' browser, when the instance has one. */
+    browser?: BrowserToolDeps | null
   } = {},
 ) {
   const owner = ownerTalks(channel)
@@ -181,7 +184,17 @@ export function turnTools(
       ? [reminderTool({ ...opts.reminders.place, channel }, { enqueue: opts.reminders.enqueue })]
       : []),
     ...(depth < MAX_HANDOFFS ? [handOffTool(bot, depth)] : []),
+    ...(opts.browser && usesBrowser(bot, channel) ? browserTools(bot, opts.browser) : []),
   ]
+}
+
+/**
+ * Whether a bot drives its browser in this turn: it has `browser` on its list, and the owner is in
+ * the conversation or answers by button. A routine or a teammate's hand-off has nobody to approve
+ * the goal or to sign in, so it never turns a browser on.
+ */
+export function usesBrowser(bot: Pick<Bot, 'tools'>, channel: BotChannel): boolean {
+  return bot.tools.includes('browser') && (ownerTalks(channel) || channel === 'group')
 }
 
 /** Whether people talk to the bot in this channel, rather than a routine or a teammate. */
@@ -305,6 +318,14 @@ export async function runBotTurn(input: {
         },
         enqueue: (job) => jobBackend().enqueue(job),
       },
+      browser: usesBrowser(input.bot, input.channel)
+        ? browserDeps({
+            projectId: input.project.id,
+            handle: input.bot.handle,
+            channel: input.channel,
+            chatKey: input.chatKey ?? null,
+          })
+        : null,
     })
     let builder = AgentBuilder.create()
       .input(z.object({ message: z.string() }))

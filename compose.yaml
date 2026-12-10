@@ -32,5 +32,23 @@ services:
     ports:
       - '127.0.0.1:54331:8080'
 
+  # The bots' browser (ops/browser). Point the app at it with
+  #   LOOPGTM_BROWSER_URL=http://127.0.0.1:54332 LOOPGTM_BROWSER_CDP_URL=http://127.0.0.1:54334
+  #   LOOPGTM_BROWSER_VIEWER_URL=http://127.0.0.1:54333
+  # The screen on 54333 has no sign in in front of it here, so every port stays on this machine.
+  browser:
+    build: ./ops/browser
+    restart: unless-stopped
+    security_opt:
+      - seccomp=./ops/browser/seccomp-chrome.json
+    shm_size: 1g
+    volumes:
+      - browser-profiles:/profiles
+    ports:
+      - '127.0.0.1:54332:8091'
+      - '127.0.0.1:54333:6080'
+      - '127.0.0.1:54334:9223'
+
 volumes:
   pgdata:
+  browser-profiles:

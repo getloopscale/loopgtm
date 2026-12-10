@@ -72,6 +72,8 @@ const OWNER_WRITES = [
   'PATCH projects/[id]/bots/[handle]/routines/[routineId].ts',
   'DELETE projects/[id]/bots/[handle]/routines/[routineId].ts',
   'POST projects/[id]/bots/[handle]/routines/[routineId]/test.ts',
+  // Turns on, hands over or turns off a Chrome that holds the bot's logins.
+  'POST projects/[id]/bots/[handle]/computer.ts',
   'POST projects/[id]/telegram/invites.ts',
   'DELETE projects/[id]/telegram/groups/[chatId].ts',
   'DELETE projects/[id]/slack/workspaces/[teamId].ts',
@@ -80,11 +82,24 @@ const OWNER_WRITES = [
   'PATCH projects/[id]/discord/guilds/[guildId].ts',
 ]
 
+/** Screens only the owner reads: a bot's computer is a browser signed in to its accounts. */
+const OWNER_READS = ['projects/[id]/bots/[handle]/computer.ts']
+
 describe('what a team member can reach', () => {
   it('a viewer reads every screen of a project', () => {
     const reads = policies().filter((r) => r.method === 'GET' && r.file.startsWith('projects/[id]'))
     expect(reads.length).toBeGreaterThan(8)
-    for (const r of reads) expect(`${r.file} ${r.policy}`).toBe(`${r.file} viewProject`)
+    for (const r of reads) {
+      const expected = OWNER_READS.includes(r.file) ? 'ownerOnly' : 'viewProject'
+      expect(`${r.file} ${r.policy}`).toBe(`${r.file} ${expected}`)
+    }
+  })
+
+  it("only the owner opens a bot's screen", () => {
+    const screen = policies().filter((r) => r.file.startsWith('computer/'))
+    expect(screen.map((r) => `${r.method} ${r.file} ${r.policy}`)).toEqual([
+      'GET computer/viewer-access.ts ownerOnly',
+    ])
   })
 
   it('every write needs an editor of that project, or the owner', () => {

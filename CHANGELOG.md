@@ -8,6 +8,17 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- Bots have a browser of their own. A bot with `browser` on its tools turns on its Chrome for a
+  goal, opens pages, reads them and fills fields, and asks the owner to take over for a sign in,
+  a captcha or a code. On Telegram and in groups the goal waits for the owner's tap. It never
+  types into a password field and never reads one. Each bot keeps its own profile, so its logins
+  stay between runs; one Chrome runs at a time (#33)
+- Each bot has a Computer tab where the owner watches its browser live, takes over keyboard and
+  mouse, and gives it back. Only the owner opens it. The link a bot sends when it needs help opens
+  that tab (#33)
+
 ## [0.6.0] - 2026-12-10
 
 ### Added

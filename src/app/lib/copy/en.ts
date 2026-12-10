@@ -944,6 +944,27 @@ export const en = {
     connectionDropped: 'The connection dropped. The answer shows here when it is ready.',
     sendError: 'The bot could not answer',
     nothingPublished: 'No bot publishes. Posts, replies and articles go to the approval queue.',
+    computer: 'Computer',
+    computerLede: (name: string) =>
+      `${name}'s own browser. Its logins stay between runs. Watch it work, or take over to sign in to an account.`,
+    computerOff: (name: string) => `${name}'s browser is off.`,
+    computerWatch: 'Turn on and watch',
+    computerTake: 'Take over',
+    computerRelease: (name: string) => `Give back to ${name}`,
+    computerStop: 'Turn off',
+    computerWatching: (name: string) => `${name} is driving. The screen only shows.`,
+    computerOwner: (name: string) =>
+      `You have the keyboard and mouse. ${name} waits until you give it back.`,
+    computerBusy: (other: string) => `${other} is using the browser now. One runs at a time.`,
+    computerUnavailable: 'The bots browser is not set up on this server.',
+    computerOwnerOnly:
+      "Only the owner opens a bot's browser, since it is signed in to the bot's accounts.",
+    computerLoading: 'Reading the browser…',
+    computerError: 'The browser did not answer',
+    computerScreen: (name: string) => `${name}'s screen`,
+    computerAllow: (name: string) => `Let ${name} use the browser`,
+    computerAllowHint:
+      'On Telegram it asks you before it turns the browser on. It never types a password: it asks you to sign in.',
     routines: 'Routines',
     routinesLede: (name: string) =>
       `What ${name} does by itself, on a schedule. Each answer shows in the conversation. You can also ask ${name} in the chat.`,

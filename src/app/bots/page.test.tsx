@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { BotMessageView, BotRoutineView, BotView } from '../../shared/panel'
+import type { BotMessageView, BotRoutineView, BotView, ComputerView } from '../../shared/panel'
 import { CopyProvider, LANGUAGE_KEY } from '../lib/copy'
 import { en } from '../lib/copy/en'
 
@@ -75,8 +75,11 @@ function serve(
     team?: BotView[]
     created?: BotView
     readRefused?: boolean
+    computer?: ComputerView
+    computerRefused?: boolean
   } = {},
 ) {
+  let computer: ComputerView = opts.computer ?? { state: 'off' }
   let team = opts.team ?? TEAM
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     if (url === '/api/projects') return Response.json([PROJECT])
@@ -94,6 +97,19 @@ function serve(
       return Response.json({ routines: opts.routines ?? [] })
     if (url.startsWith('/api/projects/p1/bots/scout/routines') && init?.method)
       return Response.json({ ok: true }, { status: init.method === 'POST' ? 201 : 200 })
+    if (url === '/api/projects/p1/bots/scout/computer') {
+      if (opts.computerRefused) return Response.json({ message: 'owner only' }, { status: 403 })
+      if (init?.method === 'POST') {
+        const { action } = JSON.parse(String(init.body)) as { action: string }
+        computer =
+          action === 'stop'
+            ? { state: 'off' }
+            : action === 'take'
+              ? { state: 'owner', viewerUrl: '/computer/vnc.html?view_only=0', since: '' }
+              : { state: 'watching', viewerUrl: '/computer/vnc.html?view_only=1', since: '' }
+      }
+      return Response.json(computer)
+    }
     if (/^\/api\/projects\/p1\/bots\/[a-z]+\/read$/.test(url))
       return opts.readRefused
         ? Response.json({ message: 'only the owner can do this' }, { status: 403 })
@@ -124,9 +140,9 @@ function sentBody(fetch: ReturnType<typeof serve>, url: string, method: string):
   return call ? JSON.parse(String(call[1]!.body)) : undefined
 }
 
-const mount = () =>
+const mount = (at = '/bots') =>
   render(
-    <MemoryRouter initialEntries={['/bots']}>
+    <MemoryRouter initialEntries={[at]}>
       <CopyProvider>
         <BotsPage />
       </CopyProvider>
@@ -631,6 +647,59 @@ describe('the bots page', () => {
           ([url, init]) => url === '/api/projects/p1/bots/sage' && init?.method === 'DELETE',
         ),
       ).toBe(true),
+    )
+  })
+
+  it("opens a bot's computer from the link the bot sends", async () => {
+    serve({ team: [TEAM[1]!, TEAM[0]!] })
+    mount('/bots?project=p1&bot=scout&tab=computer')
+
+    expect(await screen.findByText(t.computerOff('Scout'))).toBeTruthy()
+    expect(screen.getByRole('tab', { name: t.computer }).getAttribute('aria-selected')).toBe('true')
+  })
+
+  it('hands the screen to the owner on Take over, with keyboard and mouse', async () => {
+    const fetch = serve()
+    mount('/bots?bot=scout&tab=computer')
+    fireEvent.click(await screen.findByRole('button', { name: t.computerTake }))
+
+    const screenFrame = await screen.findByTitle(t.computerScreen('Scout'))
+
+    expect(sentBody(fetch, '/api/projects/p1/bots/scout/computer', 'POST')).toEqual({
+      action: 'take',
+    })
+    expect(screenFrame.getAttribute('src')).toContain('view_only=0')
+    expect(screen.getByRole('button', { name: t.computerRelease('Scout') })).toBeTruthy()
+  })
+
+  it('names the teammate that has the browser and offers no screen', async () => {
+    serve({ computer: { state: 'busy', botHandle: 'quill', botName: 'Quill' } })
+    mount('/bots?bot=scout&tab=computer')
+
+    expect(await screen.findByText(t.computerBusy('Quill'))).toBeTruthy()
+    expect(screen.queryByTitle(t.computerScreen('Scout'))).toBeNull()
+  })
+
+  it('tells a team member that only the owner opens the browser', async () => {
+    serve({ computerRefused: true })
+    mount('/bots?bot=scout&tab=computer')
+
+    expect(await screen.findByText(t.computerOwnerOnly)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: t.computerTake })).toBeNull()
+  })
+
+  it('lets the bot use the browser by adding it to its tools', async () => {
+    const fetch = serve()
+    mount('/bots?bot=scout&tab=computer')
+
+    fireEvent.click(
+      await screen.findByRole('checkbox', { name: new RegExp(t.computerAllow('Scout')) }),
+    )
+
+    await waitFor(() =>
+      expect(sentBody(fetch, '/api/projects/p1/bots/scout', 'PATCH')).toEqual({
+        tools: ['list_projects', 'browser'],
+      }),
     )
   })
 })

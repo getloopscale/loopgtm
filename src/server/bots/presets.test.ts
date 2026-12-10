@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { CMO_TOOLS, START_TASKS } from '../agents/tools/cmo'
 import { currentTimeTool } from '../agents/tools/current-time'
-import { BOT_HANDLE, BOT_STAGES, BOT_TOOLS, PRESET_BOTS } from './presets'
+import { BOT_HANDLE, BOT_STAGES, BOT_TOOLS, PRESET_BOTS, TURN_BUILT_TOOLS } from './presets'
 
 describe('the preset team', () => {
   it('has one bot for each of the seven stages, from trends to measurement', () => {
@@ -16,7 +16,10 @@ describe('the preset team', () => {
   })
 
   it('names only tools the chat agent really has', () => {
-    const real = new Set([...CMO_TOOLS, currentTimeTool].map((t) => t.name))
+    const real = new Set([
+      ...[...CMO_TOOLS, currentTimeTool].map((t) => t.name),
+      ...TURN_BUILT_TOOLS,
+    ])
     expect(BOT_TOOLS.filter((name) => !real.has(name))).toEqual([])
     for (const bot of PRESET_BOTS) {
       expect(bot.tools.filter((name) => !BOT_TOOLS.includes(name))).toEqual([])
