@@ -21,6 +21,7 @@ import type { BotLook } from '../../shared/bot-look'
 import type { MetricQuery, MetricResult } from '../analysis/catalog'
 import type { RoutineDestination } from '../bots/routine-delivery'
 import type { MmmResultView } from '../../shared/panel'
+import type { WeekStep, WeekSummary } from '../../shared/week'
 
 /** A site LoopGTM works on. A workspace holds several; every other table hangs from one. */
 export const projects = pgTable(
@@ -229,6 +230,36 @@ export const automationRuns = pgTable(
   (t) => [
     uniqueIndex('automation_runs_fire_idx').on(t.ruleId, t.scheduledFor),
     index('automation_runs_recent_idx').on(t.ruleId, t.scheduledFor),
+  ],
+)
+
+/**
+ * One press of "Run the week": the agents of `WEEK_STEP_KEYS` run one after the other and each step
+ * keeps its state and result here. At most one run per project is queued or running at a time.
+ */
+export const weekRuns = pgTable(
+  'week_runs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    /** queued, running, done or failed. */
+    state: text('state').notNull().default('queued'),
+    steps: jsonb('steps').$type<WeekStep[]>().notNull(),
+    summary: jsonb('summary').$type<WeekSummary>(),
+    error: text('error'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    /** Every change of a step moves it, so a run that stopped moving can be told apart. */
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('week_runs_project_idx').on(t.projectId, t.createdAt),
+    uniqueIndex('week_runs_active_idx')
+      .on(t.projectId)
+      .where(sql`${t.state} in ('queued', 'running')`),
   ],
 )
 

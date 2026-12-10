@@ -16,6 +16,7 @@ import { redditClient, redditConfig, type RedditThread } from '../reddit/client'
 import { canonicalUrl, clusterNews } from './dedupe'
 import { parseFeed } from './feeds'
 import { rankStories, topicWords, type RankedStory } from './score'
+import { readSummary } from './read-summary'
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>
 type Reddit = { search: (query: string) => Promise<RedditThread[]> }
@@ -222,7 +223,7 @@ export async function runNews(
     added += rows.length
   }
   return [
-    `Read ${sources.length} sources: ${added} new ${added === 1 ? 'story' : 'stories'}.`,
+    readSummary(sources.length, added),
     ...reported,
     ...(reddit ? [] : ['Reddit is not configured, so it was not read.']),
   ].join(' ')
