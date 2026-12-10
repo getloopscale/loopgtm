@@ -15,15 +15,17 @@ import { githubApi, type GitHubApi, type GitHubRelease } from './api'
 
 /** A release older than this is not news any more: it is marked seen without posts. */
 export const RELEASE_WINDOW_DAYS = 14
-/** Releases written about per run, newest first; the rest wait for the next run. */
+/** Releases written about per run across all repositories; the rest wait for the next run. */
 const RELEASES_PER_RUN = 3
 const CHANNELS: SocialChannel[] = ['x', 'linkedin']
 
 export type ReleaseSeen = GitHubRelease
 
 /**
- * Which of a repository's releases to write about now and which are too old to. Drafts and
- * pre-releases are left alone, unmarked, so they still count once they become a full release.
+ * Which of a repository's releases to write about now. Only the newest new release becomes posts:
+ * a repository that shipped four versions in a day gets one pair of posts, not four, and the older
+ * ones are marked superseded. Drafts and pre-releases are left alone, unmarked, so they still count
+ * once they become a full release.
  */
 export function releasesToWrite(releases: GitHubRelease[], seen: Set<number>, now: Date) {
   const since = now.getTime() - RELEASE_WINDOW_DAYS * 86_400_000
@@ -32,7 +34,8 @@ export function releasesToWrite(releases: GitHubRelease[], seen: Set<number>, no
     .sort((a, b) => Date.parse(b.published_at!) - Date.parse(a.published_at!))
   const recent = fresh.filter((r) => Date.parse(r.published_at!) >= since)
   return {
-    write: recent.slice(0, RELEASES_PER_RUN),
+    write: recent.slice(0, 1),
+    superseded: recent.slice(1),
     tooOld: fresh.filter((r) => Date.parse(r.published_at!) < since),
   }
 }
@@ -66,16 +69,17 @@ export async function runReleasePosts(
       repo.id,
       releases.map((r) => r.id),
     )
-    const { write, tooOld } = releasesToWrite(releases, seen, now)
-    if (tooOld.length) {
-      await db
-        .insert(githubReleases)
-        .values(
-          tooOld.map((r) => ({ ...row(repo.id, r), draftedAt: now, outcome: 'too-old' as const })),
-        )
-        .onConflictDoNothing()
-    }
-    for (const release of write.slice(0, RELEASES_PER_RUN - written)) {
+    const { write, superseded, tooOld } = releasesToWrite(releases, seen, now)
+    const skipped = [
+      ...tooOld.map((r) => ({ ...row(repo.id, r), draftedAt: now, outcome: 'too-old' as const })),
+      ...superseded.map((r) => ({
+        ...row(repo.id, r),
+        draftedAt: now,
+        outcome: 'superseded' as const,
+      })),
+    ]
+    if (skipped.length) await db.insert(githubReleases).values(skipped).onConflictDoNothing()
+    for (const release of write) {
       const done = await channelsWithCards(db, projectId, release.html_url)
       for (const channel of CHANNELS.filter((c) => !done.has(c))) {
         cards += await queue(db, projectId, channel, {

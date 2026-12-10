@@ -978,8 +978,11 @@ export const githubReleases = pgTable(
     url: text('url').notNull(),
     publishedAt: timestamp('published_at', { withTimezone: true }).notNull(),
     draftedAt: timestamp('drafted_at', { withTimezone: true }),
-    /** `posts` when its cards were queued, `too-old` when it was seen after the window to write. */
-    outcome: text('outcome').$type<'posts' | 'too-old'>(),
+    /**
+     * `posts` when its cards were queued, `too-old` when it was seen after the window to write, and
+     * `superseded` when a newer release of the same repository got the posts instead.
+     */
+    outcome: text('outcome').$type<'posts' | 'too-old' | 'superseded'>(),
   },
   (t) => [primaryKey({ columns: [t.repoId, t.releaseId] })],
 )
