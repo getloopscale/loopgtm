@@ -27,6 +27,33 @@ describe('reading GitHub', () => {
     expect(await api.counts('acme/tool')).toEqual({ stars: 7, forks: 2 })
   })
 
+  it("includes the latest release even when GitHub's list leaves it off the first page", async () => {
+    const rel = (id: number, tag: string) => ({
+      id,
+      tag_name: tag,
+      published_at: '2026-12-01T00:00:00Z',
+    })
+    const api = githubApi({
+      fetch: async (url) =>
+        url.endsWith('/releases/latest')
+          ? json(200, rel(59, 'v0.59.2'))
+          : json(200, [rel(55, 'v0.55.1'), rel(54, 'v0.55.0')]),
+    })
+    expect((await api.releases('acme/tool')).map((r) => r.tag_name)).toEqual([
+      'v0.59.2',
+      'v0.55.1',
+      'v0.55.0',
+    ])
+  })
+
+  it('reads the releases of a repository that has never published one', async () => {
+    const api = githubApi({
+      fetch: async (url) =>
+        url.endsWith('/releases/latest') ? json(404, { message: 'Not Found' }) : json(200, []),
+    })
+    expect(await api.releases('acme/tool')).toEqual([])
+  })
+
   it('says which permission is missing when the token cannot read traffic', async () => {
     const api = githubApi({
       token: 't',
