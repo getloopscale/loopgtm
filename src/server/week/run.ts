@@ -6,6 +6,7 @@ import type { Database } from '../db'
 import { documents, drafts, projects, weekRuns } from '../db/schema'
 import { geoHistory } from '../geo/store'
 import { readLatestAudit } from '../overview/read'
+import { weekGeoTask } from './geo'
 import { geoSummary } from '../overview/summary'
 import {
   WEEK_STEP_BOT,
@@ -182,9 +183,10 @@ export async function runWeek(
   db: Database,
   runId: string,
   ctx: Omit<TaskContext, 'db'>,
-  tasks: Partial<Record<WeekStepKey, AgentTask>> = Object.fromEntries(
-    WEEK_STEP_KEYS.map((key) => [key, AGENTS[key]?.run]),
-  ),
+  tasks: Partial<Record<WeekStepKey, AgentTask>> = {
+    ...Object.fromEntries(WEEK_STEP_KEYS.map((key) => [key, AGENTS[key]?.run])),
+    geo: weekGeoTask,
+  },
 ): Promise<void> {
   const startedAt = new Date()
   const [claimed] = await db

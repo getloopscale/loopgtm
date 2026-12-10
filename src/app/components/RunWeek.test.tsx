@@ -49,9 +49,9 @@ const run = (over: Partial<WeekRun>): WeekRun => ({
 
 const RUNNING = run({
   steps: stepsWith({
-    news: { state: 'done', result: 'Read 12 stories.' },
     crawler: { state: 'failed', error: 'No sitemap could be read' },
-    strategy: { state: 'running' },
+    strategy: { state: 'done', result: 'Documents: product ready.' },
+    news: { state: 'running' },
   }),
 })
 
@@ -113,8 +113,8 @@ describe('Run the week on the Overview', () => {
     const rows = within(timeline).getAllByRole('listitem')
     expect(rows.map((r) => r.getAttribute('data-step'))).toEqual([...WEEK_STEP_KEYS])
     expect(rows.map((r) => r.getAttribute('data-state'))).toEqual([
-      'done',
       'failed',
+      'done',
       'running',
       'waiting',
       'waiting',
@@ -122,11 +122,12 @@ describe('Run the week on the Overview', () => {
       'waiting',
       'waiting',
     ])
-    expect(within(rows[0]!).getByText('Scout')).toBeTruthy()
-    expect(within(rows[0]!).getByText('Read 12 stories.')).toBeTruthy()
-    expect(within(rows[1]!).getByText('No sitemap could be read')).toBeTruthy()
-    expect(within(rows[2]!).getByText('Compass')).toBeTruthy()
-    expect(within(rows[2]!).getByText(en.week.steps.strategy)).toBeTruthy()
+    expect(within(rows[0]!).getByText('Atlas')).toBeTruthy()
+    expect(within(rows[0]!).getByText('No sitemap could be read')).toBeTruthy()
+    expect(within(rows[1]!).getByText('Compass')).toBeTruthy()
+    expect(within(rows[1]!).getByText('Documents: product ready.')).toBeTruthy()
+    expect(within(rows[2]!).getByText('Scout')).toBeTruthy()
+    expect(within(rows[2]!).getByText(en.week.steps.news)).toBeTruthy()
     expect(screen.getByText(en.week.running(2, 8))).toBeTruthy()
     expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('2')
     expect(screen.getByRole('button', { name: en.week.run }).hasAttribute('disabled')).toBe(true)
@@ -187,7 +188,7 @@ describe('the menu while the team works', () => {
     )
 
   it('marks the place the running step works in', async () => {
-    serve(RUNNING)
+    serve(run({ steps: stepsWith({ strategy: { state: 'running' } }) }))
     mountMenu()
     const strategy = await screen.findByRole('link', { name: /Strategy/ })
     expect(await within(strategy).findByRole('status', { name: en.week.workingHere })).toBeTruthy()
@@ -205,7 +206,10 @@ describe('the menu while the team works', () => {
 
 describe('the place of the menu a week works in', () => {
   it('is the place of the running step, and nothing when no run is active', () => {
-    expect(workingPlace(RUNNING)).toBe('strategy')
+    expect(workingPlace(run({ steps: stepsWith({ strategy: { state: 'running' } }) }))).toBe(
+      'strategy',
+    )
+    expect(workingPlace(RUNNING)).toBe('overview')
     expect(workingPlace(run({ steps: stepsWith({ x: { state: 'running' } }) }))).toBe('queue')
     expect(workingPlace(run({ state: 'done' }))).toBeUndefined()
     expect(workingPlace(null)).toBeUndefined()

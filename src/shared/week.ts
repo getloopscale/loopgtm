@@ -1,15 +1,18 @@
 import { z } from 'zod'
 
 /**
- * "Run the week": one press runs the agents of the team one after the other, from the news to the
+ * "Run the week": one press runs the agents of the team one after the other, from the site crawl to the
  * blog article, and ends with what the week produced. The server and the panel share this contract.
  */
 
-/** The agents a week runs, in order. Each key is an agent of `server/automations/agents.ts`. */
+/**
+ * The agents a week runs, in order. Each key is an agent of `server/automations/agents.ts`. The
+ * strategy reads the crawled pages, and the news, GEO questions and posts read the strategy.
+ */
 export const WEEK_STEP_KEYS = [
-  'news',
   'crawler',
   'strategy',
+  'news',
   'seo-audit',
   'geo',
   'x',

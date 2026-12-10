@@ -73,16 +73,16 @@ describe.skipIf(!url)('Run the week in Postgres', () => {
     expect(queued).toEqual([run!.id])
     expect(run!.state).toBe('queued')
     expect(run!.steps.map((s) => [s.key, s.bot, s.state])).toEqual([
-      ['news', 'scout', 'waiting'],
       ['crawler', 'atlas', 'waiting'],
       ['strategy', 'compass', 'waiting'],
+      ['news', 'scout', 'waiting'],
       ['seo-audit', 'atlas', 'waiting'],
       ['geo', 'atlas', 'waiting'],
       ['x', 'quill', 'waiting'],
       ['linkedin', 'quill', 'waiting'],
       ['writer', 'quill', 'waiting'],
     ])
-    expect(run!.steps[2]!.label).toBe('Strategy documents')
+    expect(run!.steps[1]!.label).toBe('Strategy documents')
   })
 
   it('refuses a second press with 409 while a run is queued or running, and allows one after it ends', async () => {
@@ -158,7 +158,7 @@ describe.skipIf(!url)('Run the week in Postgres', () => {
     expect(done!.startedAt).not.toBeNull()
     expect(done!.finishedAt).not.toBeNull()
     expect(done!.steps.every((s) => s.state === 'done' && s.startedAt && s.finishedAt)).toBe(true)
-    expect(done!.steps[0]!.result).toBe('news worked')
+    expect(done!.steps[0]!.result).toBe('crawler worked')
   })
 
   it('records a failing step with its error and goes on with the next one', async () => {
@@ -172,7 +172,7 @@ describe.skipIf(!url)('Run the week in Postgres', () => {
     await runWeek(db, run.id, ctx, tasks)
     const done = await latestWeek(db, projectId)
     expect(done!.state).toBe('done')
-    expect(done!.steps[1]).toMatchObject({
+    expect(done!.steps[0]).toMatchObject({
       key: 'crawler',
       state: 'failed',
       error: 'No sitemap could be read',
@@ -207,9 +207,9 @@ describe.skipIf(!url)('Run the week in Postgres', () => {
     })
     await runWeek(db, run.id, { ...ctx, signal: stop.signal }, tasks)
     const done = await latestWeek(db, projectId)
-    expect(done!.steps.slice(0, 3).map((s) => s.state)).toEqual(['done', 'done', 'done'])
+    expect(done!.steps.slice(0, 2).map((s) => s.state)).toEqual(['done', 'done'])
     expect(
-      done!.steps.slice(3).every((s) => s.state === 'failed' && /stopped/.test(s.error!)),
+      done!.steps.slice(2).every((s) => s.state === 'failed' && /stopped/.test(s.error!)),
     ).toBe(true)
   })
 
