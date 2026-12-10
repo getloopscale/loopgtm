@@ -362,20 +362,26 @@ month, 10 by default; the cap is checked before each search, so a month can pass
 ## Cloudflare (module 20)
 
 1. In [API tokens](https://dash.cloudflare.com/profile/api-tokens), create a custom token with
-   **Account Analytics: Read** and **D1: Read** on the account that holds the site.
+   **Account Analytics: Read** and **D1: Read** on the account that holds the sites.
 2. The account id is on the account's overview page.
-3. The site tag is in **Web Analytics**, in the snippet of the site (`"token": "..."`), and the
-   database id is on the page of the waiting list's D1 database.
 
 ```bash
 CLOUDFLARE_API_TOKEN=
 CLOUDFLARE_ACCOUNT_ID=
-CLOUDFLARE_WEB_ANALYTICS_SITE_TAG=
-CLOUDFLARE_WAITLIST_DATABASE_ID=
 ```
 
-The analytics page reads visits per day and, from the `waitlist` table, only the number of sign
-ups per day and `utm_source`. No address or note leaves the database.
+Each project gets the visits that Web Analytics recorded for its own site: the host of its address,
+with and without `www.`. Add the site to Web Analytics in the same account; a project whose host has
+no page view in the period shows that instead of zero visits.
+
+Sign ups are set per project. In Setup, paste the ID of the project's waiting list D1 database
+(shown on the database's page in the Cloudflare dashboard). Without it, Analytics shows visits only.
+The page reads, from the `waitlist` table, only the number of sign ups per day and `utm_source`. No
+address or note leaves the database.
+
+`CLOUDFLARE_WEB_ANALYTICS_SITE_TAG` and `CLOUDFLARE_WAITLIST_DATABASE_ID` were read up to 0.5.0, and
+every project showed that one site. They are ignored now, and the log says so once when they are
+still set.
 
 ## Reddit (module 16)
 

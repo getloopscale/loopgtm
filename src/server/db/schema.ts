@@ -33,6 +33,11 @@ export const projects = pgTable(
     siteUrl: text('site_url').notNull(),
     /** The language of the interface, the agents' messages and new content: `en` or `pt-BR`. */
     language: text('language').notNull().default('en'),
+    /**
+     * The Cloudflare D1 database of the site's waiting list, read for sign ups on Analytics. Null
+     * when the project has no sign up source connected.
+     */
+    signupsDatabaseId: text('signups_database_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('projects_site_url_idx').on(t.siteUrl)],

@@ -16,6 +16,7 @@ const analytics: AnalyticsView = {
   from: '2026-10-06',
   cloudflare: {
     state: 'ok',
+    signupsConnected: true,
     weeks: [
       {
         week: '2026-11-23',

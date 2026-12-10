@@ -8,7 +8,17 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- Setup has a sign up source per project: the Cloudflare D1 waiting list that Analytics reads its
+  sign ups from (`GET`/`PUT /api/projects/:id/signups`) (#25)
+
 ### Changed
+
+- Analytics no longer reads `CLOUDFLARE_WEB_ANALYTICS_SITE_TAG` and
+  `CLOUDFLARE_WAITLIST_DATABASE_ID`: visits come from the project's own site, and its sign up
+  database is set on Setup. A project without one shows visits only, with sign ups left blank
+  instead of zero. The log says once when the old variables are still set (#25)
 
 - Release posts on X and LinkedIn now read like a product announcement: they open with
   "Introducing" and the name, say what it is in one sentence, list what it does and end with where
@@ -16,6 +26,9 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ### Fixed
 
+- Each project's Analytics and Overview show the visits of its own site. Before, every project
+  showed the traffic and sign ups of the one site set in `.env`. A site with no page view in Web
+  Analytics now says so instead of showing zero visits (#25)
 - Blog articles in the approval queue are shown as formatted text, with headings and links to
   their sources, instead of raw Markdown. X and LinkedIn posts still show the exact text that will
   go out (#26)

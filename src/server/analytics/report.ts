@@ -20,8 +20,11 @@ export async function analyticsReport(deps: {
   weeks: number
   today: string
   cloudflare: { config: CloudflareConfig } | { missing: string[] }
+  /** The hosts whose visits count for the project, named when Web Analytics has none. */
+  hosts: string[]
   visits: (range: { from: string; to: string }) => Promise<DayVisits[]>
-  signups: (range: { from: string }) => Promise<DaySignups[]>
+  /** Null when the project has no sign up source connected. */
+  signups: ((range: { from: string }) => Promise<DaySignups[]>) | null
   published: (from: string) => Promise<WeekPublished[]>
   /** Never throws: it answers the state the page shows. */
   searchConsole: (range: { from: string; to: string }) => Promise<AnalyticsReport['searchConsole']>
@@ -40,8 +43,16 @@ export async function analyticsReport(deps: {
         from: from > visitsFrom ? from : visitsFrom,
         to: deps.today,
       })
-      const signups = await deps.signups({ from })
-      cloudflare = { state: 'ok', weeks: weeklyReport(visits, signups, visitsFrom) }
+      if (visits.length === 0) {
+        cloudflare = { state: 'no_data', hosts: deps.hosts }
+      } else {
+        const signups = deps.signups ? await deps.signups({ from }) : null
+        cloudflare = {
+          state: 'ok',
+          signupsConnected: signups !== null,
+          weeks: weeklyReport(visits, signups, visitsFrom),
+        }
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       console.error(JSON.stringify({ level: 'error', msg: 'analytics.cloudflare', error: message }))
