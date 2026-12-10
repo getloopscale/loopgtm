@@ -562,6 +562,46 @@ export const ptBR: Copy = {
     unpriced: (n: number) => `${n} sem preço`,
     empty: 'Nenhuma chamada neste mês ainda.',
   },
+  week: {
+    heading: 'Rodar a semana',
+    lede: 'O time faz uma semana de marketing de uma vez: as notícias, o seu site, a estratégia, o SEO, os assistentes de IA e os posts. Nada sai sem a sua aprovação.',
+    run: 'Rodar a semana',
+    starting: 'Começando…',
+    queued: 'Esperando o time começar',
+    running: (done: number, total: number) =>
+      `O time está trabalhando · ${done} de ${total} prontos`,
+    workingHere: 'O time está trabalhando aqui',
+    steps: {
+      news: 'Lê as notícias dos seus temas',
+      crawler: 'Lê o seu site',
+      strategy: 'Escreve a estratégia',
+      'seo-audit': 'Audita o SEO e a velocidade',
+      geo: 'Pergunta aos assistentes de IA sobre você',
+      x: 'Escreve os posts do X',
+      linkedin: 'Escreve os posts do LinkedIn',
+      writer: 'Escreve o artigo do blog',
+    },
+    state: { waiting: 'Esperando', running: 'Trabalhando', done: 'Pronto', failed: 'Falhou' },
+    ready: 'Sua semana está pronta',
+    readyLede: 'O que o time fez. Nada foi publicado: cada post espera o seu sim.',
+    someFailed: (n: number) =>
+      n === 1
+        ? '1 etapa falhou; ela diz por quê abaixo.'
+        : `${n} etapas falharam; cada uma diz por quê abaixo.`,
+    failed: 'A semana não rodou',
+    again: 'Rodar de novo',
+    summary: {
+      cards: (n: number) => (n === 1 ? 'card espera por você' : 'cards esperam por você'),
+      documents: (n: number) =>
+        n === 1 ? 'documento de estratégia pronto' : 'documentos de estratégia prontos',
+      seo: (n: number) => (n === 1 ? 'correção de SEO encontrada' : 'correções de SEO encontradas'),
+      geo: (asked: number) => `de ${asked} respostas de IA citam você`,
+      noSeo: 'Nenhuma auditoria de SEO terminou',
+      noGeo: 'Nenhuma resposta de IA ainda',
+      open: 'Abrir',
+    },
+    startError: 'Não foi possível começar a semana',
+  },
   overview: {
     heading: 'Visão geral',
     lede: 'O que precisa de você, o que os agentes estão fazendo e como foi a semana passada.',

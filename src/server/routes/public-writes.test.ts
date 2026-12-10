@@ -57,6 +57,7 @@ const OWNER_WRITES = [
   'POST projects.ts',
   'POST panel/chatgpt.ts',
   'PUT projects/[id]/automations.ts',
+  'POST projects/[id]/week.ts',
   'PUT projects/[id]/members.ts',
   'DELETE projects/[id]/members/[login].ts',
   'PUT projects/[id]/language.ts',
