@@ -8,6 +8,11 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Fixed
+
+- The newest release of a repository whose GitHub release list is not sorted by date, such as
+  getloopscale/loop-mem, never became posts (#21)
+
 ## [0.4.1] - 2026-12-09
 
 ### Fixed
