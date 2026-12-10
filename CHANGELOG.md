@@ -8,6 +8,12 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Changed
+
+- Release posts on X and LinkedIn now read like a product announcement: they open with
+  "Introducing" and the name, say what it is in one sentence, list what it does and end with where
+  to get it, with no hype or exclamation marks. Everyday posts keep the brand voice (#PR)
+
 ## [0.5.0] - 2026-12-10
 
 ### Added
