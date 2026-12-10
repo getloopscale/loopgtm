@@ -78,6 +78,8 @@ export function socialPrompt(input: {
     ...(input.release
       ? [
           '- About the release, state only what its notes say. Lead with what a user can now do, not with the version number. Include the release address exactly once.',
+          // Owner decision 2026-12-10: launches read like Anthropic's own product announcements.
+          '- Write it in the announcement register of a product launch: open with "Introducing <name>" or "<name> is available now", say in one plain sentence what it is, then the concrete capabilities in calm, declarative sentences, and close with where to get it and the address. No hype words, no exclamation marks, no rhetorical hook, no emoji. Say "today" only when the notes say it ships today.',
         ]
       : []),
     '- Do not repeat a topic or an opening of the recent posts.',

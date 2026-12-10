@@ -15,6 +15,26 @@ const docs = {
 }
 
 describe('the social drafter prompt', () => {
+  it('writes a release post in the announcement register, opening with Introducing', () => {
+    const release = {
+      repo: 'acme/widget',
+      tag: 'v1.2.0',
+      name: null,
+      url: 'https://github.com/acme/widget/releases/tag/v1.2.0',
+      notes: 'Adds CSV export.',
+      description: null,
+    }
+    const prompt = socialPrompt({ channel: 'x', ...docs, recent: [], language: 'en', release })
+    expect(prompt.system).toContain('announcement register')
+    expect(prompt.system).toContain('"Introducing <name>"')
+    expect(prompt.system).toContain('no exclamation marks')
+  })
+
+  it('keeps everyday posts in the brand voice, without the announcement register', () => {
+    const prompt = socialPrompt({ channel: 'linkedin', ...docs, recent: [], language: 'en' })
+    expect(prompt.system).not.toContain('announcement register')
+  })
+
   it('writes from the content strategy, in the brand voice and the project language', () => {
     const prompt = socialPrompt({ channel: 'linkedin', ...docs, recent: [], language: 'pt-BR' })
     expect(prompt.message).toContain('weekly posts about deploying agents')
