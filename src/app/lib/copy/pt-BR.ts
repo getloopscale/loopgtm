@@ -564,7 +564,7 @@ export const ptBR: Copy = {
   },
   week: {
     heading: 'Rodar a semana',
-    lede: 'O time faz uma semana de marketing de uma vez: as notícias, o seu site, a estratégia, o SEO, os assistentes de IA e os posts. Nada sai sem a sua aprovação.',
+    lede: 'O time faz uma semana de marketing de uma vez: o seu site, a estratégia, as notícias, o SEO, os assistentes de IA e os posts. Nada sai sem a sua aprovação.',
     run: 'Rodar a semana',
     starting: 'Começando…',
     queued: 'Esperando o time começar',

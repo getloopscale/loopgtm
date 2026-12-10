@@ -555,7 +555,7 @@ export const en = {
   },
   week: {
     heading: 'Run the week',
-    lede: 'The team does a week of marketing in one go: the news, your site, the strategy, SEO, the AI assistants and the posts. Nothing goes out until you approve it.',
+    lede: 'The team does a week of marketing in one go: your site, the strategy, the news, SEO, the AI assistants and the posts. Nothing goes out until you approve it.',
     run: 'Run the week',
     starting: 'Starting…',
     queued: 'Waiting for the team to start',
