@@ -408,9 +408,13 @@ export type AnalyticsWeekView = {
   /** Null for a week older than Cloudflare keeps visits (about six months). */
   visits: number | null
   pageViews: number | null
-  signups: number
+  /** Null when the project has no sign up source connected. */
+  signups: number | null
   bySource: Record<string, number>
-  /** Sign ups divided by visits; null in a week without visits or with visits no longer kept. */
+  /**
+   * Sign ups divided by visits; null in a week without visits, with visits no longer kept, or with
+   * no sign up source.
+   */
   conversion: number | null
 }
 
@@ -429,8 +433,10 @@ export type SearchWeekView = {
 export type AnalyticsView = {
   from: string
   cloudflare:
-    | { state: 'ok'; weeks: AnalyticsWeekView[] }
+    | { state: 'ok'; signupsConnected: boolean; weeks: AnalyticsWeekView[] }
     | { state: 'not_configured'; missing: string[] }
+    /** Web Analytics has no page load for the project's hosts in the period. */
+    | { state: 'no_data'; hosts: string[] }
     | { state: 'failed'; error: string }
   searchConsole:
     | { state: 'ok'; site: string; weeks: SearchWeekView[] }

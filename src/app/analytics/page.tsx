@@ -1,5 +1,6 @@
 import { Alert } from '@getloopscale/ui'
 import { ChartLine, ExternalLink, Search } from 'lucide-react'
+import { Link } from 'react-router'
 
 import type { AnalyticsView, AnalyticsWeekView, PublishedWeekView } from '../../shared/panel'
 import { ProjectScope } from '../components/ProjectScope'
@@ -38,7 +39,7 @@ function WeekRow({ week, published }: { week: AnalyticsWeekView; published: Publ
       <td className={`${TABLE.td} font-mono`}>{week.week}</td>
       <td className={TABLE.number}>{week.visits ?? t.analytics.notKept}</td>
       <td className={TABLE.number}>{week.pageViews ?? t.analytics.notKept}</td>
-      <td className={TABLE.number}>{week.signups}</td>
+      <td className={TABLE.number}>{week.signups ?? t.analytics.notConnected}</td>
       <td className={TABLE.number}>{percent(week.conversion)}</td>
       <td className={TABLE.td}>{sources(week.bySource)}</td>
       <td className={TABLE.td}>{out || t.analytics.nothing}</td>
@@ -74,6 +75,15 @@ function Traffic({ view }: { view: AnalyticsView }) {
   if (cloudflare.state === 'failed') {
     return <Alert intent="destructive" title={t.analytics.failed} description={cloudflare.error} />
   }
+  if (cloudflare.state === 'no_data') {
+    return (
+      <Alert
+        intent="info"
+        title={t.analytics.noData}
+        description={t.analytics.noDataHosts(cloudflare.hosts.join(', '))}
+      />
+    )
+  }
   const weeks = [...cloudflare.weeks].reverse()
   return (
     <Surface title={t.analytics.traffic} icon={ChartLine} count={weeks.length}>
@@ -82,6 +92,14 @@ function Traffic({ view }: { view: AnalyticsView }) {
       ) : (
         <div className="overflow-x-auto">
           <Quiet>{t.analytics.sampled}</Quiet>
+          {cloudflare.signupsConnected ? null : (
+            <Quiet>
+              {t.analytics.signupsNotConnected}{' '}
+              <Link to="/setup" className="underline underline-offset-2">
+                {t.analytics.connectSignups}
+              </Link>
+            </Quiet>
+          )}
           <table className={TABLE.table} aria-label={t.analytics.traffic}>
             <thead className={TABLE.head}>
               <tr>

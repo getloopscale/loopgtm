@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import { analyticsReport } from './report'
 
-const config = { token: 't', accountId: 'a', siteTag: 's', databaseId: 'd' }
+const config = { token: 't', accountId: 'a' }
+const hosts = ['acme.test', 'www.acme.test']
 
 describe('the analytics report', () => {
   it('asks for the last N weeks and joins visits, sign ups and what was published', async () => {
@@ -11,6 +12,7 @@ describe('the analytics report', () => {
       weeks: 2,
       today: '2026-12-03',
       cloudflare: { config },
+      hosts,
       visits: async ({ from, to }) => {
         asked.push(`visits ${from}..${to}`)
         return [{ day: '2026-12-01', pageViews: 12, visits: 10 }]
@@ -38,6 +40,7 @@ describe('the analytics report', () => {
       from: '2026-11-23',
       cloudflare: {
         state: 'ok',
+        signupsConnected: true,
         weeks: [
           {
             week: '2026-11-30',
@@ -60,6 +63,7 @@ describe('the analytics report', () => {
       weeks: 52,
       today: '2026-12-05',
       cloudflare: { config },
+      hosts,
       visits: async ({ from, to }) => {
         asked.push(`visits ${from}..${to}`)
         return [{ day: '2026-06-09', pageViews: 4, visits: 3 }]
@@ -87,7 +91,8 @@ describe('the analytics report', () => {
     const report = await analyticsReport({
       weeks: 1,
       today: '2026-12-03',
-      cloudflare: { missing: ['CLOUDFLARE_WEB_ANALYTICS_SITE_TAG'] },
+      cloudflare: { missing: ['CLOUDFLARE_ACCOUNT_ID'] },
+      hosts,
       visits: async () => {
         throw new Error('must not be called')
       },
@@ -99,7 +104,7 @@ describe('the analytics report', () => {
     })
     expect(report.cloudflare).toEqual({
       state: 'not_configured',
-      missing: ['CLOUDFLARE_WEB_ANALYTICS_SITE_TAG'],
+      missing: ['CLOUDFLARE_ACCOUNT_ID'],
     })
   })
 
@@ -108,6 +113,7 @@ describe('the analytics report', () => {
       weeks: 1,
       today: '2026-12-03',
       cloudflare: { config },
+      hosts,
       visits: async () => {
         throw new Error('Cloudflare Web Analytics query failed: not authorized')
       },
@@ -120,5 +126,46 @@ describe('the analytics report', () => {
       error: 'Cloudflare Web Analytics query failed: not authorized',
     })
     expect(report.published).toHaveLength(1)
+  })
+
+  it('leaves sign ups unknown for a project without a sign up source, without asking for them', async () => {
+    const report = await analyticsReport({
+      weeks: 1,
+      today: '2026-12-03',
+      cloudflare: { config },
+      hosts,
+      visits: async () => [{ day: '2026-12-01', pageViews: 12, visits: 10 }],
+      signups: null,
+      published: async () => [],
+      searchConsole: async () => ({ state: 'not_connected' }),
+    })
+    expect(report.cloudflare).toEqual({
+      state: 'ok',
+      signupsConnected: false,
+      weeks: [
+        {
+          week: '2026-11-30',
+          visits: 10,
+          pageViews: 12,
+          signups: null,
+          bySource: {},
+          conversion: null,
+        },
+      ],
+    })
+  })
+
+  it('says Web Analytics has nothing for the project hosts, instead of showing zero visits', async () => {
+    const report = await analyticsReport({
+      weeks: 2,
+      today: '2026-12-03',
+      cloudflare: { config },
+      hosts,
+      visits: async () => [],
+      signups: null,
+      published: async () => [],
+      searchConsole: async () => ({ state: 'not_connected' }),
+    })
+    expect(report.cloudflare).toEqual({ state: 'no_data', hosts })
   })
 })

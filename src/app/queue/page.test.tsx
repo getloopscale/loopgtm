@@ -128,6 +128,52 @@ describe('the queue page', () => {
     expect(card.getByText('The pricing page changed this week.')).toBeDefined()
   })
 
+  it('renders a waiting blog article as Markdown, with headings and citation links', async () => {
+    const article = entry(
+      draft('b1', 'draft', {
+        agent: 'writer',
+        channel: 'blog',
+        title: 'Late invoices',
+        body: '## The short answer\n\nSend a reminder [[1]](https://acme.test/reminders).',
+      }),
+    )
+    serve({ 'GET /api/queue': { body: [article] } })
+    mount()
+    const card = within(await section(en.queue.waiting))
+    expect(await card.findByRole('heading', { name: 'The short answer' })).toBeDefined()
+    expect(card.getByRole('link', { name: '[1]' }).getAttribute('href')).toBe(
+      'https://acme.test/reminders',
+    )
+    expect(card.queryByText(/## The short answer/)).toBeNull()
+  })
+
+  it('keeps an X post as plain text, without reading it as Markdown', async () => {
+    const post = entry(draft('x1', 'draft', { body: '## not a heading on X' }))
+    serve({ 'GET /api/queue': { body: [post] } })
+    mount()
+    const card = within(await section(en.queue.waiting))
+    expect(card.getByText('## not a heading on X')).toBeDefined()
+    expect(card.queryByRole('heading', { name: 'not a heading on X' })).toBeNull()
+  })
+
+  it('renders a decided blog article as Markdown in its summary', async () => {
+    const article = entry(
+      draft('b2', 'published', {
+        agent: 'writer',
+        channel: 'blog',
+        body: '## Pricing\n\nFree for three clients [[2]](https://acme.test/pricing).',
+        publishedAt: '2026-12-03T10:00:00Z',
+      }),
+    )
+    serve({ 'GET /api/queue': { body: [article] } })
+    mount()
+    const decided = within(await section(en.queue.decided))
+    expect((await decided.findByRole('link', { name: '[2]' })).getAttribute('href')).toBe(
+      'https://acme.test/pricing',
+    )
+    expect(decided.queryByText(/## Pricing/)).toBeNull()
+  })
+
   it('approves a card with the CSRF header and reads the queue again', async () => {
     const calls = serve({
       'GET /api/queue': { body: [WAITING] },

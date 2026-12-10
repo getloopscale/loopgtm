@@ -1,6 +1,7 @@
 /**
  * Visits from Cloudflare Web Analytics and sign ups from the waiting list (D1), for the analytics
- * page (module 20). The D1 query reads counts per day and source only: no address or note ever
+ * page (module 20). The token and account are the instance's; the site is each project's own:
+ * visits are filtered by the project's host, and the sign up database is set per project. The D1 query reads counts per day and source only: no address or note ever
  * leaves the database, because the waiting list promises the address is not shared.
  */
 
@@ -13,8 +14,6 @@ type Fetch = (input: string, init?: RequestInit) => Promise<Response>
 export type CloudflareConfig = {
   token: string
   accountId: string
-  siteTag: string
-  databaseId: string
 }
 
 export type DayVisits = { day: string; pageViews: number; visits: number }
@@ -24,11 +23,18 @@ export type WeekReport = AnalyticsWeekView
 const VARIABLES = {
   token: 'CLOUDFLARE_API_TOKEN',
   accountId: 'CLOUDFLARE_ACCOUNT_ID',
-  siteTag: 'CLOUDFLARE_WEB_ANALYTICS_SITE_TAG',
-  databaseId: 'CLOUDFLARE_WAITLIST_DATABASE_ID',
 } as const
 
-/** The four values the analytics need, or the names of the ones that are missing. */
+/**
+ * Variables of LoopGTM 0.5 and earlier that tied every project to one site. They are ignored now:
+ * visits follow the project's host, and the sign up database is set on the project's Setup page.
+ */
+export const IGNORED_VARIABLES = [
+  'CLOUDFLARE_WEB_ANALYTICS_SITE_TAG',
+  'CLOUDFLARE_WAITLIST_DATABASE_ID',
+] as const
+
+/** The instance's Cloudflare credential, or the names of the variables that are missing. */
 export function cloudflareConfig(
   env: NodeJS.ProcessEnv = process.env,
 ): { config: CloudflareConfig } | { missing: string[] } {
@@ -38,10 +44,17 @@ export function cloudflareConfig(
     config: {
       token: env[VARIABLES.token]!,
       accountId: env[VARIABLES.accountId]!,
-      siteTag: env[VARIABLES.siteTag]!,
-      databaseId: env[VARIABLES.databaseId]!,
     },
   }
+}
+
+/**
+ * The hosts whose page loads count for a project: the host of its site address and the same host
+ * with or without `www.`, since a site usually answers on both and Web Analytics records each apart.
+ */
+export function siteHosts(siteUrl: string): string[] {
+  const host = new URL(siteUrl).hostname
+  return [host, host.startsWith('www.') ? host.slice(4) : `www.${host}`]
 }
 
 /**
@@ -70,12 +83,12 @@ export function weekStart(day: string): string {
   return date.toISOString().slice(0, 10)
 }
 
-const VISITS_QUERY = `query ($account: String!, $site: String!, $from: Date!, $to: Date!) {
+const VISITS_QUERY = `query ($account: String!, $hosts: [string!], $from: Date!, $to: Date!) {
   viewer {
     accounts(filter: { accountTag: $account }) {
       rumPageloadEventsAdaptiveGroups(
         limit: 1000
-        filter: { siteTag: $site, date_geq: $from, date_leq: $to }
+        filter: { requestHost_in: $hosts, date_geq: $from, date_leq: $to }
       ) {
         count
         sum { visits }
@@ -113,7 +126,7 @@ function windowsOf(from: string, to: string, days: number): { from: string; to: 
 export async function fetchVisits(opts: {
   token: string
   accountId: string
-  siteTag: string
+  hosts: string[]
   from: string
   to: string
   fetch?: Fetch
@@ -129,7 +142,7 @@ export async function fetchVisits(opts: {
 async function fetchVisitsWindow(opts: {
   token: string
   accountId: string
-  siteTag: string
+  hosts: string[]
   from: string
   to: string
   fetch?: Fetch
@@ -140,7 +153,7 @@ async function fetchVisitsWindow(opts: {
     headers: { authorization: `Bearer ${opts.token}`, 'content-type': 'application/json' },
     body: JSON.stringify({
       query: VISITS_QUERY,
-      variables: { account: opts.accountId, site: opts.siteTag, from: opts.from, to: opts.to },
+      variables: { account: opts.accountId, hosts: opts.hosts, from: opts.from, to: opts.to },
     }),
   })
   const body = (await res.json().catch(() => ({}))) as {
@@ -207,11 +220,12 @@ export async function fetchSignups(opts: {
 
 /**
  * Visits and sign ups added up per week, oldest first. A week before `visitsFrom` has no visits,
- * page views or conversion: Cloudflare no longer keeps them.
+ * page views or conversion: Cloudflare no longer keeps them. With no sign up source (`null`), sign
+ * ups and conversion are unknown, not zero.
  */
 export function weeklyReport(
   visits: DayVisits[],
-  signups: DaySignups[],
+  signups: DaySignups[] | null,
   visitsFrom?: string,
 ): WeekReport[] {
   const weeks = new Map<string, WeekReport>()
@@ -224,7 +238,7 @@ export function weeklyReport(
         week,
         visits: kept ? 0 : null,
         pageViews: kept ? 0 : null,
-        signups: 0,
+        signups: signups ? 0 : null,
         bySource: {},
         conversion: null,
       }
@@ -238,15 +252,18 @@ export function weeklyReport(
     row.visits += v.visits
     row.pageViews += v.pageViews
   }
-  for (const s of signups) {
+  for (const s of signups ?? []) {
     const row = weekFor(s.day)
-    row.signups += s.signups
+    row.signups = (row.signups ?? 0) + s.signups
     row.bySource[s.source] = (row.bySource[s.source] ?? 0) + s.signups
   }
   return [...weeks.values()]
     .sort((a, b) => a.week.localeCompare(b.week))
     .map((row) => ({
       ...row,
-      conversion: row.visits !== null && row.visits > 0 ? row.signups / row.visits : null,
+      conversion:
+        row.visits !== null && row.visits > 0 && row.signups !== null
+          ? row.signups / row.visits
+          : null,
     }))
 }

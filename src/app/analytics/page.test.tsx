@@ -46,6 +46,7 @@ describe('the analytics page', () => {
       from: '2026-11-23',
       cloudflare: {
         state: 'ok',
+        signupsConnected: true,
         weeks: [
           { week: '2026-11-23', visits: 8, pageViews: 10, signups: 0, bySource: {}, conversion: 0 },
           {
@@ -83,6 +84,7 @@ describe('the analytics page', () => {
       from: '2026-01-12',
       cloudflare: {
         state: 'ok',
+        signupsConnected: true,
         weeks: [
           {
             week: '2026-01-12',
@@ -112,16 +114,62 @@ describe('the analytics page', () => {
   it('names the missing variables and links the setup steps when Cloudflare is not connected', async () => {
     serve({
       from: '2026-11-23',
-      cloudflare: { state: 'not_configured', missing: ['CLOUDFLARE_WEB_ANALYTICS_SITE_TAG'] },
+      cloudflare: { state: 'not_configured', missing: ['CLOUDFLARE_ACCOUNT_ID'] },
       searchConsole: { state: 'not_connected' },
       published: [],
     })
     mount()
     expect(await screen.findByText(t.notConfigured)).toBeDefined()
-    expect(screen.getByText(t.missing('CLOUDFLARE_WEB_ANALYTICS_SITE_TAG'))).toBeDefined()
+    expect(screen.getByText(t.missing('CLOUDFLARE_ACCOUNT_ID'))).toBeDefined()
     expect(screen.getByRole('link', { name: t.howTo }).getAttribute('href')).toBe(
       ACCOUNTS_DOC.cloudflare,
     )
+  })
+
+  it('says Web Analytics has nothing for the project site instead of showing zero visits', async () => {
+    serve({
+      from: '2026-11-23',
+      cloudflare: { state: 'no_data', hosts: ['acme.test', 'www.acme.test'] },
+      searchConsole: { state: 'not_connected' },
+      published: [],
+    })
+    mount()
+    expect(await screen.findByText(t.noData)).toBeDefined()
+    expect(screen.getByText(t.noDataHosts('acme.test, www.acme.test'))).toBeDefined()
+    expect(screen.queryByRole('table', { name: t.traffic })).toBeNull()
+  })
+
+  it('leaves sign ups blank and points to Setup when the project has no sign up source', async () => {
+    serve({
+      from: '2026-11-23',
+      cloudflare: {
+        state: 'ok',
+        signupsConnected: false,
+        weeks: [
+          {
+            week: '2026-11-30',
+            visits: 10,
+            pageViews: 12,
+            signups: null,
+            bySource: {},
+            conversion: null,
+          },
+        ],
+      },
+      searchConsole: { state: 'not_connected' },
+      published: [],
+    })
+    mount()
+    const table = await screen.findByRole('table', { name: t.traffic })
+    const cells = within(within(table).getAllByRole('row')[1]!).getAllByRole('cell')
+    expect(cells.map((c) => c.textContent).slice(0, 5)).toEqual([
+      '2026-11-30',
+      '10',
+      '12',
+      t.notConnected,
+      '',
+    ])
+    expect(screen.getByRole('link', { name: t.connectSignups }).getAttribute('href')).toBe('/setup')
   })
 
   it('shows what Cloudflare answered when the read failed', async () => {
@@ -143,7 +191,7 @@ describe('the analytics page', () => {
 describe('Google search on the analytics page', () => {
   const base = {
     from: '2026-11-23',
-    cloudflare: { state: 'ok' as const, weeks: [] },
+    cloudflare: { state: 'ok' as const, signupsConnected: true, weeks: [] },
     published: [],
   }
 
