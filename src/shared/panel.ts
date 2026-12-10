@@ -751,3 +751,20 @@ export type AnswerView = {
   }[]
   charts: { ref: string; spec: ChartSpec }[]
 }
+
+/** A followed GitHub repository with its latest stars and its last 7 days, on the analytics page. */
+export type GitHubRepoView = {
+  id: string
+  fullName: string
+  stars: number | null
+  /** Stars gained over the last 7 days; null without a count from 7 days ago. */
+  starsWeek: number | null
+  views: number | null
+  /** The daily unique visitors added up over the 7 days. */
+  viewers: number | null
+  clones: number | null
+  /** GitHub's top referring sites over the 14 days before the last read. */
+  referrers: { referrer: string; views: number; viewers: number }[]
+  /** Why traffic could not be read, such as a missing token permission; null when it was. */
+  trafficError: string | null
+}

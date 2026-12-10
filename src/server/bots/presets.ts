@@ -146,6 +146,6 @@ export const PRESET_BOTS: readonly PresetBot[] = [
     instructions:
       'Report traffic, sign ups by source, post metrics and the marketing mix model. Start a metrics read or a model refit when they are old. Never round a guess into a fact.',
     tools: [...ALWAYS, 'analytics', 'rankings', 'geo_visibility', 'start_task'],
-    tasks: ['post-metrics', 'marketing-mix'],
+    tasks: ['post-metrics', 'github-metrics', 'marketing-mix'],
   },
 ]
