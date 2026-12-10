@@ -8,6 +8,13 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-09
+
+### Fixed
+
+- A repository that shipped several releases within 14 days got an X and a LinkedIn post for each
+  of them; only its newest release gets posts now (#18)
+
 ## [0.4.0] - 2026-12-09
 
 ### Added
@@ -396,7 +403,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.4.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.4.1...develop
+[0.4.1]: https://github.com/getloopscale/loopgtm/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/getloopscale/loopgtm/compare/v0.3.3...v0.4.0
 [0.3.3]: https://github.com/getloopscale/loopgtm/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/getloopscale/loopgtm/compare/v0.3.1...v0.3.2
