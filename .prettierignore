@@ -14,3 +14,5 @@ yarn.lock
 
 # Written by drizzle-kit; formatting them would make the next generate rewrite them.
 drizzle/meta
+# Docker's default seccomp profile plus one rule; kept as upstream writes it, so a diff against it stays readable.
+ops/browser/seccomp-chrome.json

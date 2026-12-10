@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { botSystemPrompt, botTaskGuard, botTools, turnMessage, turnTools } from './agent'
+import { BROWSER_TOOL_NAMES, type BrowserToolDeps } from './browser-tools'
 import { PRESET_BOTS } from './presets'
 import type { Bot } from './store'
 
@@ -339,5 +340,45 @@ describe('the message of one turn', () => {
     expect(text).toContain('Ana (group): Numbers for X?')
     expect(text).toContain('You: 120 visits.')
     expect(text.endsWith('New message:\nBruno (group): And LinkedIn?')).toBe(true)
+  })
+})
+
+describe('the browser tools in a turn', () => {
+  const browser: BrowserToolDeps = {
+    service: {
+      viewerUrl: '/computer/',
+      current: async () => ({ state: 'off' }),
+      start: async () => {
+        throw new Error('not in this test')
+      },
+      stop: async () => undefined,
+      touch: async () => undefined,
+      cdpEndpoint: async () => 'http://127.0.0.1:9223',
+    },
+    askDestination: null,
+    outbox: { send: async () => undefined },
+    computerLink: 'https://gtm.example.com/bots?bot=scout&tab=computer',
+  }
+  const names = (b: Bot, channel: Parameters<typeof turnTools>[1]) =>
+    turnTools(b, channel, 0, [], { browser })
+      .map((t) => t.name)
+      .filter((name) => name.startsWith('browser_'))
+
+  it('leaves them out for a bot without browser on its list', () => {
+    expect(names(bot('scout'), 'app')).toEqual([])
+  })
+
+  it('gives them to a bot with browser on its list when the owner is in the chat', () => {
+    const scout = bot('scout', { tools: [...bot('scout').tools, 'browser'] })
+
+    expect(names(scout, 'app')).toEqual([...BROWSER_TOOL_NAMES])
+    expect(names(scout, 'group')).toEqual([...BROWSER_TOOL_NAMES])
+  })
+
+  it('leaves them out of a routine and a hand-off, where nobody can sign in or approve', () => {
+    const scout = bot('scout', { tools: [...bot('scout').tools, 'browser'] })
+
+    expect(names(scout, 'routine')).toEqual([])
+    expect(names(scout, 'handoff')).toEqual([])
   })
 })

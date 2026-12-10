@@ -2,7 +2,7 @@ import { Alert, Badge, Button } from '@getloopscale/ui'
 import { CalendarClock, ChevronLeft, Plus, Send } from 'lucide-react'
 import { Markdown } from 'loopzero-ui/markdown'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 
 import type {
   BotMessageView,
@@ -31,6 +31,7 @@ import {
   type Preset,
   type PresetKind,
 } from '../lib/schedule'
+import { BotComputer } from './BotComputer'
 import { BotProfile } from './BotProfile'
 import { Mascot, type MascotMood } from './Mascot'
 import { mascotLook } from './mascot-look'
@@ -128,6 +129,14 @@ const prefersStill = () =>
   typeof window !== 'undefined' &&
   window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
 
+const BOT_TABS = ['chat', 'routines', 'profile', 'computer'] as const
+type BotTab = (typeof BOT_TABS)[number]
+
+/** The tab a link names (`?tab=computer`), or none when it names no tab of a bot. */
+function tabOf(value: string | null): BotTab | undefined {
+  return BOT_TABS.find((tab) => tab === value)
+}
+
 /** The conversation with one bot, and the box to write to it. */
 function Conversation({
   base,
@@ -142,6 +151,7 @@ function Conversation({
   onDeleted,
   onSaved,
   onBack,
+  startTab,
 }: {
   base: string
   bot: BotView
@@ -158,12 +168,14 @@ function Conversation({
   onSaved: () => Promise<void>
   /** On a phone, goes back to the team list. */
   onBack?: () => void
+  /** The tab it opens on, when a link named one. */
+  startTab?: BotTab
 }) {
   const { t } = useCopy()
   const c = t.bots
   const path = `${base}/bots/${bot.handle}/messages`
   const history = useResource<{ messages: BotMessageView[] }>(path)
-  const [tab, setTab] = useState<'chat' | 'routines' | 'profile'>('chat')
+  const [tab, setTab] = useState<BotTab>(startTab ?? 'chat')
   const [text, setText] = useState('')
   const [pending, setPending] = useState<string>()
   // A new bot writing its greeting, which no message of the owner comes before.
@@ -407,7 +419,7 @@ function Conversation({
         </div>
         {bot.preset ? null : <DeleteBot base={base} bot={bot} onDeleted={onDeleted} />}
         <div role="tablist" aria-label={bot.name} className="flex gap-1 rounded-lg bg-muted p-1">
-          {(['chat', 'routines', 'profile'] as const).map((key) => (
+          {BOT_TABS.map((key) => (
             <button
               key={key}
               type="button"
@@ -428,6 +440,10 @@ function Conversation({
       ) : tab === 'profile' ? (
         <div className="min-h-0 flex-1 overflow-y-auto">
           <BotProfile key={bot.handle} base={base} bot={bot} onSaved={onSaved} />
+        </div>
+      ) : tab === 'computer' ? (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <BotComputer base={base} bot={bot} onSaved={onSaved} />
         </div>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col">
@@ -790,7 +806,10 @@ function ProjectBots({ projectId }: { projectId: string }) {
   const base = `/api/projects/${projectId}`
   const team = useResource<BotsView>(`${base}/bots`)
   const phone = useWidth() === 'compact'
-  const [open, setOpen] = useState<string>()
+  // A link such as the one a bot sends when it needs the owner in its browser opens that bot and tab.
+  const [params] = useSearchParams()
+  const [open, setOpen] = useState<string | undefined>(() => params.get('bot') ?? undefined)
+  const [linkedTab] = useState(() => ({ handle: params.get('bot'), tab: tabOf(params.get('tab')) }))
   const [adding, setAdding] = useState(false)
   // The bot just created, which greets the owner when its conversation opens.
   const [created, setCreated] = useState<string>()
@@ -868,6 +887,7 @@ function ProjectBots({ projectId }: { projectId: string }) {
         await team.reload()
       }}
       onSaved={team.reload}
+      startTab={linkedTab.handle === current.handle ? linkedTab.tab : undefined}
       onBack={phone ? () => setOpen(undefined) : undefined}
     />
   ) : null

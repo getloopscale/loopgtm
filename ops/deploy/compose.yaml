@@ -1,5 +1,5 @@
 # Production on a single server: the app, Postgres, SearXNG, the video renderer, loopmem (the
-# bots' memory, with its own Postgres) and Caddy for HTTPS.
+# bots' memory, with its own Postgres), the bots' browser and Caddy for HTTPS.
 # Run from this directory with a `.env` next to it (0600); see docs/DEPLOY.md.
 #   docker compose up -d --build
 # The project name differs from the development compose, so both can run on one machine without
@@ -21,6 +21,7 @@ services:
       LOOPZERO_SEARCH: ${LOOPZERO_SEARCH:-searxng:http://searxng:8080}
       LOOPGTM_RENDERER_URL: http://renderer:8090
       LOOPMEM_URL: http://loopmem:8080
+      LOOPGTM_BROWSER_URL: http://browser:8091
     depends_on:
       postgres:
         condition: service_healthy
@@ -31,7 +32,7 @@ services:
       - videos:/app/storage/videos
     cpus: 1.5
     mem_limit: 2g
-    networks: [internal, edge]
+    networks: [internal, edge, browser]
 
   postgres:
     image: postgres:17-alpine
@@ -72,6 +73,24 @@ services:
     cpus: 1.5
     mem_limit: 2560m
     networks: [internal, egress]
+
+  # The bots' own Chrome (ops/browser): one at a time, a profile per bot that keeps its logins.
+  # Its DevTools port holds every account a bot signed in to, so it sits on a network of its own
+  # with the app, which drives it, and Caddy, which shows its screen to the signed-in owner. The
+  # renderer, which opens other people's sites, cannot reach it. The seccomp profile is Docker's
+  # default plus the namespace calls Chrome's sandbox needs, so the container gets no added
+  # capability. Measured locally on 2026-12-10: a 1.4 GB peak with Google signed in.
+  browser:
+    build: ../browser
+    restart: unless-stopped
+    security_opt:
+      - seccomp=../browser/seccomp-chrome.json
+    shm_size: 1g
+    volumes:
+      - browser-profiles:/profiles
+    cpus: 1
+    mem_limit: 2g
+    networks: [browser, egress]
 
   # The bots' memory (getloopscale/loop-mem). Its image is built on this server from a release
   # tag by loopmem-image.sh. It answers on the compose network only, with LOOPMEM_API_KEY, and
@@ -135,7 +154,7 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
-    networks: [edge]
+    networks: [edge, browser]
 
 networks:
   # No way out: Postgres only ever talks to the app.
@@ -143,6 +162,9 @@ networks:
     internal: true
   edge:
   egress:
+  # The bots' browser, the app and Caddy only.
+  browser:
+    internal: true
 
 volumes:
   pgdata:
@@ -154,3 +176,6 @@ volumes:
   caddy-config:
   loopmem-pgdata:
   loopmem-models:
+  # The bots' Chrome profiles, with their logins. Not in the database backup: a lost profile means
+  # signing the bot in again, and a copy would be one more place holding its sessions.
+  browser-profiles:

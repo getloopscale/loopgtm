@@ -962,6 +962,27 @@ export const ptBR: Copy = {
     sendError: 'O bot não conseguiu responder',
     nothingPublished:
       'Nenhum bot publica. Posts, respostas e artigos vão para a fila de aprovação.',
+    computer: 'Computador',
+    computerLede: (name: string) =>
+      `O navegador do ${name}. Os logins ficam salvos entre uma tarefa e outra. Assista ao trabalho ou assuma para entrar numa conta.`,
+    computerOff: (name: string) => `O navegador do ${name} está desligado.`,
+    computerWatch: 'Ligar e assistir',
+    computerTake: 'Assumir',
+    computerRelease: (name: string) => `Devolver ao ${name}`,
+    computerStop: 'Desligar',
+    computerWatching: (name: string) => `O ${name} está no controle. A tela só mostra.`,
+    computerOwner: (name: string) =>
+      `O teclado e o mouse estão com você. O ${name} espera até você devolver.`,
+    computerBusy: (other: string) => `O ${other} está usando o navegador agora. Um de cada vez.`,
+    computerUnavailable: 'O navegador dos bots não está configurado neste servidor.',
+    computerOwnerOnly:
+      'Só o dono abre o navegador de um bot, porque ele está conectado às contas do bot.',
+    computerLoading: 'Lendo o navegador…',
+    computerError: 'O navegador não respondeu',
+    computerScreen: (name: string) => `Tela do ${name}`,
+    computerAllow: (name: string) => `Deixar o ${name} usar o navegador`,
+    computerAllowHint:
+      'No Telegram ele pede sua aprovação antes de ligar o navegador. Ele nunca digita senha: pede para você entrar.',
     routines: 'Rotinas',
     routinesLede: (name: string) =>
       `O que ${name} faz sozinho, no horário marcado. Cada resposta aparece na conversa. Você também pode pedir para ${name} no chat.`,

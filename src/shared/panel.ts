@@ -621,6 +621,18 @@ export type BotView = {
   unread: number
 }
 
+/**
+ * A bot's computer as the panel shows it: its Chrome off, on with the bot driving and the screen
+ * only showing, on with the owner holding keyboard and mouse, or taken by another bot.
+ */
+export type ComputerView =
+  /** This server runs no browser for its bots. */
+  | { state: 'unavailable' }
+  | { state: 'off' }
+  | { state: 'watching'; viewerUrl: string; since: string }
+  | { state: 'owner'; viewerUrl: string; since: string }
+  | { state: 'busy'; botHandle: string | null; botName: string | null }
+
 /** A teammate the New bot window suggests, with its job written already. */
 export type BotTemplateView = { id: string; name: string; role: string; look: BotLook }
 

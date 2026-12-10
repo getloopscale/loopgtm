@@ -8,6 +8,19 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-10
+
+### Added
+
+- Bots have a browser of their own. A bot with `browser` on its tools turns on its Chrome for a
+  goal, opens pages, reads them and fills fields, and asks the owner to take over for a sign in,
+  a captcha or a code. On Telegram and in groups the goal waits for the owner's tap. It never
+  types into a password field and never reads one. Each bot keeps its own profile, so its logins
+  stay between runs; one Chrome runs at a time (#34)
+- Each bot has a Computer tab where the owner watches its browser live, takes over keyboard and
+  mouse, and gives it back. Only the owner opens it. The link a bot sends when it needs help opens
+  that tab (#34)
+
 ## [0.6.0] - 2026-12-10
 
 ### Added
@@ -451,7 +464,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.6.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.7.0...develop
+[0.7.0]: https://github.com/getloopscale/loopgtm/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/getloopscale/loopgtm/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/getloopscale/loopgtm/compare/v0.4.2...v0.5.0
 [0.4.2]: https://github.com/getloopscale/loopgtm/compare/v0.4.1...v0.4.2
