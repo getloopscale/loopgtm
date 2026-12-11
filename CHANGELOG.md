@@ -8,6 +8,11 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- Blog articles now carry 1 to 3 topics, chosen by the writer from the list the site keeps in
+  `content/blog/topics.json`; a site without that file gets articles with no topics (#59)
+
 ## [0.12.0] - 2026-12-11
 
 ### Added

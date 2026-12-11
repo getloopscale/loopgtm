@@ -72,6 +72,7 @@ export const blogPublisher: Publisher = async (card) => {
         date: new Date().toISOString().slice(0, 10),
         versions,
         sources: article.sources,
+        topics: article.topics,
       },
       await blogCover(new Uint8Array(cover.file)),
       figures,
