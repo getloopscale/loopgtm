@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  RATIOS,
-  buildComposition,
-  readableInk,
-  scriptSchema,
-  timeline,
-  type VideoScript,
-} from './composition'
+import { RATIOS, buildComposition, scriptSchema, timeline, type VideoScript } from './composition'
 
 const shots = [
   { ref: 'S1', file: 'shot-1.png', text: 'Put your AI agent online.' },
@@ -101,14 +94,6 @@ describe('a composition for each aspect ratio', () => {
     const html = buildComposition({ script, shots, ratio: '16:9', siteHost: 'getloopscale.com' })
     expect(html).toContain('<script src="gsap.min.js"></script>')
     expect(html).not.toContain('cdn.jsdelivr.net')
-  })
-})
-
-describe('readable text over the background', () => {
-  it('keeps an ink colour with enough contrast and replaces one without', () => {
-    expect(readableInk('#111415', '#e7e6e0')).toBe('#e7e6e0')
-    expect(readableInk('#111415', '#222222')).toBe('#ffffff')
-    expect(readableInk('#f4f3ef', '#eeeeee')).toBe('#111111')
   })
 })
 

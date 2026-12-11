@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import { readFile, type GitHubRepo } from '../publishers/github'
-import { HEX_COLOR } from './topics'
+import { HEX_COLOR } from '../../shared/brand'
 
 /** Where the site keeps its cover kit: the colours and the symbols a cover may show. */
 export const COVER_KIT_PATH = 'content/blog/covers/symbols.json'
