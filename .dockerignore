@@ -1,8 +1,9 @@
 node_modules
 dist
 .git
-.env
-.env.*
+# Every env file, at any depth: ops/deploy/.env holds the production secrets.
+**/.env
+**/.env.*
 !.env.example
 .claude
 .data

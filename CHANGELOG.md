@@ -20,6 +20,11 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
   environment, with a token the GitHub App mints for that repository; `SITE_GITHUB_REPO` is no
   longer read (#PR)
 
+### Security
+
+- The production image no longer carries `ops/deploy/.env`: env files at any depth stay out of
+  the Docker build context (#PR)
+
 ## [0.14.0] - 2026-12-11
 
 ### Added
