@@ -1,0 +1,984 @@
+[
+  {
+    "name": "deploy",
+    "meaning": "shipping, deploys, going online",
+    "alt": "A hand-drawn arrow rising out of an open box",
+    "seed": 1,
+    "shapes": [
+      {
+        "kind": "rect",
+        "x": 105,
+        "y": 225,
+        "w": 190,
+        "h": 95,
+        "fill": "paper"
+      },
+      {
+        "kind": "line",
+        "x1": 200,
+        "y1": 275,
+        "x2": 200,
+        "y2": 85
+      },
+      {
+        "kind": "path",
+        "d": "M145 140 L200 85 L255 140"
+      }
+    ]
+  },
+  {
+    "name": "sandbox",
+    "meaning": "isolation, sandboxes, running untrusted code",
+    "alt": "A hand-drawn lime dot inside four corner marks",
+    "seed": 2,
+    "shapes": [
+      {
+        "kind": "path",
+        "d": "M95 150 L95 95 L150 95"
+      },
+      {
+        "kind": "path",
+        "d": "M250 95 L305 95 L305 150"
+      },
+      {
+        "kind": "path",
+        "d": "M305 250 L305 305 L250 305"
+      },
+      {
+        "kind": "path",
+        "d": "M150 305 L95 305 L95 250"
+      },
+      {
+        "kind": "circle",
+        "x": 200,
+        "y": 200,
+        "d": 90,
+        "fill": "accent"
+      },
+      {
+        "kind": "line",
+        "x1": 200,
+        "y1": 130,
+        "x2": 200,
+        "y2": 150
+      },
+      {
+        "kind": "line",
+        "x1": 200,
+        "y1": 250,
+        "x2": 200,
+        "y2": 270
+      },
+      {
+        "kind": "line",
+        "x1": 130,
+        "y1": 200,
+        "x2": 150,
+        "y2": 200
+      },
+      {
+        "kind": "line",
+        "x1": 250,
+        "y1": 200,
+        "x2": 270,
+        "y2": 200
+      }
+    ]
+  },
+  {
+    "name": "memory",
+    "meaning": "memory, remembering, context kept between runs",
+    "alt": "A hand-drawn page with lines of text and a lime bookmark",
+    "seed": 3,
+    "shapes": [
+      {
+        "kind": "rect",
+        "x": 115,
+        "y": 85,
+        "w": 170,
+        "h": 235,
+        "fill": "paper"
+      },
+      {
+        "kind": "path",
+        "d": "M230 85 L230 195 L250 175 L270 195 L270 85",
+        "fill": "accent"
+      },
+      {
+        "kind": "line",
+        "x1": 145,
+        "y1": 150,
+        "x2": 205,
+        "y2": 150
+      },
+      {
+        "kind": "line",
+        "x1": 145,
+        "y1": 190,
+        "x2": 205,
+        "y2": 190
+      },
+      {
+        "kind": "line",
+        "x1": 145,
+        "y1": 230,
+        "x2": 255,
+        "y2": 230
+      },
+      {
+        "kind": "line",
+        "x1": 145,
+        "y1": 270,
+        "x2": 235,
+        "y2": 270
+      }
+    ]
+  },
+  {
+    "name": "secrets",
+    "meaning": "secrets, keys, credentials, access",
+    "alt": "A hand-drawn key with a lime dot in its head",
+    "seed": 4,
+    "shapes": [
+      {
+        "kind": "circle",
+        "x": 135,
+        "y": 200,
+        "d": 140,
+        "fill": "paper"
+      },
+      {
+        "kind": "circle",
+        "x": 115,
+        "y": 200,
+        "d": 34,
+        "fill": "accent"
+      },
+      {
+        "kind": "line",
+        "x1": 205,
+        "y1": 200,
+        "x2": 335,
+        "y2": 200
+      },
+      {
+        "kind": "line",
+        "x1": 290,
+        "y1": 200,
+        "x2": 290,
+        "y2": 250
+      },
+      {
+        "kind": "line",
+        "x1": 325,
+        "y1": 200,
+        "x2": 325,
+        "y2": 238
+      }
+    ]
+  },
+  {
+    "name": "traces",
+    "meaning": "traces, run history, what an agent did step by step",
+    "alt": "A hand-drawn winding line with a dot at each step",
+    "seed": 5,
+    "shapes": [
+      {
+        "kind": "path",
+        "d": "M80 300 C 150 305, 135 175, 210 185 S 290 110, 330 105"
+      },
+      {
+        "kind": "circle",
+        "x": 80,
+        "y": 300,
+        "d": 34,
+        "fill": "accent"
+      },
+      {
+        "kind": "circle",
+        "x": 160,
+        "y": 230,
+        "d": 22,
+        "fill": "paper"
+      },
+      {
+        "kind": "circle",
+        "x": 250,
+        "y": 155,
+        "d": 22,
+        "fill": "paper"
+      },
+      {
+        "kind": "circle",
+        "x": 330,
+        "y": 105,
+        "d": 34,
+        "fill": "paper"
+      }
+    ]
+  },
+  {
+    "name": "pricing",
+    "meaning": "pricing, cost, bills, budgets",
+    "alt": "A hand-drawn receipt with a lime coin at its corner",
+    "seed": 6,
+    "shapes": [
+      {
+        "kind": "path",
+        "d": "M120 80 L265 80 L265 300 L250 318 L235 300 L220 318 L205 300 L190 318 L175 300 L160 318 L145 300 L120 318 Z",
+        "fill": "paper"
+      },
+      {
+        "kind": "line",
+        "x1": 150,
+        "y1": 130,
+        "x2": 235,
+        "y2": 130
+      },
+      {
+        "kind": "line",
+        "x1": 150,
+        "y1": 170,
+        "x2": 235,
+        "y2": 170
+      },
+      {
+        "kind": "line",
+        "x1": 150,
+        "y1": 210,
+        "x2": 205,
+        "y2": 210
+      },
+      {
+        "kind": "circle",
+        "x": 285,
+        "y": 285,
+        "d": 80,
+        "fill": "accent"
+      },
+      {
+        "kind": "line",
+        "x1": 285,
+        "y1": 262,
+        "x2": 285,
+        "y2": 308
+      }
+    ]
+  },
+  {
+    "name": "guides",
+    "meaning": "guides, how-to, step by step, choosing a direction",
+    "alt": "A hand-drawn signpost with two arrows, one of them lime",
+    "seed": 7,
+    "shapes": [
+      {
+        "kind": "line",
+        "x1": 200,
+        "y1": 110,
+        "x2": 200,
+        "y2": 335
+      },
+      {
+        "kind": "path",
+        "d": "M110 110 L265 110 L300 142 L265 174 L110 174 Z",
+        "fill": "paper"
+      },
+      {
+        "kind": "path",
+        "d": "M290 200 L135 200 L100 232 L135 264 L290 264 Z",
+        "fill": "accent"
+      },
+      {
+        "kind": "line",
+        "x1": 150,
+        "y1": 335,
+        "x2": 250,
+        "y2": 335
+      }
+    ]
+  },
+  {
+    "name": "agents",
+    "meaning": "agents, autonomy, an agent finding its way",
+    "alt": "A hand-drawn compass with a lime needle",
+    "seed": 8,
+    "shapes": [
+      {
+        "kind": "circle",
+        "x": 200,
+        "y": 200,
+        "d": 230,
+        "fill": "paper"
+      },
+      {
+        "kind": "path",
+        "d": "M200 105 L228 200 L172 200 Z",
+        "fill": "accent"
+      },
+      {
+        "kind": "path",
+        "d": "M200 295 L228 200 L172 200 Z"
+      },
+      {
+        "kind": "circle",
+        "x": 200,
+        "y": 200,
+        "d": 14,
+        "fill": "ink"
+      }
+    ]
+  },
+  {
+    "name": "loop",
+    "meaning": "loops, iteration, the agent loop, LoopZero",
+    "alt": "A hand-drawn circular arrow around a lime dot",
+    "seed": 9,
+    "shapes": [
+      {
+        "kind": "path",
+        "d": "M313.97924750211007 169.45935267790256 A118 118 0 1 1 230.54064732209744 86.02075249788994"
+      },
+      {
+        "kind": "path",
+        "d": "M201.6364974773354 55.54863209658634 L230.54064732209744 86.02075249788994 L190.27285908108968 97.95830795021593"
+      },
+      {
+        "kind": "circle",
+        "x": 200,
+        "y": 200,
+        "d": 56,
+        "fill": "accent"
+      }
+    ]
+  },
+  {
+    "name": "infrastructure",
+    "meaning": "infrastructure, platforms, building blocks",
+    "alt": "Hand-drawn bricks stacked in a wall, one of them lime",
+    "seed": 10,
+    "shapes": [
+      {
+        "kind": "rect",
+        "x": 95,
+        "y": 250,
+        "w": 100,
+        "h": 60,
+        "fill": "paper"
+      },
+      {
+        "kind": "rect",
+        "x": 205,
+        "y": 250,
+        "w": 100,
+        "h": 60,
+        "fill": "paper"
+      },
+      {
+        "kind": "rect",
+        "x": 150,
+        "y": 180,
+        "w": 100,
+        "h": 60,
+        "fill": "accent"
+      },
+      {
+        "kind": "rect",
+        "x": 260,
+        "y": 180,
+        "w": 60,
+        "h": 60,
+        "fill": "paper"
+      },
+      {
+        "kind": "rect",
+        "x": 80,
+        "y": 180,
+        "w": 60,
+        "h": 60,
+        "fill": "paper"
+      },
+      {
+        "kind": "rect",
+        "x": 150,
+        "y": 110,
+        "w": 100,
+        "h": 60,
+        "fill": "paper"
+      }
+    ]
+  },
+  {
+    "name": "security",
+    "meaning": "security, limits, guardrails, permissions",
+    "alt": "A hand-drawn padlock with a lime keyhole",
+    "seed": 11,
+    "shapes": [
+      {
+        "kind": "arc",
+        "x": 200,
+        "y": 175,
+        "w": 140,
+        "h": 160,
+        "start": 3.141592653589793,
+        "stop": 6.283185307179586
+      },
+      {
+        "kind": "line",
+        "x1": 130,
+        "y1": 175,
+        "x2": 130,
+        "y2": 195
+      },
+      {
+        "kind": "line",
+        "x1": 270,
+        "y1": 175,
+        "x2": 270,
+        "y2": 195
+      },
+      {
+        "kind": "rect",
+        "x": 105,
+        "y": 190,
+        "w": 190,
+        "h": 135,
+        "fill": "paper"
+      },
+      {
+        "kind": "circle",
+        "x": 200,
+        "y": 245,
+        "d": 32,
+        "fill": "accent"
+      },
+      {
+        "kind": "line",
+        "x1": 200,
+        "y1": 262,
+        "x2": 200,
+        "y2": 290
+      }
+    ]
+  },
+  {
+    "name": "search",
+    "meaning": "search, retrieval, finding information",
+    "alt": "A hand-drawn magnifying glass",
+    "seed": 12,
+    "shapes": [
+      {
+        "kind": "circle",
+        "x": 175,
+        "y": 175,
+        "d": 160,
+        "fill": "paper"
+      },
+      {
+        "kind": "arc",
+        "x": 175,
+        "y": 175,
+        "w": 110,
+        "h": 110,
+        "start": 3.490658503988659,
+        "stop": 4.71238898038469
+      },
+      {
+        "kind": "line",
+        "x1": 235,
+        "y1": 235,
+        "x2": 315,
+        "y2": 315,
+        "strokeWidth": 20
+      }
+    ]
+  },
+  {
+    "name": "schedule",
+    "meaning": "schedules, background jobs, waiting, time",
+    "alt": "A hand-drawn clock with a lime centre",
+    "seed": 13,
+    "shapes": [
+      {
+        "kind": "circle",
+        "x": 200,
+        "y": 200,
+        "d": 230,
+        "fill": "paper"
+      },
+      {
+        "kind": "line",
+        "x1": 200,
+        "y1": 200,
+        "x2": 200,
+        "y2": 125
+      },
+      {
+        "kind": "line",
+        "x1": 200,
+        "y1": 200,
+        "x2": 255,
+        "y2": 225
+      },
+      {
+        "kind": "circle",
+        "x": 200,
+        "y": 200,
+        "d": 18,
+        "fill": "accent"
+      },
+      {
+        "kind": "line",
+        "x1": 200,
+        "y1": 95,
+        "x2": 200,
+        "y2": 108
+      },
+      {
+        "kind": "line",
+        "x1": 305,
+        "y1": 200,
+        "x2": 292,
+        "y2": 200
+      },
+      {
+        "kind": "line",
+        "x1": 200,
+        "y1": 305,
+        "x2": 200,
+        "y2": 292
+      },
+      {
+        "kind": "line",
+        "x1": 95,
+        "y1": 200,
+        "x2": 108,
+        "y2": 200
+      }
+    ]
+  },
+  {
+    "name": "chat",
+    "meaning": "chat, conversation, messages, people asking",
+    "alt": "Two hand-drawn speech bubbles, one of them lime",
+    "seed": 14,
+    "shapes": [
+      {
+        "kind": "path",
+        "d": "M85 95 L250 95 Q262 95 262 107 L262 190 Q262 202 250 202 L140 202 L105 235 L112 202 L97 202 Q85 202 85 190 L85 107 Q85 95 97 95 Z",
+        "fill": "paper"
+      },
+      {
+        "kind": "path",
+        "d": "M150 230 L303 230 Q315 230 315 242 L315 302 Q315 314 303 314 L290 314 L296 345 L262 314 L162 314 Q150 314 150 302 L150 242 Q150 230 162 230 Z",
+        "fill": "accent"
+      },
+      {
+        "kind": "line",
+        "x1": 120,
+        "y1": 135,
+        "x2": 220,
+        "y2": 135
+      },
+      {
+        "kind": "line",
+        "x1": 120,
+        "y1": 165,
+        "x2": 190,
+        "y2": 165
+      }
+    ]
+  },
+  {
+    "name": "knowledge",
+    "meaning": "knowledge, documents, databases, what the agent knows",
+    "alt": "A hand-drawn stack of cards, the front one lime",
+    "seed": 15,
+    "shapes": [
+      {
+        "kind": "rect",
+        "x": 140,
+        "y": 85,
+        "w": 170,
+        "h": 120,
+        "fill": "paper"
+      },
+      {
+        "kind": "rect",
+        "x": 115,
+        "y": 140,
+        "w": 170,
+        "h": 120,
+        "fill": "paper"
+      },
+      {
+        "kind": "rect",
+        "x": 90,
+        "y": 195,
+        "w": 170,
+        "h": 120,
+        "fill": "accent"
+      },
+      {
+        "kind": "line",
+        "x1": 120,
+        "y1": 240,
+        "x2": 220,
+        "y2": 240
+      },
+      {
+        "kind": "line",
+        "x1": 120,
+        "y1": 275,
+        "x2": 190,
+        "y2": 275
+      }
+    ]
+  },
+  {
+    "name": "integrations",
+    "meaning": "integrations, tools, connecting systems, MCP",
+    "alt": "A hand-drawn plug with its cable",
+    "seed": 16,
+    "shapes": [
+      {
+        "kind": "path",
+        "d": "M150 150 L250 150 L250 215 Q250 260 200 260 Q150 260 150 215 Z",
+        "fill": "paper"
+      },
+      {
+        "kind": "line",
+        "x1": 175,
+        "y1": 150,
+        "x2": 175,
+        "y2": 95
+      },
+      {
+        "kind": "line",
+        "x1": 225,
+        "y1": 150,
+        "x2": 225,
+        "y2": 95
+      },
+      {
+        "kind": "path",
+        "d": "M200 260 C 200 320, 280 300, 300 340"
+      },
+      {
+        "kind": "circle",
+        "x": 175,
+        "y": 95,
+        "d": 18,
+        "fill": "accent"
+      },
+      {
+        "kind": "circle",
+        "x": 225,
+        "y": 95,
+        "d": 18,
+        "fill": "accent"
+      }
+    ]
+  },
+  {
+    "name": "testing",
+    "meaning": "tests, evals, checks, quality",
+    "alt": "A hand-drawn box with a check mark",
+    "seed": 17,
+    "shapes": [
+      {
+        "kind": "rect",
+        "x": 100,
+        "y": 100,
+        "w": 200,
+        "h": 200,
+        "fill": "paper"
+      },
+      {
+        "kind": "path",
+        "d": "M140 205 L185 250 L265 150",
+        "strokeWidth": 16
+      },
+      {
+        "kind": "circle",
+        "x": 300,
+        "y": 100,
+        "d": 50,
+        "fill": "accent"
+      }
+    ]
+  },
+  {
+    "name": "launch",
+    "meaning": "launches, announcements, speed, sending something out",
+    "alt": "A hand-drawn paper plane in flight",
+    "seed": 18,
+    "shapes": [
+      {
+        "kind": "path",
+        "d": "M85 215 L320 105 L250 315 L200 240 Z",
+        "fill": "paper"
+      },
+      {
+        "kind": "line",
+        "x1": 320,
+        "y1": 105,
+        "x2": 200,
+        "y2": 240
+      },
+      {
+        "kind": "path",
+        "d": "M200 240 L205 300 L250 315",
+        "fill": "accent"
+      },
+      {
+        "kind": "line",
+        "x1": 60,
+        "y1": 270,
+        "x2": 110,
+        "y2": 270
+      },
+      {
+        "kind": "line",
+        "x1": 75,
+        "y1": 305,
+        "x2": 140,
+        "y2": 305
+      }
+    ]
+  },
+  {
+    "name": "growth",
+    "meaning": "growth, marketing, audience, LoopGTM",
+    "alt": "A hand-drawn sprout with one lime leaf",
+    "seed": 19,
+    "shapes": [
+      {
+        "kind": "path",
+        "d": "M200 320 C 200 260, 195 220, 205 150"
+      },
+      {
+        "kind": "path",
+        "d": "M203 215 C 150 215, 115 180, 110 140 C 160 140, 195 170, 203 215 Z",
+        "fill": "paper"
+      },
+      {
+        "kind": "path",
+        "d": "M205 175 C 245 175, 290 145, 295 100 C 245 100, 210 130, 205 175 Z",
+        "fill": "accent"
+      },
+      {
+        "kind": "line",
+        "x1": 120,
+        "y1": 320,
+        "x2": 280,
+        "y2": 320
+      }
+    ]
+  },
+  {
+    "name": "approval",
+    "meaning": "approval, a person in the loop, review before publishing",
+    "alt": "A hand-drawn rubber stamp over a lime line",
+    "seed": 20,
+    "shapes": [
+      {
+        "kind": "circle",
+        "x": 200,
+        "y": 110,
+        "d": 70,
+        "fill": "paper"
+      },
+      {
+        "kind": "path",
+        "d": "M185 143 L185 195 L215 195 L215 143"
+      },
+      {
+        "kind": "rect",
+        "x": 120,
+        "y": 195,
+        "w": 160,
+        "h": 55,
+        "fill": "paper"
+      },
+      {
+        "kind": "rect",
+        "x": 105,
+        "y": 250,
+        "w": 190,
+        "h": 18,
+        "fill": "accent"
+      },
+      {
+        "kind": "line",
+        "x1": 130,
+        "y1": 315,
+        "x2": 270,
+        "y2": 315
+      },
+      {
+        "kind": "line",
+        "x1": 160,
+        "y1": 340,
+        "x2": 240,
+        "y2": 340
+      }
+    ]
+  },
+  {
+    "name": "debugging",
+    "meaning": "debugging, errors, untangling a problem",
+    "alt": "A hand-drawn tangled line between two dots",
+    "seed": 21,
+    "shapes": [
+      {
+        "kind": "path",
+        "d": "M60 300 C 120 300, 120 230, 170 215 C 240 195, 255 120, 200 115 C 140 110, 150 200, 215 205 C 290 210, 270 290, 210 285 C 150 280, 190 180, 250 170 C 300 160, 320 120, 345 105"
+      },
+      {
+        "kind": "circle",
+        "x": 60,
+        "y": 300,
+        "d": 34,
+        "fill": "accent"
+      },
+      {
+        "kind": "circle",
+        "x": 345,
+        "y": 105,
+        "d": 34,
+        "fill": "paper"
+      }
+    ]
+  },
+  {
+    "name": "scaling",
+    "meaning": "scaling, growing load, from one to many",
+    "alt": "Three hand-drawn squares growing from one corner, the smallest lime",
+    "seed": 22,
+    "shapes": [
+      {
+        "kind": "rect",
+        "x": 90,
+        "y": 120,
+        "w": 200,
+        "h": 200,
+        "fill": "paper"
+      },
+      {
+        "kind": "rect",
+        "x": 90,
+        "y": 190,
+        "w": 130,
+        "h": 130,
+        "fill": "paper"
+      },
+      {
+        "kind": "rect",
+        "x": 90,
+        "y": 255,
+        "w": 65,
+        "h": 65,
+        "fill": "accent"
+      },
+      {
+        "kind": "path",
+        "d": "M240 160 L300 100"
+      },
+      {
+        "kind": "path",
+        "d": "M262 100 L300 100 L300 138"
+      }
+    ]
+  },
+  {
+    "name": "writing",
+    "meaning": "writing, content, articles, prompts",
+    "alt": "A hand-drawn pencil writing a line",
+    "seed": 23,
+    "shapes": [
+      {
+        "kind": "path",
+        "d": "M115 275 L265 125 L300 160 L150 310 Z",
+        "fill": "paper"
+      },
+      {
+        "kind": "path",
+        "d": "M115 275 L98 328 L150 310",
+        "fill": "accent"
+      },
+      {
+        "kind": "line",
+        "x1": 245,
+        "y1": 145,
+        "x2": 280,
+        "y2": 180
+      },
+      {
+        "kind": "path",
+        "d": "M90 352 C 140 340, 170 362, 215 348 S 290 342, 320 350"
+      }
+    ]
+  },
+  {
+    "name": "compare",
+    "meaning": "comparisons, trade-offs, choosing between options",
+    "alt": "A hand-drawn balance scale with two pans",
+    "seed": 24,
+    "shapes": [
+      {
+        "kind": "line",
+        "x1": 200,
+        "y1": 95,
+        "x2": 200,
+        "y2": 320
+      },
+      {
+        "kind": "line",
+        "x1": 90,
+        "y1": 135,
+        "x2": 310,
+        "y2": 135
+      },
+      {
+        "kind": "line",
+        "x1": 150,
+        "y1": 320,
+        "x2": 250,
+        "y2": 320
+      },
+      {
+        "kind": "path",
+        "d": "M90 135 L60 225 L120 225 Z"
+      },
+      {
+        "kind": "arc",
+        "x": 90,
+        "y": 225,
+        "w": 90,
+        "h": 70,
+        "start": 0,
+        "stop": 3.141592653589793
+      },
+      {
+        "kind": "path",
+        "d": "M310 135 L280 225 L340 225 Z"
+      },
+      {
+        "kind": "arc",
+        "x": 310,
+        "y": 225,
+        "w": 90,
+        "h": 70,
+        "start": 0,
+        "stop": 3.141592653589793
+      },
+      {
+        "kind": "circle",
+        "x": 200,
+        "y": 95,
+        "d": 24,
+        "fill": "accent"
+      }
+    ]
+  }
+]
