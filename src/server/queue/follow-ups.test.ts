@@ -6,7 +6,7 @@ const ARTICLE = '00000000-0000-0000-0000-0000000000a1'
 const CARD = '00000000-0000-0000-0000-0000000000c1'
 
 describe('the work an approved card starts after it is published', () => {
-  it('puts a blog article on the live site and asks for its X summary', () => {
+  it('puts a blog article on the live site and asks for its X and LinkedIn summaries', () => {
     expect(
       followUps({ id: CARD, channel: 'blog', payload: { articleId: ARTICLE } }, 'published'),
     ).toEqual([
@@ -15,6 +15,11 @@ describe('the work an approved card starts after it is published', () => {
         name: 'x-article-summary',
         input: { articleId: ARTICLE },
         key: `x-article-summary:${ARTICLE}`,
+      },
+      {
+        name: 'linkedin-article-summary',
+        input: { articleId: ARTICLE },
+        key: `linkedin-article-summary:${ARTICLE}`,
       },
     ])
   })

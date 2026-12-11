@@ -20,6 +20,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
   `x-yourbrand`, set in its computer panel, so one sign-in serves every bot that names it (#55)
 - Each morning LoopGTM checks the X, LinkedIn and Google sign-ins of the shared profiles, and the
   lead bot tells the owner in Slack about each one that is signed out (#55)
+- A published blog article also gets a LinkedIn post that sums it up, written by the bot with the
+  LinkedIn posts task and ending with the article's address, next to its X thread (#PR)
 
 ## [0.11.0] - 2026-12-11
 
