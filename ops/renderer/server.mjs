@@ -1,4 +1,4 @@
-// The render service for short videos (docs/adr/0001-short-video-rendering.md).
+// The render service for short videos (module 18); ./Dockerfile says why it runs apart.
 //
 // It runs beside the app with its own memory limit, reachable only on the compose network, and
 // works inside one folder shared with the app (VIDEOS_DIR). Two calls:

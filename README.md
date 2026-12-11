@@ -15,7 +15,7 @@
   <a href="#meet-the-team"><strong>Meet the team</strong></a> ·
   <a href="#what-it-replaces-today"><strong>What it replaces</strong></a> ·
   <a href="#run-it"><strong>Run it</strong></a> ·
-  <a href="#docs"><strong>Docs</strong></a>
+  <a href="#deploy"><strong>Deploy</strong></a>
 </p>
 
 <p align="center">
@@ -89,8 +89,7 @@ They stay on between your messages:
 ## What it replaces today
 
 The goal is twelve tools and agencies. A promise is listed here only after it holds against
-LoopScale's own site and accounts, and [`docs/VERIFICATION.md`](./docs/VERIFICATION.md) keeps the
-evidence for each one. Today, three hold:
+LoopScale's own site and accounts. Today, three hold:
 
 | Instead of paying for | LoopGTM                                                            |
 | --------------------- | ------------------------------------------------------------------ |
@@ -98,8 +97,34 @@ evidence for each one. Today, three hold:
 | Ploy                  | audits your pages and opens the pull request with the fix          |
 | Profound              | tracks whether ChatGPT and Gemini cite you, and what to fix if not |
 
-The other nine, from Ahrefs to an ads agency, are in [`docs/SPEC.md`](./docs/SPEC.md) with the modules
-that still have to pass.
+The other nine are Ahrefs, Jasper, an SEO agency, Buffer, Typefully, Stan, Sideshift, a Reddit
+agency and an ads agency. Each waits on modules that still have to pass against real accounts.
+
+## Modules
+
+Code comments and the changelog name the modules by number: 1 projects and crawl, 2 strategy
+documents, 3 approval queue, 4 chat with the CMO, 5 calendar, 6 automations, 7 keyword research, 8
+rank tracking, 9 SEO audit and speed, 10 GEO tracking, 11 writer and publishing, 12 code fixes, 13
+social publishing, 14 X agent, 15 LinkedIn agent, 16 Reddit, 17 ads, 18 short video, 19
+influencers, 20 analytics, 21 image library, 22 team and language, 23 usage ledger, 24 MCP, 25
+deploy and 26 bots.
+
+A module is done when it works against a real site and real accounts. A mock proves the code, not
+the module.
+
+## Decisions
+
+- LoopGTM runs LoopScale's own go-to-market first. It is open source under MIT and not sold.
+- Nothing is drafted for or posted on Hacker News, whose rules forbid generated text. It is only
+  read, through the Algolia search API.
+- No detail of a person who signed up for or uses LoopScale is sent to a data provider.
+- No bot has a tool that publishes. What a bot writes for the public waits in the approval queue,
+  which is a table of drafts because a scheduled run cannot wait for a person.
+- No Google Analytics: it would set Google cookies on every visitor and need a consent banner.
+  Traffic comes from Cloudflare Web Analytics and Search Console.
+- Rank tracking reads Search Console only, so a keyword the site has no impressions for has no
+  position. Backlinks are out of scope until a data source is chosen.
+- Postgres only. Durable jobs, rescheduling, the cron lock and the approval store exist only there.
 
 ## Run it
 
@@ -113,23 +138,108 @@ npm run db:migrate
 npm run dev
 ```
 
-Sign in with GitHub or Google ([`docs/ACCOUNTS.md`](./docs/ACCOUNTS.md) sets up the OAuth apps),
-connect the ChatGPT subscription the agents run on, and add your site. Every variable is described
-in [`docs/ENVIRONMENT.md`](./docs/ENVIRONMENT.md).
+Sign in with GitHub or Google ([`docs/ACCOUNTS.md`](./docs/ACCOUNTS.md) sets up the OAuth apps and
+every other integration), connect the ChatGPT subscription the agents run on, and add your site.
+[`.env.example`](./.env.example) describes every variable. [`AGENTS.md`](./AGENTS.md) has the commands and
+conventions for changing the code.
 
-To run it on your own server, [`docs/DEPLOY.md`](./docs/DEPLOY.md) takes a 2 vCPU, 4 GB VPS from a
-fresh Ubuntu to HTTPS with one Docker Compose file.
+The agents use LoopZero's Codex device login, so there is no model API key. The credential is kept
+with mode 0600 in `~/.loopgtm`, apart from `~/.loopzero`: a refresh token changes on every refresh,
+so two apps that share one login sign each other out.
 
-## Docs
+The integration tests run when `DATABASE_URL` is set. They write and delete rows, so give them a
+database of their own:
 
-| Read                                             | For                                                   |
-| ------------------------------------------------ | ----------------------------------------------------- |
-| [`docs/SPEC.md`](./docs/SPEC.md)                 | every module and the test that says it is done        |
-| [`docs/VERIFICATION.md`](./docs/VERIFICATION.md) | the evidence, with dates, that each module passed     |
-| [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) | how the code is organized, frontend and backend       |
-| [`docs/DEPLOY.md`](./docs/DEPLOY.md)             | running it on one server                              |
-| [`docs/ENVIRONMENT.md`](./docs/ENVIRONMENT.md)   | every environment variable                            |
-| [`AGENTS.md`](./AGENTS.md)                       | commands and conventions for anyone changing the code |
+```bash
+docker compose exec postgres createdb -U loopgtm loopgtm_test
+DATABASE_URL=postgres://loopgtm:loopgtm@127.0.0.1:54330/loopgtm_test npm test
+```
+
+## Deploy
+
+One Linux server with Docker runs the app, Postgres, SearXNG, the video renderer, loopmem (the
+bots' memory, with a Postgres of its own), the bots' browser and Caddy, from
+`ops/deploy/compose.yaml`. Caddy is the only service that publishes ports, and it gets the HTTPS
+certificate on its own.
+
+1. Take a VPS with 2 vCPU and 4 GB of RAM or more. Install Docker from its apt repository, allow
+   only SSH, HTTP and HTTPS (`ufw allow 22,80,443/tcp`) and turn off password login for SSH.
+2. Point the domain at the server with an A record. On Cloudflare, create it unproxied, wait for
+   the first certificate, then turn the proxy on with SSL mode Full (strict).
+3. Clone the repository and, in `ops/deploy`, create `.env` with mode 0600:
+
+   ```bash
+   LOOPGTM_DOMAIN=gtm.example.com
+   POSTGRES_PASSWORD=               # openssl rand -hex 24
+   SEARXNG_SECRET=                  # openssl rand -hex 32
+   LOOPGTM_PANEL_SECRET=            # openssl rand -hex 32
+   LOOPMEM_API_KEY=                 # openssl rand -hex 32
+   LOOPMEM_DB_SUPERUSER_PASSWORD=   # openssl rand -hex 24, and the same for the three below
+   LOOPMEM_OWNER_PASSWORD=
+   LOOPMEM_APP_PASSWORD=
+   LOOPMEM_WORKER_PASSWORD=
+   ```
+
+   Add a GitHub or Google sign in and the keys from `docs/ACCOUNTS.md`; without a sign in nobody
+   enters the panel. Leave `DATABASE_URL`, `LOOPZERO_SEARCH` and `LOOPMEM_URL` out, since the
+   compose file sets them.
+
+4. Build loopmem's image from a release tag, since the server pulls from no private registry. From
+   a machine with a clone of getloopscale/loop-mem and SSH access to the server:
+   `LOOPMEM_SRC=~/src/loopmem ops/deploy/loopmem-image.sh 0.61.0 <ssh-host>`. `LOOPMEM_VERSION` in
+   `.env` picks another built version.
+5. Put the GitHub App's private key where the app, which runs as uid 1000, can read it, and set
+   `GITHUB_APP_ID`, `GITHUB_APP_SLUG` and
+   `GITHUB_APP_PRIVATE_KEY_FILE=/run/secrets/loopgtm/github-app.pem` in `.env`:
+
+   ```bash
+   mkdir -p ops/deploy/secrets && chmod 700 ops/deploy/secrets
+   cp loopgtm.private-key.pem ops/deploy/secrets/github-app.pem
+   sudo chown 1000:1000 ops/deploy/secrets ops/deploy/secrets/github-app.pem
+   chmod 400 ops/deploy/secrets/github-app.pem
+   ```
+
+6. Run `docker compose up -d --build`. The app applies the migrations each time it starts. Every
+   OAuth app needs its callback on the new domain, for example
+   `https://gtm.example.com/api/connect/x/callback`.
+
+The named volumes hold the state: the database, the ChatGPT login, chat history, images, videos,
+loopmem's database and embedding model, and the bots' Chrome profiles. `docker compose down` keeps
+them and `down -v` deletes them. Before every deploy and once a day, run
+`./backup.sh /root/backups before-<revision>`, which dumps both databases side by side. To restore
+loopmem, load its dump as the superuser into an empty `loopmem` database owned by `loopmem`. On a
+new `loopmem-models` volume, loopmem downloads the model first and answers 500 until
+`GET /v1/health` answers 200.
+
+The bots' browser never types into a password field: the owner signs in through the screen at
+`/computer/`. Before a click that publishes, sends, buys or deletes, the bot asks in the chat; that
+limit is an instruction to the model, not a check the app makes on the click. A bot's Chrome
+profile holds its sessions in a form anyone who reads the volume can use, and the backup leaves it
+out on purpose.
+
+## Use it from Claude Code
+
+The CMO chat answers over MCP at `/api/agents/chat/mcp`. Its tools read the documents, the crawl,
+the audit and GEO, list the approval queue and start any agent's task; none publishes. Set
+`LOOPGTM_MCP_TOKEN` (`openssl rand -hex 32`) in the server's `.env` and in the shell that starts
+Claude Code, then add the server:
+
+```json
+{
+  "mcpServers": {
+    "loopgtm": {
+      "type": "http",
+      "url": "https://gtm.example.com/api/agents/chat/mcp",
+      "headers": {
+        "Authorization": "Bearer ${LOOPGTM_MCP_TOKEN}",
+        "X-LoopZero-Action": "1"
+      }
+    }
+  }
+}
+```
+
+The token opens the MCP endpoints only; the panel still asks for its own sign in.
 
 ## Built with LoopZero
 

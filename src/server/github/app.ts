@@ -276,7 +276,7 @@ export function githubAppFromEnv(env: NodeJS.ProcessEnv = process.env): GitHubAp
   const privateKeyFile = env.GITHUB_APP_PRIVATE_KEY_FILE?.trim()
   if (!slug || !privateKeyFile) {
     throw new GitHubAppConfigError(
-      'GITHUB_APP_ID is set, so GITHUB_APP_SLUG and GITHUB_APP_PRIVATE_KEY_FILE must be set too (docs/ENVIRONMENT.md)',
+      'GITHUB_APP_ID is set, so GITHUB_APP_SLUG and GITHUB_APP_PRIVATE_KEY_FILE must be set too (docs/ACCOUNTS.md)',
     )
   }
   const key = `${appId}|${slug}|${privateKeyFile}`

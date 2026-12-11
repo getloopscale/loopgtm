@@ -3,7 +3,7 @@
 Each integration reads its credentials from `.env`, which git ignores. Nothing here goes into a
 commit, a log line or the database. Callback URLs below are for local development on
 `http://localhost:3000`; register the same path on any other local port you run on, and the deploy
-(module 25 of `docs/SPEC.md`) adds its own domain to each app.
+(see Deploy in the README) adds its own domain to each app.
 
 Portal screens change. When a step here does not match what you see, the scope or product name is
 what matters.
@@ -418,7 +418,7 @@ GEO_OPENROUTER_MODELS=
 
 ## Web search
 
-SearXNG runs in `compose.yaml` and needs no account; see `docs/ENVIRONMENT.md`. On a server its
+SearXNG runs in `compose.yaml` and needs no account; see `.env.example`. On a server its
 engines get blocked: on 2026-12-04 DuckDuckGo answered the production IP with a CAPTCHA and the Google
 engine ran out of its daily quota, so every search came back empty.
 
@@ -433,8 +433,7 @@ For steady results, use Tavily. Its Researcher plan is free, with 1,000 credits 
 ## fal.ai, for a generated clip in a short video (module 18)
 
 Most videos need no account: they are rendered from screenshots of the site. When a scene needs
-footage no screenshot can show, the video agent may ask fal.ai for one 5 second clip
-(`docs/adr/0001-short-video-rendering.md`). Without `FAL_KEY` it never does.
+footage no screenshot can show, the video agent may ask fal.ai for one 5 second clip. Without `FAL_KEY` it never does.
 
 On 2026-12-04 fal.ai's page priced Kling 4.0 Flash (`kling/v4/flash/text-to-video`, 720p) at
 US$0.094 a second, so a clip costs about US$0.47. Each prompt is paid once per project and the file

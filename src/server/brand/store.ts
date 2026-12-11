@@ -262,3 +262,15 @@ export async function storeAsset(db: Database, input: NewBrandAsset): Promise<Br
   }
   return existing
 }
+
+/** One asset with its bytes, for serving it, or null when there is no asset with this id. */
+export async function readAsset(
+  db: Database,
+  id: string,
+): Promise<(BrandAsset & { bytes: Buffer }) | null> {
+  const [row] = await db
+    .select({ ...assetColumns, bytes: brandAssets.bytes })
+    .from(brandAssets)
+    .where(eq(brandAssets.id, id))
+  return row ?? null
+}

@@ -21,7 +21,7 @@ export type AgentSpec = {
   run: AgentTask
 }
 
-/** Every agent an automation can run. Each module of docs/SPEC.md that adds an agent adds it here. */
+/** Every agent an automation can run. Each module that adds an agent adds it here. */
 export const AGENTS: Record<string, AgentSpec> = {
   crawler: { label: 'Site crawl', channels: [], run: runCrawl },
   strategy: { label: 'Strategy documents', channels: [], run: runWriteDocuments },

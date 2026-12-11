@@ -126,8 +126,8 @@ const symbol = z.object({
 
 type Palette = z.infer<typeof palette>
 
-/** Each pair a palette must keep apart, and the ratio it needs. */
-const CONTRAST_PAIRS: { fg: keyof Palette; bg: keyof Palette; min: number }[] = [
+/** Each pair a palette must keep apart, and the ratio it needs. The Brand page shows the same pairs. */
+export const CONTRAST_PAIRS: { fg: keyof Palette; bg: keyof Palette; min: number }[] = [
   { fg: 'text', bg: 'background', min: 4.5 },
   { fg: 'accent', bg: 'background', min: 4.5 },
   { fg: 'onAccent', bg: 'accentFill', min: 4.5 },
@@ -135,7 +135,7 @@ const CONTRAST_PAIRS: { fg: keyof Palette; bg: keyof Palette; min: number }[] = 
 ]
 
 /** A ratio rounded down to one decimal, so a failing ratio never reads as the minimum. */
-const ratio = (r: number) => String(Math.floor(r * 10) / 10)
+export const formatRatio = (r: number) => String(Math.floor(r * 10) / 10)
 
 export const brandKitSchema = z
   .object({
@@ -160,7 +160,7 @@ export const brandKitSchema = z
           ctx.addIssue({
             code: 'custom',
             path: ['colors', mode, fg],
-            message: `${mode === 'light' ? 'Light' : 'Dark'} ${fg} ${colors[fg]} on ${bg} ${colors[bg]} is ${ratio(measured)}:1, needs ${min}:1`,
+            message: `${mode === 'light' ? 'Light' : 'Dark'} ${fg} ${colors[fg]} on ${bg} ${colors[bg]} is ${formatRatio(measured)}:1, needs ${min}:1`,
           })
         }
       }

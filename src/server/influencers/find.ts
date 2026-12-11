@@ -1,5 +1,5 @@
 /**
- * The outreach agent's search (module 19 of docs/SPEC.md): creators on X and LinkedIn who reach the
+ * The outreach agent's search (module 19): creators on X and LinkedIn who reach the
  * project's personas, each kept with the search result it came from. Contact details are not looked
  * up here, and nothing is sent: a person writes every message.
  */

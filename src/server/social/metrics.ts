@@ -1,6 +1,5 @@
 /**
- * The metrics of the posts LoopGTM published, read back from the platform once a day (module 14 of
- * docs/SPEC.md). Only X for now: LinkedIn returns the numbers of a member's posts only to apps
+ * The metrics of the posts LoopGTM published, read back from the platform once a day (module 14). Only X for now: LinkedIn returns the numbers of a member's posts only to apps
  * granted the restricted `r_member_social` scope.
  */
 import { and, desc, eq, gte, inArray } from 'drizzle-orm'

@@ -100,6 +100,29 @@ export async function readFile(repo: GitHubRepo, path: string): Promise<string |
 }
 
 /**
+ * One file of the base branch as the bytes stored, or null when it does not exist. For fonts and
+ * other binary files, which `readFile` would mangle by decoding them as UTF-8. The contents API
+ * serves files up to 1 MB this way.
+ */
+export async function readFileBytes(repo: GitHubRepo, path: string): Promise<Buffer | null> {
+  const call = client(repo)
+  const res = await call<{ content?: string; encoding?: string; size?: number }>(
+    'GET',
+    `/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(repo.base)}`,
+    undefined,
+    { allow: [404] },
+  )
+  if (res.status === 404 || res.data.content === undefined) return null
+  // Over 1 MB the API answers an empty content with encoding "none"; empty bytes would be a lie.
+  if (res.data.encoding !== undefined && res.data.encoding !== 'base64') {
+    throw new Error(
+      `${repo.owner}/${repo.name}:${path} is ${res.data.size ?? 'an unknown number of'} bytes, over what the GitHub contents API serves`,
+    )
+  }
+  return Buffer.from(res.data.content, 'base64')
+}
+
+/**
  * Commits files on `branch`, made from the base branch, and opens a pull request into the base.
  * Running it again returns the pull request already open, so a lost job never opens a second one;
  * a branch left without a pull request is moved to the new commit.

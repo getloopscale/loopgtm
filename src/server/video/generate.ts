@@ -1,5 +1,5 @@
 /**
- * The paid clip of a short video (docs/adr/0001-short-video-rendering.md): one generated shot for a
+ * The paid clip of a short video (module 18): one generated shot for a
  * scene that no screenshot of the site can show, through fal.ai's queue, under a monthly cap.
  *
  * Each prompt is paid once per project: the file is kept and a later video with the same prompt
