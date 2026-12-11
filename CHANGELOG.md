@@ -8,6 +8,14 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Changed
+
+- Covers, diagrams and social slides use the project's brand kit. A cover draws one of the kit's
+  symbols in its colours, on its colour for the article's first topic; a project whose kit has no
+  symbols still gets a cover from the image model, which is told to avoid every picture the kit
+  bans. Diagrams use the kit's light colours and slides its dark ones, both in the kit's font,
+  unless the font's licence is unknown. A project with no kit keeps the images it had (#76)
+
 ## [0.17.0] - 2026-12-11
 
 ### Added

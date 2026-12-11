@@ -6,13 +6,13 @@
  */
 import sharp from 'sharp'
 
+import { drawText, escapeXml, type BrandStyle } from './brand-style'
+
 export type Slide = { heading: string; body: string }
 
 /** Square, which LinkedIn shows whole in the feed on a phone and on a desktop. */
 export const SLIDE_SIZE = 1080
 const PADDING = 96
-/** Fonts installed with the system (fonts-dejavu-core in the image); nothing is fetched. */
-const FONT = "'DejaVu Sans', 'Liberation Sans', Arial, sans-serif"
 
 /**
  * Each block of text: its size, its leading, the characters of DejaVu Sans that fit one line of the
@@ -64,30 +64,53 @@ export function slideIssues(slide: Slide): string[] {
   })
 }
 
-const escapeXml = (s: string) =>
-  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-
-/** Draws slide `index` of `total` as WebP. Text that does not fit is refused, never cut. */
-export async function renderSlide(slide: Slide, index: number, total: number): Promise<Uint8Array> {
+/** Slide `index` of `total` as SVG, in the project's style: its dark palette and its font. */
+export function slideSvg(slide: Slide, index: number, total: number, style: BrandStyle): string {
   const issues = slideIssues(slide)
   if (issues.length) throw new Error(`Slide ${index} cannot be drawn: ${issues.join('; ')}`)
+  const { slide: colors, slideFace: face } = style
   const heading = slideLines(slide.heading, BLOCKS.heading.chars)
   const body = slideLines(slide.body, BLOCKS.body.chars)
-  const text = (lines: string[], top: number, leading: number) =>
+  const text = (lines: string[], top: number, block: 'heading' | 'body') =>
     lines
-      .map(
-        (line, i) =>
-          `<text x="${PADDING}" y="${top + (i + 1) * leading}" xml:space="preserve">${escapeXml(line)}</text>`,
+      .map((line, i) =>
+        drawText(face, {
+          x: PADDING,
+          y: top + (i + 1) * BLOCKS[block].leading,
+          text: line,
+          size: BLOCKS[block].size,
+          ...(block === 'heading' ? { weight: 700 } : {}),
+          fill: colors[block],
+          preserve: true,
+        }),
       )
       .join('')
   const headingTop = 150
   const bodyTop = headingTop + heading.length * BLOCKS.heading.leading + 40
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${SLIDE_SIZE}" height="${SLIDE_SIZE}">
-<rect width="100%" height="100%" fill="#101216"/>
-<rect x="${PADDING}" y="${PADDING}" width="72" height="8" rx="4" fill="#7c8cff"/>
-<g font-family="${FONT}" font-size="${BLOCKS.heading.size}" font-weight="700" fill="#f4f6f8">${text(heading, headingTop, BLOCKS.heading.leading)}</g>
-<g font-family="${FONT}" font-size="${BLOCKS.body.size}" fill="#c4cbd3">${text(body, bodyTop, BLOCKS.body.leading)}</g>
-<text x="${SLIDE_SIZE - PADDING}" y="${SLIDE_SIZE - PADDING + 20}" text-anchor="end" font-family="${FONT}" font-size="28" fill="#8a939d">${index} / ${total}</text>
+  const counter = drawText(face, {
+    x: SLIDE_SIZE - PADDING,
+    y: SLIDE_SIZE - PADDING + 20,
+    text: `${index} / ${total}`,
+    size: 28,
+    anchor: 'end',
+    fill: colors.muted,
+  })
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${SLIDE_SIZE}" height="${SLIDE_SIZE}" font-family="${escapeXml(face.family)}">
+<rect width="100%" height="100%" fill="${colors.background}"/>
+<rect x="${PADDING}" y="${PADDING}" width="72" height="8" rx="4" fill="${colors.accent}"/>
+${text(heading, headingTop, 'heading')}
+${text(body, bodyTop, 'body')}
+${counter}
 </svg>`
+}
+
+/** Draws slide `index` of `total` as WebP. Text that does not fit is refused, never cut. */
+export async function renderSlide(
+  slide: Slide,
+  index: number,
+  total: number,
+  style: BrandStyle,
+): Promise<Uint8Array> {
+  const svg = slideSvg(slide, index, total, style)
   return new Uint8Array(await sharp(Buffer.from(svg)).webp({ quality: 90 }).toBuffer())
 }

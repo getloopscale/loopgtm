@@ -1,6 +1,7 @@
 import sharp from 'sharp'
 
 import type { BarsFigure, FlowFigure, PanelFigure, RowsFigure } from '../writer/figures'
+import { drawText, escapeXml, type BrandStyle } from './brand-style'
 
 /** As wide as the site's cover, so a figure fills the article column at any size. */
 export const FIGURE_WIDTH = 1200
@@ -39,9 +40,6 @@ export function figureHeight(text: string): number {
   return BAR + PADDING * 2 + panelLines(text).length * LINE_HEIGHT
 }
 
-const escapeXml = (s: string) =>
-  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-
 /** What drawing a figure needs: a panel's kind and text, or a diagram's own fields. */
 export type FigureDrawing =
   | Pick<PanelFigure, 'kind' | 'text'>
@@ -50,17 +48,17 @@ export type FigureDrawing =
   | Pick<BarsFigure, 'kind' | 'title' | 'bars' | 'note'>
 
 /**
- * Draws a figure and returns it as WebP: a panel as a dark terminal or editor, a flow, rows or bars
- * figure as a diagram on paper.
+ * Draws a figure and returns it as WebP: a panel as a dark terminal or editor, the same for every
+ * project, and a flow, rows or bars figure as a diagram in the project's style.
  */
-export async function renderFigure(figure: FigureDrawing): Promise<Uint8Array> {
+export async function renderFigure(figure: FigureDrawing, style: BrandStyle): Promise<Uint8Array> {
   switch (figure.kind) {
     case 'flow':
-      return toWebp(flowSvg(figure))
+      return toWebp(flowSvg(figure, style))
     case 'rows':
-      return toWebp(rowsSvg(figure))
+      return toWebp(rowsSvg(figure, style))
     case 'bars':
-      return toWebp(barsSvg(figure))
+      return toWebp(barsSvg(figure, style))
     default:
       return toWebp(panelSvg(figure))
   }
@@ -89,28 +87,29 @@ function panelSvg(figure: Pick<PanelFigure, 'kind' | 'text'>): string {
 </svg>`
 }
 
-// Diagrams: paper, ink boxes, one lime highlight, the brand type.
-const PAPER_BG = '#F4F3EF'
-const INK = '#16191A'
-const MUTED = '#5A615F'
-const LINE = '#DCDAD3'
-const PAPER = '#FBFAF7'
-const LIME = '#C4E34F'
-/** The brand face, installed in the image from `ops/fonts`; DejaVu Sans when it is missing. */
-const DIAGRAM_FONT = "'Hanken Grotesk', 'DejaVu Sans', sans-serif"
+// Diagrams: paper, ink boxes, one highlight and the brand type, all from the project's style.
 const PAD = 56
 
-function frame(height: number, body: string, title: string | undefined): string {
+function frame(style: BrandStyle, height: number, body: string, title: string | undefined): string {
+  const { diagram, diagramFace } = style
   const heading = title
-    ? `<text x="${PAD}" y="${PAD + 6}" font-size="22" font-weight="700" fill="${INK}">${escapeXml(title)}</text>`
+    ? drawText(diagramFace, {
+        x: PAD,
+        y: PAD + 6,
+        text: title,
+        size: 22,
+        weight: 700,
+        fill: diagram.ink,
+      })
     : ''
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${FIGURE_WIDTH}" height="${height}" font-family="${escapeXml(DIAGRAM_FONT)}">
-<rect width="${FIGURE_WIDTH}" height="${height}" rx="16" fill="${PAPER_BG}"/>
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${FIGURE_WIDTH}" height="${height}" font-family="${escapeXml(diagramFace.family)}">
+<rect width="${FIGURE_WIDTH}" height="${height}" rx="16" fill="${diagram.background}"/>
 ${heading}
 ${body}</svg>`
 }
 
 function box(
+  style: BrandStyle,
   x: number,
   y: number,
   w: number,
@@ -119,19 +118,24 @@ function box(
   highlight: boolean | undefined,
   size = 21,
 ): string {
-  const fill = highlight ? LIME : INK
-  const color = highlight ? INK : PAPER
+  const { diagram } = style
+  const fill = highlight ? diagram.highlight : diagram.ink
+  const color = highlight ? diagram.ink : diagram.paper
   return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${fill}"/>
-<text x="${x + w / 2}" y="${y + h / 2 + size * 0.36}" text-anchor="middle" font-size="${size}" font-weight="600" fill="${color}">${escapeXml(label)}</text>`
+${drawText(style.diagramFace, { x: x + w / 2, y: y + h / 2 + size * 0.36, text: label, size, weight: 600, anchor: 'middle', fill: color })}`
 }
 
-function arrow(x1: number, y: number, x2: number): string {
-  return `<line x1="${x1}" y1="${y}" x2="${x2 - 4}" y2="${y}" stroke="${INK}" stroke-width="2.5"/>
-<path d="M${x2 - 12} ${y - 7} L${x2} ${y} L${x2 - 12} ${y + 7}" fill="none" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>`
+function arrow(ink: string, x1: number, y: number, x2: number): string {
+  return `<line x1="${x1}" y1="${y}" x2="${x2 - 4}" y2="${y}" stroke="${ink}" stroke-width="2.5"/>
+<path d="M${x2 - 12} ${y - 7} L${x2} ${y} L${x2 - 12} ${y + 7}" fill="none" stroke="${ink}" stroke-width="2.5" stroke-linejoin="round"/>`
 }
 
 /** Steps in a row, each tied to the next by an arrow, with a short note under each. */
-export function flowSvg({ title, steps }: Pick<FlowFigure, 'title' | 'steps'>): string {
+export function flowSvg(
+  { title, steps }: Pick<FlowFigure, 'title' | 'steps'>,
+  style: BrandStyle,
+): string {
+  const { diagram, diagramFace } = style
   const gap = 46
   const w = (FIGURE_WIDTH - PAD * 2 - gap * (steps.length - 1)) / steps.length
   const y = title ? PAD + 50 : PAD
@@ -140,17 +144,29 @@ export function flowSvg({ title, steps }: Pick<FlowFigure, 'title' | 'steps'>): 
     .map((s, i) => {
       const x = PAD + i * (w + gap)
       const note = s.note
-        ? `<text x="${x + w / 2}" y="${y + h + 34}" text-anchor="middle" font-size="17" fill="${MUTED}">${escapeXml(s.note)}</text>`
+        ? drawText(diagramFace, {
+            x: x + w / 2,
+            y: y + h + 34,
+            text: s.note,
+            size: 17,
+            anchor: 'middle',
+            fill: diagram.muted,
+          })
         : ''
-      const link = i < steps.length - 1 ? arrow(x + w + 8, y + h / 2, x + w + gap - 8) : ''
-      return box(x, y, w, h, s.label, s.highlight) + note + link
+      const link =
+        i < steps.length - 1 ? arrow(diagram.ink, x + w + 8, y + h / 2, x + w + gap - 8) : ''
+      return box(style, x, y, w, h, s.label, s.highlight) + note + link
     })
     .join('')
-  return frame(y + h + 34 + PAD, body, title)
+  return frame(style, y + h + 34 + PAD, body, title)
 }
 
 /** Two or three rows of steps on one time line: the width of a step is its share of the row. */
-export function rowsSvg({ title, rows }: Pick<RowsFigure, 'title' | 'rows'>): string {
+export function rowsSvg(
+  { title, rows }: Pick<RowsFigure, 'title' | 'rows'>,
+  style: BrandStyle,
+): string {
+  const { diagram, diagramFace } = style
   const labelH = 34
   const h = 64
   const rowGap = 40
@@ -165,26 +181,35 @@ export function rowsSvg({ title, rows }: Pick<RowsFigure, 'title' | 'rows'>): st
         .map((s) => {
           const w = (space * (s.size ?? 1)) / total
           const part = s.empty
-            ? `<rect x="${x}" y="${top + labelH}" width="${w}" height="${h}" rx="10" fill="none" stroke="${MUTED}" stroke-width="2" stroke-dasharray="7 6"/>
-<text x="${x + w / 2}" y="${top + labelH + h / 2 + 7}" text-anchor="middle" font-size="19" fill="${MUTED}">${escapeXml(s.label)}</text>`
-            : box(x, top + labelH, w, h, s.label, s.highlight, 19)
+            ? `<rect x="${x}" y="${top + labelH}" width="${w}" height="${h}" rx="10" fill="none" stroke="${diagram.muted}" stroke-width="2" stroke-dasharray="7 6"/>
+${drawText(diagramFace, { x: x + w / 2, y: top + labelH + h / 2 + 7, text: s.label, size: 19, anchor: 'middle', fill: diagram.muted })}`
+            : box(style, x, top + labelH, w, h, s.label, s.highlight, 19)
           x += w + 10
           return part
         })
         .join('')
       y += labelH + h + rowGap
-      return `<text x="${PAD}" y="${top + 22}" font-size="19" font-weight="700" fill="${INK}">${escapeXml(row.label)}</text>${boxes}`
+      return (
+        drawText(diagramFace, {
+          x: PAD,
+          y: top + 22,
+          text: row.label,
+          size: 19,
+          weight: 700,
+          fill: diagram.ink,
+        }) + boxes
+      )
     })
     .join('')
-  return frame(y - rowGap + PAD, body, title)
+  return frame(style, y - rowGap + PAD, body, title)
 }
 
-/** Horizontal bars with their values as the source writes them; the one the article is about is lime. */
-export function barsSvg({
-  title,
-  bars,
-  note,
-}: Pick<BarsFigure, 'title' | 'bars' | 'note'>): string {
+/** Horizontal bars with their values as the source writes them; the one the article is about is highlighted. */
+export function barsSvg(
+  { title, bars, note }: Pick<BarsFigure, 'title' | 'bars' | 'note'>,
+  style: BrandStyle,
+): string {
+  const { diagram, diagramFace } = style
   // Every value may be 0; the bars then keep their minimum width instead of dividing by zero.
   const max = Math.max(...bars.map((b) => b.value)) || 1
   const labelW = 300
@@ -196,14 +221,14 @@ export function barsSvg({
     .map((b, i) => {
       const y = top + i * (barH + gap)
       const w = Math.max(6, (span * b.value) / max)
-      return `<text x="${PAD}" y="${y + barH / 2 + 7}" font-size="20" fill="${INK}">${escapeXml(b.label)}</text>
-<rect x="${PAD + labelW}" y="${y}" width="${w}" height="${barH}" rx="8" fill="${b.highlight ? LIME : INK}"/>
-<text x="${PAD + labelW + w + 14}" y="${y + barH / 2 + 7}" font-size="20" font-weight="700" fill="${INK}">${escapeXml(b.display)}</text>`
+      return `${drawText(diagramFace, { x: PAD, y: y + barH / 2 + 7, text: b.label, size: 20, fill: diagram.ink })}
+<rect x="${PAD + labelW}" y="${y}" width="${w}" height="${barH}" rx="8" fill="${b.highlight ? diagram.highlight : diagram.ink}"/>
+${drawText(diagramFace, { x: PAD + labelW + w + 14, y: y + barH / 2 + 7, text: b.display, size: 20, weight: 700, fill: diagram.ink })}`
     })
     .join('')
   const end = top + bars.length * (barH + gap)
   const foot = note
-    ? `<line x1="${PAD}" y1="${end + 6}" x2="${FIGURE_WIDTH - PAD}" y2="${end + 6}" stroke="${LINE}" stroke-width="2"/><text x="${PAD}" y="${end + 40}" font-size="17" fill="${MUTED}">${escapeXml(note)}</text>`
+    ? `<line x1="${PAD}" y1="${end + 6}" x2="${FIGURE_WIDTH - PAD}" y2="${end + 6}" stroke="${diagram.line}" stroke-width="2"/>${drawText(diagramFace, { x: PAD, y: end + 40, text: note, size: 17, fill: diagram.muted })}`
     : ''
-  return frame(end + (note ? 50 : 0) + PAD - gap, body + foot, title)
+  return frame(style, end + (note ? 50 : 0) + PAD - gap, body + foot, title)
 }

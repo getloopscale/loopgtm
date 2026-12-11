@@ -60,11 +60,12 @@ export function symbolCoverSvg({ symbolSvg, background, accent, paper }: SymbolC
 </svg>`
 }
 
+/** A cover's SVG as the 1200x630 WebP an article carries. */
+export async function coverWebp(svg: string): Promise<Uint8Array> {
+  return new Uint8Array(await sharp(Buffer.from(svg)).webp({ quality: 85 }).toBuffer())
+}
+
 /** Draws a cover from one symbol of the site's kit, as a 1200x630 WebP. */
 export async function renderSymbolCover(input: SymbolCoverInput): Promise<Uint8Array> {
-  return new Uint8Array(
-    await sharp(Buffer.from(symbolCoverSvg(input)))
-      .webp({ quality: 85 })
-      .toBuffer(),
-  )
+  return coverWebp(symbolCoverSvg(input))
 }

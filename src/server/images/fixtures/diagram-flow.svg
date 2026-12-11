@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="272" font-family="'Hanken Grotesk', 'DejaVu Sans', sans-serif">
+<rect width="1200" height="272" rx="16" fill="#F4F3EF"/>
+<text x="56" y="62" font-size="22" font-weight="700" fill="#16191A">How a deploy runs</text>
+<rect x="56" y="106" width="332" height="76" rx="10" fill="#16191A"/>
+<text x="222" y="151.56" text-anchor="middle" font-size="21" font-weight="600" fill="#FBFAF7">Push</text><text x="222" y="216" text-anchor="middle" font-size="17" fill="#5A615F">git push</text><line x1="396" y1="144" x2="422" y2="144" stroke="#16191A" stroke-width="2.5"/>
+<path d="M414 137 L426 144 L414 151" fill="none" stroke="#16191A" stroke-width="2.5" stroke-linejoin="round"/><rect x="434" y="106" width="332" height="76" rx="10" fill="#C4E34F"/>
+<text x="600" y="151.56" text-anchor="middle" font-size="21" font-weight="600" fill="#16191A">Build</text><text x="600" y="216" text-anchor="middle" font-size="17" fill="#5A615F">npm run build</text><line x1="774" y1="144" x2="800" y2="144" stroke="#16191A" stroke-width="2.5"/>
+<path d="M792 137 L804 144 L792 151" fill="none" stroke="#16191A" stroke-width="2.5" stroke-linejoin="round"/><rect x="812" y="106" width="332" height="76" rx="10" fill="#16191A"/>
+<text x="978" y="151.56" text-anchor="middle" font-size="21" font-weight="600" fill="#FBFAF7">Ship</text><text x="978" y="216" text-anchor="middle" font-size="17" fill="#5A615F">live in 40 s</text></svg>
