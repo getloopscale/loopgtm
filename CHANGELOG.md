@@ -8,6 +8,19 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-11
+
+### Added
+
+- Blog articles can carry three new kinds of figure drawn from their sources: a flow of steps, a
+  before and after in rows, and a bar chart whose values are written as the source writes them (#62)
+
+### Changed
+
+- When the site keeps a cover kit in `content/blog/covers/symbols.json`, a blog cover is one
+  hand-drawn symbol from that kit on the colour of the article's first topic, and no image model is
+  called; a site without the kit keeps covers drawn by the image model (#62)
+
 ## [0.13.0] - 2026-12-11
 
 ### Added
@@ -570,7 +583,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.13.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.14.0...develop
+[0.14.0]: https://github.com/getloopscale/loopgtm/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/getloopscale/loopgtm/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/getloopscale/loopgtm/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/getloopscale/loopgtm/compare/v0.10.0...v0.11.0

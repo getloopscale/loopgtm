@@ -3,9 +3,12 @@
 FROM node:22.12-bookworm-slim
 
 # Figures of blog articles are drawn as text by sharp; the slim image ships no font at all.
+# fontconfig brings fc-cache, which indexes the brand face the diagrams use (Hanken Grotesk, OFL).
 RUN apt-get update \
- && apt-get install -y --no-install-recommends fonts-dejavu-core fontconfig-config \
+ && apt-get install -y --no-install-recommends fonts-dejavu-core fontconfig-config fontconfig \
  && rm -rf /var/lib/apt/lists/*
+COPY ops/fonts/HankenGrotesk-Variable.ttf ops/fonts/HankenGrotesk-OFL.txt /usr/share/fonts/truetype/hanken/
+RUN fc-cache -f
 
 WORKDIR /app
 ENV NODE_ENV=production

@@ -8,8 +8,11 @@ export const TOPICS_PATH = 'content/blog/topics.json'
 /** The most topics one article carries; the site refuses more. */
 export const MAX_ARTICLE_TOPICS = 3
 
-/** One topic the site lists, with the English label the writer reads. */
-export type SiteTopic = { slug: string; label: string }
+/** One topic the site lists, with the English label the writer reads and its cover colour, if any. */
+export type SiteTopic = { slug: string; label: string; color?: string }
+
+/** A colour as the site writes it: `#` and six hex digits. */
+export const HEX_COLOR = /^#[0-9a-fA-F]{6}$/
 
 /** Raised when the site's topics file is not JSON or breaks the shape the site validates. */
 export class SiteTopicsError extends Error {
@@ -25,6 +28,7 @@ const topicsFileSchema = z.object({
       slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
       en: z.string().min(1),
       'pt-br': z.string().min(1),
+      color: z.string().regex(HEX_COLOR).optional(),
     }),
   ),
 })
@@ -51,7 +55,11 @@ export async function siteTopics(repo: GitHubRepo | { missing: string }): Promis
       `${repo.owner}/${repo.name} ${TOPICS_PATH} does not have the expected shape: ${z.prettifyError(parsed.error)}`,
     )
   }
-  return parsed.data.topics.map((t) => ({ slug: t.slug, label: t.en }))
+  return parsed.data.topics.map((t) => ({
+    slug: t.slug,
+    label: t.en,
+    ...(t.color ? { color: t.color } : {}),
+  }))
 }
 
 /** The topics of one article: 1 to 3 different slugs, each one the site lists. */

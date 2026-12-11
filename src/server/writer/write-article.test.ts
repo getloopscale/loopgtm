@@ -23,6 +23,7 @@ describe('writeArticle', () => {
       pages: [page, { ...page, url: 'https://site.example/gone/', status: 404 }],
       voice: 'Plain words.',
       topics: [],
+      coverKit: null,
       search: async (q) => {
         asked.push(q)
         return [
@@ -47,9 +48,9 @@ describe('writeArticle', () => {
         }
       },
       translate: async (draft: ArticleDraft) => ({ ...draft, title: `PT ${draft.title}` }),
-      cover: async (prompt) => ({
+      cover: async (request) => ({
         bytes: new Uint8Array([1, 2, 3]),
-        mimeType: `image/png;${prompt}`,
+        mimeType: `image/png;${'prompt' in request ? request.prompt : request.symbol}`,
       }),
       drawFigure: async () => new Uint8Array(),
     })
@@ -67,6 +68,10 @@ describe('writeArticle', () => {
       { title: 'Rival pricing', url: 'https://rival.example/pricing' },
     ])
     expect(result.cover.mimeType).toBe('image/png;A coin and a robot')
+    expect(result.cover.prompt).toBe('A coin and a robot')
+    expect(result.versions.en.coverAlt).toBe('A robot holding a coin')
+    expect(prompts[0]).toContain('coverPrompt describes a flat illustration')
+    expect(prompts[0]).not.toContain('symbol')
   })
 
   it('places each figure as an image of the article, with its caption cited, in both languages', async () => {
@@ -77,6 +82,7 @@ describe('writeArticle', () => {
       pages: [page],
       voice: null,
       topics: [],
+      coverKit: null,
       search: async () => [{ url: 'https://docs.example/start', title: 'Start', snippet: '' }],
       readPage: async () => 'Run this: npx create-loopzero my-agent and open the folder.',
       generate: async ({ system }) => {
@@ -104,7 +110,7 @@ describe('writeArticle', () => {
       }),
       cover: async () => ({ bytes: new Uint8Array([1]), mimeType: 'image/png' }),
       drawFigure: async (figure) => {
-        drawn.push(figure.text)
+        if ('text' in figure) drawn.push(figure.text)
         return new Uint8Array([9])
       },
     })
@@ -127,6 +133,7 @@ describe('writeArticle', () => {
       pages: [page],
       voice: null,
       topics: [],
+      coverKit: null,
       search: async () => [],
       readPage: async () => null,
       generate: async () => ({
@@ -156,6 +163,7 @@ describe('writeArticle', () => {
       pages: [page],
       voice: null,
       topics: [],
+      coverKit: null,
       search: async () => [],
       readPage: async () => null,
       generate: async () => ({
@@ -182,6 +190,7 @@ describe('writeArticle', () => {
         { slug: 'ai-agents', label: 'AI agents' },
         { slug: 'guides', label: 'Guides' },
       ],
+      coverKit: null,
       search: async () => [],
       readPage: async () => null,
       generate: async ({ system, topics }) => {
@@ -212,6 +221,7 @@ describe('writeArticle', () => {
       pages: [page],
       voice: null,
       topics: [],
+      coverKit: null,
       search: async () => [],
       readPage: async () => null,
       generate: async ({ system }) => {
@@ -229,5 +239,137 @@ describe('writeArticle', () => {
       drawFigure: async () => new Uint8Array(),
     })
     expect(result.topics).toEqual([])
+  })
+
+  describe("with the site's cover kit", () => {
+    const coverKit = {
+      accent: '#C4E34F',
+      paper: '#FBFAF7',
+      background: '#E4E1D8',
+      symbols: [
+        {
+          name: 'deploy',
+          meaning: 'shipping, deploys, going online',
+          alt: 'A hand-drawn arrow rising out of an open box',
+        },
+        { name: 'coin', meaning: 'pricing, cost, money', alt: 'A hand-drawn coin' },
+      ],
+    }
+
+    async function writeWithKit(input: {
+      topics: { slug: string; label: string; color?: string }[]
+      chosen: string[]
+      symbol: string
+    }) {
+      const systems: string[] = []
+      const offered: string[] = []
+      const covers: unknown[] = []
+      const result = await writeArticle({
+        topic: 'What does an agent cost?',
+        plan: null,
+        pages: [page],
+        voice: null,
+        topics: input.topics,
+        coverKit,
+        search: async () => [],
+        readPage: async () => null,
+        generate: async ({ system, symbols }) => {
+          systems.push(system)
+          offered.push(...symbols.map((s) => s.name))
+          return {
+            title: 'What an agent costs',
+            description: 'Description long enough.',
+            markdown: 'Pro costs $20 [P1].',
+            symbol: input.symbol,
+            ...(input.chosen.length ? { topics: input.chosen } : {}),
+          }
+        },
+        translate: async (draft) => ({ ...draft, coverAlt: `PT ${draft.coverAlt}` }),
+        cover: async (request) => {
+          covers.push(request)
+          return { bytes: new Uint8Array([7]), mimeType: 'image/webp' }
+        },
+        drawFigure: async () => new Uint8Array(),
+      })
+      return { result, system: systems[0]!, offered, covers }
+    }
+
+    it('asks the model to pick a symbol by meaning instead of describing a cover', async () => {
+      const { system, offered } = await writeWithKit({ topics: [], chosen: [], symbol: 'coin' })
+      expect(offered).toEqual(['deploy', 'coin'])
+      expect(system).toContain('deploy: shipping, deploys, going online')
+      expect(system).toContain('coin: pricing, cost, money')
+      expect(system).toContain('symbol')
+      expect(system).not.toContain('coverPrompt')
+      expect(system).not.toContain('flat illustration')
+    })
+
+    it("draws the chosen symbol on the colour of the first topic, with the kit's alt text", async () => {
+      const { result, covers } = await writeWithKit({
+        topics: [
+          { slug: 'guides', label: 'Guides' },
+          { slug: 'pricing', label: 'Pricing', color: '#E7C8B3' },
+        ],
+        chosen: ['pricing', 'guides'],
+        symbol: 'coin',
+      })
+      expect(covers).toEqual([{ symbol: 'coin', background: '#E7C8B3' }])
+      expect(result.versions.en.coverAlt).toBe('A hand-drawn coin')
+      expect(result.versions['pt-br'].coverAlt).toBe('PT A hand-drawn coin')
+      expect(result.cover).toEqual({
+        bytes: new Uint8Array([7]),
+        mimeType: 'image/webp',
+        prompt: null,
+        symbol: 'coin',
+      })
+    })
+
+    it("draws on the kit's background when the first topic has no colour", async () => {
+      const { covers } = await writeWithKit({
+        topics: [
+          { slug: 'guides', label: 'Guides' },
+          { slug: 'pricing', label: 'Pricing', color: '#E7C8B3' },
+        ],
+        chosen: ['guides', 'pricing'],
+        symbol: 'deploy',
+      })
+      expect(covers).toEqual([{ symbol: 'deploy', background: '#E4E1D8' }])
+    })
+
+    it('refuses a symbol the kit does not have', async () => {
+      await expect(writeWithKit({ topics: [], chosen: [], symbol: 'robot' })).rejects.toThrow(
+        /symbol "robot"/,
+      )
+    })
+  })
+
+  it('tells the writer which pictures never to use', async () => {
+    let system = ''
+    await writeArticle({
+      topic: 't',
+      plan: null,
+      pages: [page],
+      voice: null,
+      topics: [],
+      coverKit: null,
+      search: async () => [],
+      readPage: async () => null,
+      generate: async (prompt) => {
+        system = prompt.system
+        return {
+          title: 'Title of it',
+          description: 'Description long enough.',
+          markdown: 'Pro costs $20 [P1].',
+          coverPrompt: 'x',
+          coverAlt: 'y',
+        }
+      },
+      translate: async (draft) => draft,
+      cover: async () => ({ bytes: new Uint8Array(), mimeType: 'image/png' }),
+      drawFigure: async () => new Uint8Array(),
+    })
+    expect(system).toContain(
+      'never a robot, a brain, a shield with a lock, circuits, gradients, isometric 3D, generic people or text inside a picture',
+    )
   })
 })
