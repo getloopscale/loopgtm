@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-11
+
 ### Changed
 
 - Covers, diagrams and social slides use the project's brand kit. A cover draws one of the kit's
@@ -631,7 +633,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.17.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.18.0...develop
+[0.18.0]: https://github.com/getloopscale/loopgtm/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/getloopscale/loopgtm/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/getloopscale/loopgtm/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/getloopscale/loopgtm/compare/v0.14.0...v0.15.0
