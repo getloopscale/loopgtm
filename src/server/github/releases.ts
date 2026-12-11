@@ -9,6 +9,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm'
 import type { TaskContext } from '../automations/tasks'
 import type { Database } from '../db'
 import { drafts, githubReleases, githubRepos } from '../db/schema'
+import { xSpecialist } from '../social/article-summary'
 import { queueSocialPosts, type SocialChannel } from '../social/drafts'
 
 import { githubApi, type GitHubApi, type GitHubRelease } from './api'
@@ -60,6 +61,8 @@ export async function runReleasePosts(
   const repos = await db.select().from(githubRepos).where(eq(githubRepos.projectId, projectId))
   if (!repos.length) return 'No GitHub repository is followed: add one in Setup.'
 
+  // Launches on X are the X specialist's when the team has one (owner decision, 2026-12-11).
+  const specialist = await xSpecialist(db, projectId)
   let written = 0
   let cards = 0
   for (const repo of repos) {
@@ -85,7 +88,7 @@ export async function runReleasePosts(
         cards += await queue(db, projectId, channel, {
           signal,
           now,
-          agent: 'releases',
+          agent: channel === 'x' && specialist ? specialist : 'releases',
           release: {
             repo: repo.fullName,
             tag: release.tag_name,

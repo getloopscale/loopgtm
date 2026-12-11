@@ -330,6 +330,33 @@ function findPost(
  * when the account cannot be read the card goes to "needs check". A later attempt starts by
  * skipping the posts an earlier one already put out, so a thread is never posted twice.
  */
+/** How long the page of a blog article gets to answer before the summary is held back. */
+const LIVE_CHECK_TIMEOUT_MS = 15_000
+
+/**
+ * Refuses to post a summary whose blog article is not on the site yet. Approving the blog card only
+ * opens a pull request, so a summary approved before the merge would link a missing page. Nothing is
+ * sent, and the owner approves the card again once the article answers.
+ */
+async function checkLive(url: string, fetch: NonNullable<Deps['fetch']>) {
+  let status: number | string
+  try {
+    const res = await fetch(url, {
+      method: 'GET',
+      redirect: 'follow',
+      signal: AbortSignal.timeout(LIVE_CHECK_TIMEOUT_MS),
+    })
+    status = res.status
+  } catch (error) {
+    status = error instanceof Error ? error.message : String(error)
+  }
+  if (typeof status === 'number' && status < 400) return
+  throw new PublishError(
+    `The article ${url} is not live yet (${typeof status === 'number' ? `HTTP ${status}` : status}): merge its pull request on the site, then approve this card again`,
+    { created: false, retryable: false },
+  )
+}
+
 export function xPublisher(deps: Deps = {}): Publisher {
   return async (card) => {
     const env = deps.env ?? process.env
@@ -356,6 +383,10 @@ export function xPublisher(deps: Deps = {}): Publisher {
         created: false,
         retryable: false,
       })
+    }
+    const article = card.payload?.article
+    if (typeof article === 'string' && card.attempt === 1) {
+      await checkLive(article, fetch)
     }
     const posts = splitThread(card.body)
     const out: string[] = []

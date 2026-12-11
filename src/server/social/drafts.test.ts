@@ -31,6 +31,22 @@ describe('the social drafter prompt', () => {
     expect(prompt.system).toContain('no exclamation marks')
   })
 
+  it('writes one X thread that sums up a blog article, with the article address alone at the end', () => {
+    const article = {
+      title: 'How we cut deploys to 40 seconds',
+      url: 'https://acme.dev/blog/deploys/',
+      description: 'What we changed in the build.',
+      body: 'We moved the image build to a cache.',
+    }
+    const prompt = socialPrompt({ channel: 'x', ...docs, recent: [], language: 'en', article })
+    expect(prompt.system).toContain('sums up the blog article')
+    expect(prompt.system).toContain('Put the article address alone in the last post')
+    expect(prompt.system).not.toContain('Introducing')
+    expect(prompt.message).toContain('## The article')
+    expect(prompt.message).toContain('Address: https://acme.dev/blog/deploys/')
+    expect(prompt.message).toContain('We moved the image build to a cache.')
+  })
+
   it('keeps everyday posts in the brand voice, without the announcement register', () => {
     const prompt = socialPrompt({ channel: 'linkedin', ...docs, recent: [], language: 'en' })
     expect(prompt.system).not.toContain('announcement register')
@@ -165,6 +181,16 @@ describe('the address of a release post', () => {
   it('goes on X as its own last post, a reply under the announcement', () => {
     const item = withAddress('x', { posts: ['Introducing Widget 1.2.'], rationale: 'r' }, url)
     expect(item.posts).toEqual(['Introducing Widget 1.2.', url])
+  })
+
+  it('is the same for a blog article: the X thread ends with it', () => {
+    const blog = 'https://acme.dev/blog/deploys/'
+    const item = withAddress(
+      'x',
+      { posts: ['We cut deploys to 40 seconds.'], rationale: 'r' },
+      blog,
+    )
+    expect(item.posts.at(-1)).toBe(blog)
   })
 
   it('goes on LinkedIn at the end of the post', () => {
