@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm'
 import {
   bigint,
   boolean,
+  customType,
   date,
   doublePrecision,
   index,
@@ -17,6 +18,7 @@ import {
 } from 'drizzle-orm/pg-core'
 
 import type { ChartSpec } from '../../shared/analysis'
+import type { BrandKit, BrandOrigin, BrandVersionState } from '../../shared/brand'
 import type { BotLook } from '../../shared/bot-look'
 import type { MetricQuery, MetricResult } from '../analysis/catalog'
 import type { RoutineDestination } from '../bots/routine-delivery'
@@ -1091,4 +1093,83 @@ export const githubReferrers = pgTable(
     viewers: integer('viewers').notNull(),
   },
   (t) => [primaryKey({ columns: [t.repoId, t.day, t.referrer] })],
+)
+
+/** Raw bytes, stored as they came: Postgres `bytea`, read back as a Buffer. */
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType: () => 'bytea',
+})
+
+/** The sample renders of one kit version, as `images` ids, shown beside a proposal. */
+export type BrandPreviews = {
+  cover: string | null
+  figure: string | null
+  videoFrame: string | null
+  /** Why the video frame could not be rendered, when it could not. */
+  videoFrameError?: string
+}
+
+/**
+ * One version of a project's brand kit: colours, fonts, logos, cover symbols and imagery rules.
+ * Versions are never edited; a change is a new version. The partial unique index keeps at most one
+ * active version per project, so the database itself answers "which kit is live".
+ */
+export const brandVersions = pgTable(
+  'brand_versions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    /** 1, 2, 3 ... within the project. */
+    number: integer('number').notNull(),
+    kit: jsonb('kit').$type<BrandKit>().notNull(),
+    state: text('state').$type<BrandVersionState>().notNull(),
+    origin: text('origin').$type<BrandOrigin>().notNull(),
+    /** The version that was active when this one was made; activation refuses it once another is. */
+    baseVersionId: uuid('base_version_id'),
+    /** The version a restore copied. */
+    restoredFromId: uuid('restored_from_id'),
+    /** The change list shown in the history. */
+    summary: text('summary').notNull(),
+    /** `owner`, `bot:<handle>`, `chat` or `import`. */
+    author: text('author').notNull(),
+    /** The approval card of a proposal. */
+    draftId: uuid('draft_id').references(() => drafts.id, { onDelete: 'set null' }),
+    previews: jsonb('previews').$type<BrandPreviews>(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    activatedAt: timestamp('activated_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('brand_versions_number_idx').on(t.projectId, t.number),
+    uniqueIndex('brand_versions_one_active_idx')
+      .on(t.projectId)
+      .where(sql`${t.state} = 'active'`),
+  ],
+)
+
+/**
+ * A font, logo or licence text a kit refers to. The bytes live in Postgres, so they are backed up
+ * with the versions that point at them, and are never re-encoded. One file is stored once per
+ * project, whatever it is called.
+ */
+export const brandAssets = pgTable(
+  'brand_assets',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    kind: text('kind').$type<'font' | 'logo' | 'licence-text'>().notNull(),
+    /** Hex SHA-256 of `bytes`. */
+    sha256: text('sha256').notNull(),
+    mimeType: text('mime_type').notNull(),
+    fileName: text('file_name').notNull(),
+    size: integer('size').notNull(),
+    bytes: bytea('bytes').notNull(),
+    licence: text('licence'),
+    sourceUrl: text('source_url'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('brand_assets_sha256_idx').on(t.projectId, t.sha256)],
 )

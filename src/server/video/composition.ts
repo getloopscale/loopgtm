@@ -7,6 +7,8 @@
  */
 import { z } from 'zod'
 
+import { readableInk } from '../brand/contrast'
+
 export const RATIOS = {
   '9:16': { width: 1080, height: 1920 },
   '1:1': { width: 1080, height: 1080 },
@@ -84,25 +86,6 @@ export function timeline(script: VideoScript): Segment[] {
     at += p.duration
     return segment
   })
-}
-
-function luminance(color: string) {
-  const [r, g, b] = [1, 3, 5].map((i) => {
-    const c = parseInt(color.slice(i, i + 2), 16) / 255
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
-  })
-  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
-}
-
-function contrast(a: string, b: string) {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
-  return (hi! + 0.05) / (lo! + 0.05)
-}
-
-/** The ink colour when it reads on the background (WCAG 4.5:1), else white or near black. */
-export function readableInk(ground: string, ink: string) {
-  if (contrast(ground, ink) >= 4.5) return ink
-  return contrast(ground, '#ffffff') >= contrast(ground, '#111111') ? '#ffffff' : '#111111'
 }
 
 const escapeHtml = (s: string) =>

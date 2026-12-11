@@ -8,6 +8,11 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- `GET /api/projects/:id/brand` returns the project's active brand kit and its version history,
+  newest first; a project with no kit returns `{"active": null, "versions": []}` (#70)
+
 ## [0.15.0] - 2026-12-11
 
 ### Added
