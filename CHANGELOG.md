@@ -8,6 +8,15 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- Autopilot for each project, turned on in the Team rules window: the team works alone, blog
+  articles publish without approval, and their pull request is merged and promoted to the branch
+  the site deploys from, but only while that branch holds nothing but articles (#54)
+- On autopilot, every X and LinkedIn card goes to the owner in Slack, signed by the project's
+  lead bot, with Publish, Skip and Adjust; a summary of an article waits until the article is
+  live, and a card still waiting after 8 hours is sent once more (#54)
+
 ## [0.11.0] - 2026-12-11
 
 ### Added

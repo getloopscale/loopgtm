@@ -18,6 +18,7 @@ export const POST = route()
       signingSecret: process.env.SLACK_SIGNING_SECRET,
       ownerId: slackOwnerIdFrom(),
       enqueue: (job) => jobBackend().enqueue(job),
+      enqueueCardPress: (job) => jobBackend().enqueue(job),
       replaceMessage: replaceSlackMessage,
     }),
   )

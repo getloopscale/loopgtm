@@ -996,6 +996,9 @@ export const en = {
     teamRulesDefault: 'These are the default rules. Change them to fit your team.',
     teamRulesCustom: 'These are your rules. Empty the box to leave the team with none.',
     teamRulesReset: 'Use the default',
+    autopilot: 'Autopilot',
+    autopilotHint:
+      'The team works alone. Blog articles go online without your approval; every X and LinkedIn post comes to you in Slack and goes out only when you tap Publish.',
     newBotLede:
       'Start from a suggested teammate or make your own. You can change everything later in its profile.',
     suggested: 'Suggested teammates',

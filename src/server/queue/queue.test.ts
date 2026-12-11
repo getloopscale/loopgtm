@@ -5,6 +5,8 @@ import {
   DoesNotFitError,
   nextFreeSlot,
   POST_GAP_MS,
+  autopilotApproval,
+  DecisionError,
   publishGate,
   reschedule,
   type DraftState,
@@ -129,6 +131,27 @@ describe('the publish gate', () => {
       allowed: false,
       reason: 'the card is waiting for a person to approve it',
     })
+  })
+
+  it('lets the autopilot publish a blog card and nothing else', () => {
+    expect(
+      publishGate(draft({ status: 'approved', channel: 'blog', approvedBy: 'autopilot:talon' })),
+    ).toEqual({ allowed: true, by: 'autopilot:talon' })
+    expect(
+      publishGate(draft({ status: 'approved', channel: 'x', approvedBy: 'autopilot:talon' })),
+    ).toEqual({ allowed: false, reason: 'only a person can approve a x card' })
+  })
+
+  it('approves a waiting blog card for the autopilot, and refuses any other channel', () => {
+    expect(autopilotApproval(draft({ channel: 'blog', agent: 'talon' }), now)).toEqual({
+      status: 'approved',
+      approvedBy: 'autopilot:talon',
+      publishAt: now,
+    })
+    expect(() => autopilotApproval(draft({ channel: 'linkedin' }), now)).toThrow(DecisionError)
+    expect(() => autopilotApproval(draft({ channel: 'blog', status: 'skipped' }), now)).toThrow(
+      DecisionError,
+    )
   })
 
   it('never lets a skipped or published card through', () => {

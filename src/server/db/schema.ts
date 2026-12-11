@@ -43,6 +43,11 @@ export const projects = pgTable(
      * keeps LoopGTM's default rules; an empty text means no team rules at all.
      */
     teamRules: text('team_rules'),
+    /**
+     * The team works alone: blog cards publish without approval and their pull request reaches
+     * the live site, while every social card goes to the owner in Slack and waits for a tap.
+     */
+    autopilot: boolean('autopilot').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('projects_site_url_idx').on(t.siteUrl)],
@@ -193,6 +198,10 @@ export const drafts = pgTable(
     publishedAt: timestamp('published_at', { withTimezone: true }),
     /** When the card went to the owner's Telegram with its Approve and Skip buttons. */
     telegramSentAt: timestamp('telegram_sent_at', { withTimezone: true }),
+    /** When the card went to the owner in Slack with its Publish and Skip buttons. */
+    slackSentAt: timestamp('slack_sent_at', { withTimezone: true }),
+    /** When the owner was reminded in Slack of the card, which happens once. */
+    slackRemindedAt: timestamp('slack_reminded_at', { withTimezone: true }),
   },
   (t) => [
     index('drafts_status_idx').on(t.status, t.createdAt),

@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Quiet } from '../components/ui/Surface'
 import { get, put } from '../lib/api'
 import { useCopy } from '../lib/copy'
+import { AutopilotSwitch } from './AutopilotSwitch'
 
 /** What the server answers about the team rules: the text in use and whether the owner wrote it. */
 type TeamRules = { rules: string; custom: boolean; defaultRules: string }
@@ -99,6 +100,7 @@ export function TeamRulesDialog({ base, onClose }: { base: string; onClose: () =
         </header>
         <form onSubmit={save} className="flex min-h-0 flex-1 flex-col">
           <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4">
+            <AutopilotSwitch base={base} />
             {loaded ? (
               <>
                 <textarea
