@@ -765,6 +765,11 @@ export const bots = pgTable(
     enabled: boolean('enabled').notNull().default(true),
     /** The face the owner picked; null draws the face its handle and stage give it. */
     look: jsonb('look').$type<BotLook>(),
+    /**
+     * The shared browser profile the bot uses instead of its own, named after the account signed in
+     * there (`x-luisgutenberg`), so one sign-in serves every bot that names it. Null keeps its own.
+     */
+    browserProfile: text('browser_profile'),
     /** When the owner last opened the conversation: later replies count as unread. */
     lastReadAt: timestamp('last_read_at', { withTimezone: true }).notNull().defaultNow(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

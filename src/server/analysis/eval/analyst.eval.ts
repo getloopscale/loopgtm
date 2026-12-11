@@ -91,6 +91,7 @@ function presetBot(handle: string): Bot {
     preset: true,
     enabled: true,
     look: null,
+    browserProfile: null,
     lastReadAt: now,
     createdAt: now,
     updatedAt: now,

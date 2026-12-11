@@ -1017,6 +1017,10 @@ export const ptBR: Copy = {
     autopilot: 'Piloto automático',
     autopilotHint:
       'O time trabalha sozinho. Os artigos do blog vão ao ar sem a sua aprovação; cada post de X e LinkedIn chega a você no Slack e só sai quando você toca em Publicar.',
+    browserProfile: 'Perfil de navegador compartilhado',
+    browserProfileSave: 'Salvar perfil',
+    browserProfileHint:
+      'Dê o nome da conta, como x-suamarca. Os bots com o mesmo nome dividem um login, que fica guardado entre deploys; o LoopGTM avisa no Slack quando a conta do X, LinkedIn ou Google sair. Vazio usa o perfil próprio deste bot.',
     newBotLede:
       'Comece por um colega sugerido ou crie o seu. Dá para mudar tudo depois, no perfil dele.',
     suggested: 'Colegas sugeridos',

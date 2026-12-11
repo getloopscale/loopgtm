@@ -26,6 +26,7 @@ function bot(handle: string, name: string, role: string): BotView {
     preset: true,
     enabled: true,
     look: null,
+    browserProfile: null,
     lastMessage: null,
     unread: 0,
   }

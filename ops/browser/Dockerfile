@@ -14,7 +14,7 @@ RUN apt-get update \
  && mkdir -p /profiles /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix && chown node:node /profiles
 
 WORKDIR /browser
-COPY --chown=node:node supervisor.mjs ./
+COPY --chown=node:node supervisor.mjs sign-in.mjs ./
 USER node
 ENV PROFILES_DIR=/profiles PORT=8091 WEB_PORT=6080 CDP_PORT=9223 HOME=/home/node
 EXPOSE 8091 6080 9223

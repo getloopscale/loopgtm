@@ -8,6 +8,8 @@ import { lookup } from 'node:dns/promises'
 
 import { z } from 'zod'
 
+import type { CheckedSite } from '../../shared/browser-profile'
+
 export type BrowserMode = 'login' | 'agent'
 
 const sessionSchema = z.discriminatedUnion('state', [
@@ -71,7 +73,14 @@ type Fetch = typeof fetch
 
 export type BrowserService = {
   current(): Promise<BrowserSession>
-  start(botId: string, mode: BrowserMode): Promise<BrowserSession & { state: 'on' }>
+  /** Turns Chrome on for a bot, in its own profile or in the shared `profile` it names. */
+  start(
+    botId: string,
+    mode: BrowserMode,
+    profile?: string | null,
+  ): Promise<BrowserSession & { state: 'on' }>
+  /** Whether a profile holds a live sign-in to a site, read from its cookies with Chrome off or on. */
+  signedIn(profile: string, site: CheckedSite): Promise<boolean>
   stop(): Promise<void>
   touch(): Promise<void>
   /** The http address of Chrome's DevTools protocol, with the host as an IP: Chrome refuses a name. */
@@ -119,12 +128,25 @@ export function browserService(
     async current() {
       return sessionSchema.parse(await request('GET', '/sessions/current'))
     },
-    async start(botId, mode) {
-      const session = sessionSchema.parse(await request('POST', '/sessions', { botId, mode }))
+    async start(botId, mode, profile) {
+      const session = sessionSchema.parse(
+        await request('POST', '/sessions', { botId, mode, ...(profile ? { profile } : {}) }),
+      )
       if (session.state !== 'on') {
         throw new BrowserServiceError(`The browser service did not turn on Chrome for ${botId}`)
       }
       return session
+    },
+    async signedIn(profile, site) {
+      const answer = z
+        .object({ signedIn: z.boolean() })
+        .parse(
+          await request(
+            'GET',
+            `/profiles/${encodeURIComponent(profile)}/sign-in?site=${encodeURIComponent(site)}`,
+          ),
+        )
+      return answer.signedIn
     },
     async stop() {
       await request('DELETE', '/sessions/current')

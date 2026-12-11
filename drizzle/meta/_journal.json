@@ -288,6 +288,13 @@
       "when": 1796999725829,
       "tag": "0040_autopilot",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797000608762,
+      "tag": "0041_bots_browser_profile",
+      "breakpoints": true
     }
   ]
 }

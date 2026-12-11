@@ -176,6 +176,6 @@ volumes:
   caddy-config:
   loopmem-pgdata:
   loopmem-models:
-  # The bots' Chrome profiles, with their logins. Not in the database backup: a lost profile means
-  # signing the bot in again, and a copy would be one more place holding its sessions.
+  # The bots' Chrome profiles, with their logins. backup.sh archives them, readable by root only,
+  # so a lost volume does not sign the bots' accounts out (owner decision, 2026-12-11).
   browser-profiles:

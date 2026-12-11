@@ -12,11 +12,12 @@ const LINK = 'https://gtm.example.com/bots?project=p&bot=scout&tab=computer'
 
 /** The browser service in memory: one Chrome at a time, as the real one. */
 function fakeService(session: BrowserSession = { state: 'off' }) {
-  const state = { session, touched: 0, stopped: 0 }
+  const state = { session, touched: 0, stopped: 0, profiles: [] as (string | null | undefined)[] }
   const service: BrowserService = {
     viewerUrl: '/computer/',
     current: async () => state.session,
-    async start(botId: string, mode: BrowserMode) {
+    async start(botId: string, mode: BrowserMode, profile?: string | null) {
+      state.profiles.push(profile)
       if (state.session.state === 'on' && state.session.botId !== botId) {
         throw new BrowserBusyError(state.session.botId)
       }
@@ -31,6 +32,7 @@ function fakeService(session: BrowserSession = { state: 'off' }) {
       state.touched++
     },
     cdpEndpoint: async () => 'http://172.20.0.5:9223',
+    signedIn: async () => true,
   }
   return { service, state }
 }
@@ -45,25 +47,32 @@ const on = (botId: string, mode: BrowserMode): BrowserSession => ({
 
 function tools(
   service: BrowserService,
-  opts: { destination?: RoutineDestination | null; page?: Partial<Page> } = {},
+  opts: {
+    destination?: RoutineDestination | null
+    page?: Partial<Page>
+    browserProfile?: string | null
+  } = {},
 ) {
   const sent: { text: string; channel: unknown }[] = []
   let connects = 0
-  const built = browserTools(BOT, {
-    service,
-    askDestination:
-      opts.destination === undefined ? { platform: 'telegram', chatId: 42 } : opts.destination,
-    outbox: {
-      send: async (req) => {
-        sent.push({ text: req.text ?? '', channel: req.channel })
+  const built = browserTools(
+    { ...BOT, browserProfile: opts.browserProfile ?? null },
+    {
+      service,
+      askDestination:
+        opts.destination === undefined ? { platform: 'telegram', chatId: 42 } : opts.destination,
+      outbox: {
+        send: async (req) => {
+          sent.push({ text: req.text ?? '', channel: req.channel })
+        },
+      },
+      computerLink: LINK,
+      connect: async () => {
+        connects++
+        return { page: (opts.page ?? {}) as Page, close: async () => undefined }
       },
     },
-    computerLink: LINK,
-    connect: async () => {
-      connects++
-      return { page: (opts.page ?? {}) as Page, close: async () => undefined }
-    },
-  })
+  )
   const byName = (name: string) => {
     const found = built.find((t) => t.name === name)
     if (!found) throw new Error(`no tool ${name}`)
@@ -73,6 +82,15 @@ function tools(
 }
 
 describe('the browser tools', () => {
+  it("turn on the shared profile the bot names, so its sign-in is the account's", async () => {
+    const { service, state } = fakeService()
+    const { byName } = tools(service, { browserProfile: 'x-acme' })
+
+    await byName('browser_start').handler({ goal: 'reply on X' })
+
+    expect(state.profiles).toEqual(['x-acme'])
+  })
+
   it('refuse to open a page before browser_start turned the browser on', async () => {
     const { service } = fakeService()
     const { byName, connects } = tools(service)

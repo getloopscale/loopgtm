@@ -32,7 +32,12 @@ export function viewerPage(base: string, viewOnly: boolean): string {
 
 async function botOf(db: Database, projectId: string, handle: string) {
   const [bot] = await db
-    .select({ id: bots.id, name: bots.name, handle: bots.handle })
+    .select({
+      id: bots.id,
+      name: bots.name,
+      handle: bots.handle,
+      browserProfile: bots.browserProfile,
+    })
     .from(bots)
     .where(and(eq(bots.projectId, projectId), eq(bots.handle, handle)))
   if (!bot) throw new BotNotFoundError(projectId, handle)
@@ -90,7 +95,12 @@ export async function actOnComputer(
     return { state: 'off' }
   }
   const mode = action === 'take' ? 'login' : 'agent'
-  return stateOf(db, bot.id, await service.start(bot.id, mode), service.viewerUrl)
+  return stateOf(
+    db,
+    bot.id,
+    await service.start(bot.id, mode, bot.browserProfile),
+    service.viewerUrl,
+  )
 }
 
 /**
