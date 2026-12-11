@@ -442,7 +442,8 @@ function Conversation({
           <BotProfile key={bot.handle} base={base} bot={bot} onSaved={onSaved} />
         </div>
       ) : tab === 'computer' ? (
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        // The screen takes the room left under the controls, so it never scrolls them away.
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           <BotComputer base={base} bot={bot} onSaved={onSaved} />
         </div>
       ) : (

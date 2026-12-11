@@ -8,6 +8,11 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Fixed
+
+- A bot's screen on the Computer tab fits the room under its buttons. It was taller than the tab
+  and scrolled Take over and Chrome's address bar out of view when it connected (#37)
+
 ## [0.7.0] - 2026-12-10
 
 ### Added

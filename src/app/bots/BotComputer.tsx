@@ -81,7 +81,7 @@ export function BotComputer({
           : c.computerBusy(view.botName ?? (view.botHandle ? `@${view.botHandle}` : '?'))
 
   return (
-    <div className="flex flex-col gap-4 p-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
       <p className="text-sm text-muted-foreground">{c.computerLede(bot.name)}</p>
       <label className="flex items-start gap-2 text-sm">
         <input
@@ -132,7 +132,7 @@ export function BotComputer({
           key={view.viewerUrl}
           src={view.viewerUrl}
           title={c.computerScreen(bot.name)}
-          className={`aspect-[16/10] w-full rounded-lg border bg-black ${view.state === 'owner' ? 'border-primary ring-2 ring-primary' : 'border-border'}`}
+          className={`min-h-64 w-full flex-1 rounded-lg border bg-black ${view.state === 'owner' ? 'border-primary ring-2 ring-primary' : 'border-border'}`}
         />
       ) : null}
     </div>
