@@ -977,12 +977,19 @@ export const ptBR: Copy = {
     computerUnavailable: 'O navegador dos bots não está configurado neste servidor.',
     computerOwnerOnly:
       'Só o dono abre o navegador de um bot, porque ele está conectado às contas do bot.',
+    computerExpand: 'Lado a lado',
+    computerCollapse: 'Fechar lado a lado',
+    computerSideBySide: (name: string) => `${name}: conversa e tela`,
+    computerOnBar: (name: string) => `O navegador do ${name} está ligado.`,
+    computerScreenOff: (name: string) =>
+      `O navegador do ${name} está desligado. Ligue para assistir ou peça no chat para o ${name} fazer algo na web.`,
+    computerContinue: 'Devolvi o navegador. Continue de onde parou.',
     computerLoading: 'Lendo o navegador…',
     computerError: 'O navegador não respondeu',
     computerScreen: (name: string) => `Tela do ${name}`,
     computerAllow: (name: string) => `Deixar o ${name} usar o navegador`,
     computerAllowHint:
-      'No Telegram ele pede sua aprovação antes de ligar o navegador. Ele nunca digita senha: pede para você entrar.',
+      'Ligado por padrão. Ele nunca digita senha: pede para você entrar. Antes de publicar, enviar, comprar ou apagar algo, ele pergunta no chat.',
     routines: 'Rotinas',
     routinesLede: (name: string) =>
       `O que ${name} faz sozinho, no horário marcado. Cada resposta aparece na conversa. Você também pode pedir para ${name} no chat.`,

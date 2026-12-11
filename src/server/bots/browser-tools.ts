@@ -1,7 +1,8 @@
 /**
- * The tools a bot with `browser` on its list drives its own Chrome with (ops/browser). The bot
- * starts it for a stated goal, which waits for the owner's tap where the chat has buttons, then
- * opens pages, reads them, clicks and types. Signing in is the owner's: the bot never types into a
+ * The tools a bot with `browser` on its list drives its own Chrome with (ops/browser). Every bot
+ * has it by default and turns it on for a stated goal with no approval, then opens pages, reads
+ * them, clicks and types; it asks the owner first before anything that leaves a mark under their
+ * name (CONSEQUENTIAL). Signing in is the owner's: the bot never types into a
  * password field and never reads one, and while the owner holds the screen every tool refuses.
  */
 import { tool } from 'loopzero/server/define'
@@ -34,6 +35,13 @@ const OWNER_HAS_CONTROL =
 const NOT_STARTED = 'Your browser is not on. Call browser_start with your goal first.'
 const MASK = '[hidden]'
 
+/**
+ * The owner's rule for anything that leaves a mark under their name. A click cannot be told apart
+ * from what it does on an arbitrary site, so this is a rule the model follows, not a lock.
+ */
+export const CONSEQUENTIAL =
+  'Before a click or an Enter that publishes, posts, replies, sends a message, follows, likes, buys, pays, deletes or changes an account setting, stop and ask the owner in this chat, then wait for their yes. Reading, searching and filling a form you do not submit need no yes.'
+
 /** A tool answer the model reads as a refusal, not a crash. */
 class BrowserToolRefusal extends Error {}
 
@@ -49,11 +57,93 @@ export type BrowserToolDeps = {
 }
 
 async function playwrightConnect(endpoint: string) {
+  const front = await frontTargetId(endpoint)
   const browser = await chromium.connectOverCDP(endpoint, { timeout: 15_000 })
   const context = browser.contexts()[0] ?? (await browser.newContext())
-  const page = context.pages()[0] ?? (await context.newPage())
+  const pages = context.pages()
+  const page =
+    (front ? await pageOfTarget(pages, front) : undefined) ??
+    pages.find((p) => isTab(p.url())) ??
+    (await context.newPage())
   // Disconnects only: a Chrome reached over CDP stays on for the next call.
   return { page, close: () => browser.close() }
+}
+
+/**
+ * Whether a page is a tab the owner sees. Chrome also lists pieces of its own interface as pages,
+ * such as `chrome://omnibox-popup.top-chrome/`; a new tab (`chrome://newtab/`) is a tab.
+ */
+export function isTab(url: string): boolean {
+  if (/^(devtools|chrome-extension|chrome-untrusted):/.test(url)) return false
+  return !/^chrome:\/\/[^/]*\.top-chrome\b/.test(url)
+}
+
+const targetsSchema = z.array(
+  z.object({
+    id: z.string(),
+    type: z.string(),
+    url: z.string(),
+    webSocketDebuggerUrl: z.string().optional(),
+  }),
+)
+
+/** `document.visibilityState` of one tab, read over its own DevTools socket. */
+async function visibilityOf(socketUrl: string): Promise<string> {
+  return new Promise((resolve) => {
+    const ws = new WebSocket(socketUrl)
+    const done = (value: string) => {
+      clearTimeout(timer)
+      ws.close()
+      resolve(value)
+    }
+    const timer = setTimeout(() => done('unknown'), 3_000)
+    ws.onopen = () =>
+      ws.send(
+        JSON.stringify({
+          id: 1,
+          method: 'Runtime.evaluate',
+          params: { expression: 'document.visibilityState', returnByValue: true },
+        }),
+      )
+    ws.onmessage = (event) => {
+      const parsed = z
+        .object({ id: z.number(), result: z.object({ result: z.object({ value: z.unknown() }) }) })
+        .safeParse(JSON.parse(String(event.data)))
+      if (parsed.success && parsed.data.id === 1) done(String(parsed.data.result.result.value))
+    }
+    ws.onerror = () => done('unknown')
+  })
+}
+
+/**
+ * The target id of the tab in front, the one the owner sees on the screen: the owner may have
+ * opened another while holding the browser, and a restart brings every tab back. It is read before
+ * Playwright connects, since Playwright emulates focus and every tab it holds says it is visible.
+ * Among visible tabs (one per window) the first `/json/list` names, which is the newest.
+ */
+export async function frontTargetId(endpoint: string): Promise<string | undefined> {
+  const res = await fetch(`${endpoint}/json/list`, { signal: AbortSignal.timeout(5_000) })
+  const tabs = targetsSchema
+    .parse(await res.json())
+    .filter((t) => t.type === 'page' && isTab(t.url))
+  if (tabs.length <= 1) return tabs[0]?.id
+  for (const tab of tabs) {
+    if (tab.webSocketDebuggerUrl && (await visibilityOf(tab.webSocketDebuggerUrl)) === 'visible') {
+      return tab.id
+    }
+  }
+  return tabs[0]?.id
+}
+
+/** The page of a target id among Playwright's pages. */
+async function pageOfTarget(pages: readonly Page[], targetId: string): Promise<Page | undefined> {
+  for (const page of pages) {
+    const session = await page.context().newCDPSession(page)
+    const { targetInfo } = await session.send('Target.getTargetInfo')
+    await session.detach()
+    if (targetInfo.targetId === targetId) return page
+  }
+  return undefined
 }
 
 /** The bot's own Chrome in agent mode, or a refusal that says why not. */
@@ -141,7 +231,7 @@ export function browserTools(
   return [
     tool('browser_start')
       .describe(
-        'Turn on your own browser for a goal, such as "find the submission form of a directory". Your logins stay between runs. Say the goal in one line: the owner approves it where the chat has buttons and can watch you work.',
+        'Turn on your own browser for a goal, such as "find the submission form of a directory". Your logins stay between runs, and the owner can watch you work. Say the goal in one line.',
       )
       .input(
         z.object({ goal: z.string().min(3).max(300).describe('What you will do in the browser.') }),
@@ -153,7 +243,7 @@ export function browserTools(
             return OWNER_HAS_CONTROL
           }
           await deps.service.start(bot.id, 'agent')
-          return `Your browser is on. The owner can watch it at ${deps.computerLink}. Use browser_open next.`
+          return `Your browser is on. The owner can watch it at ${deps.computerLink}. Use browser_open next. ${CONSEQUENTIAL}`
         } catch (error) {
           if (error instanceof BrowserBusyError) {
             return 'Another teammate is using the browser now; one runs at a time. Tell the owner and try later.'
@@ -181,7 +271,7 @@ export function browserTools(
       .execute(() => onPage((page) => readablePage(page)))
       .build(),
     tool('browser_click')
-      .describe('Click the element with a ref from your last browser_read.')
+      .describe(`Click the element with a ref from your last browser_read. ${CONSEQUENTIAL}`)
       .input(z.object({ ref }))
       .execute(({ ref: target }) =>
         onPage(async (page) => {
@@ -193,7 +283,7 @@ export function browserTools(
       .build(),
     tool('browser_type')
       .describe(
-        'Type into a field with a ref from your last browser_read, replacing what it holds. Never use it for a password: ask the owner to sign in with browser_ask_owner.',
+        `Type into a field with a ref from your last browser_read, replacing what it holds. Never use it for a password: ask the owner to sign in with browser_ask_owner. ${CONSEQUENTIAL}`,
       )
       .input(
         z.object({
@@ -239,7 +329,9 @@ export function browserTools(
       })
       .build(),
     tool('browser_stop')
-      .describe('Turn your browser off when the goal is done.')
+      .describe(
+        'Turn your browser off, only when the owner asks you to. When a goal is done, leave it on: the owner may be watching the page you ended on, and it turns off by itself after 15 idle minutes.',
+      )
       .input(z.object({}))
       .execute(async () => {
         const session = await deps.service.current()
@@ -259,7 +351,8 @@ export function computerLink(
   handle: string,
   env: NodeJS.ProcessEnv = process.env,
 ) {
-  const query = new URLSearchParams({ project: projectId, bot: handle, tab: 'computer' })
+  // Opens the conversation and the bot's screen side by side.
+  const query = new URLSearchParams({ project: projectId, bot: handle, view: 'side' })
   return `${publicOrigin(env)}/bots?${query}`
 }
 
@@ -292,7 +385,8 @@ export function browserDeps(
   return {
     service,
     askDestination,
-    outbox: routineOutbox(),
+    // The job queue is built when the bot asks the owner, not for every turn that has a browser.
+    outbox: { send: (req, opts) => routineOutbox().send(req, opts) },
     computerLink: computerLink(place.projectId, place.handle, env),
   }
 }

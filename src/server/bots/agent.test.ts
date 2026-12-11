@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { botSystemPrompt, botTaskGuard, botTools, turnMessage, turnTools } from './agent'
 import { BROWSER_TOOL_NAMES, type BrowserToolDeps } from './browser-tools'
-import { PRESET_BOTS } from './presets'
+import { PRESET_BOTS, TURN_BUILT_TOOLS } from './presets'
 import type { Bot } from './store'
 
 function bot(handle: string, change: Partial<Bot> = {}): Bot {
@@ -203,7 +203,7 @@ describe('the tools of a bot', () => {
       botTools(relay)
         .map((t) => t.name)
         .sort(),
-    ).toEqual([...relay.tools].sort())
+    ).toEqual(relay.tools.filter((name) => !new Set<string>(TURN_BUILT_TOOLS).has(name)).sort())
   })
 
   it('read analytics and rankings through the metric catalog for an analyst like @gauge', () => {
@@ -365,11 +365,13 @@ describe('the browser tools in a turn', () => {
       .filter((name) => name.startsWith('browser_'))
 
   it('leaves them out for a bot without browser on its list', () => {
-    expect(names(bot('scout'), 'app')).toEqual([])
+    const scout = bot('scout')
+    const without = bot('scout', { tools: scout.tools.filter((name) => name !== 'browser') })
+    expect(names(without, 'app')).toEqual([])
   })
 
   it('gives them to a bot with browser on its list when the owner is in the chat', () => {
-    const scout = bot('scout', { tools: [...bot('scout').tools, 'browser'] })
+    const scout = bot('scout')
 
     expect(names(scout, 'app')).toEqual([...BROWSER_TOOL_NAMES])
     expect(names(scout, 'group')).toEqual([...BROWSER_TOOL_NAMES])
