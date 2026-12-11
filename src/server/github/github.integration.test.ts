@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import pg from 'pg'
@@ -160,6 +160,40 @@ describe.skipIf(!url)('GitHub repositories of a project in Postgres', () => {
       .from(schema.drafts)
       .where(and(eq(schema.drafts.projectId, project), eq(schema.drafts.channel, 'x')))
     expect(cards).toHaveLength(1)
+  })
+
+  it("puts the X card of a release under the team's X specialist, and the LinkedIn card under the release agent", async () => {
+    await db.insert(schema.bots).values({
+      projectId: project,
+      handle: 'talon',
+      name: 'Talon',
+      stage: 'content',
+      role: 'X',
+      voice: 'Plain.',
+      instructions: 'Own X.',
+      tools: ['queue_x_post'],
+      tasks: [],
+    })
+    const queue: typeof queueSocialPosts = (database, id, channel, deps) =>
+      queueSocialPosts(database, id, channel, {
+        ...deps,
+        generate: async () => [{ posts: [`${channel} about 10`], rationale: 'v1.10.0' }],
+      })
+    const api = fakeApi({ releases: async () => [release(10, daysAgo(0))] })
+    await runReleasePosts(project, ctx(), { api, now, queue })
+    const cards = await db
+      .select({ channel: schema.drafts.channel, agent: schema.drafts.agent })
+      .from(schema.drafts)
+      .where(
+        and(
+          eq(schema.drafts.projectId, project),
+          sql`${schema.drafts.payload}->>'release' like '%v1.10.0'`,
+        ),
+      )
+    expect(cards.sort((a, b) => a.channel.localeCompare(b.channel))).toEqual([
+      { channel: 'linkedin', agent: 'releases' },
+      { channel: 'x', agent: 'talon' },
+    ])
   })
 
   it('stores stars, daily traffic and referrers, and shows the last 7 days', async () => {

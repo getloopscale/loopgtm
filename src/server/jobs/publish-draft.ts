@@ -3,6 +3,7 @@ import { z } from 'zod'
 
 import { getDb } from '../db'
 import { PublishError } from '../queue/publish'
+import { followUps } from '../queue/follow-ups'
 import { publisherFor } from '../queue/publishers'
 import { publishDraft, publishKey } from '../queue/store'
 
@@ -17,7 +18,9 @@ export default defineJob('publish-draft', {
   input: z.object({ draftId: z.uuid(), version: z.number().int().positive() }),
   maxAttempts: 1,
   async handler({ input, queue }) {
+    let published: { channel: string; payload?: Record<string, unknown> | null } | undefined
     const outcome = await publishDraft(getDb(), input.draftId, input.version, async (card) => {
+      published = { channel: card.channel, payload: card.payload }
       const publish = publisherFor(card.channel)
       if (!publish) {
         // Nothing was sent, so the card cannot be on the platform.
@@ -35,6 +38,9 @@ export default defineJob('publish-draft', {
         attempt: card.publishAttempts,
       })
     })
+    for (const job of published ? followUps(published, outcome.state) : []) {
+      queue.enqueue(job.name, job.input, { idempotencyKey: `${job.name}:${job.input.articleId}` })
+    }
     if (outcome.state === 'retry') {
       queue.enqueue('publish-draft', input, {
         idempotencyKey: `${publishKey(input.draftId, input.version)}:retry`,

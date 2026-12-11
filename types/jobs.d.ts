@@ -21,6 +21,7 @@ declare module 'loopzero/server/jobs' {
   interface JobRegistry {
     'crawl-site': { projectId: string }
     'write-article': { articleId: string }
+    'x-article-summary': { articleId: string }
     'code-fix': { fixId: string }
     'geo-run': { projectId: string }
     'track-ranks': { projectId: string }
