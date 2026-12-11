@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="gsap.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@600;800&display=block" rel="stylesheet" />
+    <style>
+      :root { --ground: #111415; --ink: #e7e6e0; --accent: #c4e34f; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--ground); }
+      #root { position: relative; width: 100%; height: 100%; color: var(--ink);
+              font-family: 'Hanken Grotesk', 'Noto Sans', sans-serif; }
+      .scene { position: absolute; inset: 0; }
+      .hook { display: flex; flex-direction: column; justify-content: center; padding: 0 173px; }
+      .hook .line { font-size: 128px; font-weight: 800; letter-spacing: -0.035em; line-height: 1.05; }
+      .hook .line:last-child { color: var(--accent); }
+      .phone { position: absolute; left: 300px; top: 90px; width: 506px;
+               height: 900px; border-radius: 48px; overflow: hidden;
+               border: 6px solid color-mix(in srgb, var(--ink) 18%, var(--ground)); background: #000;
+               box-shadow: 0 40px 120px rgba(0, 0, 0, 0.45); }
+      .phone video { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .phone img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; transform-origin: 50% 0; }
+      .caption { position: absolute; left:886px;right:90px;top:50%;transform:translateY(-50%);font-size:64px; font-weight: 800; line-height: 1.18; letter-spacing: -0.02em; }
+      .caption b { color: var(--accent); }
+      .close { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 44px;
+               text-align: center; padding: 0 192px; }
+      .close .line { font-size: 64px; font-weight: 800; }
+      .close .host { font-size: 79px; font-weight: 800; color: var(--accent); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="15" data-width="1920" data-height="1080">
+      <section id="hook" class="scene hook clip" data-start="0" data-duration="3.2" data-track-index="0">
+        <div class="line">Your agent works.</div>
+        <div class="line">Only on your laptop?</div>
+      </section>
+      <section id="scene-1" class="scene clip" data-start="3.2" data-duration="4.2" data-track-index="1">
+        <div class="phone"><img src="shot-1.png" alt="" /></div>
+        <div class="caption">Publish it <b>without running servers</b>.</div>
+      </section>
+      <section id="scene-2" class="scene clip" data-start="7.4" data-duration="4.2" data-track-index="2">
+        <div class="phone"><img src="shot-2.png" alt="" /></div>
+        <div class="caption">Update it from the same place.</div>
+      </section>
+      <section id="close" class="scene close clip" data-start="11.6" data-duration="3.4" data-track-index="3">
+        <div class="line">Everything it needs, in one place.</div>
+        <div class="host">getloopscale.com</div>
+      </section>
+    </div>
+    <script>
+      const tl = gsap.timeline({ paused: true })
+      tl.from('#hook .line', { yPercent: 60, opacity: 0, duration: 0.55, ease: 'power4.out', stagger: 0.2 }, 0.1)
+      tl.to('#hook', { opacity: 0, duration: 0.3 }, 2.9)
+      tl.from('#scene-1 .phone', { y: 120, opacity: 0, duration: 0.6, ease: 'power3.out' }, 3.2)
+      tl.fromTo('#scene-1 img', { scale: 1 }, { scale: 1.05, duration: 4.2, ease: 'none' }, 3.2)
+      tl.from('#scene-1 .caption', { opacity: 0, y: 30, duration: 0.4 }, 3.5)
+      tl.to('#scene-1', { opacity: 0, duration: 0.3 }, 7.1)
+      tl.from('#scene-2 .phone', { y: 120, opacity: 0, duration: 0.6, ease: 'power3.out' }, 7.4)
+      tl.fromTo('#scene-2 img', { scale: 1 }, { scale: 1.05, duration: 4.2, ease: 'none' }, 7.4)
+      tl.from('#scene-2 .caption', { opacity: 0, y: 30, duration: 0.4 }, 7.7)
+      tl.to('#scene-2', { opacity: 0, duration: 0.3 }, 11.3)
+      tl.from('#close .line', { opacity: 0, y: 40, duration: 0.5, ease: 'power3.out' }, 11.7)
+      tl.from('#close .host', { opacity: 0, scale: 0.9, duration: 0.5, ease: 'back.out(2)' }, 12.1)
+      window.__timelines['main'] = tl
+      tl.seek(0)
+    </script>
+  </body>
+</html>

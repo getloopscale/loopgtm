@@ -16,3 +16,5 @@ yarn.lock
 drizzle/meta
 # Docker's default seccomp profile plus one rule; kept as upstream writes it, so a diff against it stays readable.
 ops/browser/seccomp-chrome.json
+# Golden copies of a video composition as the code wrote it; a test compares them byte for byte.
+src/server/video/fixtures
