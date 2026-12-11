@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { botSystemPrompt, botTaskGuard, botTools, turnMessage, turnTools } from './agent'
+import {
+  botSystemPrompt,
+  botTaskGuard,
+  DEFAULT_TEAM_RULES,
+  botTools,
+  turnMessage,
+  turnTools,
+} from './agent'
 import { BROWSER_TOOL_NAMES, type BrowserToolDeps } from './browser-tools'
 import { PRESET_BOTS, TURN_BUILT_TOOLS } from './presets'
 import type { Bot } from './store'
@@ -157,6 +164,31 @@ describe('the tool that keeps an instruction', () => {
     expect(turnTools(bot('scout'), 'app', 0).map((t) => t.name)).not.toContain(
       'remember_instruction',
     )
+  })
+})
+
+describe('the team rules', () => {
+  it('are the default ones, which ask for complete and proactive work, until the owner writes some', () => {
+    for (const preset of PRESET_BOTS) {
+      const prompt = botSystemPrompt(bot(preset.handle), project)
+      expect(prompt).toContain('## How this team works')
+      expect(prompt).toContain(DEFAULT_TEAM_RULES)
+    }
+  })
+
+  it("are the owner's own when the project has them, in place of the default", () => {
+    const prompt = botSystemPrompt(bot('quill'), {
+      ...project,
+      teamRules: 'Ask before each draft.',
+    })
+    expect(prompt).toContain('Ask before each draft.')
+    expect(prompt).not.toContain(DEFAULT_TEAM_RULES)
+  })
+
+  it('are left out when the owner emptied them, while the rules every bot keeps stay', () => {
+    const prompt = botSystemPrompt(bot('quill'), { ...project, teamRules: '' })
+    expect(prompt).not.toContain('## How this team works')
+    expect(prompt).toContain('Nothing is published from this chat')
   })
 })
 

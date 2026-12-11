@@ -140,7 +140,12 @@ export async function askBotForReply(
   if (!bot) throw new BotNotFoundError(projectId, handle)
   if (!bot.enabled) throw new BotError(`@${handle} is turned off`)
   const [project] = await db
-    .select({ id: projects.id, name: projects.name, language: projects.language })
+    .select({
+      id: projects.id,
+      name: projects.name,
+      language: projects.language,
+      teamRules: projects.teamRules,
+    })
     .from(projects)
     .where(eq(projects.id, projectId))
   if (!project) throw new BotNotFoundError(projectId, handle)
@@ -258,7 +263,12 @@ export async function resumeBotTurn(
   const team = await listBots(db, row.projectId)
   const bot = team.find((b) => b.id === pending.botId)!
   const [project] = await db
-    .select({ id: projects.id, name: projects.name, language: projects.language })
+    .select({
+      id: projects.id,
+      name: projects.name,
+      language: projects.language,
+      teamRules: projects.teamRules,
+    })
     .from(projects)
     .where(eq(projects.id, row.projectId))
   const channel = botChannelSchema.parse(pending.channel)
