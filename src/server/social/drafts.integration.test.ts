@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { Database } from '../db'
 import * as schema from '../db/schema'
-import { runSocialDrafts } from './drafts'
+import { queueXPost, runSocialDrafts, XPostError } from './drafts'
 
 const url = process.env.DATABASE_URL
 
@@ -100,5 +100,31 @@ describe.skipIf(!url)('the X and LinkedIn agents in Postgres', () => {
     await expect(runSocialDrafts(bare, 'x', ctx(), { generate: vi.fn() })).rejects.toThrow(
       'content strategy is not written yet',
     )
+  })
+
+  it('queues the X post a bot wrote, under the bot, for the owner to approve', async () => {
+    const card = await queueXPost(db, {
+      projectId: project,
+      agent: 'talon',
+      posts: ['We cut deploys to 40 seconds.', 'https://social.example/notes'],
+      rationale: 'Monday plan: deploy speed',
+    })
+    const [row] = await db.select().from(schema.drafts).where(eq(schema.drafts.id, card.id))
+    expect(row).toMatchObject({
+      agent: 'talon',
+      channel: 'x',
+      status: 'draft',
+      body: 'We cut deploys to 40 seconds.\n\n---\n\nhttps://social.example/notes',
+      payload: { thread: ['We cut deploys to 40 seconds.', 'https://social.example/notes'] },
+    })
+  })
+
+  it('refuses an X post that breaks the rules, and queues nothing', async () => {
+    const before = await db.select().from(schema.drafts).where(eq(schema.drafts.projectId, bare))
+    await expect(
+      queueXPost(db, { projectId: bare, agent: 'talon', posts: ['Hi #a #b'], rationale: 'r' }),
+    ).rejects.toThrow(XPostError)
+    const after = await db.select().from(schema.drafts).where(eq(schema.drafts.projectId, bare))
+    expect(after).toHaveLength(before.length)
   })
 })

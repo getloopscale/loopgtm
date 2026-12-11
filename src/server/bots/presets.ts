@@ -20,8 +20,8 @@ export type BotStage = (typeof BOT_STAGES)[number] | 'custom'
 export const BOT_HANDLE = /^[a-z][a-z0-9-]{1,23}$/
 
 /**
- * The tools a bot may be given. They are the chat agent's own tools; none of them publishes, so a
- * bot can fill the approval queue but never post.
+ * The tools a bot may be given: the chat agent's own tools and the ones its turn builds. None of
+ * them publishes, so a bot can fill the approval queue but never post.
  */
 export const BOT_TOOLS = [
   'list_projects',
@@ -42,12 +42,14 @@ export const BOT_TOOLS = [
   // The bot's own Chrome (ops/browser): turning it on for a goal waits for the owner where the chat
   // has buttons, and signing in is always the owner's.
   'browser',
+  // Puts an X post the bot wrote itself in the approval queue, under the bot's handle.
+  'queue_x_post',
 ] as const
 
 export type BotTool = (typeof BOT_TOOLS)[number]
 
 /** Names on a bot's list that stand for tools its turn builds, rather than one chat agent tool. */
-export const TURN_BUILT_TOOLS: readonly BotTool[] = ['browser']
+export const TURN_BUILT_TOOLS: readonly BotTool[] = ['browser', 'queue_x_post']
 
 export type PresetBot = {
   handle: string

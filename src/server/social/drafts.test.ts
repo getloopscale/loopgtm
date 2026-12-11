@@ -6,6 +6,7 @@ import {
   socialPrompt,
   toDrafts,
   toItems,
+  withAddress,
   type SocialPost,
 } from './drafts'
 
@@ -130,6 +131,54 @@ describe('turning the agent answer into queue cards', () => {
     expect(() => toDrafts('linkedin', [{ posts: ['one', 'two'], rationale: 'r' }])).toThrow(
       /one post/,
     )
+  })
+
+  it('refuses an X post with more than one hashtag', () => {
+    const item = { posts: ['We shipped it #AI #agents'], rationale: 'r' }
+    expect(() => toDrafts('x', [item])).toThrow(/2 hashtags/)
+  })
+
+  it('keeps an X post with one hashtag', () => {
+    const item = { posts: ['Live from the launch #KubeCon'], rationale: 'r' }
+    expect(toDrafts('x', [item])).toHaveLength(1)
+  })
+
+  it('refuses a link in the first post of an X item', () => {
+    const item = { posts: ['Read the notes https://acme.dev/notes'], rationale: 'r' }
+    expect(() => toDrafts('x', [item])).toThrow(/link/)
+  })
+
+  it('keeps a link in a later post of an X thread, where it goes out as a reply', () => {
+    const item = { posts: ['We rewrote the scheduler.', 'https://acme.dev/notes'], rationale: 'r' }
+    expect(toDrafts('x', [item])[0]!.payload.thread[1]).toBe('https://acme.dev/notes')
+  })
+
+  it('leaves LinkedIn hashtags and links to their own rules', () => {
+    const item = { posts: ['Notes: https://acme.dev #AI #agents #infra'], rationale: 'r' }
+    expect(toDrafts('linkedin', [item])).toHaveLength(1)
+  })
+})
+
+describe('the address of a release post', () => {
+  const url = 'https://github.com/acme/widget/releases/tag/v1.2.0'
+
+  it('goes on X as its own last post, a reply under the announcement', () => {
+    const item = withAddress('x', { posts: ['Introducing Widget 1.2.'], rationale: 'r' }, url)
+    expect(item.posts).toEqual(['Introducing Widget 1.2.', url])
+  })
+
+  it('goes on LinkedIn at the end of the post', () => {
+    const item = withAddress(
+      'linkedin',
+      { posts: ['Introducing Widget 1.2.'], rationale: 'r' },
+      url,
+    )
+    expect(item.posts).toEqual([`Introducing Widget 1.2.\n\n${url}`])
+  })
+
+  it('is not added again when the post already has it', () => {
+    const item = { posts: ['Introducing Widget 1.2.', url], rationale: 'r' }
+    expect(withAddress('x', item, url)).toEqual(item)
   })
 })
 
