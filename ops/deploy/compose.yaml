@@ -30,6 +30,8 @@ services:
       - sessions:/app/.data
       - images:/app/storage/images
       - videos:/app/storage/videos
+      # The GitHub App's private key (docs/DEPLOY.md): GITHUB_APP_PRIVATE_KEY_FILE points inside.
+      - ./secrets:/run/secrets/loopgtm:ro
     cpus: 1.5
     mem_limit: 2g
     networks: [internal, edge, browser]

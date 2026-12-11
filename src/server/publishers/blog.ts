@@ -7,24 +7,36 @@ import { readImage } from '../images/library'
 import { PublishError, type Publisher } from '../queue/publish'
 import { translateArticle } from '../writer/translate'
 import { publishedVersions } from './article-versions'
-import { siteRepo } from './github'
+import { GitHubAppError } from '../github/app'
 import { openArticlePullRequest } from './github-blog'
+import { projectSiteRepo } from './project-repo'
 
 /**
- * Publishes a blog card as a pull request on the site's repository. The English text is the card's,
+ * Publishes a blog card as a pull request on the repository of the article's project. The English text is the card's,
  * so an edit made in the queue is what goes out, and an edit makes the Portuguese version translated
  * again from it (`publishedVersions`).
  */
 export const blogPublisher: Publisher = async (card) => {
-  const repo = siteRepo()
-  if ('missing' in repo) throw new PublishError(repo.missing, { created: false, retryable: false })
   const articleId = card.payload?.articleId
   if (typeof articleId !== 'string') {
     throw new PublishError('The card names no article', { created: false, retryable: false })
   }
   const db = getDb()
   const [article] = await db.select().from(articles).where(eq(articles.id, articleId))
-  if (!article?.slug || !article.versions || !article.coverImageId) {
+  if (!article) {
+    throw new PublishError(`Article ${articleId} does not exist`, {
+      created: false,
+      retryable: false,
+    })
+  }
+  const repo = await projectSiteRepo(db, article.projectId).catch((error: unknown) => {
+    throw new PublishError(
+      `Could not reach the GitHub repository of article ${articleId}: ${error instanceof Error ? error.message : String(error)}`,
+      { created: false, retryable: !(error instanceof GitHubAppError) || error.retryable },
+    )
+  })
+  if ('missing' in repo) throw new PublishError(repo.missing, { created: false, retryable: false })
+  if (!article.slug || !article.versions || !article.coverImageId) {
     throw new PublishError(`Article ${articleId} is not ready`, {
       created: false,
       retryable: false,

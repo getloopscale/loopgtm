@@ -724,6 +724,24 @@ export const ptBR: Copy = {
     none: 'Nenhuma fonte de inscrições. O Analytics mostra só as visitas.',
     current: (id: string) => `As inscrições são lidas de ${id}.`,
   },
+  siteRepository: {
+    heading: (project: string) => `Repositório de ${project}`,
+    lede: 'O LoopGTM abre os artigos e as correções de código deste projeto como pull requests no repositório dele no GitHub, pelo GitHub App do LoopGTM. Instale o App no repositório e escolha-o aqui.',
+    pick: 'Repositório',
+    choose: 'Escolha um repositório',
+    noneReachable: 'O App ainda não alcança nenhum repositório',
+    base: 'Branch base',
+    connect: 'Conectar',
+    disconnect: 'Desconectar',
+    none: 'Nenhum repositório conectado. Os artigos e as correções de código deste projeto não têm para onde ir.',
+    current: (repo: string, base: string) =>
+      `Os pull requests vão para ${repo}, na branch ${base}.`,
+    install: 'Instalar o GitHub App',
+    installHint: 'em outro repositório e conferir de novo.',
+    noApp:
+      'Este servidor não tem GitHub App. Defina GITHUB_APP_ID, GITHUB_APP_SLUG e GITHUB_APP_PRIVATE_KEY_FILE (docs/ENVIRONMENT.md).',
+    truncated: 'Só os primeiros 200 repositórios que o App alcança aparecem na lista.',
+  },
   team: {
     heading: (project: string) => `Time e idioma de ${project}`,
     lede: 'Convide pessoas pelo login do GitHub. Um leitor vê todas as telas do projeto; um editor também roda os agentes e aprova os cards. Configurações, conexões e gastos continuam só seus.',

@@ -1,11 +1,15 @@
 node_modules
 dist
 .git
-.env
-.env.*
+# Every env file, at any depth: ops/deploy/.env holds the production secrets.
+**/.env
+**/.env.*
 !.env.example
 .claude
 .data
 storage
 scripts-local
 BACKLOG.md
+# The GitHub App key lives on the server, mounted read-only, never in the image.
+ops/deploy/secrets
+**/*.pem

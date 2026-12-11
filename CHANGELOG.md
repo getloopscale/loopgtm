@@ -8,6 +8,25 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-11
+
+### Added
+
+- Each project connects its own GitHub repository in Setup, under Repository, through the LoopGTM
+  GitHub App, picked from the repositories the App reaches and checked for the App and the base
+  branch before it is saved (#67)
+
+### Changed
+
+- Articles and code fixes go to the project's own repository instead of one site set by the
+  environment, with a token the GitHub App mints for that repository; `SITE_GITHUB_REPO` is no
+  longer read (#67)
+
+### Security
+
+- The production image no longer carries `ops/deploy/.env`: env files at any depth stay out of
+  the Docker build context (#67)
+
 ## [0.14.0] - 2026-12-11
 
 ### Added
@@ -583,7 +602,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.14.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.15.0...develop
+[0.15.0]: https://github.com/getloopscale/loopgtm/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/getloopscale/loopgtm/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/getloopscale/loopgtm/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/getloopscale/loopgtm/compare/v0.11.0...v0.12.0

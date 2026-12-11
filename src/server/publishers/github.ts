@@ -1,3 +1,4 @@
+import { GitHubAppError } from '../github/app'
 import { PublishError } from '../queue/publish'
 
 export type GitHubRepo = {
@@ -5,7 +6,11 @@ export type GitHubRepo = {
   name: string
   /** The branch pull requests go into. */
   base: string
-  token: string
+  /**
+   * A personal token, or a function that answers a fresh one: the GitHub App's installation token
+   * expires within the hour, so a long job asks for it at each request.
+   */
+  token: string | (() => Promise<string>)
   fetch?: typeof fetch
 }
 
@@ -23,12 +28,22 @@ export function client(repo: GitHubRepo) {
     body?: unknown,
     opts: { created?: false | 'unknown'; allow?: number[] } = {},
   ): Promise<{ status: number; data: T }> {
+    let token: string
+    try {
+      token = typeof repo.token === 'string' ? repo.token : await repo.token()
+    } catch (error) {
+      // Nothing was sent, so nothing was created; a lasting App problem is not tried again.
+      throw new PublishError(
+        `No GitHub token for ${repo.owner}/${repo.name}: ${error instanceof Error ? error.message : error}`,
+        { created: false, retryable: !(error instanceof GitHubAppError) || error.retryable },
+      )
+    }
     let res: Response
     try {
       res = await doFetch(`${root}${path}`, {
         method,
         headers: {
-          authorization: `Bearer ${repo.token}`,
+          authorization: `Bearer ${token}`,
           accept: 'application/vnd.github+json',
           'x-github-api-version': '2022-11-28',
           ...(body ? { 'content-type': 'application/json' } : {}),
@@ -138,16 +153,4 @@ export async function openPullRequest(
     { created: 'unknown' },
   )
   return pull.data.html_url
-}
-
-const DEFAULT_SITE_REPO = 'getloopscale/website'
-const DEFAULT_SITE_BASE = 'workspace'
-
-/** The site's repository from the environment, or the reason it is not set. */
-export function siteRepo(env: NodeJS.ProcessEnv = process.env): GitHubRepo | { missing: string } {
-  if (!env.GITHUB_TOKEN)
-    return { missing: 'Set GITHUB_TOKEN to open pull requests (docs/ACCOUNTS.md)' }
-  const [owner, name] = (env.SITE_GITHUB_REPO ?? DEFAULT_SITE_REPO).split('/')
-  if (!owner || !name) return { missing: 'SITE_GITHUB_REPO must look like owner/name' }
-  return { owner, name, base: env.SITE_GITHUB_BASE ?? DEFAULT_SITE_BASE, token: env.GITHUB_TOKEN }
 }

@@ -10,6 +10,7 @@ import { DiscordGuilds } from './DiscordGuilds'
 import { GoogleConnection } from './GoogleConnection'
 import { Team } from './Team'
 import { SignupSource } from './SignupSource'
+import { SiteRepository } from './SiteRepository'
 import { SlackWorkspaces } from './SlackWorkspaces'
 import { TelegramGroups } from './TelegramGroups'
 import { UsageMonth } from './UsageMonth'
@@ -49,8 +50,8 @@ function SetupRow({ item, onChanged }: { item: SetupItem; onChanged: () => void 
 
 /** What LoopGTM still needs before it can work, with the way to fix each part. */
 /**
- * The team, language, Telegram groups, Slack workspaces, Discord servers and sign up source of each
- * project the owner has.
+ * The team, language, Telegram groups, Slack workspaces, Discord servers, sign up source and GitHub
+ * repository of each project the owner has.
  */
 function Teams() {
   const projects = useResource<ProjectView[]>('/api/projects', { everyMs: 60_000 })
@@ -65,6 +66,7 @@ function Teams() {
             <DiscordGuilds project={p} />
             <Team project={p} />
             <SignupSource project={p} />
+            <SiteRepository project={p} />
           </Fragment>
         ))}
     </>
