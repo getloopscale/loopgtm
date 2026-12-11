@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { SourcePage } from '../strategy/sources'
+import { testKit } from '../brand/test-kit'
 import { writeArticle, type ArticleDraft } from './write-article'
 
 const page: SourcePage = {
@@ -23,7 +24,7 @@ describe('writeArticle', () => {
       pages: [page, { ...page, url: 'https://site.example/gone/', status: 404 }],
       voice: 'Plain words.',
       topics: [],
-      coverKit: null,
+      kit: null,
       search: async (q) => {
         asked.push(q)
         return [
@@ -82,7 +83,7 @@ describe('writeArticle', () => {
       pages: [page],
       voice: null,
       topics: [],
-      coverKit: null,
+      kit: null,
       search: async () => [{ url: 'https://docs.example/start', title: 'Start', snippet: '' }],
       readPage: async () => 'Run this: npx create-loopzero my-agent and open the folder.',
       generate: async ({ system }) => {
@@ -133,7 +134,7 @@ describe('writeArticle', () => {
       pages: [page],
       voice: null,
       topics: [],
-      coverKit: null,
+      kit: null,
       search: async () => [],
       readPage: async () => null,
       generate: async () => ({
@@ -163,7 +164,7 @@ describe('writeArticle', () => {
       pages: [page],
       voice: null,
       topics: [],
-      coverKit: null,
+      kit: null,
       search: async () => [],
       readPage: async () => null,
       generate: async () => ({
@@ -190,7 +191,7 @@ describe('writeArticle', () => {
         { slug: 'ai-agents', label: 'AI agents' },
         { slug: 'guides', label: 'Guides' },
       ],
-      coverKit: null,
+      kit: null,
       search: async () => [],
       readPage: async () => null,
       generate: async ({ system, topics }) => {
@@ -221,7 +222,7 @@ describe('writeArticle', () => {
       pages: [page],
       voice: null,
       topics: [],
-      coverKit: null,
+      kit: null,
       search: async () => [],
       readPage: async () => null,
       generate: async ({ system }) => {
@@ -241,20 +242,26 @@ describe('writeArticle', () => {
     expect(result.topics).toEqual([])
   })
 
-  describe("with the site's cover kit", () => {
-    const coverKit = {
-      accent: '#C4E34F',
-      paper: '#FBFAF7',
-      background: '#E4E1D8',
+  describe('with a brand kit that has symbols', () => {
+    const kit = testKit({
+      cover: { background: '#E4E1D8', topicColors: { pricing: '#E7C8B3' } },
       symbols: [
         {
           name: 'deploy',
           meaning: 'shipping, deploys, going online',
           alt: 'A hand-drawn arrow rising out of an open box',
+          seed: 1,
+          shapes: [{ kind: 'line', x1: 200, y1: 275, x2: 200, y2: 85 }],
         },
-        { name: 'coin', meaning: 'pricing, cost, money', alt: 'A hand-drawn coin' },
+        {
+          name: 'coin',
+          meaning: 'pricing, cost, money',
+          alt: 'A hand-drawn coin',
+          seed: 2,
+          shapes: [{ kind: 'circle', x: 200, y: 200, d: 160 }],
+        },
       ],
-    }
+    })
 
     async function writeWithKit(input: {
       topics: { slug: string; label: string; color?: string }[]
@@ -270,7 +277,7 @@ describe('writeArticle', () => {
         pages: [page],
         voice: null,
         topics: input.topics,
-        coverKit,
+        kit,
         search: async () => [],
         readPage: async () => null,
         generate: async ({ system, symbols }) => {
@@ -304,11 +311,11 @@ describe('writeArticle', () => {
       expect(system).not.toContain('flat illustration')
     })
 
-    it("draws the chosen symbol on the colour of the first topic, with the kit's alt text", async () => {
+    it("draws the chosen symbol on the kit's colour for the first topic, with the symbol's alt text", async () => {
       const { result, covers } = await writeWithKit({
         topics: [
           { slug: 'guides', label: 'Guides' },
-          { slug: 'pricing', label: 'Pricing', color: '#E7C8B3' },
+          { slug: 'pricing', label: 'Pricing' },
         ],
         chosen: ['pricing', 'guides'],
         symbol: 'coin',
@@ -324,11 +331,12 @@ describe('writeArticle', () => {
       })
     })
 
-    it("draws on the kit's background when the first topic has no colour", async () => {
+    it("draws on the kit's background when the kit gives the first topic no colour", async () => {
       const { covers } = await writeWithKit({
         topics: [
-          { slug: 'guides', label: 'Guides' },
-          { slug: 'pricing', label: 'Pricing', color: '#E7C8B3' },
+          // A colour the site's topics.json still lists no longer decides the cover.
+          { slug: 'guides', label: 'Guides', color: '#B8D848' },
+          { slug: 'pricing', label: 'Pricing' },
         ],
         chosen: ['guides', 'pricing'],
         symbol: 'deploy',
@@ -343,6 +351,40 @@ describe('writeArticle', () => {
     })
   })
 
+  it('tells the writer to avoid every picture the kit bans, when the kit has no symbols', async () => {
+    let system = ''
+    let asked = ''
+    await writeArticle({
+      topic: 't',
+      plan: null,
+      pages: [page],
+      voice: null,
+      topics: [],
+      kit: testKit({ imagery: { banned: ['neon glow', 'stock handshakes'], rules: [] } }),
+      search: async () => [],
+      readPage: async () => null,
+      generate: async (prompt) => {
+        system = prompt.system
+        return {
+          title: 'Title of it',
+          description: 'Description long enough.',
+          markdown: 'Pro costs $20 [P1].',
+          coverPrompt: 'Two coins on a desk',
+          coverAlt: 'y',
+        }
+      },
+      translate: async (draft) => draft,
+      cover: async (request) => {
+        asked = 'prompt' in request ? request.prompt : ''
+        return { bytes: new Uint8Array(), mimeType: 'image/png' }
+      },
+      drawFigure: async () => new Uint8Array(),
+    })
+    expect(system).toContain('never neon glow or stock handshakes')
+    expect(system).toContain('coverPrompt describes a flat illustration')
+    expect(asked).toBe('Two coins on a desk')
+  })
+
   it('tells the writer which pictures never to use', async () => {
     let system = ''
     await writeArticle({
@@ -351,7 +393,7 @@ describe('writeArticle', () => {
       pages: [page],
       voice: null,
       topics: [],
-      coverKit: null,
+      kit: null,
       search: async () => [],
       readPage: async () => null,
       generate: async (prompt) => {

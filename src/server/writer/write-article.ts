@@ -1,6 +1,7 @@
+import type { BrandKit, BrandSymbol } from '../../shared/brand'
 import { sourcePack, type SearchResult, type SourcePage } from '../strategy/sources'
 import { numberCitations, slugify, type ArticleSource } from './article'
-import type { CoverKit, CoverSymbol } from './cover-kit'
+import { bannedImagery, DEFAULT_BANNED_IMAGERY, listOr } from './cover'
 import { imagePathsOf, placeFigures, type Figure } from './figures'
 import { MAX_ARTICLE_TOPICS, type SiteTopic } from './topics'
 
@@ -13,7 +14,7 @@ export type WrittenArticle = {
   slug: string
   versions: Record<ArticleLanguage, ArticleDraft>
   sources: { title: string; url: string }[]
-  /** The prompt the image model drew from, or the symbol of the site's cover kit it shows. */
+  /** The prompt the image model drew from, or the symbol of the project's brand kit it shows. */
   cover: { bytes: Uint8Array; mimeType: string; prompt: string | null; symbol: string | null }
   /** The figures as images, in the order the bodies number them. */
   figures: { bytes: Uint8Array; alt: string }[]
@@ -21,8 +22,11 @@ export type WrittenArticle = {
   topics: string[]
 }
 
-/** What the cover shows: a picture the image model draws, or a symbol of the site's kit on a colour. */
+/** What the cover shows: a picture the image model draws, or a symbol of the brand kit on a colour. */
 export type CoverRequest = { prompt: string } | { symbol: string; background: string }
+
+/** A symbol as the writer is offered it: its name and what it means. */
+export type CoverChoice = Pick<BrandSymbol, 'name' | 'meaning'>
 
 /** Search results read per article; each one is fetched and read as a source. */
 const SEARCH_RESULTS_READ = 6
@@ -36,7 +40,7 @@ ${topics.map((t) => `  - ${t.slug} (${t.label})`).join('\n')}
 `
     : ''
 
-const coverRules = (symbols: readonly CoverSymbol[]) =>
+const coverRules = (symbols: readonly CoverChoice[]) =>
   symbols.length
     ? `- Pick the cover symbol whose meaning fits the article best, from this list, and give its name in symbol:
 ${symbols.map((s) => `  - ${s.name}: ${s.meaning}`).join('\n')}
@@ -47,7 +51,8 @@ ${symbols.map((s) => `  - ${s.name}: ${s.meaning}`).join('\n')}
 export const ARTICLE_SYSTEM = (
   voice: string | null,
   topics: readonly SiteTopic[],
-  symbols: readonly CoverSymbol[] = [],
+  symbols: readonly CoverChoice[] = [],
+  banned: readonly string[] = DEFAULT_BANNED_IMAGERY,
 ) => `You are the writer of LoopGTM, writing one article for a company's blog.
 The reader asked the article's question in a search engine or an AI assistant. Answer it in the first paragraph, then give what they need to act.
 
@@ -61,7 +66,7 @@ Rules:
 - Any article may add one figure of kind flow, rows or bars when it explains a sequence of steps (flow), a before and after (rows) or numbers from the sources (bars). It cites its source in ref; every number in it comes from that source, and each display of a bar is the value written exactly as the source writes it. Never add a decorative figure.
 - Put [[figure:n]] alone on a line where figure n belongs, numbered from 1 in the order of the figures list. Give each figure a caption and alt text.
 - Between 700 and 1500 words. Start with a "## " heading, not with the title.
-- For any image you describe or choose: never a robot, a brain, a shield with a lock, circuits, gradients, isometric 3D, generic people or text inside a picture.
+- For any image you describe or choose: never ${listOr(banned)}.
 ${coverRules(symbols)}${topicRule(topics)}- Finish by calling submit_result with title, description, markdown (the article body), ${symbols.length ? 'symbol' : 'coverPrompt, coverAlt'}${topics.length ? ', topics' : ''} and figures (an empty list when there are none).
 ${voice ? `\nThe brand voice to follow:\n${voice}` : ''}`
 
@@ -75,8 +80,11 @@ export async function writeArticle(input: {
   voice: string | null
   /** The topics the site lists; the writer picks the article's topics from them. */
   topics: readonly SiteTopic[]
-  /** The site's cover kit; with one the cover is a symbol from it, without one the image model draws it. */
-  coverKit: CoverKit | null
+  /**
+   * The project's brand kit. When it has symbols the cover is one of them; with none, or with no
+   * kit, the image model draws it, kept away from the kit's banned imagery.
+   */
+  kit: BrandKit | null
   search: (query: string) => Promise<SearchResult[]>
   readPage: (url: string) => Promise<string | null>
   generate: (prompt: {
@@ -85,16 +93,16 @@ export async function writeArticle(input: {
     refs: ReadonlySet<string>
     sourceBodies: ReadonlyMap<string, string>
     topics: readonly SiteTopic[]
-    /** The symbols of the cover kit; empty when the site has none. */
-    symbols: readonly CoverSymbol[]
+    /** The symbols of the brand kit; empty when it has none. */
+    symbols: readonly CoverChoice[]
   }) => Promise<{
     title: string
     description: string
     markdown: string
-    /** Asked for only without a cover kit. */
+    /** Asked for only when the kit has no symbols. */
     coverPrompt?: string
     coverAlt?: string
-    /** Asked for only with a cover kit: the name of one of its symbols. */
+    /** Asked for only when the kit has symbols: the name of one of them. */
     symbol?: string
     figures?: Figure[]
     topics?: string[]
@@ -131,9 +139,9 @@ export async function writeArticle(input: {
     '',
     pack.text,
   ].join('\n')
-  const symbols = input.coverKit?.symbols ?? []
+  const symbols = input.kit?.symbols ?? []
   const written = await input.generate({
-    system: ARTICLE_SYSTEM(input.voice, input.topics, symbols),
+    system: ARTICLE_SYSTEM(input.voice, input.topics, symbols, bannedImagery(input.kit)),
     message,
     refs: new Set(pack.sources.map((s) => s.ref)),
     sourceBodies: pack.bodies,
@@ -141,7 +149,7 @@ export async function writeArticle(input: {
     symbols,
   })
   const topics = input.topics.length ? (written.topics ?? []) : []
-  const cover = coverOf(written, input.coverKit, input.topics, topics)
+  const cover = coverOf(written, input.kit, topics)
   const slug = slugify(written.title)
   const figures = written.figures ?? []
   const numbered = numberCitations(placeFigures(written.markdown, figures, slug), sources)
@@ -179,28 +187,25 @@ export async function writeArticle(input: {
 }
 
 /**
- * What to draw on the cover and how to describe it. With a kit: the chosen symbol on the colour of
- * the article's first topic, or on the kit's background, described by the kit's alt text. Without
- * one: the picture the writer described.
+ * What to draw on the cover and how to describe it. With symbols in the kit: the chosen symbol on
+ * the kit's colour for the article's first topic, or on the kit's background, described by the
+ * symbol's alt text. Without: the picture the writer described.
  */
 function coverOf(
   written: { coverPrompt?: string; coverAlt?: string; symbol?: string },
-  kit: CoverKit | null,
-  siteTopics: readonly SiteTopic[],
+  kit: BrandKit | null,
   chosenTopics: readonly string[],
 ): { request: CoverRequest; alt: string } {
-  if (kit) {
+  if (kit?.symbols.length) {
     const symbol = kit.symbols.find((s) => s.name === written.symbol)
     if (!symbol) {
       throw new Error(
-        `The writer picked the cover symbol "${written.symbol ?? ''}", which the site's cover kit does not have`,
+        `The writer picked the cover symbol "${written.symbol ?? ''}", which the brand kit does not have`,
       )
     }
-    const first = siteTopics.find((t) => t.slug === chosenTopics[0])
-    return {
-      request: { symbol: symbol.name, background: first?.color ?? kit.background },
-      alt: symbol.alt,
-    }
+    const first = chosenTopics[0]
+    const background = (first && kit.cover.topicColors[first]) || kit.cover.background
+    return { request: { symbol: symbol.name, background }, alt: symbol.alt }
   }
   if (!written.coverPrompt || !written.coverAlt) {
     throw new Error('The writer sent no coverPrompt and coverAlt for the cover')

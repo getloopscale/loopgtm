@@ -1,12 +1,16 @@
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 
+import { DEFAULT_STYLE } from './brand-style'
+
 import { FIGURE_WIDTH, figureHeight, renderFigure } from './figure'
 
 describe('renderFigure', () => {
   it('draws a terminal panel as a WebP as wide as the article, as tall as its lines', async () => {
     const text = '$ npx create-loopzero my-agent\n✓ Project created\n\n  cd my-agent\n  npm run dev'
-    const meta = await sharp(await renderFigure({ kind: 'terminal', text })).metadata()
+    const meta = await sharp(
+      await renderFigure({ kind: 'terminal', text }, DEFAULT_STYLE),
+    ).metadata()
     expect([meta.format, meta.width, meta.height]).toEqual([
       'webp',
       FIGURE_WIDTH,
@@ -19,7 +23,9 @@ describe('renderFigure', () => {
   })
 
   it('draws text that looks like markup as text', async () => {
-    const meta = await sharp(await renderFigure({ kind: 'code', text: '<div a="&">' })).metadata()
+    const meta = await sharp(
+      await renderFigure({ kind: 'code', text: '<div a="&">' }, DEFAULT_STYLE),
+    ).metadata()
     expect(meta.format).toBe('webp')
   })
 
@@ -56,7 +62,7 @@ describe('renderFigure', () => {
       },
     ]
     for (const figure of figures) {
-      const meta = await sharp(await renderFigure(figure)).metadata()
+      const meta = await sharp(await renderFigure(figure, DEFAULT_STYLE)).metadata()
       expect([meta.format, meta.width]).toEqual(['webp', FIGURE_WIDTH])
     }
   })
