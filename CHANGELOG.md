@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-11
+
 ### Added
 
 - Blog articles can carry three new kinds of figure drawn from their sources: a flow of steps, a
@@ -581,7 +583,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.13.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.14.0...develop
+[0.14.0]: https://github.com/getloopscale/loopgtm/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/getloopscale/loopgtm/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/getloopscale/loopgtm/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/getloopscale/loopgtm/compare/v0.10.0...v0.11.0
