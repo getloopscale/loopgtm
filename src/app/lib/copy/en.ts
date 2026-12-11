@@ -710,6 +710,23 @@ export const en = {
     none: 'No sign up source. Analytics shows visits only.',
     current: (id: string) => `Sign ups are read from ${id}.`,
   },
+  siteRepository: {
+    heading: (project: string) => `Repository of ${project}`,
+    lede: "LoopGTM opens this project's articles and code fixes as pull requests on its GitHub repository, through the LoopGTM GitHub App. Install the App on the repository, then pick it here.",
+    pick: 'Repository',
+    choose: 'Pick a repository',
+    noneReachable: 'The App reaches no repository yet',
+    base: 'Base branch',
+    connect: 'Connect',
+    disconnect: 'Disconnect',
+    none: 'No repository connected. Articles and code fixes of this project have nowhere to go.',
+    current: (repo: string, base: string) => `Pull requests go to ${repo}, into ${base}.`,
+    install: 'Install the GitHub App',
+    installHint: 'on another repository, then check again.',
+    noApp:
+      'This server has no GitHub App. Set GITHUB_APP_ID, GITHUB_APP_SLUG and GITHUB_APP_PRIVATE_KEY_FILE (docs/ENVIRONMENT.md).',
+    truncated: 'Only the first 200 repositories the App reaches are listed.',
+  },
   team: {
     heading: (project: string) => `Team and language of ${project}`,
     lede: 'Invite people by GitHub login. A viewer reads every screen of the project; an editor also runs its agents and approves its cards. Settings, connections and spending stay yours.',

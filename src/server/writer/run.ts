@@ -10,7 +10,7 @@ import { saveImage } from '../images/library'
 import { renderSymbolCover } from '../images/symbol-cover'
 import { agentModel } from '../models/model'
 import { runForResult } from '../models/run'
-import { siteRepo } from '../publishers/github'
+import { projectSiteRepo } from '../publishers/project-repo'
 import { addDraft } from '../queue/store'
 import { recordUsage } from '../usage/ledger'
 import { siteCoverKit, siteSymbolSvg } from './cover-kit'
@@ -37,7 +37,7 @@ export async function runWriteArticle(articleId: string, { db, signal, extendLea
     const search = resolveWebSearchAdapter(process.env)
     if (!search.adapter) throw new Error(`Web search is off: ${search.offReason}`)
     const adapter = search.adapter
-    const repo = siteRepo()
+    const repo = await projectSiteRepo(db, article.projectId)
     const topics = await siteTopics(repo)
     const coverKit = await siteCoverKit(repo)
     const written = await writeArticle({

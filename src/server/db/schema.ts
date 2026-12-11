@@ -48,6 +48,14 @@ export const projects = pgTable(
      * the live site, while every social card goes to the owner in Slack and waits for a tap.
      */
     autopilot: boolean('autopilot').notNull().default(false),
+    /**
+     * The project's own GitHub repository, where its articles and code fixes go as pull requests.
+     * Null until the owner connects one in Setup; LoopGTM reaches it through its GitHub App.
+     */
+    siteRepoOwner: text('site_repo_owner'),
+    siteRepoName: text('site_repo_name'),
+    /** The branch those pull requests go into. */
+    siteRepoBase: text('site_repo_base').default('workspace'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('projects_site_url_idx').on(t.siteUrl)],

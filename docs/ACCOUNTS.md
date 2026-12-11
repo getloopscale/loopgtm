@@ -445,19 +445,38 @@ reaches `LOOPGTM_VIDEO_MONTHLY_USD` (US$20 by default).
 2. In `.env`, set `FAL_KEY`. To change the model or the price the cap counts with, set
    `FAL_VIDEO_MODEL` and `FAL_VIDEO_USD_PER_SECOND` from the model's page.
 
-## GitHub, for blog articles (module 11)
+## GitHub App, for articles and code fixes (modules 11 and 12)
 
-An approved blog card becomes a pull request on the site's repository: the branch `blog/<slug>`
-holds `content/blog/en/<slug>.md`, `content/blog/pt-br/<slug>.md` and `public/blog/<slug>.webp`.
-Merging it is the owner's step.
+LoopGTM talks to GitHub through its own GitHub App. Each project connects its own repository in
+Setup, under Repository, and an approved blog card or a code fix becomes a pull request there. A
+blog article's branch `blog/<slug>` holds `content/blog/en/<slug>.md`, `content/blog/pt-br/<slug>.md`
+and `public/blog/<slug>.webp`. Merging it is the owner's step, unless the project is on autopilot.
 
-1. Under [fine-grained tokens](https://github.com/settings/personal-access-tokens), create a token
-   for the site's repository only, with **Contents** and **Pull requests** set to read and write.
-2. Put it in `.env`. The repository and the branch the pull request goes into default to
-   `getloopscale/website` and `workspace`.
+The App's token is minted for one repository at a time and lasts an hour, and its rate limit is the
+App's own, not shared with anyone's personal token.
+
+1. In the settings of the organization (or your account), open **Developer settings**, **GitHub
+   Apps**, and create a new app. Make it installable on any account, so customers can install it.
+2. Turn the webhook off. Give it these repository permissions and no others: **Contents** read and
+   write, **Pull requests** read and write, **Metadata** read.
+3. Note the App ID and the slug (the last part of the App's public page,
+   `https://github.com/apps/<slug>`).
+4. Under **Private keys**, generate a key. GitHub downloads a `.pem` file; that file is the only
+   copy. Keep it outside the repository, readable by the app only.
+5. Put the three values in `.env`:
 
 ```bash
-GITHUB_TOKEN=
-SITE_GITHUB_REPO=getloopscale/website
-SITE_GITHUB_BASE=workspace
+GITHUB_APP_ID=
+GITHUB_APP_SLUG=
+GITHUB_APP_PRIVATE_KEY_FILE=/path/to/loopgtm.private-key.pem
 ```
+
+6. Install the App on each repository a project publishes to, from
+   `https://github.com/apps/<slug>/installations/new`, then pick the repository in Setup. Setup
+   refuses a repository the App is not installed on, or a base branch the repository does not have.
+
+For local development without an App, leave `GITHUB_APP_ID` empty and set `GITHUB_TOKEN` to a
+[fine-grained token](https://github.com/settings/personal-access-tokens) with **Contents** and **Pull
+requests** read and write on the repositories you connect. A project still needs its repository
+connected; there is no repository set by the environment anymore, and `SITE_GITHUB_REPO` and
+`SITE_GITHUB_BASE` are not read.
