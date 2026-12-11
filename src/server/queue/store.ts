@@ -6,6 +6,8 @@ import { postIssues } from '../../shared/limits'
 import { classifyPublishError } from './publish'
 import { tagLinks } from './utm'
 import {
+  AUTOPILOT_CHANNELS,
+  autopilotApproval,
   decide,
   DecisionError,
   DoesNotFitError,
@@ -144,6 +146,43 @@ export async function decideDraft(
 }
 
 export { DecisionError, DoesNotFitError }
+
+/**
+ * Approves, for the autopilot, every waiting card of a channel it may approve (the blog) in the
+ * projects that turned it on, and queues each publish. Each card is taken under a row lock, so an
+ * owner deciding the same card at once wins or loses cleanly. Returns the cards approved.
+ */
+export async function approveForAutopilot(db: Database, enqueue: EnqueuePublish, now = new Date()) {
+  const waiting = await db
+    .select({ id: drafts.id })
+    .from(drafts)
+    .innerJoin(projects, eq(projects.id, drafts.projectId))
+    .where(
+      and(
+        eq(projects.autopilot, true),
+        eq(drafts.status, 'draft'),
+        inArray(drafts.channel, [...AUTOPILOT_CHANNELS]),
+      ),
+    )
+  const approved: string[] = []
+  for (const { id } of waiting) {
+    const row = await db.transaction(async (tx) => {
+      const [card] = await tx.select().from(drafts).where(eq(drafts.id, id)).for('update')
+      if (!card || card.status !== 'draft') return undefined
+      const result = autopilotApproval(asState(card), now)
+      const [next] = await tx
+        .update(drafts)
+        .set({ status: result.status, approvedBy: result.approvedBy, decidedAt: now })
+        .where(eq(drafts.id, id))
+        .returning()
+      return next
+    })
+    if (!row) continue
+    await enqueue(row.id, row.version, now)
+    approved.push(row.id)
+  }
+  return approved
+}
 
 /** The queue: every card waiting for the owner, and the cards decided or published since `since`. */
 export async function listQueue(db: Database, since: Date) {

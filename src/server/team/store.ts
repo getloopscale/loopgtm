@@ -141,3 +141,25 @@ export async function teamRules(db: Database, projectId: string): Promise<string
     .where(eq(projects.id, projectId))
   return row?.teamRules ?? null
 }
+
+/**
+ * Turns the project's autopilot on or off: blog cards publish alone and reach the live site, and
+ * social cards go to the owner in Slack. Returns null when the project is gone.
+ */
+export async function setAutopilot(db: Database, projectId: string, on: boolean) {
+  const [row] = await db
+    .update(projects)
+    .set({ autopilot: on })
+    .where(eq(projects.id, projectId))
+    .returning({ autopilot: projects.autopilot })
+  return row ?? null
+}
+
+/** Whether the project is on autopilot; false when it is gone. */
+export async function autopilot(db: Database, projectId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ autopilot: projects.autopilot })
+    .from(projects)
+    .where(eq(projects.id, projectId))
+  return row?.autopilot ?? false
+}

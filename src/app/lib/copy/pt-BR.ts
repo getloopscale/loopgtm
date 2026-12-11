@@ -1014,6 +1014,9 @@ export const ptBR: Copy = {
     teamRulesDefault: 'Estas são as regras padrão. Mude para servir ao seu time.',
     teamRulesCustom: 'Estas são as suas regras. Esvazie a caixa para deixar o time sem nenhuma.',
     teamRulesReset: 'Usar o padrão',
+    autopilot: 'Piloto automático',
+    autopilotHint:
+      'O time trabalha sozinho. Os artigos do blog vão ao ar sem a sua aprovação; cada post de X e LinkedIn chega a você no Slack e só sai quando você toca em Publicar.',
     newBotLede:
       'Comece por um colega sugerido ou crie o seu. Dá para mudar tudo depois, no perfil dele.',
     suggested: 'Colegas sugeridos',

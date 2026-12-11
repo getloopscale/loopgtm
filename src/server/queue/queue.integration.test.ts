@@ -9,6 +9,7 @@ import * as schema from '../db/schema'
 import { PublishError } from './publish'
 import {
   addDraft,
+  approveForAutopilot,
   calendarItems,
   decideDraft,
   listQueue,
@@ -50,6 +51,35 @@ describe.skipIf(!url)('the approval queue in Postgres', () => {
   afterAll(async () => {
     if (projectId) await db.delete(schema.projects).where(eq(schema.projects.id, projectId))
     await pool?.end()
+  })
+
+  it('publishes the blog cards of a project on autopilot, and leaves its social cards waiting', async () => {
+    const article = await card({ agent: 'talon', channel: 'blog', title: 'An article' })
+    const post = await card({ agent: 'talon', channel: 'x' })
+    await db
+      .update(schema.projects)
+      .set({ autopilot: true })
+      .where(eq(schema.projects.id, projectId))
+    try {
+      await approveForAutopilot(db, enqueue)
+    } finally {
+      await db
+        .update(schema.projects)
+        .set({ autopilot: false })
+        .where(eq(schema.projects.id, projectId))
+    }
+    expect(await statusOf(article.id)).toMatchObject({
+      status: 'approved',
+      approvedBy: 'autopilot:talon',
+    })
+    expect(queued.at(-1)).toMatchObject({ draftId: article.id, version: 1 })
+    expect(await statusOf(post.id)).toMatchObject({ status: 'draft', approvedBy: null })
+  })
+
+  it('leaves the blog cards of a project off autopilot waiting for the owner', async () => {
+    const article = await card({ agent: 'talon', channel: 'blog', title: 'Another article' })
+    await approveForAutopilot(db, enqueue)
+    expect(await statusOf(article.id)).toMatchObject({ status: 'draft' })
   })
 
   it('keeps a new card waiting, and publishes it only after the owner approves it', async () => {

@@ -281,6 +281,13 @@
       "when": 1796988387374,
       "tag": "0039_project_team_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796999725829,
+      "tag": "0040_autopilot",
+      "breakpoints": true
     }
   ]
 }

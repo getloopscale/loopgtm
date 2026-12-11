@@ -16,7 +16,10 @@ export type DraftState = {
   agent: string
   channel: string
   scheduledFor: Date | null
-  /** Who approved the card: always a person (`owner`). Older cards may say `automation:<rule id>`. */
+  /**
+   * Who approved the card: a person (`owner`), or for a blog card of a project on autopilot
+   * `autopilot:<agent>`. Older cards may say `automation:<rule id>`.
+   */
   approvedBy: string | null
   version: number
 }
@@ -144,13 +147,40 @@ function isWebAddress(value: string): boolean {
   }
 }
 
+/** How an approval by the autopilot is recorded: `autopilot:<agent>`. */
+export const AUTOPILOT_PREFIX = 'autopilot:'
+
+/** The channels the autopilot may approve. Every social post waits for a person. */
+export const AUTOPILOT_CHANNELS: ReadonlySet<string> = new Set(['blog'])
+
 /**
- * The one check before anything reaches an external service: a person approved the card. A card
+ * The autopilot's approval of a waiting card, which goes out at once. Only a blog card qualifies:
+ * the owner chose to read every social post before it goes out.
+ */
+export function autopilotApproval(
+  draft: DraftState,
+  now: Date,
+): { status: 'approved'; approvedBy: string; publishAt: Date } {
+  if (!AUTOPILOT_CHANNELS.has(draft.channel)) {
+    throw new DecisionError(`The autopilot cannot approve a ${draft.channel} card`)
+  }
+  if (draft.status !== 'draft') {
+    throw new DecisionError(`The autopilot cannot approve a card that is ${draft.status}`)
+  }
+  return { status: 'approved', approvedBy: `${AUTOPILOT_PREFIX}${draft.agent}`, publishAt: now }
+}
+
+/**
+ * The one check before anything reaches an external service: a person approved the card, or the
+ * autopilot approved a blog card. A card
  * waiting for a decision, skipped, published or failed never passes.
  */
 export function publishGate(
   draft: DraftState,
 ): { allowed: true; by: string } | { allowed: false; reason: string } {
+  if (draft.approvedBy?.startsWith(AUTOPILOT_PREFIX) && !AUTOPILOT_CHANNELS.has(draft.channel)) {
+    return { allowed: false, reason: `only a person can approve a ${draft.channel} card` }
+  }
   if (['approved', 'scheduled', 'publishing'].includes(draft.status) && draft.approvedBy) {
     return { allowed: true, by: draft.approvedBy }
   }

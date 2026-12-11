@@ -18,9 +18,10 @@ export default defineJob('publish-draft', {
   input: z.object({ draftId: z.uuid(), version: z.number().int().positive() }),
   maxAttempts: 1,
   async handler({ input, queue }) {
-    let published: { channel: string; payload?: Record<string, unknown> | null } | undefined
+    let published:
+      { id: string; channel: string; payload?: Record<string, unknown> | null } | undefined
     const outcome = await publishDraft(getDb(), input.draftId, input.version, async (card) => {
-      published = { channel: card.channel, payload: card.payload }
+      published = { id: card.id, channel: card.channel, payload: card.payload }
       const publish = publisherFor(card.channel)
       if (!publish) {
         // Nothing was sent, so the card cannot be on the platform.
@@ -39,7 +40,7 @@ export default defineJob('publish-draft', {
       })
     })
     for (const job of published ? followUps(published, outcome.state) : []) {
-      queue.enqueue(job.name, job.input, { idempotencyKey: `${job.name}:${job.input.articleId}` })
+      queue.enqueue(job.name, job.input, { idempotencyKey: job.key })
     }
     if (outcome.state === 'retry') {
       queue.enqueue('publish-draft', input, {

@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest'
+
+import { readCardPress, slackCardMessage, type SlackCard } from './cards'
+
+const CARD = '0b5c9a8e-1f00-4c1e-9d2a-3f4b5c6d7e8f'
+const card: SlackCard = {
+  id: CARD,
+  channel: 'x',
+  title: null,
+  body: 'Agents fail in production for boring reasons.\n---\nhttps://www.getloopscale.com/blog/a/',
+  rationale: 'Sums up the article of the day',
+  projectName: 'LoopScale',
+  article: 'https://www.getloopscale.com/blog/a/',
+}
+
+describe('a social card sent to the owner in Slack', () => {
+  it('is signed by the lead bot and carries Publish, Skip and Adjust', () => {
+    const message = slackCardMessage(card, {
+      sender: 'Luis',
+      queueUrl: 'https://gtm.example/queue',
+    })
+
+    expect(message.text).toContain('*Luis*')
+    expect(JSON.stringify(message.blocks)).toContain('https://www.getloopscale.com/blog/a/')
+    const actions = message.blocks.find((b) => b.type === 'actions')
+    expect(actions).toMatchObject({
+      elements: [
+        { value: `card:publish:${CARD}`, style: 'primary' },
+        { value: `card:skip:${CARD}` },
+        { url: 'https://gtm.example/queue' },
+      ],
+    })
+  })
+
+  it('says it is a reminder when the card still waits', () => {
+    const message = slackCardMessage(card, {
+      sender: 'Luis',
+      queueUrl: 'https://gtm.example/queue',
+      reminder: true,
+    })
+
+    expect(message.text).toMatch(/still waiting/i)
+  })
+
+  it('cuts a text longer than a Slack section can show', () => {
+    const long = { ...card, body: 'a'.repeat(5000) }
+    const message = slackCardMessage(long, { sender: 'Luis', queueUrl: 'https://gtm.example/q' })
+
+    for (const block of message.blocks) {
+      if (block.type === 'section') expect(block.text.text.length).toBeLessThanOrEqual(3000)
+    }
+  })
+})
+
+describe('reading a press on a card button', () => {
+  it('reads Publish and Skip', () => {
+    expect(readCardPress(`card:publish:${CARD}`)).toEqual({ action: 'publish', cardId: CARD })
+    expect(readCardPress(`card:skip:${CARD}`)).toEqual({ action: 'skip', cardId: CARD })
+  })
+
+  it('ignores any other button', () => {
+    expect(readCardPress(`task:yes:${CARD}`)).toBeNull()
+    expect(readCardPress('card:publish:not-a-card')).toBeNull()
+    expect(readCardPress(`card:adjust:${CARD}`)).toBeNull()
+  })
+})

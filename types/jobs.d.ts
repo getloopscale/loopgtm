@@ -22,6 +22,13 @@ declare module 'loopzero/server/jobs' {
     'crawl-site': { projectId: string }
     'write-article': { articleId: string }
     'x-article-summary': { articleId: string }
+    'ship-article': { draftId: string }
+    'slack-card': { cardId: string; reminder: boolean }
+    'slack-card-press': {
+      cardId: string
+      action: 'publish' | 'skip'
+      responseUrl?: string
+    }
     'code-fix': { fixId: string }
     'geo-run': { projectId: string }
     'track-ranks': { projectId: string }
