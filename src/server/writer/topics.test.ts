@@ -39,6 +39,27 @@ describe('siteTopics', () => {
     ])
   })
 
+  it('returns the colour of a topic that has one', async () => {
+    const file = JSON.stringify({
+      topics: [
+        { slug: 'pricing', en: 'Pricing', 'pt-br': 'Preços', color: '#E7C8B3' },
+        { slug: 'guides', en: 'Guides', 'pt-br': 'Guias' },
+      ],
+    })
+    expect(await siteTopics(siteWith(file))).toEqual([
+      { slug: 'pricing', label: 'Pricing', color: '#E7C8B3' },
+      { slug: 'guides', label: 'Guides' },
+    ])
+  })
+
+  it('refuses a topic colour that is not a six digit hex value', async () => {
+    const file = JSON.stringify({
+      topics: [{ slug: 'pricing', en: 'Pricing', 'pt-br': 'Preços', color: 'peach' }],
+    })
+    const error = await siteTopics(siteWith(file)).catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(SiteTopicsError)
+  })
+
   it('refuses a file that is not JSON, naming the file', async () => {
     const error = await siteTopics(siteWith('{ topics: ')).catch((e: unknown) => e)
     expect(error).toBeInstanceOf(SiteTopicsError)
