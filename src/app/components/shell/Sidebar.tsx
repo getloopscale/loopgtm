@@ -3,6 +3,7 @@ import { Avatar, DropdownMenu, ScrollArea } from '@getloopscale/ui'
 import {
   ChevronsUpDown,
   BookOpenText,
+  SwatchBook,
   CalendarDays,
   FolderKanban,
   Inbox,
@@ -232,6 +233,7 @@ export function Sidebar({
             <Place id="projects" to="/projects" icon={FolderKanban} label={t.places.projects} />
             <Place id="bots" to="/bots" icon={BotIcon} label={t.places.bots} />
             <Place id="strategy" to="/strategy" icon={BookOpenText} label={t.places.strategy} />
+            <Place id="brand" to="/brand" icon={SwatchBook} label={t.places.brand} />
             <Place id="queue" to="/queue" icon={Inbox} label={t.places.queue} />
             <Place id="calendar" to="/calendar" icon={CalendarDays} label={t.places.calendar} />
             <Place id="seo" to="/seo" icon={SearchCheck} label={t.places.seo} />

@@ -178,3 +178,17 @@ export function checkSvg(input: string | Buffer): string {
   }
   return text
 }
+
+/**
+ * The policy an SVG from a kit is served with: it may draw and style itself, and load or run
+ * nothing. The page shows kit SVGs only through `<img>`, which runs nothing either; this covers
+ * someone opening the address on its own.
+ */
+export const SVG_CSP = "default-src 'none'; style-src 'unsafe-inline'"
+
+/** The headers of every kit SVG the server answers. */
+export const SVG_HEADERS = {
+  'content-type': 'image/svg+xml',
+  'content-security-policy': SVG_CSP,
+  'x-content-type-options': 'nosniff',
+} as const

@@ -57,6 +57,7 @@ describe('the places of the menu', () => {
       '/projects',
       '/bots',
       '/strategy',
+      '/brand',
       '/queue',
       '/calendar',
       '/seo',

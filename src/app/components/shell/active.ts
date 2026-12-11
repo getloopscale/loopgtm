@@ -13,6 +13,7 @@ export type Place =
   | 'projects'
   | 'bots'
   | 'strategy'
+  | 'brand'
   | 'queue'
   | 'calendar'
   | 'seo'
@@ -27,6 +28,7 @@ const PLACES: readonly Place[] = [
   'projects',
   'bots',
   'strategy',
+  'brand',
   'queue',
   'calendar',
   'seo',
