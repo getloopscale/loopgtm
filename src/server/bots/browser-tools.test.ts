@@ -187,9 +187,9 @@ describe('the browser tools', () => {
 })
 
 describe('computerLink', () => {
-  it('opens the bot on its Computer tab in the project', () => {
+  it("opens the bot's conversation and screen side by side in the project", () => {
     expect(computerLink('p1', 'scout', { LOOPGTM_DOMAIN: 'gtm.example.com' })).toBe(
-      'https://gtm.example.com/bots?project=p1&bot=scout&tab=computer',
+      'https://gtm.example.com/bots?project=p1&bot=scout&view=side',
     )
   })
 })

@@ -177,7 +177,8 @@ async function startChrome(botId, mode) {
     '--start-maximized',
   ]
   if (mode === 'agent') args.push(`--remote-debugging-port=${CHROME_CDP_PORT}`)
-  args.push('about:blank')
+  // Taking over and giving back restart Chrome; the tabs the bot or the owner had come back.
+  args.push('--restore-last-session')
   const chrome = spawn('google-chrome', args, {
     stdio: ['ignore', 'ignore', 'ignore'],
     env: { ...process.env, DISPLAY: ':1' },

@@ -8,6 +8,28 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- Side by side: a bot's conversation and its browser's screen in one view, opened from the Computer
+  tab, from a bar in the chat while the browser is on, or from the link a bot sends when it needs
+  the owner. Giving the browser back there tells a bot that was waiting to carry on (#40)
+
+### Changed
+
+- Every bot has its browser by default, the existing ones included, and turns it on without
+  waiting for the owner's tap on Telegram or in groups. It still never types a password, and it
+  asks the owner in the chat before it publishes, sends, buys or deletes anything. The owner turns
+  the browser off per bot on its Computer tab (#40)
+- A bot leaves its browser on when it finishes, so the owner can see the page it ended on. Chrome
+  still turns off after 15 idle minutes (#40)
+
+### Fixed
+
+- Taking over a bot's browser and giving it back keep the tabs that were open, and the bot goes on
+  with the tab in front. Chrome restarted on a blank page before (#40)
+- A message sent to a bot shows once while the bot works on a long answer. It showed twice once
+  the conversation was read again (#40)
+
 ## [0.7.1] - 2026-12-10
 
 ### Fixed

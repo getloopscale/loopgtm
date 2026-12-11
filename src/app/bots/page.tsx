@@ -1,7 +1,8 @@
 import { Alert, Badge, Button } from '@getloopscale/ui'
-import { CalendarClock, ChevronLeft, Plus, Send } from 'lucide-react'
+import { CalendarClock, ChevronLeft, Maximize2, MonitorPlay, Plus, Send, X } from 'lucide-react'
 import { Markdown } from 'loopzero-ui/markdown'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useSearchParams } from 'react-router'
 
 import type {
@@ -31,7 +32,7 @@ import {
   type Preset,
   type PresetKind,
 } from '../lib/schedule'
-import { BotComputer } from './BotComputer'
+import { BotComputer, ComputerControls, ComputerScreen, screenOn, useComputer } from './BotComputer'
 import { BotProfile } from './BotProfile'
 import { Mascot, type MascotMood } from './Mascot'
 import { mascotLook } from './mascot-look'
@@ -152,6 +153,7 @@ function Conversation({
   onSaved,
   onBack,
   startTab,
+  startExpanded,
 }: {
   base: string
   bot: BotView
@@ -170,14 +172,35 @@ function Conversation({
   onBack?: () => void
   /** The tab it opens on, when a link named one. */
   startTab?: BotTab
+  /** Opens with the bot's screen side by side, as the link a bot sends when it needs the owner. */
+  startExpanded?: boolean
 }) {
   const { t } = useCopy()
   const c = t.bots
   const path = `${base}/bots/${bot.handle}/messages`
   const history = useResource<{ messages: BotMessageView[] }>(path)
   const [tab, setTab] = useState<BotTab>(startTab ?? 'chat')
+  // The conversation and the bot's screen side by side, over the page.
+  const [expanded, setExpanded] = useState(startExpanded ?? false)
+  const computer = useComputer(base, bot.handle, tab === 'computer' || expanded)
+  useEffect(() => {
+    if (!expanded) return
+    const close = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setExpanded(false)
+    }
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    document.addEventListener('keydown', close)
+    return () => {
+      document.body.style.overflow = overflow
+      document.removeEventListener('keydown', close)
+    }
+  }, [expanded])
   const [text, setText] = useState('')
   const [pending, setPending] = useState<string>()
+  // How many messages the conversation had when the pending one was sent: a read during a long answer
+  // brings the stored copy back, and from then on that copy is the one shown.
+  const [pendingAt, setPendingAt] = useState(0)
   // A new bot writing its greeting, which no message of the owner comes before.
   const [greeting, setGreeting] = useState(false)
   // The last exchange, shown until the next read of the conversation carries it. A greeting has
@@ -200,6 +223,7 @@ function Conversation({
   function ask(message: string) {
     const before = messages.length
     setPending(message)
+    setPendingAt(before)
     setError(undefined)
     onWorking(bot.handle, true)
     void (async () => {
@@ -312,7 +336,7 @@ function Conversation({
       el.removeEventListener('scroll', onScroll)
       watch?.disconnect()
     }
-  }, [tab])
+  }, [tab, expanded])
   useEffect(() => {
     const el = log.current
     if (el && stuck.current) el.scrollTop = el.scrollHeight
@@ -399,198 +423,292 @@ function Conversation({
       ? splitChoices(newest.text).choices
       : []
 
-  return (
-    <Surface label={c.conversation(bot.name)} fill className="h-full">
-      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-3 border-b border-border px-4 py-3">
-        {onBack ? (
-          <Button size="sm" variant="ghost" onClick={onBack} aria-label={c.team} className="-ml-2">
-            <ChevronLeft aria-hidden className="size-4" />
-          </Button>
-        ) : null}
-        <Mascot bot={bot} size={onBack ? 44 : 60} mood={mood} followPointer className="shrink-0" />
-        {/* On a phone the header keeps to one line, so the conversation gets the room. */}
-        <div className={onBack ? 'min-w-0 flex-1' : 'min-w-[12rem] flex-1'}>
-          <p className="flex flex-wrap items-baseline gap-x-2">
-            <span className="text-lg font-semibold">{bot.name}</span>
-            <span className="font-mono text-xs text-muted-foreground">@{bot.handle}</span>
-          </p>
-          <p className={`text-sm text-muted-foreground ${onBack ? 'truncate' : ''}`}>{bot.role}</p>
-          {onBack ? null : <p className="text-xs text-muted-foreground">{bot.voice}</p>}
-        </div>
-        {bot.preset ? null : <DeleteBot base={base} bot={bot} onDeleted={onDeleted} />}
-        <div role="tablist" aria-label={bot.name} className="flex gap-1 rounded-lg bg-muted p-1">
-          {BOT_TABS.map((key) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={tab === key}
-              onClick={() => setTab(key)}
-              className={`h-8 rounded-md px-3 text-sm ${tab === key ? 'bg-background font-medium shadow-sm' : 'text-muted-foreground'}`}
+  const chat = (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div
+        ref={log}
+        role="log"
+        aria-label={c.conversation(bot.name)}
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4"
+      >
+        <div ref={content} className="flex flex-col gap-4">
+          {history.error ? <Quiet>{history.error}</Quiet> : null}
+          {history.data && visible.length === 0 && !busy ? (
+            <Quiet>{bot.enabled ? c.empty(bot.name) : c.asleep(bot.name)}</Quiet>
+          ) : null}
+          {visible.map((m) =>
+            m.role === 'owner' ? (
+              <div key={m.id} className="flex max-w-[80%] flex-col items-end gap-1 self-end">
+                {m.channel === 'routine' ? <Badge variant="outline">{c.fromRoutine}</Badge> : null}
+                {m.fromHandle ? (
+                  <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    {teammate(m.fromHandle) ? (
+                      <Mascot bot={teammate(m.fromHandle)!} size={18} still />
+                    ) : null}
+                    {c.from(m.fromHandle)}
+                  </span>
+                ) : null}
+                <div className="rounded-2xl px-3.5 py-2 whitespace-pre-wrap" style={ownBubble}>
+                  {m.text}
+                </div>
+              </div>
+            ) : (
+              <div key={m.id} className="flex max-w-[92%] items-start gap-2.5">
+                <Mascot bot={bot} size={28} still className="mt-0.5 shrink-0" />
+                <div className="min-w-0 flex-1">
+                  {m.analyzed ? (
+                    <AnalyzedAnswer
+                      base={base}
+                      messageId={m.id}
+                      fallback={splitChoices(m.text).body}
+                    />
+                  ) : (
+                    <Markdown source={splitChoices(m.text).body} />
+                  )}
+                </div>
+              </div>
+            ),
+          )}
+          {offered.length > 0 ? (
+            <div
+              role="group"
+              aria-label={c.answers(bot.name)}
+              className="flex flex-col items-start gap-1.5 pl-[2.375rem]"
             >
-              {c[key]}
-            </button>
-          ))}
+              {offered.map((choice, i) => (
+                <button
+                  key={choice}
+                  type="button"
+                  onClick={() => answer(choice)}
+                  className="flex max-w-full items-start gap-2 rounded-xl border border-border bg-background px-3 py-1.5 text-left text-sm hover:bg-muted"
+                >
+                  <span
+                    aria-hidden
+                    className="font-mono text-xs leading-5 font-semibold"
+                    style={{ color: ink }}
+                  >
+                    {String.fromCharCode(65 + i)}
+                  </span>
+                  <span>{choice}</span>
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => composer.current?.focus()}
+                className="rounded-xl px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted"
+              >
+                {c.somethingElse}
+              </button>
+            </div>
+          ) : null}
+          {greeting ? (
+            <div className="flex items-center gap-2.5">
+              <Mascot bot={bot} size={28} mood="thinking" className="shrink-0" />
+              <Quiet role="status">{c.thinking(bot.name)}</Quiet>
+            </div>
+          ) : null}
+          {pending ? (
+            <>
+              {messages.length > pendingAt ? null : (
+                <div
+                  className="max-w-[80%] self-end rounded-2xl px-3.5 py-2 whitespace-pre-wrap"
+                  style={ownBubble}
+                >
+                  {pending}
+                </div>
+              )}
+              <div className="flex items-center gap-2.5">
+                <Mascot bot={bot} size={28} mood="thinking" className="shrink-0" />
+                <Quiet role="status">{c.thinking(bot.name)}</Quiet>
+              </div>
+            </>
+          ) : null}
         </div>
       </div>
-      {tab === 'routines' ? (
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <Routines base={base} bot={bot} />
-        </div>
-      ) : tab === 'profile' ? (
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <BotProfile key={bot.handle} base={base} bot={bot} onSaved={onSaved} />
-        </div>
-      ) : tab === 'computer' ? (
-        // The screen takes the room left under the controls, so it never scrolls them away.
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-          <BotComputer base={base} bot={bot} onSaved={onSaved} />
-        </div>
-      ) : (
-        <div className="flex min-h-0 flex-1 flex-col">
-          <div
-            ref={log}
-            role="log"
-            aria-label={c.conversation(bot.name)}
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4"
+      <div className="flex shrink-0 flex-col gap-2 border-t border-border p-3">
+        {error ? (
+          <p role="alert" className="text-sm text-destructive">
+            {c.sendError}: {error}
+          </p>
+        ) : null}
+        {dropped !== undefined ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            {c.connectionDropped}
+          </p>
+        ) : null}
+        <form
+          onSubmit={send}
+          className="flex items-end gap-2 rounded-2xl border border-border bg-background p-1.5 pl-3"
+        >
+          <textarea
+            ref={composer}
+            aria-label={c.message(bot.name)}
+            placeholder={c.composer(bot.name)}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) send(e)
+            }}
+            rows={2}
+            disabled={!bot.enabled}
+            className="min-h-10 flex-1 resize-none bg-transparent py-1.5 text-sm outline-none"
+          />
+          <Button
+            type="submit"
+            size="sm"
+            disabled={busy || !bot.enabled}
+            aria-label={c.send}
+            className="rounded-full"
           >
-            <div ref={content} className="flex flex-col gap-4">
-              {history.error ? <Quiet>{history.error}</Quiet> : null}
-              {history.data && visible.length === 0 && !busy ? (
-                <Quiet>{bot.enabled ? c.empty(bot.name) : c.asleep(bot.name)}</Quiet>
-              ) : null}
-              {visible.map((m) =>
-                m.role === 'owner' ? (
-                  <div key={m.id} className="flex max-w-[80%] flex-col items-end gap-1 self-end">
-                    {m.channel === 'routine' ? (
-                      <Badge variant="outline">{c.fromRoutine}</Badge>
-                    ) : null}
-                    {m.fromHandle ? (
-                      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        {teammate(m.fromHandle) ? (
-                          <Mascot bot={teammate(m.fromHandle)!} size={18} still />
-                        ) : null}
-                        {c.from(m.fromHandle)}
-                      </span>
-                    ) : null}
-                    <div className="rounded-2xl px-3.5 py-2 whitespace-pre-wrap" style={ownBubble}>
-                      {m.text}
-                    </div>
-                  </div>
-                ) : (
-                  <div key={m.id} className="flex max-w-[92%] items-start gap-2.5">
-                    <Mascot bot={bot} size={28} still className="mt-0.5 shrink-0" />
-                    <div className="min-w-0 flex-1">
-                      {m.analyzed ? (
-                        <AnalyzedAnswer
-                          base={base}
-                          messageId={m.id}
-                          fallback={splitChoices(m.text).body}
-                        />
-                      ) : (
-                        <Markdown source={splitChoices(m.text).body} />
-                      )}
-                    </div>
-                  </div>
-                ),
-              )}
-              {offered.length > 0 ? (
-                <div
-                  role="group"
-                  aria-label={c.answers(bot.name)}
-                  className="flex flex-col items-start gap-1.5 pl-[2.375rem]"
-                >
-                  {offered.map((choice, i) => (
-                    <button
-                      key={choice}
-                      type="button"
-                      onClick={() => answer(choice)}
-                      className="flex max-w-full items-start gap-2 rounded-xl border border-border bg-background px-3 py-1.5 text-left text-sm hover:bg-muted"
-                    >
-                      <span
-                        aria-hidden
-                        className="font-mono text-xs leading-5 font-semibold"
-                        style={{ color: ink }}
-                      >
-                        {String.fromCharCode(65 + i)}
-                      </span>
-                      <span>{choice}</span>
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={() => composer.current?.focus()}
-                    className="rounded-xl px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted"
-                  >
-                    {c.somethingElse}
-                  </button>
-                </div>
-              ) : null}
-              {greeting ? (
-                <div className="flex items-center gap-2.5">
-                  <Mascot bot={bot} size={28} mood="thinking" className="shrink-0" />
-                  <Quiet role="status">{c.thinking(bot.name)}</Quiet>
-                </div>
-              ) : null}
-              {pending ? (
-                <>
-                  <div
-                    className="max-w-[80%] self-end rounded-2xl px-3.5 py-2 whitespace-pre-wrap"
-                    style={ownBubble}
-                  >
-                    {pending}
-                  </div>
-                  <div className="flex items-center gap-2.5">
-                    <Mascot bot={bot} size={28} mood="thinking" className="shrink-0" />
-                    <Quiet role="status">{c.thinking(bot.name)}</Quiet>
-                  </div>
-                </>
-              ) : null}
-            </div>
-          </div>
-          <div className="flex shrink-0 flex-col gap-2 border-t border-border p-3">
-            {error ? (
-              <p role="alert" className="text-sm text-destructive">
-                {c.sendError}: {error}
-              </p>
-            ) : null}
-            {dropped !== undefined ? (
-              <p role="status" className="text-sm text-muted-foreground">
-                {c.connectionDropped}
-              </p>
-            ) : null}
-            <form
-              onSubmit={send}
-              className="flex items-end gap-2 rounded-2xl border border-border bg-background p-1.5 pl-3"
+            <Send aria-hidden className="size-4" />
+          </Button>
+        </form>
+        <p className="text-xs text-muted-foreground">{c.nothingPublished}</p>
+      </div>
+    </div>
+  )
+
+  // The bot's Chrome is on: the conversation offers its screen side by side.
+  const browserBar = screenOn(computer.resource.data) ? (
+    <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border bg-muted/50 px-4 py-2 text-sm">
+      <MonitorPlay aria-hidden className="size-4 text-muted-foreground" />
+      <span className="mr-auto">{c.computerOnBar(bot.name)}</span>
+      <Button size="sm" variant="secondary" onClick={() => setExpanded(true)}>
+        <Maximize2 aria-hidden className="size-4" />
+        {c.computerExpand}
+      </Button>
+    </div>
+  ) : null
+
+  /**
+   * After the owner gives the browser back, a bot that was waiting on them carries on: the message
+   * shows in the conversation like any other, so the owner sees what the bot was told.
+   */
+  function continueAfterRelease() {
+    if (busy || !bot.enabled || messages.at(-1)?.role !== 'bot') return
+    stuck.current = true
+    ask(c.computerContinue)
+  }
+
+  // The conversation and the bot's screen side by side, over the whole window.
+  const sideBySide = (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={c.computerSideBySide(bot.name)}
+      className="fixed inset-0 z-[100] flex flex-col bg-background text-foreground"
+    >
+      <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-border px-4 py-2">
+        <Mascot bot={bot} size={36} mood={mood} className="shrink-0" />
+        <p className="flex items-baseline gap-2">
+          <span className="font-semibold">{bot.name}</span>
+          <span className="font-mono text-xs text-muted-foreground">@{bot.handle}</span>
+        </p>
+        <div className="min-w-0 flex-1">
+          <ComputerControls computer={computer} bot={bot} onReleased={continueAfterRelease} />
+        </div>
+        <Button
+          size="icon"
+          variant="ghost"
+          aria-label={c.computerCollapse}
+          title={c.computerCollapse}
+          onClick={() => setExpanded(false)}
+        >
+          <X aria-hidden className="size-4" />
+        </Button>
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        <div className="flex h-[45dvh] shrink-0 p-3 lg:order-2 lg:h-auto lg:min-w-0 lg:flex-1">
+          {computer.resource.signedOut ? (
+            <Quiet>{c.computerOwnerOnly}</Quiet>
+          ) : (
+            <ComputerScreen view={computer.resource.data} bot={bot} className="h-full flex-1" />
+          )}
+        </div>
+        <div className="flex min-h-0 flex-1 flex-col border-t border-border lg:order-1 lg:w-[26rem] lg:flex-none lg:border-t-0 lg:border-r">
+          {chat}
+        </div>
+      </div>
+    </div>
+  )
+
+  return (
+    <>
+      <Surface label={c.conversation(bot.name)} fill className="h-full">
+        <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-3 border-b border-border px-4 py-3">
+          {onBack ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={onBack}
+              aria-label={c.team}
+              className="-ml-2"
             >
-              <textarea
-                ref={composer}
-                aria-label={c.message(bot.name)}
-                placeholder={c.composer(bot.name)}
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) send(e)
-                }}
-                rows={2}
-                disabled={!bot.enabled}
-                className="min-h-10 flex-1 resize-none bg-transparent py-1.5 text-sm outline-none"
-              />
-              <Button
-                type="submit"
-                size="sm"
-                disabled={busy || !bot.enabled}
-                aria-label={c.send}
-                className="rounded-full"
+              <ChevronLeft aria-hidden className="size-4" />
+            </Button>
+          ) : null}
+          <Mascot
+            bot={bot}
+            size={onBack ? 44 : 60}
+            mood={mood}
+            followPointer
+            className="shrink-0"
+          />
+          {/* On a phone the header keeps to one line, so the conversation gets the room. */}
+          <div className={onBack ? 'min-w-0 flex-1' : 'min-w-[12rem] flex-1'}>
+            <p className="flex flex-wrap items-baseline gap-x-2">
+              <span className="text-lg font-semibold">{bot.name}</span>
+              <span className="font-mono text-xs text-muted-foreground">@{bot.handle}</span>
+            </p>
+            <p className={`text-sm text-muted-foreground ${onBack ? 'truncate' : ''}`}>
+              {bot.role}
+            </p>
+            {onBack ? null : <p className="text-xs text-muted-foreground">{bot.voice}</p>}
+          </div>
+          {bot.preset ? null : <DeleteBot base={base} bot={bot} onDeleted={onDeleted} />}
+          <div role="tablist" aria-label={bot.name} className="flex gap-1 rounded-lg bg-muted p-1">
+            {BOT_TABS.map((key) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={tab === key}
+                onClick={() => setTab(key)}
+                className={`h-8 rounded-md px-3 text-sm ${tab === key ? 'bg-background font-medium shadow-sm' : 'text-muted-foreground'}`}
               >
-                <Send aria-hidden className="size-4" />
-              </Button>
-            </form>
-            <p className="text-xs text-muted-foreground">{c.nothingPublished}</p>
+                {c[key]}
+              </button>
+            ))}
           </div>
         </div>
-      )}
-    </Surface>
+        {tab === 'routines' ? (
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <Routines base={base} bot={bot} />
+          </div>
+        ) : tab === 'profile' ? (
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <BotProfile key={bot.handle} base={base} bot={bot} onSaved={onSaved} />
+          </div>
+        ) : tab === 'computer' ? (
+          // The screen takes the room left under the controls, so it never scrolls them away.
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+            <BotComputer
+              base={base}
+              bot={bot}
+              computer={computer}
+              onSaved={onSaved}
+              onExpand={() => setExpanded(true)}
+            />
+          </div>
+        ) : expanded ? null : (
+          <>
+            {browserBar}
+            {chat}
+          </>
+        )}
+      </Surface>
+      {expanded ? createPortal(sideBySide, document.body) : null}
+    </>
   )
 }
 
@@ -810,7 +928,11 @@ function ProjectBots({ projectId }: { projectId: string }) {
   // A link such as the one a bot sends when it needs the owner in its browser opens that bot and tab.
   const [params] = useSearchParams()
   const [open, setOpen] = useState<string | undefined>(() => params.get('bot') ?? undefined)
-  const [linkedTab] = useState(() => ({ handle: params.get('bot'), tab: tabOf(params.get('tab')) }))
+  const [linkedTab] = useState(() => ({
+    handle: params.get('bot'),
+    tab: tabOf(params.get('tab')),
+    sideBySide: params.get('view') === 'side',
+  }))
   const [adding, setAdding] = useState(false)
   // The bot just created, which greets the owner when its conversation opens.
   const [created, setCreated] = useState<string>()
@@ -889,6 +1011,7 @@ function ProjectBots({ projectId }: { projectId: string }) {
       }}
       onSaved={team.reload}
       startTab={linkedTab.handle === current.handle ? linkedTab.tab : undefined}
+      startExpanded={linkedTab.handle === current.handle && linkedTab.sideBySide}
       onBack={phone ? () => setOpen(undefined) : undefined}
     />
   ) : null

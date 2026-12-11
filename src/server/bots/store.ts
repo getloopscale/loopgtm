@@ -147,7 +147,8 @@ export async function createBot(db: Database, projectId: string, input: NewBot):
   const team = await listBots(db, projectId)
   if (team.some((b) => b.handle === handle)) throw new BotError(`The team already has @${handle}`)
   if (team.length >= MAX_BOTS) throw new BotError(`A team has at most ${MAX_BOTS} bots`)
-  const others = [...new Set(input.tools)].filter((t) => t !== 'start_task')
+  // A new bot has its browser, like the preset team; the owner turns it off on its Computer tab.
+  const others = [...new Set([...input.tools, 'browser'])].filter((t) => t !== 'start_task')
   const [row] = await db
     .insert(bots)
     .values({

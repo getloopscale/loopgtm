@@ -34,11 +34,6 @@ export const GATED_TOOLS = {
     timeout: APPROVAL_TIMEOUT_MS,
     onTimeout: 'abort' as const,
   },
-  browser_start: {
-    question: 'Turn on the browser for this goal?',
-    timeout: APPROVAL_TIMEOUT_MS,
-    onTimeout: 'abort' as const,
-  },
 }
 
 /** The channels whose conversations have buttons: Telegram, and the groups of Telegram and Slack. */
@@ -92,12 +87,7 @@ export function approvalRequestText(
   call: Pick<DeferredCall, 'toolName' | 'input'>,
 ) {
   const task = typeof call.input.task === 'string' ? call.input.task : null
-  const goal = typeof call.input.goal === 'string' ? call.input.goal : null
-  const asked = task
-    ? `start the *${task}* task`
-    : goal && call.toolName === 'browser_start'
-      ? `use its browser for: ${goal}`
-      : `run \`${call.toolName}\``
+  const asked = task ? `start the *${task}* task` : `run \`${call.toolName}\``
   const kinds = Array.isArray(call.input.kinds) ? ` (${call.input.kinds.join(', ')})` : ''
   return `*${botName}* asks to ${asked}${kinds}. It starts only once you approve.`
 }
