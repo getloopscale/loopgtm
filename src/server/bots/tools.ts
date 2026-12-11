@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { getDb } from '../db'
 import { jobBackend } from '../db/job-backend'
 import { botMemory } from '../memory/default'
+import { queueXPost, XPostError } from '../social/drafts'
 import { handOff, HandOffError } from './handoff'
 import { createRoutine, INSTRUCTION_MAX, listRoutines, RoutineError } from './routines'
 import { BotError, BotNotFoundError, updateBot, type Bot } from './store'
@@ -78,7 +79,7 @@ export function routineTools(bot: Pick<Bot, 'projectId' | 'handle'>) {
 export function handOffTool(bot: Pick<Bot, 'projectId' | 'handle'>, depth: number) {
   return tool('hand_off')
     .describe(
-      'Hand a task to a teammate when the work is theirs, such as a post for @quill or numbers for @gauge. Write the task so it stands alone: what to do, for which story or page, and what you found. The teammate answers in its own conversation on the Bots page; you do not get the answer back.',
+      'Hand a task to a teammate when the work is theirs, such as a post for @quill or numbers for @gauge. Write the task so it stands alone: what to do, for which story or page, and what you found. The teammate works on it in its own conversation on the Bots page, and its answer comes back to you as a message from it, so say you will use it then.',
     )
     .input(
       z.object({
@@ -94,7 +95,7 @@ export function handOffTool(bot: Pick<Bot, 'projectId' | 'handle'>, depth: numbe
           { projectId: bot.projectId, from: bot.handle, to: handle, task, depth },
           (job) => jobBackend().enqueue({ name: 'bot-handoff', input: job }),
         )
-        return `Handed to @${handle}. Its answer will show in its conversation on the Bots page.`
+        return `Handed to @${handle}. Its answer will come back to you as a message from it.`
       } catch (error) {
         if (error instanceof HandOffError || error instanceof BotNotFoundError) {
           return `Not handed: ${error.message}`
@@ -177,6 +178,48 @@ export function instructionTool(bot: Pick<Bot, 'id' | 'handle'>) {
         return `Kept. No earlier instruction matched "${replaces}", so nothing was retired; tell the owner if one still conflicts.`
       }
       return replaced ? 'Kept, and the earlier instruction was retired.' : 'Kept.'
+    })
+    .build()
+}
+
+/**
+ * The tool a bot puts an X post it wrote itself in the approval queue with, under its own handle.
+ * The text passes the X checks first (length, hashtags, no link in the first post); a refusal comes
+ * back as a message the bot can fix and send again. Nothing is published from here.
+ */
+export function queueXPostTool(bot: Pick<Bot, 'projectId' | 'handle'>) {
+  return tool('queue_x_post')
+    .describe(
+      'Put an X post or thread you wrote in the approval queue. Each post is at most 280 characters; a link goes alone in the last post of a thread. The owner approves, edits or skips it; nothing is published from here.',
+    )
+    .input(
+      z.object({
+        posts: z
+          .array(z.string().min(1))
+          .min(1)
+          .max(5)
+          .describe('The text of a single post, or of each post of a thread in order.'),
+        rationale: z
+          .string()
+          .min(1)
+          .max(400)
+          .describe('Which item of the plan or which request the post answers.'),
+      }),
+    )
+    .execute(async ({ posts, rationale }) => {
+      try {
+        const card = await queueXPost(getDb(), {
+          projectId: bot.projectId,
+          agent: bot.handle,
+          posts,
+          rationale,
+        })
+        return `Queued for approval (card ${card.id}).`
+      } catch (error) {
+        if (error instanceof XPostError)
+          return `Not queued: ${error.message}. Fix it and try again.`
+        throw error
+      }
     })
     .build()
 }

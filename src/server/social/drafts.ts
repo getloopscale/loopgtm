@@ -4,6 +4,7 @@
  * goes out only after the owner approves it or an automation covers it (module 13).
  */
 import { and, desc, eq, gte } from 'drizzle-orm'
+import twitter from 'twitter-text'
 import { z } from 'zod'
 
 import type { TaskContext } from '../automations/tasks'
@@ -33,9 +34,40 @@ const NEWS_IN_PROMPT = 5
 const RECENT_DAYS = 21
 
 export const CHANNEL_RULES: Record<SocialChannel, string> = {
-  x: 'X: each item is a single post or a thread of up to 5 posts, each post at most 280 characters, written for an American audience. No hashtags unless the strategy asks for them.',
+  x: 'X: each item is a single post or a thread of up to 5 posts, each post at most 280 characters, written for an American audience.',
   linkedin:
     "LinkedIn: each item is one post of at most 3000 characters, in the founder's first person, opening with a line that makes the reader stop. Short paragraphs. At most 3 hashtags at the end.",
+}
+
+/**
+ * How a post wins on X, from the study of 124 videos of an X growth creator (research kept out of
+ * the repository): the first line decides the read, generic text that anyone could post is ignored,
+ * links in the first post lose reach, and more than one hashtag reads as spam.
+ */
+export const X_WRITING_RULES = [
+  '- Open with a hook of fewer than 10 words that says what the post gives the reader, and pay it off in the body.',
+  '- One idea per post. One sentence or list item per line, a blank line between blocks; never a wall of text, never a line broken in the middle of a sentence.',
+  '- Write from what the company did, learned or measured, as the documents tell it. If any company could have posted the same text, rewrite it.',
+  '- No hashtag, or one for a live event. Tag at most one account. Few emoji or none.',
+  '- Never put a link in the first post: make the item a thread and put the link alone in its last post, which goes out as a reply.',
+  '- No hype and no rage bait. A contrarian take only when the documents hold that view.',
+].join('\n')
+
+/** Hashtags one X post may carry: none, or one for a live event. */
+const X_MAX_HASHTAGS = 1
+
+/** Why an X item breaks the writing rules that code can check; empty when it keeps them. */
+export function xRuleIssues(posts: string[]): string[] {
+  const issues = posts.flatMap((post, i) => {
+    const count = twitter.extractHashtags(post).length
+    return count > X_MAX_HASHTAGS
+      ? [`Post ${i + 1} has ${count} hashtags; X posts carry at most ${X_MAX_HASHTAGS}`]
+      : []
+  })
+  if (posts[0] && twitter.extractUrls(posts[0]).length > 0) {
+    issues.push('The first post has a link; put it alone in the last post of a thread instead')
+  }
+  return issues
 }
 
 /** A release as the X and LinkedIn agents see it. */
@@ -74,10 +106,13 @@ export function socialPrompt(input: {
       : `Write ${count} new ${count === 1 ? 'post' : 'posts'} in ${languageName(input.language)}, taken from the content strategy and in the brand voice.`,
     CHANNEL_RULES[input.channel],
     'Rules:',
+    ...(input.channel === 'x' ? [X_WRITING_RULES] : []),
     '- State only what the strategy or the voice documents say about the product. Never invent a number, a customer, a testimonial or a result.',
     ...(input.release
       ? [
-          '- About the release, state only what its notes say. Lead with what a user can now do, not with the version number. Include the release address exactly once.',
+          input.channel === 'x'
+            ? '- About the release, state only what its notes say. Lead with what a user can now do, not with the version number. Put the release address alone in the last post of the thread, once.'
+            : '- About the release, state only what its notes say. Lead with what a user can now do, not with the version number. Include the release address exactly once.',
           // Owner decision 2026-12-10: launches read like Anthropic's own product announcements.
           '- Write it in the announcement register of a product launch: open with "Introducing <name>" or "<name> is available now", say in one plain sentence what it is, then the concrete capabilities in calm, declarative sentences, and close with where to get it and the address. No hype words, no exclamation marks, no rhetorical hook, no emoji. Say "today" only when the notes say it ships today.',
         ]
@@ -167,6 +202,7 @@ export function toDrafts(channel: SocialChannel, items: SocialPost[]): SocialDra
     const body = joinThread(item.posts)
     const issues = [
       ...postIssues(channel, body),
+      ...(channel === 'x' ? xRuleIssues(item.posts) : []),
       ...(item.slides ?? []).flatMap((slide, i) =>
         slideIssues(slide).map((issue) => `Slide ${i + 1}: ${issue}`),
       ),
@@ -315,7 +351,7 @@ export async function queueSocialPosts(
   const items = await generate(prompt)
   const cards = toDrafts(
     channel,
-    deps.release ? items.map((item) => withAddress(item, deps.release!.url)) : items,
+    deps.release ? items.map((item) => withAddress(channel, item, deps.release!.url)) : items,
   )
   for (const card of cards) {
     const media = []
@@ -347,13 +383,46 @@ export async function queueSocialPosts(
 }
 
 /**
- * A post about a release carries the release's address. When the model left it out, it goes on its
- * own line at the end of the last post, so the reader can always reach the notes.
+ * A post about a release carries the release's address. When the model left it out, it goes where
+ * the channel wants links: on X as its own last post, a reply under the announcement; on LinkedIn on
+ * its own line at the end of the post. Either way the reader can always reach the notes.
  */
-export function withAddress(item: SocialPost, url: string): SocialPost {
+export function withAddress(channel: SocialChannel, item: SocialPost, url: string): SocialPost {
   if (item.posts.some((post) => post.includes(url))) return item
+  if (channel === 'x') return { ...item, posts: [...item.posts, url] }
   const posts = [...item.posts]
   const last = posts.length - 1
   posts[last] = `${posts[last]}\n\n${url}`
   return { ...item, posts }
+}
+
+/** An X post a bot wrote that cannot go to the queue as it is; the message says what to fix. */
+export class XPostError extends Error {
+  override readonly name = 'XPostError'
+}
+
+/**
+ * Puts an X post or thread a bot wrote itself in the approval queue, under the bot, after the same
+ * checks the X agent's posts pass. Nothing is published: the owner approves, edits or skips it.
+ */
+export async function queueXPost(
+  db: Database,
+  input: { projectId: string; agent: string; posts: string[]; rationale: string },
+) {
+  let cards: SocialDraft[]
+  try {
+    cards = toDrafts('x', [{ posts: input.posts, rationale: input.rationale }])
+  } catch (error) {
+    throw new XPostError(error instanceof Error ? error.message : String(error))
+  }
+  const card = cards[0]
+  if (!card) throw new XPostError('An X post needs at least one post')
+  return addDraft(db, {
+    projectId: input.projectId,
+    agent: input.agent,
+    channel: 'x',
+    body: card.body,
+    payload: card.payload,
+    rationale: card.rationale,
+  })
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { START_TASKS } from '../agents/tools/cmo'
 import { BOT_HANDLE, BOT_TOOLS, PRESET_BOTS } from './presets'
-import { BOT_TEMPLATES } from './templates'
+import { BOT_TEMPLATES, findTemplate } from './templates'
 
 describe('the teammates the New bot window suggests', () => {
   it('each get a handle a person can type, and none clashes with a preset bot', () => {
@@ -26,5 +26,12 @@ describe('the teammates the New bot window suggests', () => {
     for (const template of BOT_TEMPLATES) {
       expect(template.tools.includes('start_task')).toBe(template.tasks.length > 0)
     }
+  })
+})
+
+describe('the X specialist', () => {
+  it('reads X and queues the posts it writes, so a plan can turn into cards', () => {
+    const talon = findTemplate('talon')
+    expect(talon?.tools).toEqual(expect.arrayContaining(['search_x', 'queue_x_post']))
   })
 })

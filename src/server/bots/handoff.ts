@@ -19,6 +19,11 @@ export type HandOff = {
   task: string
   /** Hand-offs already made in the chain before this one. */
   depth: number
+  /**
+   * The task is a teammate's answer to an earlier hand-off, coming back to the bot that asked.
+   * An answer is never sent back again, so two bots cannot bounce one task between them.
+   */
+  reply?: boolean
 }
 
 /**

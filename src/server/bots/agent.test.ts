@@ -160,6 +160,19 @@ describe('the tool that keeps an instruction', () => {
   })
 })
 
+describe('the tool that queues an X post a bot wrote', () => {
+  it('is in the turn of a bot that has it on its list, in every channel', () => {
+    const writer = bot('quill', { tools: [...bot('quill').tools, 'queue_x_post'] })
+    for (const channel of ['app', 'routine', 'handoff'] as const) {
+      expect(turnTools(writer, channel, 0).map((t) => t.name)).toContain('queue_x_post')
+    }
+  })
+
+  it('stays out of the turn of a bot without it', () => {
+    expect(turnTools(bot('quill'), 'app', 0).map((t) => t.name)).not.toContain('queue_x_post')
+  })
+})
+
 describe('the prompt of an analyst', () => {
   it('tells @gauge and @atlas to cite every number and to draw with make_chart', () => {
     for (const handle of ['gauge', 'atlas']) {
