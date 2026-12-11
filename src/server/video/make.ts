@@ -4,15 +4,18 @@
  * (`generate.ts`).
  *
  * It takes phone screenshots of the project's own site, writes a script that uses them, and renders
- * the same video in each aspect ratio. Every scene shows the real site; the model writes the words,
- * the palette and the order, never the frames.
+ * the same video in each aspect ratio. Every scene shows the real site; the model writes the words
+ * and the order, never the frames. The colours and the font come from the project's brand kit; only
+ * a project without one lets the model choose them, as before kits.
  */
 import { copyFile, mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { and, desc, eq, inArray } from 'drizzle-orm'
 
+import type { BrandKit } from '../../shared/brand'
 import type { TaskContext } from '../automations/tasks'
+import { activeKitFonts } from '../brand/style'
 import type { Database } from '../db'
 import { documents, projects, videos, type VideoVariant } from '../db/schema'
 import { runForResult } from '../models/run'
@@ -20,6 +23,7 @@ import {
   GENERATED,
   RATIOS,
   buildComposition,
+  kitVideoBrand,
   scriptSchema,
   type Ratio,
   type VideoScript,
@@ -57,7 +61,7 @@ type Deps = {
   write?: (
     prompt: { system: string; message: string },
     shotRefs: string[],
-    opts: { generated: boolean },
+    opts: { generated: boolean; kit: boolean },
   ) => Promise<VideoScript>
   dir?: string
   /** The paid clip; `{ off }` when it is not configured. */
@@ -65,6 +69,34 @@ type Deps = {
 }
 
 const CLIP_FILE = 'gen-1.mp4'
+
+/** What a generated clip never shows, kit or not: models draw garbled text and invent people. */
+const CLIP_BANNED = ['text', 'logo', 'interface', 'real person']
+
+/** `a, b or c`. */
+const orList = (items: string[]) =>
+  items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} or ${items.at(-1)}`
+
+/** The lines of the system prompt that hold the kit's imagery and motion rules. */
+function kitRules(kit: BrandKit) {
+  return [
+    ...(kit.imagery.banned.length
+      ? [
+          `The brand never shows: ${kit.imagery.banned.join('; ')}. No caption, scene or clip prompt may show or describe any of them.`,
+        ]
+      : []),
+    ...(kit.motion.rules.length ? [`The brand's motion rules: ${kit.motion.rules.join(' ')}`] : []),
+  ]
+}
+
+/** The instruction for the one generated clip, with what it must never show and how it moves. */
+function clipInstruction(kit: BrandKit | undefined) {
+  const banned = [...new Set([...CLIP_BANNED, ...(kit?.imagery.banned ?? [])])]
+  const motion = kit?.motion.rules.length
+    ? ` Its camera move follows the brand's motion rules: ${kit.motion.rules.join(' ')}`
+    : ''
+  return `Only when no screenshot can show what a scene needs (a place, an object, a mood), that one scene may use the shot "${GENERATED}" with a "prompt" for a 5 second silent clip: describe the shot and the camera move, with no ${orList(banned)} in it.${motion} It is paid, so use it at most once and only when it makes the story clearer.`
+}
 
 export async function runMakeVideo(
   videoId: string,
@@ -83,6 +115,10 @@ export async function runMakeVideo(
     clipGeneratorFor(db, project.id, { cacheDir: join(root, 'cache', project.id), signal })
 
   try {
+    // Read first, so a kit that names another project's font fails before anything is paid for.
+    const found = await activeKitFonts(db, project.id)
+    const kit = found?.kit
+    const brand = found ? kitVideoBrand(found.kit, found.fontBytes) : undefined
     const docs = await db
       .select()
       .from(documents)
@@ -117,12 +153,12 @@ export async function runMakeVideo(
       'The hook is one to three short lines (each at most 32 characters) that stop a scroll: a problem the persona has, in their words. The close is one line with what to do next.',
       'Say only what the shot or the strategy documents show. Never invent a number, a customer, a price, a feature or a result.',
       'A highlight is a few words of its caption, copied exactly, that the video colours.',
-      'Take the palette (ground, ink and accent as six digit hex codes) and the font family from the design guide when it names them; otherwise choose a dark ground, a light ink and one accent. Give "font" only when it is a Google Fonts family.',
-      ...(generated
-        ? [
-            `Only when no screenshot can show what a scene needs (a place, an object, a mood), that one scene may use the shot "${GENERATED}" with a "prompt" for a 5 second silent clip: describe the shot and the camera move, with no text, logo, interface or real person in it. It is paid, so use it at most once and only when it makes the story clearer.`,
-          ]
-        : []),
+      ...(kit
+        ? kitRules(kit)
+        : [
+            'Take the palette (ground, ink and accent as six digit hex codes) and the font family from the design guide when it names them; otherwise choose a dark ground, a light ink and one accent. Give "font" only when it is a Google Fonts family.',
+          ]),
+      ...(generated ? [clipInstruction(kit)] : []),
       `Write the hook, the captions and the close in ${language}.`,
       'Finish by calling submit_result with the script.',
     ].join('\n')
@@ -145,9 +181,8 @@ export async function runMakeVideo(
         })
         return run.result
       })
-    const script = scriptSchema(refs, { generated }).parse(
-      await write({ system, message }, refs, { generated }),
-    )
+    const opts = { generated, kit: Boolean(kit) }
+    const script = scriptSchema(refs, opts).parse(await write({ system, message }, refs, opts))
     await db
       .update(videos)
       .set({
@@ -178,8 +213,10 @@ export async function runMakeVideo(
           ratio,
           siteHost,
           clip: clipScene ? CLIP_FILE : undefined,
+          brand,
         }),
       )
+      for (const font of brand?.fontFiles ?? []) await writeFile(join(sub, font.file), font.bytes)
       for (const scene of script.scenes) {
         const file =
           scene.shot === GENERATED ? CLIP_FILE : shots.find((s) => s.ref === scene.shot)!.file

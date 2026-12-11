@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -8,8 +9,12 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import type { BrandKit } from '../../shared/brand'
+import { activate, createVersion, storeAsset } from '../brand/store'
+import { testKit } from '../brand/test-kit'
 import type { Database } from '../db'
 import * as schema from '../db/schema'
+import { BrandFontError } from '../images/brand-style'
 import type { VideoScript } from './composition'
 import { queueVideo, runMakeVideo } from './make'
 import type { Renderer } from './renderer'
@@ -39,6 +44,7 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
   let project: string
   let dir: string
   const siteHost = `videos-${Date.now()}.example`
+  const kitProjects: string[] = []
   const ctx = () => ({ db, signal: new AbortController().signal, extendLease: async () => {} })
 
   /** A render service that writes what the real one would, without Chrome. */
@@ -87,7 +93,8 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
   })
 
   afterAll(async () => {
-    if (project) await db.delete(schema.projects).where(eq(schema.projects.id, project))
+    for (const id of [project, ...kitProjects])
+      if (id) await db.delete(schema.projects).where(eq(schema.projects.id, id))
     await pool?.end()
     if (dir) await rm(dir, { recursive: true, force: true })
   })
@@ -176,5 +183,126 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
     const [row] = await db.select().from(schema.videos).where(eq(schema.videos.id, video.id))
     expect(row).toMatchObject({ state: 'failed', variants: [] })
     expect(row!.error).toContain('out of memory')
+  })
+
+  describe('with a brand kit', () => {
+    const HANKEN = readFileSync(
+      new URL('../../../public/fonts/hanken-grotesk-latin.woff2', import.meta.url),
+    )
+    const BANNED = ['robots', 'stock handshakes', 'glowing brains', 'lens flares']
+    const MOTION = ['Cut on the beat, never cross-fade.', 'The camera moves slowly or not at all.']
+    const kitScript: VideoScript = { ...script, palette: undefined }
+
+    async function kitProject(name: string) {
+      const [row] = await db
+        .insert(schema.projects)
+        .values({ name, siteUrl: `https://${name}-${Date.now()}-${Math.random()}.example/` })
+        .returning()
+      kitProjects.push(row!.id)
+      await db.insert(schema.documents).values({
+        projectId: row!.id,
+        kind: 'marketing-strategy',
+        state: 'ready',
+        content: '## Personas\nA developer who runs agents locally.',
+      })
+      return row!.id
+    }
+
+    const storeHanken = (projectId: string) =>
+      storeAsset(db, {
+        projectId,
+        kind: 'font',
+        mimeType: 'font/woff2',
+        fileName: 'hanken-grotesk-latin.woff2',
+        bytes: HANKEN,
+        licence: 'OFL-1.1',
+      })
+
+    async function activateKit(projectId: string, fontAssetId: string) {
+      const kit = testKit()
+      const withFont: BrandKit = {
+        ...kit,
+        fonts: {
+          sans: {
+            ...kit.fonts.sans,
+            files: [{ assetId: fontAssetId, format: 'woff2', weight: '100 900', style: 'normal' }],
+          },
+        },
+        imagery: { banned: BANNED, rules: [] },
+        motion: { rules: MOTION },
+      }
+      const version = await createVersion(db, {
+        projectId,
+        kit: withFont,
+        origin: 'upload',
+        author: 'owner',
+        summary: 'test',
+      })
+      await activate(db, version.id)
+    }
+
+    it("tells the model the kit's banned imagery and motion rules, and renders in its colours and font", async () => {
+      const projectId = await kitProject('kit')
+      await activateKit(projectId, (await storeHanken(projectId)).id)
+      const video = await queueVideo(db, { projectId }, async () => {})
+      const write = vi.fn(async (prompt: { system: string }, _refs: string[], opts) => {
+        for (const item of [...BANNED, ...MOTION]) expect(prompt.system).toContain(item)
+        expect(prompt.system).not.toContain('design guide')
+        expect(opts).toEqual({ generated: false, kit: true })
+        return kitScript
+      })
+
+      await runMakeVideo(video.id, ctx(), {
+        renderer: fakeRenderer(),
+        write,
+        dir,
+        generator: { off: 'FAL_KEY is not set' },
+      })
+
+      expect(write).toHaveBeenCalled()
+      for (const ratio of ['9x16', '1x1', '16x9']) {
+        const html = await readFile(join(dir, video.id, ratio, 'index.html'), 'utf8')
+        expect(html).toContain('--ground: #111415')
+        expect(html).toContain("url('brand-sans.woff2')")
+        expect(html).not.toContain('fonts.googleapis.com')
+        expect(await readFile(join(dir, video.id, ratio, 'brand-sans.woff2'))).toEqual(HANKEN)
+      }
+    })
+
+    it('keeps the banned imagery out of a generated clip', async () => {
+      const projectId = await kitProject('kit-clip')
+      await activateKit(projectId, (await storeHanken(projectId)).id)
+      const video = await queueVideo(db, { projectId }, async () => {})
+      const write = vi.fn(async (prompt: { system: string }) => {
+        const clip = prompt.system.split('\n').find((line) => line.includes('"GEN"'))!
+        for (const item of [...BANNED, 'real person', ...MOTION]) expect(clip).toContain(item)
+        return kitScript
+      })
+      await runMakeVideo(video.id, ctx(), {
+        renderer: fakeRenderer(),
+        write,
+        dir,
+        generator: { available: async () => true, make: vi.fn() },
+      })
+      expect(write).toHaveBeenCalled()
+    })
+
+    it("refuses a kit that names another project's font file", async () => {
+      const owner = await kitProject('font-owner')
+      const asset = await storeHanken(owner)
+      const projectId = await kitProject('font-borrower')
+      await activateKit(projectId, asset.id)
+      const video = await queueVideo(db, { projectId }, async () => {})
+      const write = vi.fn(async () => kitScript)
+
+      await expect(
+        runMakeVideo(video.id, ctx(), { renderer: fakeRenderer(), write, dir }),
+      ).rejects.toThrow(BrandFontError)
+
+      expect(write).not.toHaveBeenCalled()
+      const [row] = await db.select().from(schema.videos).where(eq(schema.videos.id, video.id))
+      expect(row).toMatchObject({ state: 'failed', variants: [] })
+      expect(row!.error).toContain(asset.id)
+    })
   })
 })

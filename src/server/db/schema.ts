@@ -637,7 +637,7 @@ export const videos = pgTable(
     title: text('title'),
     persona: text('persona'),
     brief: text('brief'),
-    /** The script the agent wrote: hook, scenes, closing line, palette and font. */
+    /** The script the agent wrote: hook, scenes, closing line and, without a brand kit, palette and font. */
     script: jsonb('script'),
     variants: jsonb('variants')
       .$type<VideoVariant[]>()

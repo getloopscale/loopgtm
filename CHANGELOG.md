@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Changed
+
+- Videos use the project's brand kit colours, fonts and imagery rules (#79)
+
 ## [0.18.0] - 2026-12-11
 
 ### Changed
