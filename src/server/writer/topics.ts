@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { HEX_COLOR } from '../../shared/brand'
 import { readFile, type GitHubRepo } from '../publishers/github'
 
 /** Where the site keeps the topics its articles may carry. */
@@ -10,9 +11,6 @@ export const MAX_ARTICLE_TOPICS = 3
 
 /** One topic the site lists, with the English label the writer reads and its cover colour, if any. */
 export type SiteTopic = { slug: string; label: string; color?: string }
-
-/** A colour as the site writes it: `#` and six hex digits. */
-export const HEX_COLOR = /^#[0-9a-fA-F]{6}$/
 
 /** Raised when the site's topics file is not JSON or breaks the shape the site validates. */
 export class SiteTopicsError extends Error {
