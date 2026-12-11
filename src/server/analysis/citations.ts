@@ -61,6 +61,35 @@ const ANY_TOKEN = /\[\[[^\]\n]{1,80}\]\]/g
 const CHART_LABEL =
   /^[ \t]*(?:#{1,6}[ \t]+[^\n#*[\]]{1,40}|\*\*[^\n*[\]]{1,40}\*\*:?)[ \t]*\n(?:[ \t]*\n)*(?=[ \t]*\[\[c\d+\]\][ \t]*$)/gm
 
+/** One line of a Markdown table, and one whose cells are all empty (pipes, dashes, colons, spaces). */
+const TABLE_LINE = /^[ \t]*\|.*$/
+const EMPTY_TABLE_LINE = /^[ \t]*\|[ \t|:-]*$/
+
+/** A short heading left with nothing under it before the next heading or the end of the answer. */
+const BARE_HEADING =
+  /^[ \t]*(?:#{1,6}[ \t]+[^\n]{1,60}|\*\*[^\n*]{1,60}\*\*:?)[ \t]*\n?(?:[ \t]*\n)*(?=$(?![\s\S])|[ \t]*#{1,6}[ \t])/gm
+
+/**
+ * Takes out what would show as an empty box: a Markdown table with no value in any cell (a model
+ * that may not type numbers sometimes leaves one), and the heading that only labeled it.
+ */
+function withoutEmptyTables(answer: string): string {
+  const lines = answer.split('\n')
+  const kept: string[] = []
+  for (let i = 0; i < lines.length;) {
+    if (!TABLE_LINE.test(lines[i]!)) {
+      kept.push(lines[i++]!)
+      continue
+    }
+    const start = i
+    while (i < lines.length && TABLE_LINE.test(lines[i]!)) i++
+    const table = lines.slice(start, i)
+    if (!table.every((line) => EMPTY_TABLE_LINE.test(line))) kept.push(...table)
+  }
+  const cleaned = kept.join('\n')
+  return cleaned === answer ? answer : cleaned.replace(BARE_HEADING, '').trim()
+}
+
 /** The token a model writes for one value. */
 export const cellToken = (ref: string, at: string | number, column: string) =>
   `[[${ref}.${at}.${column}]]`
@@ -104,7 +133,7 @@ export type ResolvedAnswer = {
 
 /** Replaces each cited value with its formatted number, in the project's language. */
 export function resolveAnswer(draft: string, bench: Workbench, language: string): ResolvedAnswer {
-  const answer = draft.replace(CHART_LABEL, '')
+  const answer = withoutEmptyTables(draft.replace(CHART_LABEL, ''))
   const citations: Citation[] = []
   const unknownTokens: string[] = []
   const charts = new Set(bench.charts.map((c) => c.ref))
