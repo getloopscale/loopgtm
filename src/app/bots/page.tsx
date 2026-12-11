@@ -1,5 +1,14 @@
 import { Alert, Badge, Button } from '@getloopscale/ui'
-import { CalendarClock, ChevronLeft, Maximize2, MonitorPlay, Plus, Send, X } from 'lucide-react'
+import {
+  CalendarClock,
+  ChevronLeft,
+  Maximize2,
+  MonitorPlay,
+  Plus,
+  ScrollText,
+  Send,
+  X,
+} from 'lucide-react'
 import { Markdown } from 'loopzero-ui/markdown'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
@@ -37,6 +46,7 @@ import { BotProfile } from './BotProfile'
 import { Mascot, type MascotMood } from './Mascot'
 import { mascotLook } from './mascot-look'
 import { NewBotDialog } from './NewBotDialog'
+import { TeamRulesDialog } from './TeamRulesDialog'
 
 const ROUTINE_KINDS: readonly PresetKind[] = ['daily', 'weekdays', 'weekly', 'custom']
 
@@ -934,6 +944,7 @@ function ProjectBots({ projectId }: { projectId: string }) {
     sideBySide: params.get('view') === 'side',
   }))
   const [adding, setAdding] = useState(false)
+  const [editingRules, setEditingRules] = useState(false)
   // The bot just created, which greets the owner when its conversation opens.
   const [created, setCreated] = useState<string>()
   // The bots working on an answer now, so the team list shows them thinking.
@@ -955,6 +966,16 @@ function ProjectBots({ projectId }: { projectId: string }) {
     <Surface label={c.team} fill className="h-full">
       <div className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2.5">
         <h2 className="flex-1 font-semibold">{c.team}</h2>
+        <Button
+          size="icon"
+          variant="ghost"
+          aria-label={c.teamRules}
+          title={c.teamRules}
+          onClick={() => setEditingRules(true)}
+          className="rounded-full"
+        >
+          <ScrollText aria-hidden className="size-4" />
+        </Button>
         <Button asChild size="icon" variant="ghost" className="rounded-full">
           <Link
             to={`/setup#${telegramAnchor(projectId)}`}
@@ -1038,6 +1059,7 @@ function ProjectBots({ projectId }: { projectId: string }) {
           }}
         />
       ) : null}
+      {editingRules ? <TeamRulesDialog base={base} onClose={() => setEditingRules(false)} /> : null}
     </>
   )
 }

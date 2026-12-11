@@ -13,7 +13,9 @@ import {
   removeMember,
   roleIn,
   setProjectLanguage,
+  setTeamRules,
   TeamError,
+  teamRules,
 } from './store'
 
 const url = process.env.DATABASE_URL
@@ -78,5 +80,23 @@ describe.skipIf(!url)('project members in Postgres', () => {
     await setProjectLanguage(db, b, 'pt-BR')
     const [after] = await db.select().from(schema.projects).where(eq(schema.projects.id, b))
     expect(after!.language).toBe('pt-BR')
+  })
+
+  it('keeps the default team rules until the owner writes some, then their own text', async () => {
+    expect(await teamRules(db, a)).toBeNull()
+    await setTeamRules(db, a, '  Ask before each draft.  ')
+    expect(await teamRules(db, a)).toBe('Ask before each draft.')
+    expect(await teamRules(db, b)).toBeNull()
+  })
+
+  it('keeps an empty text as no team rules, and null as the default again', async () => {
+    await setTeamRules(db, a, '')
+    expect(await teamRules(db, a)).toBe('')
+    await setTeamRules(db, a, null)
+    expect(await teamRules(db, a)).toBeNull()
+  })
+
+  it('refuses team rules longer than the limit', async () => {
+    await expect(setTeamRules(db, a, 'x'.repeat(4001))).rejects.toThrow(TeamError)
   })
 })

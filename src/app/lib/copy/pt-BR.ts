@@ -1008,6 +1008,12 @@ export const ptBR: Copy = {
     from: (handle: string) => `De @${handle}`,
     newBot: 'Novo bot',
     addToTelegram: 'Adicionar ao Telegram',
+    teamRules: 'Regras do time',
+    teamRulesLede:
+      'Como todos os bots deste projeto trabalham. Cada um lê estas regras antes de responder; escreva-as para o seu produto e para o seu jeito de trabalhar.',
+    teamRulesDefault: 'Estas são as regras padrão. Mude para servir ao seu time.',
+    teamRulesCustom: 'Estas são as suas regras. Esvazie a caixa para deixar o time sem nenhuma.',
+    teamRulesReset: 'Usar o padrão',
     newBotLede:
       'Comece por um colega sugerido ou crie o seu. Dá para mudar tudo depois, no perfil dele.',
     suggested: 'Colegas sugeridos',

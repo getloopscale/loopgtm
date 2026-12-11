@@ -990,6 +990,12 @@ export const en = {
     from: (handle: string) => `From @${handle}`,
     newBot: 'New bot',
     addToTelegram: 'Add to Telegram',
+    teamRules: 'Team rules',
+    teamRulesLede:
+      'How every bot of this project works. Each one reads these rules before it answers; write them for your product and the way you like to work.',
+    teamRulesDefault: 'These are the default rules. Change them to fit your team.',
+    teamRulesCustom: 'These are your rules. Empty the box to leave the team with none.',
+    teamRulesReset: 'Use the default',
     newBotLede:
       'Start from a suggested teammate or make your own. You can change everything later in its profile.',
     suggested: 'Suggested teammates',

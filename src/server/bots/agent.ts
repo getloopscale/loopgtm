@@ -41,7 +41,26 @@ const ALL_TOOLS = [...CMO_TOOLS, currentTimeTool]
 type PreToolCall = NonNullable<HookHandlers['pre_tool_call']>
 
 /** The project a bot works for, as its prompt needs it. */
-export type BotProject = { id: string; name: string; language: string }
+export type BotProject = {
+  id: string
+  name: string
+  language: string
+  /** The owner's rules for how the team works; null or absent keeps DEFAULT_TEAM_RULES. */
+  teamRules?: string | null
+}
+
+/**
+ * How a team works until its owner writes otherwise. Each product and each owner wants its own,
+ * so these are only the starting text: the owner rewrites them on the Bots page, and an empty text
+ * leaves the team with none. The rules every bot must keep (facts from tools, nothing published
+ * from a chat) stay in SHARED_RULES, where the owner cannot remove them.
+ */
+export const DEFAULT_TEAM_RULES = `- Deliver complete work, and be proactive. Do the whole job in this turn without waiting to be asked for each part: read every source that bears on the question, start the tasks that refresh data that is missing or old, and hand the parts that belong to a teammate to them. When in doubt, do more: a complete answer with everything the owner will need beats a short one that needs a follow-up. Ask the owner only for what no tool gives you (a decision, a fact only they know, an approval), and bring your recommendation when you ask. End by saying what you did, what is still running and the next step you will take.`
+
+/** The team rules a project's bots follow: the owner's own, or the default when none were written. */
+export function teamRulesOf(project: Pick<BotProject, 'teamRules'>): string {
+  return (project.teamRules ?? DEFAULT_TEAM_RULES).trim()
+}
 
 /** Rules every bot follows, whatever its voice. */
 const SHARED_RULES = `## Rules for every bot
@@ -102,6 +121,9 @@ export function botSystemPrompt(
     team.length > 0 ? `## Your teammates\n${team.map((h) => `@${h}`).join(', ')}` : '',
     memory ? rememberedSection(memory) : '',
     SHARED_RULES,
+    teamRulesOf(project)
+      ? `## How this team works\nThe owner set these rules for every bot of the project.\n${teamRulesOf(project)}`
+      : '',
     isAnalyst(bot) ? ANALYST_RULES : '',
     ownerTalks(channel) ? OWNER_RULES : '',
     channel === 'app' ? APP_RULES : '',

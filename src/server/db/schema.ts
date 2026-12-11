@@ -38,6 +38,11 @@ export const projects = pgTable(
      * when the project has no sign up source connected.
      */
     signupsDatabaseId: text('signups_database_id'),
+    /**
+     * How the project's bots work, in the owner's words, read by every bot before each turn. Null
+     * keeps LoopGTM's default rules; an empty text means no team rules at all.
+     */
+    teamRules: text('team_rules'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('projects_site_url_idx').on(t.siteUrl)],
