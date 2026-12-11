@@ -8,6 +8,17 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- Blog articles can carry three new kinds of figure drawn from their sources: a flow of steps, a
+  before and after in rows, and a bar chart whose values are written as the source writes them (#PR)
+
+### Changed
+
+- When the site keeps a cover kit in `content/blog/covers/symbols.json`, a blog cover is one
+  hand-drawn symbol from that kit on the colour of the article's first topic, and no image model is
+  called; a site without the kit keeps covers drawn by the image model (#PR)
+
 ## [0.13.0] - 2026-12-11
 
 ### Added
