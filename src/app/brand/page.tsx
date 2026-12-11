@@ -1,5 +1,15 @@
 import { Alert, Badge, Button } from '@getloopscale/ui'
-import { Ban, History, Image, Images, Palette, RotateCcw, Shapes, Type } from 'lucide-react'
+import {
+  Ban,
+  History,
+  Image,
+  Images,
+  Palette,
+  RotateCcw,
+  Shapes,
+  Sparkles,
+  Type,
+} from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 
 import {
@@ -322,7 +332,8 @@ function ProjectBrand({ project, choice }: { project: ProjectView; choice: React
   const path = `/api/projects/${project.id}/brand`
   const brand = useResource<BrandView>(path, { everyMs: 30_000 })
   const [message, setMessage] = useState<string>()
-  const canRestore = project.role === 'owner' || project.role === 'editor'
+  const [generation, setGeneration] = useState<'idle' | 'starting' | 'queued'>('idle')
+  const canEdit = project.role === 'owner' || project.role === 'editor'
 
   async function restore(version: BrandVersionView) {
     if (!window.confirm(t.brand.restoreConfirm(version.number))) return
@@ -332,6 +343,18 @@ function ProjectBrand({ project, choice }: { project: ProjectView; choice: React
       await brand.refresh()
     } catch (e) {
       setMessage(`${t.brand.restoreError}: ${e instanceof Error ? e.message : String(e)}`)
+    }
+  }
+
+  async function generate() {
+    setMessage(undefined)
+    setGeneration('starting')
+    try {
+      await post(`${path}/generate`)
+      setGeneration('queued')
+    } catch (e) {
+      setGeneration('idle')
+      setMessage(`${t.brand.generateError}: ${e instanceof Error ? e.message : String(e)}`)
     }
   }
 
@@ -371,6 +394,24 @@ function ProjectBrand({ project, choice }: { project: ProjectView; choice: React
           lede={active ? t.brand.active(active.number) : undefined}
           action={choice}
         >
+          {canEdit ? (
+            <div className="space-y-2 border-b border-border p-3">
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={generation === 'starting'}
+                onClick={() => void generate()}
+              >
+                <Sparkles aria-hidden className="size-3.5" />
+                {generation === 'starting' ? t.brand.generating : t.brand.generate}
+              </Button>
+              {generation === 'queued' ? (
+                <p role="status" className="text-xs text-muted-foreground">
+                  {t.brand.generateQueued}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
           {message ? (
             <div className="p-3">
               <Alert intent="destructive" title={message} />
@@ -382,7 +423,7 @@ function ProjectBrand({ project, choice }: { project: ProjectView; choice: React
                 <VersionRow
                   key={version.id}
                   version={version}
-                  canRestore={canRestore}
+                  canRestore={canEdit}
                   onRestore={() => void restore(version)}
                 />
               ))}
@@ -396,7 +437,10 @@ function ProjectBrand({ project, choice }: { project: ProjectView; choice: React
   )
 }
 
-/** The project's brand kit, read only: colours, type, logos, symbols and rules, and its history. */
+/**
+ * The project's brand kit: colours, type, logos, symbols and rules, its history, and a button that
+ * generates a new version from the site.
+ */
 export default function BrandPage() {
   const { t } = useCopy()
   return (

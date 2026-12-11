@@ -40,29 +40,40 @@ export function summarizeCss(css: string): string {
     .slice(0, MAX_SUMMARY)
 }
 
+/** The home page's HTML and the CSS it loads from its own site, inline styles last. */
+export type SiteStyles = { home: string; sheets: { url: string; css: string }[] }
+
 /**
  * The stylesheets the home page loads from its own site, plus its inline styles (under the page's
  * own URL). A stylesheet on another host is a library or a font service, not the brand.
  */
-export async function collectStyles(siteUrl: string, fetch: FetchPage): Promise<Stylesheet[]> {
+export async function readSiteStyles(siteUrl: string, fetch: FetchPage): Promise<SiteStyles> {
   const origin = new URL(siteUrl).origin
-  const home = await fetch(siteUrl)
-  if (!home.ok) throw new Error(`The home page ${siteUrl} answered ${home.status}`)
-  const $ = load(await home.text())
+  const res = await fetch(siteUrl)
+  if (!res.ok) throw new Error(`The home page ${siteUrl} answered ${res.status}`)
+  const home = await res.text()
+  const $ = load(home)
   const hrefs = $('link[rel~="stylesheet"]')
     .map((_, el) => $(el).attr('href'))
     .get()
     .map((href) => new URL(href, siteUrl))
     .filter((url) => url.origin === origin)
     .map((url) => url.href)
-  const styles: Stylesheet[] = []
+  const sheets: SiteStyles['sheets'] = []
   for (const href of [...new Set(hrefs)].slice(0, 6)) {
-    const res = await fetch(href)
-    if (!res.ok) continue
-    const summary = summarizeCss(await res.text())
-    if (summary) styles.push({ url: href, summary })
+    const sheet = await fetch(href)
+    if (!sheet.ok) continue
+    sheets.push({ url: href, css: await sheet.text() })
   }
-  const inline = summarizeCss($('style').text())
-  if (inline) styles.push({ url: siteUrl, summary: inline })
-  return styles
+  const inline = $('style').text()
+  if (inline.trim()) sheets.push({ url: siteUrl, css: inline })
+  return { home, sheets }
+}
+
+/** A summary of each stylesheet `readSiteStyles` finds, for the design guide. */
+export async function collectStyles(siteUrl: string, fetch: FetchPage): Promise<Stylesheet[]> {
+  const { sheets } = await readSiteStyles(siteUrl, fetch)
+  return sheets
+    .map((sheet) => ({ url: sheet.url, summary: summarizeCss(sheet.css) }))
+    .filter((s) => s.summary)
 }
