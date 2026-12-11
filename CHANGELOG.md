@@ -8,6 +8,13 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-10
+
+### Fixed
+
+- A bot's screen on the Computer tab fits the room under its buttons. It was taller than the tab
+  and scrolled Take over and Chrome's address bar out of view when it connected (#37)
+
 ## [0.7.0] - 2026-12-10
 
 ### Added
@@ -464,7 +471,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.7.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.7.1...develop
+[0.7.1]: https://github.com/getloopscale/loopgtm/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/getloopscale/loopgtm/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/getloopscale/loopgtm/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/getloopscale/loopgtm/compare/v0.4.2...v0.5.0
