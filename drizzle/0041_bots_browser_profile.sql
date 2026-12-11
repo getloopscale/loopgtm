@@ -1,0 +1,1 @@
+ALTER TABLE "bots" ADD COLUMN "browser_profile" text;

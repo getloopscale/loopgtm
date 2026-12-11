@@ -3,19 +3,36 @@ import { describe, expect, it } from 'vitest'
 import { followUps } from './follow-ups'
 
 const ARTICLE = '00000000-0000-0000-0000-0000000000a1'
+const CARD = '00000000-0000-0000-0000-0000000000c1'
 
 describe('the work an approved card starts after it is published', () => {
-  it('asks for an X summary of a blog article', () => {
-    expect(followUps({ channel: 'blog', payload: { articleId: ARTICLE } }, 'published')).toEqual([
-      { name: 'x-article-summary', input: { articleId: ARTICLE } },
+  it('puts a blog article on the live site and asks for its X and LinkedIn summaries', () => {
+    expect(
+      followUps({ id: CARD, channel: 'blog', payload: { articleId: ARTICLE } }, 'published'),
+    ).toEqual([
+      { name: 'ship-article', input: { draftId: CARD }, key: `ship-article:${CARD}` },
+      {
+        name: 'x-article-summary',
+        input: { articleId: ARTICLE },
+        key: `x-article-summary:${ARTICLE}`,
+      },
+      {
+        name: 'linkedin-article-summary',
+        input: { articleId: ARTICLE },
+        key: `linkedin-article-summary:${ARTICLE}`,
+      },
     ])
   })
 
   it('starts nothing when the blog card did not go out', () => {
-    expect(followUps({ channel: 'blog', payload: { articleId: ARTICLE } }, 'failed')).toEqual([])
+    expect(
+      followUps({ id: CARD, channel: 'blog', payload: { articleId: ARTICLE } }, 'failed'),
+    ).toEqual([])
   })
 
   it('starts nothing after an X or LinkedIn post', () => {
-    expect(followUps({ channel: 'x', payload: { articleId: ARTICLE } }, 'published')).toEqual([])
+    expect(
+      followUps({ id: CARD, channel: 'x', payload: { articleId: ARTICLE } }, 'published'),
+    ).toEqual([])
   })
 })

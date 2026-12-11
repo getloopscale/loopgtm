@@ -33,6 +33,7 @@ function fakeService(session: BrowserSession = { state: 'off' }) {
       state.touched++
     },
     cdpEndpoint: async () => 'http://127.0.0.1:9223',
+    signedIn: async () => true,
   }
   return { service, state }
 }

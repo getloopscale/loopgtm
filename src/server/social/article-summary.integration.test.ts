@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import pg from 'pg'
@@ -62,7 +62,7 @@ describe.skipIf(!url)('the X summary of a published blog article, in Postgres', 
   })
 
   it('queues one X thread under the X agent when the team has no X specialist, ending with the article', async () => {
-    expect(await queueArticleSummary(db, article, { signal, generate })).toBe(1)
+    expect(await queueArticleSummary(db, article, 'x', { signal, generate })).toBe(1)
     const cards = await db.select().from(schema.drafts).where(eq(schema.drafts.projectId, project))
     expect(cards).toHaveLength(1)
     expect(cards[0]).toMatchObject({
@@ -77,7 +77,7 @@ describe.skipIf(!url)('the X summary of a published blog article, in Postgres', 
 
   it('never queues a second summary of the same article', async () => {
     const write = vi.fn(generate)
-    expect(await queueArticleSummary(db, article, { signal, generate: write })).toBe(0)
+    expect(await queueArticleSummary(db, article, 'x', { signal, generate: write })).toBe(0)
     expect(write).not.toHaveBeenCalled()
     const cards = await db.select().from(schema.drafts).where(eq(schema.drafts.projectId, project))
     expect(cards).toHaveLength(1)
@@ -96,8 +96,39 @@ describe.skipIf(!url)('the X summary of a published blog article, in Postgres', 
       tools: ['queue_x_post'],
       tasks: [],
     })
-    expect(await queueArticleSummary(db, article, { signal, generate })).toBe(1)
+    expect(await queueArticleSummary(db, article, 'x', { signal, generate })).toBe(1)
     const [card] = await db.select().from(schema.drafts).where(eq(schema.drafts.projectId, project))
     expect(card!.agent).toBe('talon')
+  })
+
+  it('queues one LinkedIn post under the bot that writes LinkedIn posts, ending with the article', async () => {
+    await db.insert(schema.bots).values({
+      projectId: project,
+      handle: 'quill',
+      name: 'Quill',
+      stage: 'content',
+      role: 'LinkedIn',
+      voice: 'Plain.',
+      instructions: 'Own LinkedIn.',
+      tools: ['start_task'],
+      tasks: ['linkedin-posts'],
+    })
+    const write = vi.fn(async () => [
+      { posts: ['We cut deploys to 40 seconds.'], rationale: 'Blog: deploys' },
+    ])
+
+    expect(await queueArticleSummary(db, article, 'linkedin', { signal, generate: write })).toBe(1)
+    expect(await queueArticleSummary(db, article, 'linkedin', { signal, generate: write })).toBe(0)
+
+    const posts = await db
+      .select()
+      .from(schema.drafts)
+      .where(and(eq(schema.drafts.projectId, project), eq(schema.drafts.channel, 'linkedin')))
+    expect(posts).toHaveLength(1)
+    expect(posts[0]).toMatchObject({
+      agent: 'quill',
+      body: `We cut deploys to 40 seconds.\n\n${site}blog/deploys/`,
+      payload: { article: `${site}blog/deploys/` },
+    })
   })
 })

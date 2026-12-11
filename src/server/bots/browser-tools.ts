@@ -201,7 +201,7 @@ async function byRef(page: Page, ref: string) {
 }
 
 export function browserTools(
-  bot: { id: string; name: string; handle: string },
+  bot: { id: string; name: string; handle: string; browserProfile?: string | null },
   deps: BrowserToolDeps,
 ) {
   const connect = deps.connect ?? playwrightConnect
@@ -242,7 +242,7 @@ export function browserTools(
           if (session.state === 'on' && session.botId === bot.id && session.mode === 'login') {
             return OWNER_HAS_CONTROL
           }
-          await deps.service.start(bot.id, 'agent')
+          await deps.service.start(bot.id, 'agent', bot.browserProfile)
           return `Your browser is on. The owner can watch it at ${deps.computerLink}. Use browser_open next. ${CONSEQUENTIAL}`
         } catch (error) {
           if (error instanceof BrowserBusyError) {

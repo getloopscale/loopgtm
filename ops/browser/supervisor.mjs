@@ -2,7 +2,9 @@
 // through noVNC. The app is its only client, over the compose network.
 //
 //   GET    /sessions/current        the Chrome that is on, or { state: 'off' }
-//   POST   /sessions                { botId, mode } turns on the bot's Chrome in a mode
+//   POST   /sessions                { botId, mode, profile? } turns on the bot's Chrome in a mode,
+//                                    in its own profile or in the shared one it names
+//   GET    /profiles/<name>/sign-in?site=x   whether the profile holds a live sign-in to the site
 //   POST   /sessions/current/touch  counts as use, so the idle timer starts again
 //   DELETE /sessions/current        turns the Chrome off
 //
@@ -14,10 +16,13 @@
 //
 // Xvfb, x11vnc and websockify run for the life of the container; only Chrome comes and goes.
 import { spawn } from 'node:child_process'
-import { mkdir, readdir, rm } from 'node:fs/promises'
+import { copyFile, mkdir, readdir, rm } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { createServer as createTcpServer, connect } from 'node:net'
 import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+
+import { SIGN_IN_COOKIES, signedIn } from './sign-in.mjs'
 
 const PORT = Number(process.env.PORT ?? 8091)
 const PROFILES = process.env.PROFILES_DIR ?? '/profiles'
@@ -31,6 +36,8 @@ const NOVNC_DIR = process.env.NOVNC_DIR ?? '/usr/share/novnc'
 const SIZE = { width: 1280, height: 800 }
 const BOT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const MODES = new Set(['login', 'agent'])
+/** A shared profile, named after the account it holds: `x-acme`. Never a path. */
+const PROFILE = /^[a-z0-9][a-z0-9-]{0,39}$/
 
 class HttpError extends Error {
   constructor(status, message, extra = {}) {
@@ -160,8 +167,8 @@ async function stopChrome(reason) {
   log('browser.chrome_stopped', { botId, reason })
 }
 
-async function startChrome(botId, mode) {
-  const profile = join(PROFILES, botId)
+async function startChrome(botId, mode, profileName) {
+  const profile = join(PROFILES, profileName ?? botId)
   await mkdir(profile, { recursive: true })
   // A new container has a new host name, and Chrome would take the profile as in use elsewhere.
   for (const lock of ['SingletonLock', 'SingletonSocket', 'SingletonCookie'])
@@ -209,7 +216,36 @@ async function startChrome(botId, mode) {
     await sleep(1_500)
     if (current !== session) throw new HttpError(503, 'Chrome exited while starting')
   }
-  log('browser.chrome_started', { botId, mode })
+  log('browser.chrome_started', { botId, mode, profile: profileName ?? botId })
+}
+
+/**
+ * Reads the sign-in cookies of a profile from a copy of its Cookies database, which Chrome keeps
+ * locked while it runs. A profile never used has no database and holds no sign-in.
+ */
+async function profileSignedIn(name, site) {
+  const source = join(PROFILES, name, 'Default', 'Cookies')
+  const copy = join(tmpdir(), `cookies-${name}-${Date.now()}`)
+  try {
+    await copyFile(source, copy)
+  } catch (e) {
+    if (e.code === 'ENOENT') return false
+    throw e
+  }
+  const { DatabaseSync } = await import('node:sqlite')
+  const db = new DatabaseSync(copy, { readOnly: true })
+  try {
+    const cookie = SIGN_IN_COOKIES[site]
+    db.exec('PRAGMA query_only = 1')
+    const query = db.prepare('SELECT host_key, name, expires_utc FROM cookies WHERE name = ?')
+    // Chrome's times pass 2^53, so they are read as BigInt to stay exact.
+    query.setReadBigInts(true)
+    const rows = query.all(cookie.name)
+    return signedIn(rows, site)
+  } finally {
+    db.close()
+    await rm(copy, { force: true })
+  }
 }
 
 let busy = Promise.resolve()
@@ -246,8 +282,20 @@ async function handle(req) {
     current.lastUsedAt = Date.now()
     return [200, view()]
   }
+  const signIn = /^\/profiles\/([^/]+)\/sign-in$/.exec(url.pathname)
+  if (signIn && req.method === 'GET') {
+    const name = decodeURIComponent(signIn[1])
+    const site = url.searchParams.get('site') ?? ''
+    if (!PROFILE.test(name) && !BOT_ID.test(name))
+      throw new HttpError(400, 'the profile must be a profile name or a bot id')
+    if (!Object.hasOwn(SIGN_IN_COOKIES, site))
+      throw new HttpError(400, `site must be one of ${Object.keys(SIGN_IN_COOKIES).join(', ')}`)
+    return [200, { signedIn: await profileSignedIn(name, site) }]
+  }
   if (url.pathname === '/sessions' && req.method === 'POST') {
-    const { botId, mode } = await body(req)
+    const { botId, mode, profile } = await body(req)
+    if (profile !== undefined && (typeof profile !== 'string' || !PROFILE.test(profile)))
+      throw new HttpError(400, 'profile must be up to 40 lowercase letters, digits and dashes')
     if (typeof botId !== 'string' || !BOT_ID.test(botId))
       throw new HttpError(400, 'botId must be a bot id (uuid)')
     if (!MODES.has(mode)) throw new HttpError(400, "mode must be 'login' or 'agent'")
@@ -261,7 +309,7 @@ async function handle(req) {
         return [200, view()]
       }
       await stopChrome(`switching to ${mode}`)
-      await startChrome(botId, mode)
+      await startChrome(botId, mode, profile)
       return [200, view()]
     })
   }

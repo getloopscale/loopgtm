@@ -8,6 +8,23 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-11
+
+### Added
+
+- Autopilot for each project, turned on in the Team rules window: the team works alone, blog
+  articles publish without approval, and their pull request is merged and promoted to the branch
+  the site deploys from, but only while that branch holds nothing but articles (#54)
+- On autopilot, every X and LinkedIn card goes to the owner in Slack, signed by the project's
+  lead bot, with Publish, Skip and Adjust; a summary of an article waits until the article is
+  live, and a card still waiting after 8 hours is sent once more (#54)
+- Shared browser profiles: a bot can sign in with a profile named after the account, such as
+  `x-yourbrand`, set in its computer panel, so one sign-in serves every bot that names it (#55)
+- Each morning LoopGTM checks the X, LinkedIn and Google sign-ins of the shared profiles, and the
+  lead bot tells the owner in Slack about each one that is signed out (#55)
+- A published blog article also gets a LinkedIn post that sums it up, written by the bot with the
+  LinkedIn posts task and ending with the article's address, next to its X thread (#56)
+
 ## [0.11.0] - 2026-12-11
 
 ### Added
@@ -546,7 +563,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.11.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.12.0...develop
+[0.12.0]: https://github.com/getloopscale/loopgtm/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/getloopscale/loopgtm/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/getloopscale/loopgtm/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/getloopscale/loopgtm/compare/v0.8.0...v0.9.0

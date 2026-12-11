@@ -16,6 +16,8 @@ import {
   setTeamRules,
   TeamError,
   teamRules,
+  autopilot,
+  setAutopilot,
 } from './store'
 
 const url = process.env.DATABASE_URL
@@ -94,6 +96,15 @@ describe.skipIf(!url)('project members in Postgres', () => {
     expect(await teamRules(db, a)).toBe('')
     await setTeamRules(db, a, null)
     expect(await teamRules(db, a)).toBeNull()
+  })
+
+  it('keeps a project off autopilot until the owner turns it on, for that project only', async () => {
+    expect(await autopilot(db, a)).toBe(false)
+    await setAutopilot(db, a, true)
+    expect(await autopilot(db, a)).toBe(true)
+    expect(await autopilot(db, b)).toBe(false)
+    await setAutopilot(db, a, false)
+    expect(await autopilot(db, a)).toBe(false)
   })
 
   it('refuses team rules longer than the limit', async () => {

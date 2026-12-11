@@ -37,6 +37,8 @@ export type BotChange = {
   enabled?: boolean
   /** The face the owner picked; null goes back to the one its handle and stage give it. */
   look?: BotLook | null
+  /** The shared browser profile to sign in with; null goes back to the bot's own. */
+  browserProfile?: string | null
 }
 
 /** Adds the preset bots a project does not have yet. A bot the owner edited is left as it is. */

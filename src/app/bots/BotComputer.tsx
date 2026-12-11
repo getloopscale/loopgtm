@@ -7,6 +7,7 @@ import { Quiet } from '../components/ui/Surface'
 import { patch, post } from '../lib/api'
 import { useCopy } from '../lib/copy'
 import { useResource, type Resource } from '../lib/live'
+import { BrowserProfileField } from './BrowserProfileField'
 
 type Action = 'watch' | 'take' | 'release' | 'stop'
 
@@ -222,6 +223,15 @@ export function BotComputer({
           <span className="block text-xs text-muted-foreground">{c.computerAllowHint}</span>
         </span>
       </label>
+      {allowed ? (
+        <BrowserProfileField
+          key={bot.browserProfile ?? ''}
+          base={base}
+          handle={bot.handle}
+          value={bot.browserProfile}
+          onSaved={onSaved}
+        />
+      ) : null}
       {error ? (
         <p role="alert" className="text-sm text-destructive">
           {c.computerError}: {error}

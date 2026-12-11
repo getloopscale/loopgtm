@@ -25,6 +25,7 @@ function bot(handle: string, name: string): Bot {
     preset: true,
     enabled: true,
     look: null,
+    browserProfile: null,
     lastReadAt: new Date(),
     createdAt: new Date(),
     updatedAt: new Date(),

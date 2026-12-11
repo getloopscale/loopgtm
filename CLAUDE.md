@@ -25,3 +25,7 @@ See `.claude/settings.json` for safe-default permissions.
 Add project-specific context below this line (team conventions, business domain, external APIs):
 
 <!-- YOUR PROJECT CONTEXT HERE -->
+
+## Reuse LoopZero first
+
+This product is built on LoopZero. Before writing code for a capability, check whether the installed `loopzero-*` packages or the sibling LoopZero repositories already ship it, by reading the types under `node_modules/<package>/dist`. Code that another product would need goes into LoopZero first, then into this product. Use the `loopzero-reuse` skill for this when it is available.

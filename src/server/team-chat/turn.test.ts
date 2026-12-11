@@ -19,6 +19,7 @@ function teammate(handle: string, role: string): Bot {
     preset: true,
     enabled: true,
     look: null,
+    browserProfile: null,
     lastReadAt: new Date(),
     createdAt: new Date(),
     updatedAt: new Date(),
