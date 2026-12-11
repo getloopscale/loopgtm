@@ -999,6 +999,10 @@ export const en = {
     autopilot: 'Autopilot',
     autopilotHint:
       'The team works alone. Blog articles go online without your approval; every X and LinkedIn post comes to you in Slack and goes out only when you tap Publish.',
+    browserProfile: 'Shared browser profile',
+    browserProfileSave: 'Save profile',
+    browserProfileHint:
+      "Name the account, such as x-yourbrand. Every bot with the same name shares one sign-in, kept between deploys; LoopGTM tells you in Slack when the X, LinkedIn or Google account is signed out. Empty uses this bot's own profile.",
     newBotLede:
       'Start from a suggested teammate or make your own. You can change everything later in its profile.',
     suggested: 'Suggested teammates',

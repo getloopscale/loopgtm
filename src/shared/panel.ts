@@ -615,6 +615,8 @@ export type BotView = {
   enabled: boolean
   /** The face the owner picked; null draws the one its handle and stage give it. */
   look: BotLook | null
+  /** The shared browser profile it signs in with, such as `x-acme`; null uses its own. */
+  browserProfile: string | null
   /** The newest message of its conversation, from any channel. */
   lastMessage: { role: 'owner' | 'bot'; text: string; createdAt: string } | null
   /** Its replies since the owner last opened the conversation. */
