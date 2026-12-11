@@ -8,6 +8,12 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Changed
+
+- Article covers use the project's brand kit: its symbols in its colours, on its colour for the
+  article's first topic. A project whose kit has no symbols still gets a cover from the image model,
+  which is told to avoid every picture the kit bans (#PR)
+
 ## [0.17.0] - 2026-12-11
 
 ### Added

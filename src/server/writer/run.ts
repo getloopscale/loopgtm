@@ -3,17 +3,17 @@ import { resolveWebSearchAdapter, screenedFetch } from 'loopzero-agents/tools'
 import { generateImage } from 'loopzero-sdk'
 
 import type { TaskContext } from '../automations/tasks'
+import { activeKit } from '../brand/store'
 import type { Database } from '../db'
 import { articles, documents, pages, projects } from '../db/schema'
 import { renderFigure } from '../images/figure'
 import { saveImage } from '../images/library'
-import { renderSymbolCover } from '../images/symbol-cover'
 import { agentModel } from '../models/model'
 import { runForResult } from '../models/run'
 import { projectSiteRepo } from '../publishers/project-repo'
 import { addDraft } from '../queue/store'
 import { recordUsage } from '../usage/ledger'
-import { siteCoverKit, siteSymbolSvg } from './cover-kit'
+import { drawCover } from './cover'
 import { contentIdeas } from './ideas'
 import { readPageText } from './read-page'
 import { articleResultSchema } from './result-schema'
@@ -39,14 +39,14 @@ export async function runWriteArticle(articleId: string, { db, signal, extendLea
     const adapter = search.adapter
     const repo = await projectSiteRepo(db, article.projectId)
     const topics = await siteTopics(repo)
-    const coverKit = await siteCoverKit(repo)
+    const kit = (await activeKit(db, article.projectId))?.kit ?? null
     const written = await writeArticle({
       topic: article.topic,
       plan: article.plan,
       pages: crawled,
       voice: voice?.state === 'ready' ? voice.content : null,
       topics,
-      coverKit,
+      kit,
       search: (q) => adapter(q, SEARCH_RESULTS),
       readPage: async (url) => {
         await extendLease(300)
@@ -72,38 +72,26 @@ export async function runWriteArticle(articleId: string, { db, signal, extendLea
       },
       cover: async (request) => {
         await extendLease(300)
-        if ('symbol' in request) {
-          // Drawn from the site's kit: no image model is called, so no model usage is booked.
-          if (!coverKit || 'missing' in repo) {
-            throw new Error(
-              `The cover symbol "${request.symbol}" was asked for without a cover kit`,
-            )
-          }
-          const bytes = await renderSymbolCover({
-            symbolSvg: await siteSymbolSvg(repo, request.symbol),
-            background: request.background,
-            accent: coverKit.accent,
-            paper: coverKit.paper,
+        return drawCover(request, kit, async (prompt) => {
+          const image = await generateImage({
+            route: 'chatgpt',
+            model: agentModel().split('/').pop(),
+            prompt,
+            signal,
           })
-          return { bytes, mimeType: 'image/webp' }
-        }
-        const image = await generateImage({
-          route: 'chatgpt',
-          model: agentModel().split('/').pop(),
-          prompt: `${request.prompt}. Flat illustration, wide 16:9 composition, no text or letters.`,
-          signal,
+          // A symbol drawn from the kit calls no model, so only a generated picture is booked.
+          await recordUsage(db, {
+            projectId: article.projectId,
+            agent: 'writer',
+            kind: 'model',
+            provider: 'openai-chatgpt',
+            model: 'image_generation',
+            inputTokens: 0,
+            outputTokens: 0,
+            costUsd: null,
+          })
+          return { bytes: image.image, mimeType: image.mimeType }
         })
-        await recordUsage(db, {
-          projectId: article.projectId,
-          agent: 'writer',
-          kind: 'model',
-          provider: 'openai-chatgpt',
-          model: 'image_generation',
-          inputTokens: 0,
-          outputTokens: 0,
-          costUsd: null,
-        })
-        return { bytes: image.image, mimeType: image.mimeType }
       },
       drawFigure: (figure) => renderFigure(figure),
     })
