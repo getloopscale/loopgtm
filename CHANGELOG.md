@@ -8,6 +8,13 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- `scripts/import-brand.ts --project <id|name> --from <dir>` makes a site checkout laid out as the
+  LoopScale website the project's active brand kit, and `--github` reads the project's own
+  repository instead; it refuses a logo outside the SVG allowlist or a symbol that no longer draws
+  as the site's cover file, and a second run with the same files inserts nothing (#PR)
+
 ## [0.16.0] - 2026-12-11
 
 ### Added
