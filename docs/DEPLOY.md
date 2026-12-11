@@ -61,6 +61,51 @@ The `renderer` service makes the short videos of module 18 (`docs/adr/0001-short
 It has no setting of its own: it answers only on the compose network and writes into the `videos`
 volume it shares with the app. A render takes about 30 seconds per aspect ratio on a 2 CPU server.
 
+## The GitHub App
+
+Articles and code fixes reach each project's repository through the LoopGTM GitHub App
+(`docs/ACCOUNTS.md`). Its private key stays on the server: the compose file mounts
+`ops/deploy/secrets` read-only at `/run/secrets/loopgtm`, and `.dockerignore` keeps it out of the
+image. The app runs as the `node` user (uid 1000), which must be able to read it:
+
+```bash
+mkdir -p ops/deploy/secrets && chmod 700 ops/deploy/secrets
+cp loopgtm.private-key.pem ops/deploy/secrets/github-app.pem
+sudo chown 1000:1000 ops/deploy/secrets ops/deploy/secrets/github-app.pem
+chmod 400 ops/deploy/secrets/github-app.pem
+```
+
+Then in `ops/deploy/.env`:
+
+```bash
+GITHUB_APP_ID=
+GITHUB_APP_SLUG=
+GITHUB_APP_PRIVATE_KEY_FILE=/run/secrets/loopgtm/github-app.pem
+```
+
+`SITE_GITHUB_REPO` and `SITE_GITHUB_BASE` are no longer read, and `GITHUB_TOKEN` is used for
+articles and code fixes only when no App is set.
+
+### Connecting the LoopScale project once
+
+Each project publishes to the repository connected to it, and a project without one publishes
+nowhere. The release that brought per-project repositories leaves every existing project
+unconnected, so right after deploying it, connect the LoopScale project to the site it published to
+before, with the checks Setup runs (the App installed on the repository, the base branch present):
+
+1. Install the App on `getloopscale/website` from `https://github.com/apps/<slug>/installations/new`.
+2. Deploy, so the migration adds the repository columns.
+3. On the server, in `ops/deploy`:
+
+```bash
+docker compose exec app npx tsx scripts/set-project-repo.ts --project LoopScale --repo getloopscale/website --base workspace
+```
+
+It prints the project and the repository it now publishes to, or the reason it refused. `--project`
+takes the project's id or its exact name. Until it runs, a blog card of that project fails with
+"has no GitHub repository connected", so run it right after the deploy. Setup shows the same
+connection under Repository and can change it later.
+
 ## The bots' browser
 
 The `browser` service (`ops/browser`) is the bots' own Chrome. It runs one at a time, with a profile

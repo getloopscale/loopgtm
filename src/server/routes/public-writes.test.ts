@@ -63,6 +63,8 @@ const OWNER_WRITES = [
   'PUT projects/[id]/language.ts',
   // Points the project at a database in the owner's Cloudflare account.
   'PUT projects/[id]/signups.ts',
+  // Points the project's articles and code fixes at a GitHub repository.
+  'PUT projects/[id]/site-repo.ts',
   'POST projects/[id]/bots.ts',
   'DELETE projects/[id]/bots/[handle].ts',
   'POST projects/[id]/bots/[handle]/messages.ts',
@@ -83,7 +85,11 @@ const OWNER_WRITES = [
 ]
 
 /** Screens only the owner reads: a bot's computer is a browser signed in to its accounts. */
-const OWNER_READS = ['projects/[id]/bots/[handle]/computer.ts']
+const OWNER_READS = [
+  'projects/[id]/bots/[handle]/computer.ts',
+  // Lists every repository of every installation of the GitHub App, not only this project's.
+  'projects/[id]/site-repo/reachable.ts',
+]
 
 describe('what a team member can reach', () => {
   it('a viewer reads every screen of a project', () => {

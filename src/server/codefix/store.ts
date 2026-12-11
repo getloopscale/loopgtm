@@ -5,13 +5,8 @@ import type { TaskContext } from '../automations/tasks'
 import type { Database } from '../db'
 import { auditFindings, auditRuns, codeFixes, geoAnswers, geoPrompts } from '../db/schema'
 import { runForResult } from '../models/run'
-import {
-  listFiles,
-  openPullRequest,
-  readFile,
-  siteRepo,
-  type GitHubRepo,
-} from '../publishers/github'
+import { listFiles, openPullRequest, readFile } from '../publishers/github'
+import { projectSiteRepo } from '../publishers/project-repo'
 import { runCodeFix, type FixTask } from './codefix'
 
 export type FixSource = 'audit' | 'geo'
@@ -82,12 +77,8 @@ export async function queueCodeFix(
 
 const editSchema = z.object({ path: z.string().min(1), find: z.string(), replace: z.string() })
 
-/** Runs one queued fix against the site's repository and records the pull request. */
-export async function runCodeFixJob(
-  fixId: string,
-  { db, signal, extendLease }: TaskContext,
-  repo: GitHubRepo | { missing: string } = siteRepo(),
-) {
+/** Runs one queued fix against the repository of the fix's project and records the pull request. */
+export async function runCodeFixJob(fixId: string, { db, signal, extendLease }: TaskContext) {
   const [fix] = await db.select().from(codeFixes).where(eq(codeFixes.id, fixId))
   if (!fix) throw new Error(`Code fix ${fixId} does not exist`)
   const finish = (set: Partial<typeof codeFixes.$inferInsert>) =>
@@ -96,6 +87,7 @@ export async function runCodeFixJob(
       .set({ ...set, finishedAt: new Date() })
       .where(eq(codeFixes.id, fixId))
   try {
+    const repo = await projectSiteRepo(db, fix.projectId)
     if ('missing' in repo) throw new Error(repo.missing)
     const found = await fixTask(db, fix.source as FixSource, fix.sourceId)
     if (!found) throw new Error('The finding or answer is gone')

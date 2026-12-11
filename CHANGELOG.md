@@ -8,6 +8,18 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- Each project connects its own GitHub repository in Setup, under Repository, through the LoopGTM
+  GitHub App, picked from the repositories the App reaches and checked for the App and the base
+  branch before it is saved (#PR)
+
+### Changed
+
+- Articles and code fixes go to the project's own repository instead of one site set by the
+  environment, with a token the GitHub App mints for that repository; `SITE_GITHUB_REPO` is no
+  longer read (#PR)
+
 ## [0.14.0] - 2026-12-11
 
 ### Added

@@ -9,3 +9,6 @@ dist
 storage
 scripts-local
 BACKLOG.md
+# The GitHub App key lives on the server, mounted read-only, never in the image.
+ops/deploy/secrets
+**/*.pem
