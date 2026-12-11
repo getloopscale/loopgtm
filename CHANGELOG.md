@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-11
+
 ### Added
 
 - `GET /api/projects/:id/brand` returns the project's active brand kit and its version history,
@@ -607,7 +609,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.15.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.16.0...develop
+[0.16.0]: https://github.com/getloopscale/loopgtm/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/getloopscale/loopgtm/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/getloopscale/loopgtm/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/getloopscale/loopgtm/compare/v0.12.0...v0.13.0
