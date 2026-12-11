@@ -27,6 +27,7 @@
     "discord.js": "^14.28.1",
     "drizzle-orm": "^0.45.4",
     "echarts": "6.1.0",
+    "fontkit": "3.0.0",
     "grammy": "^1.48.0",
     "hast-util-sanitize": "^5.0.0",
     "hast-util-to-jsx-runtime": "^2.0.0",
@@ -58,6 +59,7 @@
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",
     "@testing-library/react": "^16.0.0",
+    "@types/fontkit": "2.0.9",
     "@types/node": "^22.0.0",
     "@types/pg": "8.23.1",
     "@types/react": "^19.0.0",

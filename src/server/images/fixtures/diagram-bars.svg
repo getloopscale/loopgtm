@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="322" font-family="'Hanken Grotesk', 'DejaVu Sans', sans-serif">
+<rect width="1200" height="322" rx="16" fill="#F4F3EF"/>
+<text x="56" y="62" font-size="22" font-weight="700" fill="#16191A">Monthly price</text>
+<text x="56" y="135" font-size="20" fill="#16191A">Pro</text>
+<rect x="356" y="106" width="542.4" height="44" rx="8" fill="#C4E34F"/>
+<text x="912.4" y="135" font-size="20" font-weight="700" fill="#16191A">$20</text><text x="56" y="201" font-size="20" fill="#16191A">Rival</text>
+<rect x="356" y="172" width="678" height="44" rx="8" fill="#16191A"/>
+<text x="1048" y="201" font-size="20" font-weight="700" fill="#16191A">$25</text><line x1="56" y1="244" x2="1144" y2="244" stroke="#DCDAD3" stroke-width="2"/><text x="56" y="278" font-size="17" fill="#5A615F">Prices from the vendors</text></svg>

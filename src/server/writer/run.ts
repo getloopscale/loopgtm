@@ -4,6 +4,7 @@ import { generateImage } from 'loopzero-sdk'
 
 import type { TaskContext } from '../automations/tasks'
 import { activeKit } from '../brand/store'
+import { brandStyle } from '../brand/style'
 import type { Database } from '../db'
 import { articles, documents, pages, projects } from '../db/schema'
 import { renderFigure } from '../images/figure'
@@ -40,6 +41,7 @@ export async function runWriteArticle(articleId: string, { db, signal, extendLea
     const repo = await projectSiteRepo(db, article.projectId)
     const topics = await siteTopics(repo)
     const kit = (await activeKit(db, article.projectId))?.kit ?? null
+    const style = await brandStyle(db, article.projectId)
     const written = await writeArticle({
       topic: article.topic,
       plan: article.plan,
@@ -93,7 +95,7 @@ export async function runWriteArticle(articleId: string, { db, signal, extendLea
           return { bytes: image.image, mimeType: image.mimeType }
         })
       },
-      drawFigure: (figure) => renderFigure(figure),
+      drawFigure: (figure) => renderFigure(figure, style),
     })
     const cover = await saveImage(db, {
       projectId: article.projectId,

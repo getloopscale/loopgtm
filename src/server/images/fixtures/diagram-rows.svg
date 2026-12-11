@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="394" font-family="'Hanken Grotesk', 'DejaVu Sans', sans-serif">
+<rect width="1200" height="394" rx="16" fill="#F4F3EF"/>
+<text x="56" y="62" font-size="22" font-weight="700" fill="#16191A">Before and after</text>
+<text x="56" y="124" font-size="19" font-weight="700" fill="#16191A">Before</text><rect x="56" y="136" width="718.6666666666666" height="64" rx="10" fill="#16191A"/>
+<text x="415.3333333333333" y="174.84" text-anchor="middle" font-size="19" font-weight="600" fill="#FBFAF7">Wait</text><rect x="784.6666666666666" y="136" width="359.3333333333333" height="64" rx="10" fill="#16191A"/>
+<text x="964.3333333333333" y="174.84" text-anchor="middle" font-size="19" font-weight="600" fill="#FBFAF7">Ship</text><text x="56" y="262" font-size="19" font-weight="700" fill="#16191A">After</text><rect x="56" y="274" width="359.3333333333333" height="64" rx="10" fill="#C4E34F"/>
+<text x="235.66666666666666" y="312.84" text-anchor="middle" font-size="19" font-weight="600" fill="#16191A">Ship</text><rect x="425.3333333333333" y="274" width="718.6666666666666" height="64" rx="10" fill="none" stroke="#5A615F" stroke-width="2" stroke-dasharray="7 6"/>
+<text x="784.6666666666666" y="313" text-anchor="middle" font-size="19" fill="#5A615F">Free time</text></svg>

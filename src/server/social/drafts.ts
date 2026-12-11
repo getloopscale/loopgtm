@@ -8,6 +8,7 @@ import twitter from 'twitter-text'
 import { z } from 'zod'
 
 import type { TaskContext } from '../automations/tasks'
+import { brandStyle } from '../brand/style'
 import type { Database } from '../db'
 import { documents, drafts, projects } from '../db/schema'
 import { saveImage, storageDir } from '../images/library'
@@ -388,6 +389,8 @@ export async function queueSocialPosts(
     channel,
     address ? items.map((item) => withAddress(channel, item, address)) : items,
   )
+  // Read once, and only when there are slides: every slide is drawn in the project's style.
+  const style = cards.some((c) => c.slides?.length) ? await brandStyle(db, projectId) : null
   for (const card of cards) {
     const media = []
     for (const [i, slide] of (card.slides ?? []).entries()) {
@@ -397,7 +400,7 @@ export async function queueSocialPosts(
         {
           projectId,
           origin: 'generated',
-          bytes: await renderSlide(slide, i + 1, card.slides!.length),
+          bytes: await renderSlide(slide, i + 1, card.slides!.length, style!),
           alt,
         },
         deps.storage ?? storageDir(),

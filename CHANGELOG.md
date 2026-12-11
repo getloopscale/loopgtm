@@ -10,9 +10,11 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ### Changed
 
-- Article covers use the project's brand kit: its symbols in its colours, on its colour for the
-  article's first topic. A project whose kit has no symbols still gets a cover from the image model,
-  which is told to avoid every picture the kit bans (#PR)
+- Covers, diagrams and social slides use the project's brand kit. A cover draws one of the kit's
+  symbols in its colours, on its colour for the article's first topic; a project whose kit has no
+  symbols still gets a cover from the image model, which is told to avoid every picture the kit
+  bans. Diagrams use the kit's light colours and slides its dark ones, both in the kit's font,
+  unless the font's licence is unknown. A project with no kit keeps the images it had (#PR)
 
 ## [0.17.0] - 2026-12-11
 
