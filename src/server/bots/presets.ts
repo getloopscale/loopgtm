@@ -64,7 +64,8 @@ export type PresetBot = {
   tasks: readonly StartTask[]
 }
 
-const ALWAYS: readonly BotTool[] = ['list_projects', 'current_time']
+// Every bot has its own browser by default; the owner turns it off on the bot's Computer tab.
+const ALWAYS: readonly BotTool[] = ['list_projects', 'current_time', 'browser']
 
 /** The team every project starts with. The owner can rename them and change their voice. */
 export const PRESET_BOTS: readonly PresetBot[] = [

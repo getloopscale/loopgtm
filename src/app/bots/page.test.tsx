@@ -702,4 +702,122 @@ describe('the bots page', () => {
       }),
     )
   })
+
+  it('shows a message once while the bot works, after the conversation reads it back', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      let stored: BotMessageView[] = []
+      const fetch = serve()
+      const base = fetch.getMockImplementation()!
+      // The answer takes longer than a read of the conversation, as a turn with the browser does.
+      fetch.mockImplementation(async (url: string, init?: RequestInit) => {
+        if (url === '/api/projects/p1/bots/scout/messages' && !init?.method)
+          return Response.json({ messages: stored })
+        if (url === '/api/projects/p1/bots/scout/messages' && init?.method === 'POST') {
+          stored = [message('m1', 'owner', 'Open the site')]
+          return new Promise<Response>(() => undefined)
+        }
+        return base(url, init)
+      })
+      mount('/bots?bot=scout')
+      const box = await screen.findByRole('textbox', { name: t.message('Scout') })
+      fireEvent.change(box, { target: { value: 'Open the site' } })
+      fireEvent.click(screen.getByRole('button', { name: t.send }))
+      await screen.findByText('Open the site')
+
+      await vi.advanceTimersByTimeAsync(10_000)
+
+      await waitFor(() =>
+        expect(
+          fetch.mock.calls.filter(([u, i]) => u.endsWith('/messages') && !i?.method).length,
+        ).toBeGreaterThan(1),
+      )
+      const log = screen.getByRole('log', { name: t.conversation('Scout') })
+      expect(within(log).getAllByText('Open the site')).toHaveLength(1)
+      expect(within(log).getByText(t.thinking('Scout'))).toBeTruthy()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  describe('side by side', () => {
+    const owner = {
+      state: 'owner' as const,
+      viewerUrl: '/computer/vnc.html?view_only=0',
+      since: '',
+    }
+
+    it('opens over the page from the link the bot sends, with the chat and the screen', async () => {
+      serve({ messages: { scout: [message('m1', 'bot', 'Sign in to X for me, please.')] } })
+      mount('/bots?project=p1&bot=scout&view=side')
+
+      const dialog = await screen.findByRole('dialog', { name: t.computerSideBySide('Scout') })
+
+      expect(within(dialog).getByRole('textbox', { name: t.message('Scout') })).toBeTruthy()
+      expect(await within(dialog).findByText('Sign in to X for me, please.')).toBeTruthy()
+      expect(await within(dialog).findByText(t.computerScreenOff('Scout'))).toBeTruthy()
+    })
+
+    it('offers the screen from the chat while the browser is on', async () => {
+      serve({ computer: { ...owner, state: 'watching' } })
+      mount('/bots?bot=scout')
+
+      expect(await screen.findByText(t.computerOnBar('Scout'))).toBeTruthy()
+      fireEvent.click(screen.getByRole('button', { name: t.computerExpand }))
+
+      const dialog = await screen.findByRole('dialog', { name: t.computerSideBySide('Scout') })
+      expect(within(dialog).getByTitle(t.computerScreen('Scout'))).toBeTruthy()
+    })
+
+    it('tells a bot that was waiting to carry on when the owner gives the browser back', async () => {
+      const fetch = serve({
+        computer: owner,
+        messages: { scout: [message('m1', 'bot', 'Sign in to X for me, please.')] },
+      })
+      mount('/bots?bot=scout&view=side')
+      const dialog = await screen.findByRole('dialog', { name: t.computerSideBySide('Scout') })
+      await within(dialog).findByText('Sign in to X for me, please.')
+
+      fireEvent.click(within(dialog).getByRole('button', { name: t.computerRelease('Scout') }))
+
+      await waitFor(() =>
+        expect(sentBody(fetch, '/api/projects/p1/bots/scout/messages', 'POST')).toEqual({
+          message: t.computerContinue,
+        }),
+      )
+      expect(sentBody(fetch, '/api/projects/p1/bots/scout/computer', 'POST')).toEqual({
+        action: 'release',
+      })
+    })
+
+    it('sends nothing on give back when the last word was the owner', async () => {
+      const fetch = serve({
+        computer: owner,
+        messages: { scout: [message('m1', 'owner', 'Thanks, I will look later.')] },
+      })
+      mount('/bots?bot=scout&view=side')
+      const dialog = await screen.findByRole('dialog', { name: t.computerSideBySide('Scout') })
+      await within(dialog).findByText('Thanks, I will look later.')
+
+      fireEvent.click(within(dialog).getByRole('button', { name: t.computerRelease('Scout') }))
+
+      await waitFor(() =>
+        expect(sentBody(fetch, '/api/projects/p1/bots/scout/computer', 'POST')).toEqual({
+          action: 'release',
+        }),
+      )
+      expect(sentBody(fetch, '/api/projects/p1/bots/scout/messages', 'POST')).toBeUndefined()
+    })
+
+    it('closes on Escape and leaves the conversation where it was', async () => {
+      serve()
+      mount('/bots?bot=scout&view=side')
+      await screen.findByRole('dialog', { name: t.computerSideBySide('Scout') })
+
+      fireEvent.keyDown(document, { key: 'Escape' })
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(screen.getByRole('textbox', { name: t.message('Scout') })).toBeTruthy()
+    })
+  })
 })

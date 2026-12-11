@@ -959,12 +959,19 @@ export const en = {
     computerUnavailable: 'The bots browser is not set up on this server.',
     computerOwnerOnly:
       "Only the owner opens a bot's browser, since it is signed in to the bot's accounts.",
+    computerExpand: 'Side by side',
+    computerCollapse: 'Close side by side',
+    computerSideBySide: (name: string) => `${name}: conversation and screen`,
+    computerOnBar: (name: string) => `${name}'s browser is on.`,
+    computerScreenOff: (name: string) =>
+      `${name}'s browser is off. Turn it on to watch, or ask ${name} in the chat to do something on the web.`,
+    computerContinue: 'I gave the browser back. Carry on where you stopped.',
     computerLoading: 'Reading the browser…',
     computerError: 'The browser did not answer',
     computerScreen: (name: string) => `${name}'s screen`,
     computerAllow: (name: string) => `Let ${name} use the browser`,
     computerAllowHint:
-      'On Telegram it asks you before it turns the browser on. It never types a password: it asks you to sign in.',
+      'On by default. It never types a password: it asks you to sign in. Before it posts, sends, buys or deletes anything, it asks you in the chat.',
     routines: 'Routines',
     routinesLede: (name: string) =>
       `What ${name} does by itself, on a schedule. Each answer shows in the conversation. You can also ask ${name} in the chat.`,

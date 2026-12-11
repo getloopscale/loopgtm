@@ -15,7 +15,8 @@ export type BotTemplate = {
   look: BotLook
 }
 
-const ALWAYS: readonly BotTool[] = ['list_projects', 'current_time']
+// Every bot has its own browser by default; the owner turns it off on the bot's Computer tab.
+const ALWAYS: readonly BotTool[] = ['list_projects', 'current_time', 'browser']
 
 /**
  * The teammates the "New bot" window suggests. Each one does a job the preset team does not cover on

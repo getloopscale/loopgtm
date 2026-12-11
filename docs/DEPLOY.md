@@ -64,10 +64,17 @@ volume it shares with the app. A render takes about 30 seconds per aspect ratio 
 ## The bots' browser
 
 The `browser` service (`ops/browser`) is the bots' own Chrome. It runs one at a time, with a profile
-per bot in the `browser-profiles` volume, so a bot signed in to a site stays signed in. A bot with
-`browser` on its tools turns it on for a goal, reads pages and fills fields, and asks the owner when
-it meets a sign in, a captcha or a code. On Telegram the owner approves the goal with a button
-first. The owner watches it on the bot's Computer tab and takes over keyboard and mouse there.
+per bot in the `browser-profiles` volume, so a bot signed in to a site stays signed in. Every bot
+has `browser` on its tools unless the owner turns it off on the bot's Computer tab. The bot turns it
+on for a goal without asking, reads pages and fills fields, and asks the owner when it meets a sign
+in, a captcha or a code. The owner watches it on the Computer tab, or side by side with the
+conversation, and takes over keyboard and mouse there. Giving the browser back side by side tells a
+bot that was waiting to carry on.
+
+- Two limits hold. The bot never types into a password field: the tool refuses, and the owner signs
+  in through the screen. Before a click or an Enter that publishes, sends, buys or deletes, the bot
+  asks the owner in the chat. That second limit is an instruction to the model, written into the
+  browser tools, not a check the app makes on the click.
 
 - While the bot drives, Chrome has its DevTools port open to the app and the screen only shows.
   While the owner holds it, the DevTools port is closed and the screen takes input. Signing in is
