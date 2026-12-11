@@ -8,7 +8,7 @@ import type { Database } from '../db'
 import * as schema from '../db/schema'
 import { listMessages, type BotRun } from './conversation'
 import { handOff, HandOffError, MAX_HANDOFFS } from './handoff'
-import { runHandOff } from './handoff-run'
+import { ANSWER_MAX, answerMessage, runHandOff } from './handoff-run'
 import { listBots, updateBot } from './store'
 
 const url = process.env.DATABASE_URL
@@ -85,5 +85,58 @@ describe.skipIf(!url)('hand-offs between bots in Postgres', () => {
       ['owner', 'handoff', 'scout', 'Check the persona'],
       ['bot', 'handoff', null, 'Done: Check the persona (depth 1)'],
     ])
+  })
+
+  it('sends the teammate answer back to the bot that asked, as an answer one step deeper', async () => {
+    const run: BotRun = vi.fn(async () => 'Here is the post: Ship it.')
+    const enqueue = vi.fn()
+    await runHandOff(
+      db,
+      { projectId, from: 'quill', to: 'atlas', task: 'Write the post', depth: 1 },
+      { run, enqueue },
+    )
+    expect(enqueue).toHaveBeenCalledWith({
+      projectId,
+      from: 'atlas',
+      to: 'quill',
+      task: answerMessage({ to: 'atlas', task: 'Write the post' }, 'Here is the post: Ship it.'),
+      depth: 2,
+      reply: true,
+    })
+  })
+
+  it('never sends an answer back again, so two bots cannot bounce a task', async () => {
+    const run: BotRun = vi.fn(async () => 'Thanks, queued it.')
+    const enqueue = vi.fn()
+    await runHandOff(
+      db,
+      { projectId, from: 'atlas', to: 'quill', task: 'atlas answered...', depth: 2, reply: true },
+      { run, enqueue },
+    )
+    expect(enqueue).not.toHaveBeenCalled()
+  })
+
+  it('keeps the answer in the teammate conversation when the chain is at its limit', async () => {
+    const run: BotRun = vi.fn(async () => 'Done at the limit.')
+    const enqueue = vi.fn()
+    const answer = await runHandOff(
+      db,
+      { projectId, from: 'quill', to: 'relay', task: 'Last step', depth: MAX_HANDOFFS },
+      { run, enqueue },
+    )
+    expect(answer).toBe('Done at the limit.')
+    expect(enqueue).not.toHaveBeenCalled()
+  })
+})
+
+describe('the message that carries an answer back', () => {
+  it('names the teammate and the task, and cuts an answer too long for a bot message', () => {
+    const long = 'x'.repeat(ANSWER_MAX + 50)
+    const text = answerMessage({ to: 'talon', task: 'Write the article' }, long)
+    expect(text.startsWith('@talon answered the task you handed it ("Write the article")')).toBe(
+      true,
+    )
+    expect(text).toContain('[answer cut here]')
+    expect(text.length).toBeLessThan(8000)
   })
 })

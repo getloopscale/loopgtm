@@ -8,6 +8,21 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- Talon, a suggested teammate for X: it agrees on the week's plan with the owner each Monday, asks
+  for the real material behind each post, writes one post a day and queues it for approval (#43)
+- Bots with the new `queue_x_post` tool put an X post they wrote themselves in the approval queue,
+  after the same checks the X agent's posts pass (#43)
+
+### Changed
+
+- A bot that hands a task to a teammate now gets the teammate's answer back as a message, so it can
+  use the result; an answer is never sent back twice (#43)
+- X posts follow new writing rules: a short hook the body pays off, one idea per post, no generic
+  advice, no hype. Drafts with more than one hashtag or with a link in the first post are refused,
+  and a release address goes in its own last post, a reply under the announcement (#43)
+
 ## [0.8.0] - 2026-12-10
 
 ### Added

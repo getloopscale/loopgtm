@@ -34,7 +34,7 @@ import { MAX_HANDOFFS } from './handoff'
 import { jobBackend } from '../db/job-backend'
 import { reminderTool, type ReminderPlace, type ReminderQueue } from './reminders'
 import { NOTHING_NEW } from './routine-delivery'
-import { handOffTool, instructionTool, profileTool, routineTools } from './tools'
+import { handOffTool, instructionTool, profileTool, queueXPostTool, routineTools } from './tools'
 
 const ALL_TOOLS = [...CMO_TOOLS, currentTimeTool]
 
@@ -184,6 +184,7 @@ export function turnTools(
       ? [reminderTool({ ...opts.reminders.place, channel }, { enqueue: opts.reminders.enqueue })]
       : []),
     ...(depth < MAX_HANDOFFS ? [handOffTool(bot, depth)] : []),
+    ...(bot.tools.includes('queue_x_post') ? [queueXPostTool(bot)] : []),
     ...(opts.browser && usesBrowser(bot, channel) ? browserTools(bot, opts.browser) : []),
   ]
 }
