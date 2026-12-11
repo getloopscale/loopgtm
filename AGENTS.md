@@ -41,7 +41,7 @@ reads that file, not a convention.
 - **An agent is a file.** `src/server/agents/chat.ts` is served at `POST /api/agents/chat`. Adding
   a second agent means adding a second file, not registering anything.
 - **Sub-folders under `agents/` are semantic, not routes.** `tools/`, `skills/`, `prompts/` and
-  `hooks/` are skipped by the route scanner, so `tools/weather.ts` never becomes an endpoint.
+  `hooks/` are skipped by the route scanner, so `tools/cmo.ts` never becomes an endpoint.
 - **Validate at the boundary.** A route validates input with Zod once, then trusts it.
 - **Side effects get a human.** A tool that touches the real world is gated with `.approval(...)`
   in `chat.ts`, not with a check buried inside the tool.
