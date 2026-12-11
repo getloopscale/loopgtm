@@ -10,6 +10,7 @@ import { renderFigure } from '../images/figure'
 import { saveImage } from '../images/library'
 import { agentModel } from '../models/model'
 import { runForResult } from '../models/run'
+import { siteRepo } from '../publishers/github'
 import { addDraft } from '../queue/store'
 import { checkCitations } from '../strategy/citations'
 import { recordUsage } from '../usage/ledger'
@@ -17,6 +18,7 @@ import { checkFigures, figureSchema, withoutFigureMarks } from './figures'
 import { contentIdeas } from './ideas'
 import { readPageText } from './read-page'
 import { checkReaderText } from './reader-text'
+import { articleTopicsSchema, siteTopics } from './topics'
 import { translateArticle } from './translate'
 import { writeArticle } from './write-article'
 
@@ -36,18 +38,24 @@ export async function runWriteArticle(articleId: string, { db, signal, extendLea
     const search = resolveWebSearchAdapter(process.env)
     if (!search.adapter) throw new Error(`Web search is off: ${search.offReason}`)
     const adapter = search.adapter
+    const topics = await siteTopics(siteRepo())
     const written = await writeArticle({
       topic: article.topic,
       plan: article.plan,
       pages: crawled,
       voice: voice?.state === 'ready' ? voice.content : null,
+      topics,
       search: (q) => adapter(q, SEARCH_RESULTS),
       readPage: async (url) => {
         await extendLease(300)
         return readPageText(url, { fetch: (u) => screenedFetch(u, { signal }) })
       },
-      generate: async ({ system, message, refs, sourceBodies }) => {
+      generate: async ({ system, message, refs, sourceBodies, topics: offered }) => {
         await extendLease(900)
+        // Required only when the site lists topics; otherwise the writer is not asked and sends none.
+        const topicsField: z.ZodType<string[] | undefined> = offered.length
+          ? articleTopicsSchema(offered)
+          : z.array(z.string()).max(0).optional()
         const schema = z
           .object({
             title: z.string().min(10).max(110),
@@ -56,6 +64,7 @@ export async function runWriteArticle(articleId: string, { db, signal, extendLea
             coverPrompt: z.string().min(10).max(600),
             coverAlt: z.string().min(5).max(200),
             figures: z.array(figureSchema).max(8),
+            topics: topicsField,
           })
           .superRefine((value, ctx) => {
             for (const issue of checkCitations(withoutFigureMarks(value.markdown), refs)) {
@@ -145,6 +154,7 @@ export async function runWriteArticle(articleId: string, { db, signal, extendLea
         sources: written.sources,
         coverImageId: cover.id,
         figureImageIds: figures.map((f) => f.id),
+        topics: written.topics,
         draftId: draft.id,
         finishedAt: new Date(),
       })

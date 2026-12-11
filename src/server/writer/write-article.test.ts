@@ -22,6 +22,7 @@ describe('writeArticle', () => {
       plan: 'Publish a worksheet.',
       pages: [page, { ...page, url: 'https://site.example/gone/', status: 404 }],
       voice: 'Plain words.',
+      topics: [],
       search: async (q) => {
         asked.push(q)
         return [
@@ -75,6 +76,7 @@ describe('writeArticle', () => {
       plan: null,
       pages: [page],
       voice: null,
+      topics: [],
       search: async () => [{ url: 'https://docs.example/start', title: 'Start', snippet: '' }],
       readPage: async () => 'Run this: npx create-loopzero my-agent and open the folder.',
       generate: async ({ system }) => {
@@ -124,6 +126,7 @@ describe('writeArticle', () => {
       plan: null,
       pages: [page],
       voice: null,
+      topics: [],
       search: async () => [],
       readPage: async () => null,
       generate: async () => ({
@@ -152,6 +155,7 @@ describe('writeArticle', () => {
       plan: null,
       pages: [page],
       voice: null,
+      topics: [],
       search: async () => [],
       readPage: async () => null,
       generate: async () => ({
@@ -166,5 +170,64 @@ describe('writeArticle', () => {
       drawFigure: async () => new Uint8Array(),
     })
     await expect(run).rejects.toThrow(/translation .* links/)
+  })
+  it('asks the writer for topics from the site list and returns the ones it chose', async () => {
+    const offered: string[] = []
+    const result = await writeArticle({
+      topic: 'How do I deploy an agent?',
+      plan: null,
+      pages: [page],
+      voice: null,
+      topics: [
+        { slug: 'ai-agents', label: 'AI agents' },
+        { slug: 'guides', label: 'Guides' },
+      ],
+      search: async () => [],
+      readPage: async () => null,
+      generate: async ({ system, topics }) => {
+        offered.push(...topics.map((t) => t.slug))
+        expect(system).toContain('ai-agents (AI agents)')
+        expect(system).toContain('guides (Guides)')
+        return {
+          title: 'Deploy an agent',
+          description: 'Description long enough.',
+          markdown: 'Pro costs $20 [P1].',
+          coverPrompt: 'x',
+          coverAlt: 'y',
+          topics: ['guides'],
+        }
+      },
+      translate: async (draft) => draft,
+      cover: async () => ({ bytes: new Uint8Array(), mimeType: 'image/png' }),
+      drawFigure: async () => new Uint8Array(),
+    })
+    expect(offered).toEqual(['ai-agents', 'guides'])
+    expect(result.topics).toEqual(['guides'])
+  })
+
+  it('does not ask for topics when the site lists none, and returns none', async () => {
+    const result = await writeArticle({
+      topic: 'How do I deploy an agent?',
+      plan: null,
+      pages: [page],
+      voice: null,
+      topics: [],
+      search: async () => [],
+      readPage: async () => null,
+      generate: async ({ system }) => {
+        expect(system).not.toContain('topics')
+        return {
+          title: 'Deploy an agent',
+          description: 'Description long enough.',
+          markdown: 'Pro costs $20 [P1].',
+          coverPrompt: 'x',
+          coverAlt: 'y',
+        }
+      },
+      translate: async (draft) => draft,
+      cover: async () => ({ bytes: new Uint8Array(), mimeType: 'image/png' }),
+      drawFigure: async () => new Uint8Array(),
+    })
+    expect(result.topics).toEqual([])
   })
 })

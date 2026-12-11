@@ -462,6 +462,11 @@ export const articles = pgTable(
       .$type<string[]>()
       .notNull()
       .default(sql`'[]'::jsonb`),
+    /** Slugs of the site's topics (`content/blog/topics.json`) the article belongs to. */
+    topics: jsonb('topics')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
     /** The approval queue card that publishes it. */
     draftId: uuid('draft_id'),
     error: text('error'),

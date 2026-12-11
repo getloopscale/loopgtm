@@ -11,6 +11,8 @@ export type PublishableArticle = {
   date: string
   versions: Partial<Record<'en' | 'pt-br', Version>>
   sources: { title: string; url: string }[]
+  /** Slugs from the site's `content/blog/topics.json`; no line is written when there are none. */
+  topics?: string[]
 }
 
 /** A YAML double-quoted scalar; JSON string escaping is valid YAML. */
@@ -46,6 +48,7 @@ export function articleFiles(
       `date: ${q(article.date)}`,
       `cover: ${q(coverPath)}`,
       `coverAlt: ${q(v.coverAlt)}`,
+      ...(article.topics?.length ? [`topics: [${article.topics.map(q).join(', ')}]`] : []),
       'sources:',
       ...article.sources.flatMap((s) => [`  - title: ${q(s.title)}`, `    url: ${q(s.url)}`]),
       '---',

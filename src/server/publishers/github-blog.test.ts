@@ -51,6 +51,22 @@ describe('articleFiles', () => {
     expect(files[2]!.content).toEqual(new Uint8Array([1, 2]))
   })
 
+  it('lists the topics after coverAlt in both languages when the article has topics', () => {
+    const files = articleFiles({ ...article, topics: ['loopzero', 'guides'] }, new Uint8Array([1]))
+    expect(String(files[0]!.content)).toContain(
+      'coverAlt: "A key"\ntopics: ["loopzero", "guides"]\nsources:',
+    )
+    expect(String(files[1]!.content)).toContain(
+      'coverAlt: "Uma chave"\ntopics: ["loopzero", "guides"]\nsources:',
+    )
+  })
+
+  it('writes no topics line when the article has none, since older sites refuse the field', () => {
+    const files = articleFiles({ ...article, topics: [] }, new Uint8Array([1]))
+    expect(String(files[0]!.content)).not.toContain('topics:')
+    expect(String(files[1]!.content)).not.toContain('topics:')
+  })
+
   it('adds each figure the bodies show, numbered after the slug, beside the cover', () => {
     const withFigure = {
       ...article,

@@ -1,6 +1,7 @@
 import { sourcePack, type SearchResult, type SourcePage } from '../strategy/sources'
 import { numberCitations, slugify, type ArticleSource } from './article'
 import { imagePathsOf, placeFigures, type Figure } from './figures'
+import { MAX_ARTICLE_TOPICS, type SiteTopic } from './topics'
 
 /** One language version of an article, as it is published. */
 export type ArticleDraft = { title: string; description: string; body: string; coverAlt: string }
@@ -14,6 +15,8 @@ export type WrittenArticle = {
   cover: { bytes: Uint8Array; mimeType: string; prompt: string }
   /** The figures as images, in the order the bodies number them. */
   figures: { bytes: Uint8Array; alt: string }[]
+  /** The slugs of the site's topics the article belongs to; empty when the site lists none. */
+  topics: string[]
 }
 
 /** Search results read per article; each one is fetched and read as a source. */
@@ -21,8 +24,16 @@ const SEARCH_RESULTS_READ = 6
 /** Text kept from each search result page, so the pack stays within budget. */
 const RESULT_CHARS = 6_000
 
+const topicRule = (topics: readonly SiteTopic[]) =>
+  topics.length
+    ? `- Pick 1 to ${MAX_ARTICLE_TOPICS} topics that describe the article, from this list of the site's topics, and give their slugs in topics:
+${topics.map((t) => `  - ${t.slug} (${t.label})`).join('\n')}
+`
+    : ''
+
 export const ARTICLE_SYSTEM = (
   voice: string | null,
+  topics: readonly SiteTopic[],
 ) => `You are the writer of LoopGTM, writing one article for a company's blog.
 The reader asked the article's question in a search engine or an AI assistant. Answer it in the first paragraph, then give what they need to act.
 
@@ -35,7 +46,7 @@ Rules:
 - A how-to or technical article shows what the reader will see. Add figures: the folder tree of the project, what the terminal prints, or the code to write, each copied word for word from one source and citing it in ref. Put [[figure:n]] alone on a line where figure n belongs, numbered from 1 in the order of the figures list. Give each a caption and alt text. Any other article has no figures.
 - Between 700 and 1500 words. Start with a "## " heading, not with the title.
 - coverPrompt describes a flat illustration for the cover, with no text in it; coverAlt describes it for a screen reader.
-- Finish by calling submit_result with title, description, markdown (the article body), coverPrompt, coverAlt and figures (an empty list when there are none).
+${topicRule(topics)}- Finish by calling submit_result with title, description, markdown (the article body), coverPrompt, coverAlt${topics.length ? ', topics' : ''} and figures (an empty list when there are none).
 ${voice ? `\nThe brand voice to follow:\n${voice}` : ''}`
 
 const LINK = /\]\((https?:\/\/[^)\s]+)\)/g
@@ -46,6 +57,8 @@ export async function writeArticle(input: {
   plan: string | null
   pages: SourcePage[]
   voice: string | null
+  /** The topics the site lists; the writer picks the article's topics from them. */
+  topics: readonly SiteTopic[]
   search: (query: string) => Promise<SearchResult[]>
   readPage: (url: string) => Promise<string | null>
   generate: (prompt: {
@@ -53,6 +66,7 @@ export async function writeArticle(input: {
     message: string
     refs: ReadonlySet<string>
     sourceBodies: ReadonlyMap<string, string>
+    topics: readonly SiteTopic[]
   }) => Promise<{
     title: string
     description: string
@@ -60,6 +74,7 @@ export async function writeArticle(input: {
     coverPrompt: string
     coverAlt: string
     figures?: Figure[]
+    topics?: string[]
   }>
   translate: (draft: ArticleDraft) => Promise<ArticleDraft>
   cover: (prompt: string) => Promise<{ bytes: Uint8Array; mimeType: string }>
@@ -94,10 +109,11 @@ export async function writeArticle(input: {
     pack.text,
   ].join('\n')
   const written = await input.generate({
-    system: ARTICLE_SYSTEM(input.voice),
+    system: ARTICLE_SYSTEM(input.voice, input.topics),
     message,
     refs: new Set(pack.sources.map((s) => s.ref)),
     sourceBodies: pack.bodies,
+    topics: input.topics,
   })
   const slug = slugify(written.title)
   const figures = written.figures ?? []
@@ -127,5 +143,6 @@ export async function writeArticle(input: {
     sources: numbered.sources,
     cover: { ...cover, prompt: written.coverPrompt },
     figures: drawn,
+    topics: input.topics.length ? (written.topics ?? []) : [],
   }
 }
