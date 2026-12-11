@@ -12,18 +12,18 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 - Each project connects its own GitHub repository in Setup, under Repository, through the LoopGTM
   GitHub App, picked from the repositories the App reaches and checked for the App and the base
-  branch before it is saved (#PR)
+  branch before it is saved (#67)
 
 ### Changed
 
 - Articles and code fixes go to the project's own repository instead of one site set by the
   environment, with a token the GitHub App mints for that repository; `SITE_GITHUB_REPO` is no
-  longer read (#PR)
+  longer read (#67)
 
 ### Security
 
 - The production image no longer carries `ops/deploy/.env`: env files at any depth stay out of
-  the Docker build context (#PR)
+  the Docker build context (#67)
 
 ## [0.14.0] - 2026-12-11
 
