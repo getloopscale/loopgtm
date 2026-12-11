@@ -17,9 +17,9 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
   lead bot, with Publish, Skip and Adjust; a summary of an article waits until the article is
   live, and a card still waiting after 8 hours is sent once more (#54)
 - Shared browser profiles: a bot can sign in with a profile named after the account, such as
-  `x-yourbrand`, set in its computer panel, so one sign-in serves every bot that names it (#PR)
+  `x-yourbrand`, set in its computer panel, so one sign-in serves every bot that names it (#55)
 - Each morning LoopGTM checks the X, LinkedIn and Google sign-ins of the shared profiles, and the
-  lead bot tells the owner in Slack about each one that is signed out (#PR)
+  lead bot tells the owner in Slack about each one that is signed out (#55)
 
 ## [0.11.0] - 2026-12-11
 
