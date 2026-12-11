@@ -4,10 +4,16 @@
  * The video agent writes a script, never HTML: the hook, one scene per screenshot of the project's
  * own site, and a closing line. This file turns that script into the same video in each aspect
  * ratio, so every frame shows real material and the model cannot put markup or code in it.
+ *
+ * A project with a brand kit is drawn in the kit's dark colours and its own font file, copied next
+ * to the HTML so the renderer needs no network for it. A project without a kit keeps what it had
+ * before kits: the model picks the palette and a Google Fonts family.
  */
 import { z } from 'zod'
 
+import type { BrandKit } from '../../shared/brand'
 import { readableInk } from '../brand/contrast'
+import { BrandFontError } from '../images/brand-style'
 
 export const RATIOS = {
   '9:16': { width: 1080, height: 1920 },
@@ -28,9 +34,25 @@ const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'A colour is a six digit hex c
 /** The shot ref of a scene that plays a generated clip instead of a screenshot. */
 export const GENERATED = 'GEN'
 
-export function scriptSchema(shotRefs: string[], opts: { generated?: boolean } = {}) {
+/** What the model chooses about the look of a video, only for a project without a brand kit. */
+const scriptLook = z.object({
+  palette: z.object({ ground: hex, ink: hex, accent: hex }),
+  font: z
+    .string()
+    .regex(/^[A-Za-z0-9 ]{2,40}$/, 'A Google Fonts family name')
+    .optional(),
+})
+
+/**
+ * The script the model writes. With `kit`, the project's brand kit sets the colours and the font,
+ * so the script has neither, and a palette the model sends anyway is dropped.
+ */
+export function scriptSchema(
+  shotRefs: string[],
+  opts: { generated?: boolean; kit?: boolean } = {},
+) {
   const refs = new Set(opts.generated ? [...shotRefs, GENERATED] : shotRefs)
-  return z.object({
+  const words = z.object({
     title: z.string().min(3).max(100),
     persona: z.string().min(3).max(200),
     brief: z.string().min(20).max(600),
@@ -58,16 +80,113 @@ export function scriptSchema(shotRefs: string[], opts: { generated?: boolean } =
         message: 'At most one scene is generated',
       }),
     close: z.string().min(3).max(70),
-    palette: z.object({ ground: hex, ink: hex, accent: hex }),
-    font: z
-      .string()
-      .regex(/^[A-Za-z0-9 ]{2,40}$/, 'A Google Fonts family name')
-      .optional(),
   })
+  return opts.kit ? words : words.extend(scriptLook.shape)
 }
-export type VideoScript = z.infer<ReturnType<typeof scriptSchema>>
+/** A script; it has `palette`, and maybe `font`, only when the project had no brand kit. */
+export type VideoScript = z.infer<ReturnType<typeof scriptSchema>> &
+  Partial<z.infer<typeof scriptLook>>
 
 export type Shot = { ref: string; file: string; text: string }
+
+type VideoPalette = { ground: string; ink: string; accent: string }
+
+/** One of the kit's font files, under the name it gets in the render folder. */
+export type VideoFontFile = {
+  file: string
+  format: BrandKit['fonts']['sans']['files'][number]['format']
+  weight: string
+  bytes: Uint8Array
+}
+
+/** How a project with a brand kit looks in a video. */
+export type VideoBrand = {
+  palette: VideoPalette
+  /** The CSS font list the text is set in. */
+  fontFamily: string
+  /** The kit's family, which the font files are declared under. */
+  fontName: string
+  /** Files to copy next to the HTML; empty when the kit's font is only a name or not licensed. */
+  fontFiles: VideoFontFile[]
+}
+
+const CSS_FORMAT: Record<VideoFontFile['format'], string> = {
+  woff2: 'woff2',
+  ttf: 'truetype',
+  otf: 'opentype',
+}
+/** A font list that cannot leave its CSS declaration: names, commas, spaces and paired quotes. */
+const SAFE_FONT_LIST = /^[A-Za-z0-9 ,'_-]+$/
+const DEFAULT_FONT_LIST = "'Noto Sans', sans-serif"
+
+function safeFontList(list: string) {
+  const ok = SAFE_FONT_LIST.test(list) && (list.match(/'/g) ?? []).length % 2 === 0
+  return ok && list.trim() ? list.trim() : DEFAULT_FONT_LIST
+}
+
+/** The text colour and accent that read on the ground (WCAG 4.5:1), as the model's palette had. */
+function readablePalette(ground: string, ink: string, accents: string[]): VideoPalette {
+  const text = readableInk(ground, ink)
+  return { ground, ink: text, accent: accents.find((a) => readableInk(ground, a) === a) ?? text }
+}
+
+/**
+ * A kit as a video draws it: the dark palette (background as ground, text as ink, the accent fill
+ * or else the accent) and the sans font. A font whose licence is `unknown` is never embedded: the
+ * text uses the kit's fallback list.
+ */
+export function kitVideoBrand(
+  kit: BrandKit,
+  fontBytes: ReadonlyMap<string, Uint8Array>,
+): VideoBrand {
+  const dark = kit.colors.dark
+  const palette = readablePalette(dark.background, dark.text, [dark.accentFill, dark.accent])
+  const sans = kit.fonts.sans
+  const fallback = safeFontList(sans.fallback)
+  if (sans.licence === 'unknown') {
+    return { palette, fontFamily: fallback, fontName: sans.family, fontFiles: [] }
+  }
+  const fontFiles = sans.files
+    .filter((f) => f.style === 'normal')
+    .map((f, i) => {
+      const bytes = fontBytes.get(f.assetId)
+      if (!bytes) {
+        throw new BrandFontError(
+          `The bytes of font file ${f.assetId} (${sans.family}) were not loaded`,
+        )
+      }
+      const file = `brand-sans${i === 0 ? '' : `-${i + 1}`}.${f.format}`
+      return { file, format: f.format, weight: f.weight, bytes }
+    })
+  return { palette, fontFamily: `'${sans.family}', ${fallback}`, fontName: sans.family, fontFiles }
+}
+
+/** The look of a script from before kits: the model's palette and a Google Fonts family. */
+function modelLook(script: VideoScript) {
+  if (!script.palette) {
+    throw new Error('The script has no palette and the project has no brand kit to take one from')
+  }
+  const { ground, ink, accent } = script.palette
+  const font = script.font ?? 'Noto Sans'
+  return {
+    palette: readablePalette(ground, ink, [accent]),
+    fontFamily: `'${font}', 'Noto Sans', sans-serif`,
+    fontHead: `<link href="https://fonts.googleapis.com/css2?family=${font.replace(/ /g, '+')}:wght@600;800&display=block" rel="stylesheet" />`,
+  }
+}
+
+/** The look of a project with a kit: its font files are declared from the render folder. */
+function brandLook(brand: VideoBrand) {
+  const faces = brand.fontFiles.map(
+    (f) =>
+      `@font-face { font-family: '${brand.fontName}'; src: url('${f.file}') format('${CSS_FORMAT[f.format]}'); font-weight: ${f.weight}; font-style: normal; font-display: block; }`,
+  )
+  return {
+    palette: brand.palette,
+    fontFamily: brand.fontFamily,
+    fontHead: faces.length ? `<style>\n      ${faces.join('\n      ')}\n    </style>` : '',
+  }
+}
 
 type Segment = { id: string; start: number; duration: number }
 
@@ -127,19 +246,15 @@ export function buildComposition(input: {
   siteHost: string
   /** The generated clip's file, when a scene uses the GEN shot. */
   clip?: string
+  /** The project's brand kit as a video draws it; without it the script's palette is used. */
+  brand?: VideoBrand
 }) {
   const { script, ratio, siteHost } = input
   const { width, height } = RATIOS[ratio]
   const parts = timeline(script)
   const total = tenth(parts.at(-1)!.start + parts.at(-1)!.duration)
-  const ground = script.palette.ground
-  const ink = readableInk(ground, script.palette.ink)
-  const accent =
-    readableInk(ground, script.palette.accent) === script.palette.accent
-      ? script.palette.accent
-      : ink
-  const font = script.font ?? 'Noto Sans'
-  const fontQuery = font.replace(/ /g, '+')
+  const look = input.brand ? brandLook(input.brand) : modelLook(script)
+  const { ground, ink, accent } = look.palette
   const box = layout(ratio)
   const fileOf = new Map(input.shots.map((s) => [s.ref, s.file]))
   const at = (id: string) => parts.find((p) => p.id === id)!
@@ -183,13 +298,12 @@ export function buildComposition(input: {
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=${width}, height=${height}" />
     <script src="gsap.min.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=${fontQuery}:wght@600;800&display=block" rel="stylesheet" />
-    <style>
+${look.fontHead ? `    ${look.fontHead}\n` : ''}    <style>
       :root { --ground: ${ground}; --ink: ${ink}; --accent: ${accent}; }
       * { margin: 0; padding: 0; box-sizing: border-box; }
       html, body { width: ${width}px; height: ${height}px; overflow: hidden; background: var(--ground); }
       #root { position: relative; width: 100%; height: 100%; color: var(--ink);
-              font-family: '${font}', 'Noto Sans', sans-serif; }
+              font-family: ${look.fontFamily}; }
       .scene { position: absolute; inset: 0; }
       .hook { display: flex; flex-direction: column; justify-content: center; padding: 0 ${Math.round(width * 0.09)}px; }
       .hook .line { font-size: ${box.hookSize}px; font-weight: 800; letter-spacing: -0.035em; line-height: 1.05; }

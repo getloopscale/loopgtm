@@ -1,6 +1,18 @@
+import { readFileSync } from 'node:fs'
+
 import { describe, expect, it } from 'vitest'
 
-import { RATIOS, buildComposition, scriptSchema, timeline, type VideoScript } from './composition'
+import type { BrandKit } from '../../shared/brand'
+import { testKit } from '../brand/test-kit'
+import {
+  RATIOS,
+  buildComposition,
+  kitVideoBrand,
+  scriptSchema,
+  timeline,
+  type Ratio,
+  type VideoScript,
+} from './composition'
 
 const shots = [
   { ref: 'S1', file: 'shot-1.png', text: 'Put your AI agent online.' },
@@ -137,5 +149,120 @@ describe('a generated shot', () => {
       ),
     )
     expect(html).not.toContain('src="undefined"')
+  })
+})
+
+describe('a project without a brand kit', () => {
+  it('gets the composition it got before kits, in every ratio', () => {
+    for (const ratio of Object.keys(RATIOS) as Ratio[]) {
+      const before = readFileSync(
+        new URL(`./fixtures/composition-${ratio.replace(':', 'x')}.html`, import.meta.url),
+        'utf8',
+      )
+      expect(buildComposition({ script, shots, ratio, siteHost: 'getloopscale.com' })).toBe(before)
+    }
+  })
+
+  it('still asks the model for the palette and the font', () => {
+    const bare = { ...script, palette: undefined }
+    expect(scriptSchema(['S1', 'S2']).safeParse(bare).success).toBe(false)
+  })
+})
+
+describe('a project with a brand kit', () => {
+  const HANKEN = new Uint8Array(
+    readFileSync(new URL('../../../public/fonts/hanken-grotesk-latin.woff2', import.meta.url)),
+  )
+  const assetId = '6f1c2b8e-3d4a-4b5c-9d6e-7f8a9b0c1d2e'
+  const kitWithFont = (licence: BrandKit['fonts']['sans']['licence']): BrandKit => {
+    const kit = testKit()
+    return {
+      ...kit,
+      fonts: {
+        sans: {
+          ...kit.fonts.sans,
+          licence,
+          files: [{ assetId, format: 'woff2', weight: '100 900', style: 'normal' }],
+        },
+      },
+    }
+  }
+  const bytes = new Map([[assetId, HANKEN]])
+  const kitScript: VideoScript = { ...script, palette: undefined, font: undefined }
+
+  it('does not ask the model for a palette or a font, and drops one it sends', () => {
+    const parsed = scriptSchema(['S1', 'S2'], { kit: true }).parse(script)
+    expect(parsed).not.toHaveProperty('palette')
+    expect(parsed).not.toHaveProperty('font')
+    expect(scriptSchema(['S1', 'S2'], { kit: true }).safeParse(kitScript).success).toBe(true)
+  })
+
+  it("takes its colours from the kit's dark palette and its font from the kit's file", () => {
+    const brand = kitVideoBrand(kitWithFont('OFL-1.1'), bytes)
+    for (const ratio of Object.keys(RATIOS) as Ratio[]) {
+      const html = buildComposition({
+        script: kitScript,
+        shots,
+        ratio,
+        siteHost: 'getloopscale.com',
+        brand,
+      })
+      expect(html).toContain('--ground: #111415; --ink: #E7E6E0; --accent: #C4E34F;')
+      expect(html).toContain("src: url('brand-sans.woff2') format('woff2')")
+      expect(html).toContain("font-family: 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif;")
+      expect(html).not.toContain('fonts.googleapis.com')
+    }
+    expect(brand.fontFiles).toEqual([
+      { file: 'brand-sans.woff2', format: 'woff2', weight: '100 900', bytes: HANKEN },
+    ])
+  })
+
+  it('uses the accent for text when the accent fill does not read on the ground', () => {
+    const kit = testKit()
+    const dim = {
+      ...kit,
+      colors: {
+        ...kit.colors,
+        dark: { ...kit.colors.dark, accentFill: '#2A3032', accent: '#8FB3FF' },
+      },
+    }
+    expect(kitVideoBrand(dim, new Map()).palette.accent).toBe('#8FB3FF')
+  })
+
+  it('sets text in the fallback, with no font file, when the licence is unknown', () => {
+    const brand = kitVideoBrand(kitWithFont('unknown'), new Map())
+    expect(brand.fontFiles).toEqual([])
+    const html = buildComposition({
+      script: kitScript,
+      shots,
+      ratio: '9:16',
+      siteHost: 'getloopscale.com',
+      brand,
+    })
+    expect(html).not.toContain('@font-face')
+    expect(html).not.toContain('fonts.googleapis.com')
+    expect(html).toContain('font-family: ui-sans-serif, system-ui, sans-serif;')
+  })
+
+  it('never writes a fallback that could leave the style sheet', () => {
+    const kit = testKit()
+    const hostile = {
+      ...kit,
+      fonts: { sans: { ...kit.fonts.sans, fallback: 'x}</style><script>alert(1)</script>' } },
+    }
+    const html = buildComposition({
+      script: kitScript,
+      shots,
+      ratio: '1:1',
+      siteHost: 'getloopscale.com',
+      brand: kitVideoBrand(hostile, new Map()),
+    })
+    expect(html).not.toContain('alert(1)')
+  })
+
+  it('refuses a script with no palette when there is no kit', () => {
+    expect(() =>
+      buildComposition({ script: kitScript, shots, ratio: '9:16', siteHost: 'getloopscale.com' }),
+    ).toThrow(/palette/)
   })
 })
