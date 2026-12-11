@@ -1,5 +1,5 @@
 /**
- * The client of the render service in `ops/renderer` (docs/adr/0001-short-video-rendering.md).
+ * The client of the render service in `ops/renderer` (its Dockerfile says why it runs apart).
  * The service and the app share one folder per video; calls name the folder, never a path.
  */
 import type { Ratio, Shot } from './composition'

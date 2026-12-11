@@ -724,7 +724,7 @@ export const en = {
     install: 'Install the GitHub App',
     installHint: 'on another repository, then check again.',
     noApp:
-      'This server has no GitHub App. Set GITHUB_APP_ID, GITHUB_APP_SLUG and GITHUB_APP_PRIVATE_KEY_FILE (docs/ENVIRONMENT.md).',
+      'This server has no GitHub App. Set GITHUB_APP_ID, GITHUB_APP_SLUG and GITHUB_APP_PRIVATE_KEY_FILE (docs/ACCOUNTS.md).',
     truncated: 'Only the first 200 repositories the App reaches are listed.',
   },
   team: {

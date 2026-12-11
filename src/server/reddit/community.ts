@@ -1,5 +1,5 @@
 /**
- * The community agent (module 16 of docs/SPEC.md): finds recent Reddit threads on the content
+ * The community agent (module 16): finds recent Reddit threads on the content
  * strategy's topics and drafts one reply per thread that is worth answering. Each reply respects the
  * subreddit's rules and ends with the author's tie to the product, added here and never left to the
  * model. Replies wait in the approval queue; nothing is posted from this agent.

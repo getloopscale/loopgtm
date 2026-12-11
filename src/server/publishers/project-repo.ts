@@ -106,7 +106,7 @@ export async function projectSiteRepo(
   }
   if (env.GITHUB_TOKEN) return { owner, name, base, token: env.GITHUB_TOKEN }
   return {
-    missing: `Project "${row.name}" is connected to ${owner}/${name}, but LoopGTM has no GitHub App: set GITHUB_APP_ID, GITHUB_APP_SLUG and GITHUB_APP_PRIVATE_KEY_FILE (docs/ENVIRONMENT.md).`,
+    missing: `Project "${row.name}" is connected to ${owner}/${name}, but LoopGTM has no GitHub App: set GITHUB_APP_ID, GITHUB_APP_SLUG and GITHUB_APP_PRIVATE_KEY_FILE (docs/ACCOUNTS.md).`,
   }
 }
 
@@ -138,7 +138,7 @@ export async function connectSiteRepo(
     else if (env.GITHUB_TOKEN) token = env.GITHUB_TOKEN
     else {
       throw new SiteRepoError(
-        'LoopGTM has no GitHub App: set GITHUB_APP_ID, GITHUB_APP_SLUG and GITHUB_APP_PRIVATE_KEY_FILE (docs/ENVIRONMENT.md)',
+        'LoopGTM has no GitHub App: set GITHUB_APP_ID, GITHUB_APP_SLUG and GITHUB_APP_PRIVATE_KEY_FILE (docs/ACCOUNTS.md)',
         422,
       )
     }

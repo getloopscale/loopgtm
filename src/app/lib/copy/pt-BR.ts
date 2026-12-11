@@ -739,7 +739,7 @@ export const ptBR: Copy = {
     install: 'Instalar o GitHub App',
     installHint: 'em outro repositório e conferir de novo.',
     noApp:
-      'Este servidor não tem GitHub App. Defina GITHUB_APP_ID, GITHUB_APP_SLUG e GITHUB_APP_PRIVATE_KEY_FILE (docs/ENVIRONMENT.md).',
+      'Este servidor não tem GitHub App. Defina GITHUB_APP_ID, GITHUB_APP_SLUG e GITHUB_APP_PRIVATE_KEY_FILE (docs/ACCOUNTS.md).',
     truncated: 'Só os primeiros 200 repositórios que o App alcança aparecem na lista.',
   },
   team: {

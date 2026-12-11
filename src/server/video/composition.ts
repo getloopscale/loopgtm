@@ -1,5 +1,5 @@
 /**
- * A short video as a HyperFrames composition (module 18 of docs/SPEC.md, docs/adr/0001).
+ * A short video as a HyperFrames composition (module 18).
  *
  * The video agent writes a script, never HTML: the hook, one scene per screenshot of the project's
  * own site, and a closing line. This file turns that script into the same video in each aspect

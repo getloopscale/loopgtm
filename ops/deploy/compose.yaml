@@ -1,6 +1,6 @@
 # Production on a single server: the app, Postgres, SearXNG, the video renderer, loopmem (the
 # bots' memory, with its own Postgres), the bots' browser and Caddy for HTTPS.
-# Run from this directory with a `.env` next to it (0600); see docs/DEPLOY.md.
+# Run from this directory with a `.env` next to it (0600); see Deploy in the README.
 #   docker compose up -d --build
 # The project name differs from the development compose, so both can run on one machine without
 # sharing a container or a volume. Only Caddy publishes ports. Postgres and SearXNG are reachable from the app alone.
@@ -30,7 +30,8 @@ services:
       - sessions:/app/.data
       - images:/app/storage/images
       - videos:/app/storage/videos
-      # The GitHub App's private key (docs/DEPLOY.md): GITHUB_APP_PRIVATE_KEY_FILE points inside.
+      # The GitHub App's private key, readable by uid 1000 (Deploy in the README):
+      # GITHUB_APP_PRIVATE_KEY_FILE points inside.
       - ./secrets:/run/secrets/loopgtm:ro
     cpus: 1.5
     mem_limit: 2g
@@ -64,7 +65,7 @@ services:
     # It searches the web, so it needs a network with a way out; it still publishes no port.
     networks: [internal, egress]
 
-  # Renders short videos with Chrome headless and FFmpeg (docs/adr/0001-short-video-rendering.md).
+  # Renders short videos with Chrome headless and FFmpeg (ops/renderer/Dockerfile says why apart).
   # It shares the videos volume with the app and needs a way out for the site it screenshots and
   # the fonts a video uses. A 15 second 1080x1920 render peaked at 1.8 GB in a 2 GB container.
   renderer:
