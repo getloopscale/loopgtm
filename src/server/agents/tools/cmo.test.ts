@@ -184,7 +184,7 @@ describe('the analytics tool of the CMO', () => {
 describe('every agent task over MCP', () => {
   // Jobs that are not an agent's task: they publish an approved card, run what an automation
   // already chose or the agents of a week one after the other, answer a chat message, apply a button pressed on Telegram or follow a Telegram
-  // group that became a supergroup.
+  // group that became a supergroup, or sum up on X a blog article the owner just approved.
   const NOT_AGENT_TASKS = [
     'bot-approval',
     'bot-handoff',
@@ -201,6 +201,7 @@ describe('every agent task over MCP', () => {
     'telegram-button',
     'telegram-migrate',
     'telegram-reply',
+    'x-article-summary',
   ]
 
   it('can start each agent job from a chat tool, so Claude Code reaches all of them', async () => {

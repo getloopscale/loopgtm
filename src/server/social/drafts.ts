@@ -80,6 +80,12 @@ export type ReleaseInput = {
   description: string | null
 }
 
+/** A blog article of the project's site, published, as the X agent sums it up. */
+export type ArticleInput = { title: string; url: string; description: string; body: string }
+
+/** Article text past this length is cut: the summary needs the argument, not every paragraph. */
+const ARTICLE_CHARS = 6000
+
 /** Release notes past this length are cut: the agent needs what changed, not the whole changelog. */
 const RELEASE_NOTES_CHARS = 4000
 
@@ -97,13 +103,17 @@ export function socialPrompt(input: {
   performance?: { body: string; impressions: number | null; engagements: number | null }[]
   /** A release of a followed repository: the run writes one post about it and nothing else. */
   release?: ReleaseInput
+  /** A blog article just published: the run writes one X thread that sums it up. */
+  article?: ArticleInput
 }) {
-  const count = input.release ? 1 : POSTS_PER_RUN[input.channel]
+  const count = input.release || input.article ? 1 : POSTS_PER_RUN[input.channel]
   const system = [
     `You are the ${input.channel === 'x' ? 'X' : 'LinkedIn'} agent of LoopGTM, an AI marketing team for one company.`,
     input.release
       ? `Write 1 new post in ${languageName(input.language)} about the release under "## The release", and only about it, in the brand voice and serving the content strategy.`
-      : `Write ${count} new ${count === 1 ? 'post' : 'posts'} in ${languageName(input.language)}, taken from the content strategy and in the brand voice.`,
+      : input.article
+        ? `Write 1 new X thread in ${languageName(input.language)} that sums up the blog article under "## The article", and only it, in the brand voice, so a reader who stops at the first post still learns its main point.`
+        : `Write ${count} new ${count === 1 ? 'post' : 'posts'} in ${languageName(input.language)}, taken from the content strategy and in the brand voice.`,
     CHANNEL_RULES[input.channel],
     'Rules:',
     ...(input.channel === 'x' ? [X_WRITING_RULES] : []),
@@ -115,6 +125,11 @@ export function socialPrompt(input: {
             : '- About the release, state only what its notes say. Lead with what a user can now do, not with the version number. Include the release address exactly once.',
           // Owner decision 2026-12-10: launches read like Anthropic's own product announcements.
           '- Write it in the announcement register of a product launch: open with "Introducing <name>" or "<name> is available now", say in one plain sentence what it is, then the concrete capabilities in calm, declarative sentences, and close with where to get it and the address. No hype words, no exclamation marks, no rhetorical hook, no emoji. Say "today" only when the notes say it ships today.',
+        ]
+      : []),
+    ...(input.article
+      ? [
+          '- State only what the article says; take its strongest point or number for the first post, then 1 to 3 posts with its key points. Put the article address alone in the last post of the thread, once, so it goes out as a reply.',
         ]
       : []),
     '- Do not repeat a topic or an opening of the recent posts.',
@@ -143,6 +158,17 @@ export function socialPrompt(input: {
           input.release.notes.trim()
             ? input.release.notes.slice(0, RELEASE_NOTES_CHARS)
             : 'No notes.',
+          '',
+        ]
+      : []),
+    ...(input.article
+      ? [
+          '## The article',
+          `Title: ${input.article.title}`,
+          `Address: ${input.article.url}`,
+          `Description: ${input.article.description}`,
+          'Text:',
+          input.article.body.slice(0, ARTICLE_CHARS),
           '',
         ]
       : []),
@@ -297,6 +323,8 @@ export async function queueSocialPosts(
     now?: Date
     storage?: string
     release?: ReleaseInput
+    /** A published blog article to sum up, on X only. */
+    article?: ArticleInput
     /** The agent the cards and the model calls are counted under; the channel by default. */
     agent?: string
   },
@@ -328,11 +356,12 @@ export async function queueSocialPosts(
     voice,
     recent: recent.map((r) => r.body.slice(0, 280)),
     language: project.language === 'pt-BR' ? 'pt-BR' : 'en',
-    news: deps.release ? [] : await topNews(db, projectId, now, NEWS_IN_PROMPT),
+    news: deps.release || deps.article ? [] : await topNews(db, projectId, now, NEWS_IN_PROMPT),
     performance: (await postsWithMetrics(db, projectId, now))
       .filter((p) => p.channel === channel)
       .slice(0, PERFORMANCE_IN_PROMPT),
     release: deps.release,
+    article: deps.article,
   })
   const generate: Generate =
     deps.generate ??
@@ -349,9 +378,11 @@ export async function queueSocialPosts(
       return toItems(channel, run.result)
     })
   const items = await generate(prompt)
+  // A post about a release or an article always carries its address, where the channel wants links.
+  const address = deps.release?.url ?? deps.article?.url
   const cards = toDrafts(
     channel,
-    deps.release ? items.map((item) => withAddress(channel, item, deps.release!.url)) : items,
+    address ? items.map((item) => withAddress(channel, item, address)) : items,
   )
   for (const card of cards) {
     const media = []
@@ -375,7 +406,11 @@ export async function queueSocialPosts(
       channel,
       body: card.body,
       media,
-      payload: deps.release ? { ...card.payload, release: deps.release.url } : card.payload,
+      payload: {
+        ...card.payload,
+        ...(deps.release ? { release: deps.release.url } : {}),
+        ...(deps.article ? { article: deps.article.url } : {}),
+      },
       rationale: card.rationale,
     })
   }

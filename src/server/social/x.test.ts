@@ -209,6 +209,33 @@ const failure = (fetch: Fetch, body: string, attempt = 1) =>
 describe('publishing on X', () => {
   beforeEach(() => connected())
 
+  it('waits for the blog article a summary links to: a page not live yet sends nothing', async () => {
+    const api = x({ posts: [created('100'), created('101')] })
+    const article = 'https://acme.dev/blog/deploys/'
+    const fetch: Fetch = async (url, init) =>
+      url === article ? new Response('not found', { status: 404 }) : api.fetch(url, init)
+    const out = await xPublisher({ env, fetch, now: () => NOW })({
+      ...card(joinThread(['We cut deploys to 40 seconds.', article])),
+      payload: { article },
+    }).catch((e: unknown) => e)
+    expect(out).toBeInstanceOf(PublishError)
+    expect((out as PublishError).message).toMatch(/not live yet.*404.*pull request/)
+    expect(api.creates()).toEqual([])
+  })
+
+  it('posts the summary once the blog article answers', async () => {
+    const api = x({ posts: [created('100'), created('101')] })
+    const article = 'https://acme.dev/blog/deploys/'
+    const fetch: Fetch = async (url, init) =>
+      url === article ? new Response('<html></html>', { status: 200 }) : api.fetch(url, init)
+    const out = await xPublisher({ env, fetch, now: () => NOW })({
+      ...card(joinThread(['We cut deploys to 40 seconds.', article])),
+      payload: { article },
+    })
+    expect(out).toEqual({ externalUrl: 'https://x.com/i/status/100' })
+    expect(api.creates()).toHaveLength(2)
+  })
+
   it('posts a single post as the owner and links it', async () => {
     const api = x({ posts: [created('100')] })
     const out = await xPublisher({ env, fetch: api.fetch, now: () => NOW })(

@@ -34,4 +34,8 @@ describe('the X specialist', () => {
     const talon = findTemplate('talon')
     expect(talon?.tools).toEqual(expect.arrayContaining(['search_x', 'queue_x_post']))
   })
+
+  it('writes the blog article first, so X can point to it', () => {
+    expect(findTemplate('talon')?.tools).toContain('write_article')
+  })
 })
