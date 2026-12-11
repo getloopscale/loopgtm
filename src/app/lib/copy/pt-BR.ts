@@ -267,8 +267,7 @@ export const ptBR: Copy = {
     noProject: 'Nenhum projeto ainda, então não há kit de marca para mostrar.',
     loading: 'Carregando…',
     loadError: 'Não foi possível ler o kit de marca',
-    empty:
-      'Nenhum kit de marca ainda. O LoopGTM gera o kit a partir do site depois da primeira execução da estratégia.',
+    empty: 'Este projeto ainda não tem um kit de marca.',
     active: (n: number) => `Ativa: versão ${n}`,
     colors: 'Cores',
     modes: { light: 'Claro', dark: 'Escuro' },

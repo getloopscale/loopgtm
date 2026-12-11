@@ -262,7 +262,7 @@ export const en = {
     noProject: 'No project yet, so there is no brand kit to show.',
     loading: 'Loading…',
     loadError: 'The brand kit could not be read',
-    empty: 'No brand kit yet. LoopGTM generates it from the site after the first strategy run.',
+    empty: 'This project has no brand kit yet.',
     active: (n: number) => `Active: version ${n}`,
     colors: 'Colours',
     modes: { light: 'Light', dark: 'Dark' },
