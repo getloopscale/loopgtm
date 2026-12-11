@@ -103,7 +103,7 @@ export function socialPrompt(input: {
   performance?: { body: string; impressions: number | null; engagements: number | null }[]
   /** A release of a followed repository: the run writes one post about it and nothing else. */
   release?: ReleaseInput
-  /** A blog article just published: the run writes one X thread that sums it up. */
+  /** A blog article just published: the run writes one X thread or LinkedIn post that sums it up. */
   article?: ArticleInput
 }) {
   const count = input.release || input.article ? 1 : POSTS_PER_RUN[input.channel]
@@ -112,7 +112,9 @@ export function socialPrompt(input: {
     input.release
       ? `Write 1 new post in ${languageName(input.language)} about the release under "## The release", and only about it, in the brand voice and serving the content strategy.`
       : input.article
-        ? `Write 1 new X thread in ${languageName(input.language)} that sums up the blog article under "## The article", and only it, in the brand voice, so a reader who stops at the first post still learns its main point.`
+        ? input.channel === 'x'
+          ? `Write 1 new X thread in ${languageName(input.language)} that sums up the blog article under "## The article", and only it, in the brand voice, so a reader who stops at the first post still learns its main point.`
+          : `Write 1 new LinkedIn post in ${languageName(input.language)} that sums up the blog article under "## The article", and only it, in the brand voice, so a reader who stops at the first lines still learns its main point.`
         : `Write ${count} new ${count === 1 ? 'post' : 'posts'} in ${languageName(input.language)}, taken from the content strategy and in the brand voice.`,
     CHANNEL_RULES[input.channel],
     'Rules:',
@@ -129,7 +131,9 @@ export function socialPrompt(input: {
       : []),
     ...(input.article
       ? [
-          '- State only what the article says; take its strongest point or number for the first post, then 1 to 3 posts with its key points. Put the article address alone in the last post of the thread, once, so it goes out as a reply.',
+          input.channel === 'x'
+            ? '- State only what the article says; take its strongest point or number for the first post, then 1 to 3 posts with its key points. Put the article address alone in the last post of the thread, once, so it goes out as a reply.'
+            : '- State only what the article says; open with its strongest point or number, then its key points in short paragraphs. Put the article address once, at the end of the post.',
         ]
       : []),
     '- Do not repeat a topic or an opening of the recent posts.',
@@ -323,7 +327,7 @@ export async function queueSocialPosts(
     now?: Date
     storage?: string
     release?: ReleaseInput
-    /** A published blog article to sum up, on X only. */
+    /** A published blog article to sum up. */
     article?: ArticleInput
     /** The agent the cards and the model calls are counted under; the channel by default. */
     agent?: string

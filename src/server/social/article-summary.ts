@@ -27,14 +27,36 @@ export async function xSpecialist(db: Database, projectId: string): Promise<stri
 }
 
 /**
- * Puts one X thread that sums up a blog article in the approval queue, the article's address alone
- * in its last post. It runs when the blog card is approved, which opens the pull request on the
- * site; the X publisher holds the summary back until the article answers. Returns how many cards
- * were queued: 0 when the article already has a summary or has no English version.
+ * The handle of the bot that writes the team's LinkedIn posts: the first enabled bot with the
+ * `linkedin-posts` task. Null when the team has none.
+ */
+export async function linkedinSpecialist(db: Database, projectId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ handle: bots.handle })
+    .from(bots)
+    .where(
+      and(
+        eq(bots.projectId, projectId),
+        eq(bots.enabled, true),
+        sql`${bots.tasks} @> '["linkedin-posts"]'::jsonb`,
+      ),
+    )
+    .orderBy(asc(bots.createdAt))
+    .limit(1)
+  return row?.handle ?? null
+}
+
+/**
+ * Puts one post that sums up a blog article in the approval queue: on X a thread with the
+ * article's address alone in its last post, on LinkedIn a post that ends with it. It runs when the
+ * blog card is published, which opens the pull request on the site; the summary goes to the owner
+ * only once the article answers. Returns how many cards were queued: 0 when the article already has
+ * a summary on that channel or has no English version.
  */
 export async function queueArticleSummary(
   db: Database,
   articleId: string,
+  channel: 'x' | 'linkedin',
   deps: Omit<Parameters<typeof queueSocialPosts>[3], 'article' | 'release' | 'agent'>,
 ): Promise<number> {
   const [row] = await db
@@ -53,15 +75,19 @@ export async function queueArticleSummary(
     .where(
       and(
         eq(drafts.projectId, article.projectId),
-        eq(drafts.channel, 'x'),
+        eq(drafts.channel, channel),
         sql`${drafts.payload}->>'article' = ${url}`,
       ),
     )
     .limit(1)
   if (existing) return 0
-  return queueSocialPosts(db, article.projectId, 'x', {
+  const specialist =
+    channel === 'x'
+      ? await xSpecialist(db, article.projectId)
+      : await linkedinSpecialist(db, article.projectId)
+  return queueSocialPosts(db, article.projectId, channel, {
     ...deps,
-    agent: (await xSpecialist(db, article.projectId)) ?? 'x',
+    agent: specialist ?? channel,
     article: { title: en.title, url: url!, description: en.description, body: en.body },
   })
 }

@@ -10,6 +10,6 @@ export default defineJob('x-article-summary', {
   // The summary is checked for before it is written, so a second attempt never queues it twice.
   maxAttempts: 2,
   async handler({ input, signal }) {
-    await queueArticleSummary(getDb(), input.articleId, { signal })
+    await queueArticleSummary(getDb(), input.articleId, 'x', { signal })
   },
 })

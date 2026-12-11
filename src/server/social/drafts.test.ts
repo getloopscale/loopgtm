@@ -47,6 +47,27 @@ describe('the social drafter prompt', () => {
     expect(prompt.message).toContain('We moved the image build to a cache.')
   })
 
+  it('writes one LinkedIn post that sums up a blog article, with its address once at the end', () => {
+    const article = {
+      title: 'How we cut deploys to 40 seconds',
+      url: 'https://acme.dev/blog/deploys/',
+      description: 'What we changed in the build.',
+      body: 'We moved the image build to a cache.',
+    }
+    const prompt = socialPrompt({
+      channel: 'linkedin',
+      ...docs,
+      recent: [],
+      language: 'en',
+      article,
+    })
+    expect(prompt.system).toContain('Write 1 new LinkedIn post')
+    expect(prompt.system).toContain('sums up the blog article')
+    expect(prompt.system).toContain('Put the article address once, at the end of the post')
+    expect(prompt.system).not.toContain('thread')
+    expect(prompt.message).toContain('Address: https://acme.dev/blog/deploys/')
+  })
+
   it('keeps everyday posts in the brand voice, without the announcement register', () => {
     const prompt = socialPrompt({ channel: 'linkedin', ...docs, recent: [], language: 'en' })
     expect(prompt.system).not.toContain('announcement register')
