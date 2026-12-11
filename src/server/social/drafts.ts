@@ -1,5 +1,5 @@
 /**
- * The X and LinkedIn agents (modules 14 and 15 of docs/SPEC.md): each run reads the project's content
+ * The X and LinkedIn agents (modules 14 and 15): each run reads the project's content
  * strategy and brand voice and puts new posts in the approval queue. Nothing here publishes; a card
  * goes out only after the owner approves it or an automation covers it (module 13).
  */

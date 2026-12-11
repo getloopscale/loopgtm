@@ -1,7 +1,7 @@
 /**
  * The news agent: reads the project's feeds, Hacker News and Reddit for stories on the topics of
  * its content strategy, keeps each story once, and ranks them for the X and LinkedIn agents, whose
- * posts still go through the approval queue. Hacker News is only read, never posted to (docs/SPEC.md),
+ * posts still go through the approval queue. Hacker News is only read, never posted to (its rules forbid generated text),
  * through the Algolia search API; Reddit through its official API. Nothing reads a site with a
  * signed-in browser session.
  */

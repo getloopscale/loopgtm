@@ -1,4 +1,4 @@
-/** The rules of the outreach agent's data (module 19 of docs/SPEC.md), with no database. */
+/** The rules of the outreach agent's data (module 19), with no database. */
 
 export type CreatorProfile = { platform: 'x' | 'linkedin'; handle: string; profileUrl: string }
 

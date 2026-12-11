@@ -1,6 +1,6 @@
 /**
  * The owner's X account, connected once so approved cards on the `x` channel publish as the owner
- * (module 13 of docs/SPEC.md), through the official API v2 with OAuth 2.0 and PKCE. The tokens live
+ * (module 13), through the official API v2 with OAuth 2.0 and PKCE. The tokens live
  * in the LoopZero credential file `x.json` (0600), never in the database. An X access token lasts
  * two hours, so it is refreshed with the refresh token that the `offline.access` scope grants.
  *

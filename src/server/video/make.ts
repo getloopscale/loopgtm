@@ -1,5 +1,7 @@
 /**
- * The video agent (module 18 of docs/SPEC.md, docs/adr/0001-short-video-rendering.md).
+ * The video agent (module 18). Videos are rendered from code with real material, the project's
+ * own site and brand, because generated footage looks generic; a paid clip is the exception
+ * (`generate.ts`).
  *
  * It takes phone screenshots of the project's own site, writes a script that uses them, and renders
  * the same video in each aspect ratio. Every scene shows the real site; the model writes the words,

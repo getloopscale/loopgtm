@@ -1,8 +1,8 @@
 /**
  * Connects a project to its GitHub repository from the command line, with the checks the Setup
  * screen runs: the LoopGTM GitHub App must be installed on the repository and the base branch must
- * exist. Used once in production to keep the LoopScale project on getloopscale/website
- * (docs/DEPLOY.md):
+ * exist. Used once in production to keep the LoopScale project on getloopscale/website, right
+ * after the deploy that brought per-project repositories left every project unconnected:
  *
  *   npx tsx scripts/set-project-repo.ts --project <id|name> --repo owner/name [--base workspace]
  */

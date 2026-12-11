@@ -1,5 +1,5 @@
 /**
- * Reads Reddit for the community agent (module 16 of docs/SPEC.md): thread search and subreddit
+ * Reads Reddit for the community agent (module 16): thread search and subreddit
  * rules, with an app-only token. It never posts; a person publishes every reply.
  */
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>

@@ -4,7 +4,7 @@ import { LoopMemAdapter, type FetchLike } from 'loopzero-memory-loopmem'
  * A bot's memory in LoopMem, in the agent scope named by the bot's id. Two categories:
  * `instructions` are kept as the owner gave them and read before every turn; `notes` are what
  * LoopMem's extraction kept of the owner's messages, recalled by how well they match the question.
- * A nightly dream consolidates the notes (docs/adr and the always-on bots plan, item 3.4b).
+ * A nightly dream consolidates the notes.
  */
 
 export const INSTRUCTIONS_CATEGORY = 'instructions'

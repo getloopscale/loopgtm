@@ -8,6 +8,18 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- A Brand page, after Strategy in the menu, shows the project's active kit: both palettes with
+  their contrast ratios, font specimens, logos on light and dark tiles, the symbols, the banned
+  imagery and the imagery and motion rules, and the version history (#73)
+- An editor restores an old brand kit version from its history, which copies it into a new active
+  version (#73)
+- `scripts/import-brand.ts --project <id|name> --from <dir>` makes a site checkout laid out as the
+  LoopScale website the project's active brand kit, and `--github` reads the project's own
+  repository instead; it refuses a logo outside the SVG allowlist or a symbol that no longer draws
+  as the site's cover file, and a second run with the same files inserts nothing (#73)
+
 ## [0.16.0] - 2026-12-11
 
 ### Added

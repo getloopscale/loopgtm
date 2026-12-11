@@ -1,5 +1,11 @@
 # The render service for short videos: Chrome headless, FFmpeg and the HyperFrames CLI.
-# docs/adr/0001-short-video-rendering.md explains why it runs apart from the app.
+# It runs apart from the app, with its own memory limit, because a render does not fit beside it:
+# a 15 second 1080x1920 composition peaked at about 1.8 GB on the 2 CPU production server, while
+# the app container is capped at 1.5 CPU and 2 GB.
+# HyperFrames (Apache-2.0) was chosen over Remotion, whose license is free only up to 3 employees,
+# because companies of any size install LoopGTM. It is young (0.10.x) and sits behind one render
+# interface (src/server/video/renderer.ts), so it can be replaced. Compositions load GSAP and fonts
+# from a CDN, so this container needs network access unless those files are vendored.
 FROM node:22.23-bookworm-slim
 
 # FFmpeg encodes; the libraries are the ones Chrome headless needs on Debian 12 (found by the spike).

@@ -1,6 +1,6 @@
 /**
  * The owner's LinkedIn member account, connected once so approved cards on the `linkedin` channel
- * publish as the owner (module 13 of docs/SPEC.md). The token lives in the LoopZero credential file
+ * publish as the owner (module 13). The token lives in the LoopZero credential file
  * `linkedin.json` (0600), never in the database. LinkedIn gives apps outside its partner programme no
  * refresh token, and LoopZero stores an OAuth credential only with one, so the access token is kept
  * as a bearer credential. It lasts about 60 days; after that LinkedIn answers 401, which proves no
