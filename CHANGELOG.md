@@ -8,6 +8,25 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-11
+
+### Added
+
+- Team rules: the owner writes on the Bots page how every bot of the project works, and each bot
+  reads them before it answers. They start as LoopGTM's default rules, and the owner can go back to
+  them at any time (#46)
+
+### Changed
+
+- By default, bots deliver complete work on their own: they read every source that bears on the
+  question, refresh old data and hand the parts that belong to a teammate, asking the owner only for
+  decisions, facts and approvals (#46)
+
+### Fixed
+
+- An analyst bot's answer no longer shows an empty table when the model left a Markdown table with
+  no values (#46)
+
 ## [0.9.0] - 2026-12-11
 
 ### Added
@@ -512,7 +531,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.9.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.10.0...develop
+[0.10.0]: https://github.com/getloopscale/loopgtm/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/getloopscale/loopgtm/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/getloopscale/loopgtm/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/getloopscale/loopgtm/compare/v0.7.0...v0.7.1

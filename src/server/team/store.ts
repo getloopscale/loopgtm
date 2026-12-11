@@ -110,3 +110,34 @@ export async function projectLanguage(db: Database, projectId: string): Promise<
     .where(eq(projects.id, projectId))
   return row?.language === 'pt-BR' ? 'pt-BR' : 'en'
 }
+
+/** At most this many characters in a project's team rules; the bot prompt keeps the same limit. */
+export const TEAM_RULES_MAX = 4000
+
+/**
+ * Sets how the project's bots work, in the owner's words. Null goes back to LoopGTM's default rules;
+ * an empty text leaves the team with none. Returns null when the project is gone.
+ */
+export async function setTeamRules(db: Database, projectId: string, rules: string | null) {
+  const text = rules === null ? null : rules.trim()
+  if (text !== null && text.length > TEAM_RULES_MAX) {
+    throw new TeamError(
+      `The team rules have ${text.length} characters; they fit in ${TEAM_RULES_MAX}`,
+    )
+  }
+  const [row] = await db
+    .update(projects)
+    .set({ teamRules: text })
+    .where(eq(projects.id, projectId))
+    .returning({ teamRules: projects.teamRules })
+  return row ?? null
+}
+
+/** The owner's team rules of a project: null when it keeps the default, or when it is gone. */
+export async function teamRules(db: Database, projectId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ teamRules: projects.teamRules })
+    .from(projects)
+    .where(eq(projects.id, projectId))
+  return row?.teamRules ?? null
+}

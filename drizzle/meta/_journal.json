@@ -274,6 +274,13 @@
       "when": 1796948094326,
       "tag": "0038_bots_browser_by_default",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796988387374,
+      "tag": "0039_project_team_rules",
+      "breakpoints": true
     }
   ]
 }

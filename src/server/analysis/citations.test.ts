@@ -78,6 +78,29 @@ describe('an answer that cites its numbers', () => {
   })
 })
 
+describe('a Markdown table with nothing in it', () => {
+  it('is left out of the text and the template, with the heading that only labeled it', async () => {
+    const bench = await benchWithTraffic()
+    const answer = resolveAnswer(
+      'Last week was weak.\n\n## Numbers today\n\n| | |\n|---|---|',
+      bench,
+      'en',
+    )
+    expect(answer.text).toBe('Last week was weak.')
+    expect(answer.template).toBe('Last week was weak.')
+  })
+
+  it('stays when one of its cells has a value', async () => {
+    const bench = await benchWithTraffic()
+    const answer = resolveAnswer(
+      '| Week | Visits |\n|---|---|\n| last | [[q1.last.visits]] |',
+      bench,
+      'en',
+    )
+    expect(answer.text).toBe('| Week | Visits |\n|---|---|\n| last | 905 |')
+  })
+})
+
 describe('the numbers an answer typed instead of citing', () => {
   const context = { question: 'How did visits do in the last 4 weeks?', toolOutputs: [] }
 
