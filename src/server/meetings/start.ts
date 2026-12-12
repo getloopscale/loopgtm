@@ -13,6 +13,7 @@ import type { Database } from '../db'
 import { meetingParticipants, meetings, projects } from '../db/schema'
 import { AGENDAS } from './agendas'
 import { BOT_MEETINGS_PER_DAY, callBudget, OWNER_MEETINGS_PER_DAY, STALE_AFTER_MS } from './caps'
+import { agendaRefusal } from './preconditions'
 import { listItem } from './store'
 
 /** A start while the project already has a meeting queued or running. */
@@ -36,7 +37,10 @@ export class MeetingCapError extends Error {
   }
 }
 
-/** The agenda cannot run as asked: a bot that is off or unknown, too few invitees. */
+/**
+ * The agenda cannot run as asked: a bot that is off or unknown, too few invitees, or what the
+ * agenda needs is not there yet (nothing published, no launch context, no competitors document).
+ */
 export class AgendaPreconditionError extends Error {
   constructor(message: string) {
     super(message)
@@ -70,6 +74,8 @@ export type StartMeetingInput = {
   convener?: string
   invitees?: readonly string[]
   context?: string
+  /** The launch agenda only: `YYYY-MM-DD`, which bounds the actions' deadlines. */
+  launchDate?: string
   triggerKey?: string
 }
 
@@ -195,6 +201,8 @@ export async function startMeeting(
 
   const team = await listBots(db, input.projectId)
   const seated = seats(team, input)
+  const refusal = await agendaRefusal(db, input, now)
+  if (refusal) throw new AgendaPreconditionError(refusal)
 
   const row = await db.transaction(async (tx) => {
     const [inserted] = await tx
@@ -207,6 +215,7 @@ export async function startMeeting(
         triggerKey: input.triggerKey ?? null,
         requestedBy: input.requestedBy,
         context: input.context?.trim() || null,
+        launchDate: input.launchDate ?? null,
         origin: input.origin,
         language: project.language,
         callBudget: callBudget(seated.length),

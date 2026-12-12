@@ -148,6 +148,10 @@ function deps(over: Partial<PackDeps> = {}): PackDeps {
     metrics: sources(),
     overview: async () => overview(),
     queue: async () => ({ today: TODAY, waiting: 0, failed: 0, scheduled: [] }),
+    news: async () => [],
+    competitors: async () => ({ site: 'acme.example', competitors: [], answers: [] }),
+    publishedItems: async () => [],
+    document: async () => null,
     ...over,
   }
 }

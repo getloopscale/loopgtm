@@ -351,6 +351,13 @@
       "when": 1797091586957,
       "tag": "0049_meeting_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1797095095979,
+      "tag": "0050_meeting_agendas",
+      "breakpoints": true
     }
   ]
 }
