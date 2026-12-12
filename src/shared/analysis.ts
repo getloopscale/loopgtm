@@ -46,7 +46,8 @@ export type MetricResult = {
   rows: Row[]
   stats: Stat[]
   /** What the reader must know: a source that is not connected, sampled values, a partial week. */
-  notes: string[]
+  notes: string[] /** True when the rows are sample data (LOOPGTM_DEMO_DATA), never a real reading. */
+  sample?: boolean
 }
 
 /** The locale numbers are written in: the project's language. */

@@ -235,6 +235,7 @@ async function traffic(sources: AnalysisSources, q: MetricQuery): Promise<Metric
     title: 'Visits and sign ups per week',
     definition: 'Weeks run Monday to Sunday, UTC. Conversion is sign ups divided by visits.',
     source: withSample('Cloudflare Web Analytics and the waiting list', view),
+    ...(view.sample ? { sample: true } : {}),
     from: wanted[0]!,
     to: addDays(wanted[wanted.length - 1]!, 6),
     columns,
@@ -294,6 +295,7 @@ async function signupsBySource(sources: AnalysisSources, q: MetricQuery): Promis
     title: 'Sign ups per week and source',
     definition: 'Weeks run Monday to Sunday, UTC. The source is what the waiting list recorded.',
     source: withSample('the waiting list (Cloudflare D1)', view),
+    ...(view.sample ? { sample: true } : {}),
     from: wanted[0]!,
     to: addDays(wanted[wanted.length - 1]!, 6),
     columns: [
@@ -358,6 +360,7 @@ async function search(sources: AnalysisSources, q: MetricQuery): Promise<MetricR
     definition:
       'Weeks run Monday to Sunday, UTC. Position is the average of each impression, weighted by impressions; 1 is the top.',
     source: withSample(`Google Search Console (${sc.site})`, view),
+    ...(view.sample ? { sample: true } : {}),
     from: wanted[0]!,
     to: addDays(wanted[wanted.length - 1]!, 6),
     columns,

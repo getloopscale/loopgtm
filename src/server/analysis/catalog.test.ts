@@ -187,8 +187,10 @@ describe('sample analytics', () => {
     for (const metric of ['traffic', 'signups_by_source', 'search'] as const) {
       const result = await read({ metric, weeks: 4 }, sample)
       expect(result.source, metric).toMatch(/, sample data$/)
+      expect(result.sample, metric).toBe(true)
     }
     const published = await read({ metric: 'published', weeks: 4 }, sample)
     expect(published.source).not.toMatch(/sample data/)
+    expect(published.sample).toBeUndefined()
   })
 })

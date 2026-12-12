@@ -1231,6 +1231,9 @@ export const ptBR: Copy = {
     cited: 'Valor citado',
     rows: (n: number) => (n === 1 ? '1 linha' : `${n} linhas`),
     csv: 'Baixar CSV',
+    sample: 'Dados de exemplo',
+    sampleHint:
+      'Estes números foram inventados para uma demonstração. Nenhum deles é uma leitura real.',
     unverified: (numbers: string) =>
       `Não verificado: ${numbers} não veio de um resultado guardado.`,
     figures: 'Números calculados',

@@ -14,6 +14,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
   Cloudflare and Google Search Console, so the analyst bot, its charts and its citations can be
   tried without connecting an account. Every citation of visits, sign ups or Google search says
   the numbers are sample data (#123)
+- An analyst answer that cites sample data shows a "Sample data" chip above it, set by the panel and
+  not by the bot's wording (#123)
 
 ### Fixed
 

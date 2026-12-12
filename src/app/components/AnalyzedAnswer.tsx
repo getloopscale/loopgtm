@@ -365,8 +365,19 @@ export function AnalyzedAnswerView({ answer }: { answer: CitedText }) {
     setOpen((current) => (current === index ? undefined : index))
   }
 
+  const sample = answer.results.some((r) => r.result.sample === true)
+
   return (
     <div className="flex min-w-0 flex-col gap-3">
+      {sample ? (
+        // Stated by the panel, not left to the bot's wording: a demo must never pass for a reading.
+        <p
+          title={t.answer.sampleHint}
+          className="w-fit rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300"
+        >
+          {t.answer.sample}
+        </p>
+      ) : null}
       {answer.parts.map((part, i) =>
         part.kind === 'text' ? (
           // A click on a cited number opens where it came from; the rest of the text is plain.
