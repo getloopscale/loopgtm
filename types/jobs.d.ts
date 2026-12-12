@@ -47,6 +47,7 @@ declare module 'loopzero/server/jobs' {
     'slack-reply': import('../src/server/slack/webhook').SlackMessage
     'telegram-button': import('../src/server/telegram/updates').ButtonPress
     'telegram-migrate': import('../src/server/telegram/updates').ChatMigration
+    'generate-brand': { projectId: string; author?: string }
     'write-documents': {
       projectId: string
       kinds?: import('../src/server/strategy/kinds').DocumentKind[]

@@ -8,6 +8,11 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- LoopGTM generates a project's brand kit from its site after the first strategy run, and on
+  demand from the Brand page (#82)
+
 ## [0.19.0] - 2026-12-11
 
 ### Changed
