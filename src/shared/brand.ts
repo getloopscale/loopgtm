@@ -132,6 +132,10 @@ const symbol = z.object({
   shapes: z.array(shape).min(1).max(40),
 })
 
+/** One cover symbol: a model proposes its name, meaning, alt text and shapes; the seed is the server's. */
+export const brandSymbolSchema = symbol
+export const brandShapeSchema = shape
+
 type Palette = z.infer<typeof palette>
 
 /** Each pair a palette must keep apart, and the ratio it needs. The Brand page shows the same pairs. */
