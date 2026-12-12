@@ -1,5 +1,6 @@
 // Adapted from getloopscale/aifactory (Apache-2.0), src/app/lib/copy/en.ts. See NOTICE.
 import type {
+  ActionOutcome,
   ActionState,
   MeetingAgenda,
   MeetingRound,
@@ -1430,6 +1431,16 @@ export const en = {
     stale: 'stale',
     missing: (source: string, reason: string) => `${source}: ${reason}`,
     missingTitle: 'Not on the table',
+    tracked: 'Tracked',
+    notRead: 'not read yet',
+    trend: (label: string) => `Daily reads of ${label}`,
+    outcomes: {
+      hit: 'the metric reached the target',
+      miss: 'the metric missed the target',
+      unknown: 'the metric could not be read',
+    } satisfies Record<ActionOutcome, string>,
+    file: 'File',
+    filing: 'Filing…',
   },
   videos: {
     heading: 'Videos',

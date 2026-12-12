@@ -1448,6 +1448,16 @@ export const ptBR: Copy = {
     stale: 'desatualizado',
     missing: (source: string, reason: string) => `${source}: ${reason}`,
     missingTitle: 'Fora da mesa',
+    tracked: 'Acompanhado',
+    notRead: 'ainda não lido',
+    trend: (label: string) => `Leituras diárias de ${label}`,
+    outcomes: {
+      hit: 'a métrica atingiu a meta',
+      miss: 'a métrica não atingiu a meta',
+      unknown: 'não deu para ler a métrica',
+    },
+    file: 'Enviar à fila',
+    filing: 'Enviando…',
   },
   videos: {
     heading: 'Vídeos',

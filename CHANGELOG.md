@@ -8,6 +8,14 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- The meeting page follows each started action: its number is read again every day, drawn as a
+  small trend line, and after the deadline it says whether the metric reached the target (#PR)
+- A meeting holds its actions while 6 meeting cards already wait in the queue, and a held action
+  has a File button that puts its card in the queue. A meeting card left waiting for 7 days is
+  skipped, with the reason on the card and on its action (#PR)
+
 ### Changed
 
 - A meeting now closes with one action for each direction its ideas took that survived the
