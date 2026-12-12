@@ -1,47 +1,38 @@
 /**
- * The overview of one project, the home screen of the panel: what waits for the owner, what the
- * agents did, the last full week's numbers next to the week before, the posts about to go out, and
- * the state of SEO and of the AI assistants. Analytics calls Cloudflare and Search Console, so its
- * answer is kept for a few minutes while the page refreshes every minute.
+ * The overview of one project, the home screen of the panel: the numbers of the last 28 complete
+ * days per day, what went out when, the latest AI answers and site findings, what the agents did,
+ * and the diagnosis read from all of it. Visits, sign ups and Google come from Cloudflare and
+ * Search Console, so their answer is kept for a few minutes while the page refreshes every minute.
  */
-import type { AnalyticsView, DraftStatus, GoogleStatus, OverviewView } from '../../shared/panel'
+import type { GoogleStatus, OverviewView } from '../../shared/panel'
+import type { DailySources } from '../analytics/project'
+import { weekStart } from '../analytics/cloudflare'
+import { publishedByDay } from '../analytics/published'
 import type { Database } from '../db'
 
-import { readActivity, readCardCounts, readLatestAudit, readUpcoming } from './read'
-import { geoSummary, keywordMoves, lastFullWeek, needsOf, weekMetric } from './summary'
+import { diagnose } from './diagnosis'
+import { readActivity, readCardCounts, readOpenFindings } from './read'
+import { geoGrid, needsOf, overviewDays, perDay, publishedView, searchPerDay } from './summary'
 
 const DAY_MS = 86_400_000
 /** The activity covers a week; failures count when they happened in the last day. */
 const ACTIVITY_DAYS = 7
 const ACTIVITY_SHOWN = 6
-const UPCOMING_DAYS = 7
-/** Nine weeks back from today hold eight full weeks of trend. */
-const WEEKS = 9
 const OUTSIDE_TTL_MS = 5 * 60_000
-
-const DRAFT_STATUSES: readonly DraftStatus[] = [
-  'draft',
-  'approved',
-  'scheduled',
-  'publishing',
-  'published',
-  'skipped',
-  'failed',
-  'needs_check',
-]
-const isDraftStatus = (status: string): status is DraftStatus =>
-  DRAFT_STATUSES.some((s) => s === status)
 
 export type OverviewDeps = {
   db: Database
   now: () => Date
-  analytics: (projectId: string, weeks: number) => Promise<AnalyticsView>
+  /** Visits, sign ups and Google Search per day, from `from` to `to` inclusive. */
+  daily: (projectId: string, range: { from: string; to: string }) => Promise<DailySources>
   google: () => Promise<GoogleStatus>
   chatgptConnected: () => boolean
   social: () => { platform: 'linkedin' | 'x'; configured: boolean; connected: boolean }[]
-  ranks: (projectId: string) => Promise<{ days: { day: string; position: number }[] }[]>
   geo: (projectId: string) => Promise<
     {
+      id: string
+      prompt: string
+      enabled: boolean
       answers: {
         engine: string
         askedAt: Date
@@ -64,75 +55,69 @@ function remembered<T>(key: string, now: number, load: () => Promise<T>): Promis
   return value
 }
 
-/** Forgets the remembered analytics, for tests. */
+/** Forgets the remembered daily numbers, for tests. */
 export function forgetOverviewCache() {
   kept.clear()
 }
 
 export async function buildOverview(projectId: string, deps: OverviewDeps): Promise<OverviewView> {
   const now = deps.now()
-  const today = now.toISOString().slice(0, 10)
-  const week = lastFullWeek(today)
-  const [activity, cards, upcoming, audit, analytics, google, chatgpt, ranks, geo] =
-    await Promise.all([
-      readActivity(deps.db, projectId, new Date(now.getTime() - ACTIVITY_DAYS * DAY_MS)),
-      readCardCounts(deps.db, projectId),
-      readUpcoming(deps.db, projectId, now, new Date(now.getTime() + UPCOMING_DAYS * DAY_MS)),
-      readLatestAudit(deps.db, projectId),
-      remembered(`analytics:${projectId}`, now.getTime(), () => deps.analytics(projectId, WEEKS)),
-      deps.google(),
-      deps.chatgptConnected(),
-      deps.ranks(projectId),
-      deps.geo(projectId),
-    ])
+  const days = overviewDays(now.toISOString().slice(0, 10))
+  const from = days[0]!
+  const to = days.at(-1)!
+  const [activity, cards, findings, daily, published, google, chatgpt, geo] = await Promise.all([
+    readActivity(deps.db, projectId, new Date(now.getTime() - ACTIVITY_DAYS * DAY_MS)),
+    readCardCounts(deps.db, projectId),
+    readOpenFindings(deps.db, projectId),
+    // The key holds the first day, so the numbers move on when the day does.
+    remembered(`daily:${projectId}:${from}`, now.getTime(), () =>
+      deps.daily(projectId, { from, to }),
+    ),
+    publishedByDay(deps.db, projectId, weekStart(from), to),
+    deps.google(),
+    deps.chatgptConnected(),
+    deps.geo(projectId),
+  ])
   const dayAgo = new Date(now.getTime() - DAY_MS).toISOString()
   const failedRuns = activity.filter(
     (a) => a.state === 'failed' && a.source !== 'draft' && a.at >= dayAgo,
   ).length
+  const needs = needsOf({
+    waitingCards: cards.waiting,
+    failedCards: cards.failed,
+    failedRuns,
+    chatgptConnected: chatgpt,
+    social: deps.social(),
+    google:
+      google.state === 'connected'
+        ? { state: 'connected', permissions: google.permissions }
+        : { state: google.state },
+  })
 
-  const cf = analytics.cloudflare
-  const sc = analytics.searchConsole
+  const { visits, signups, search } = daily
+  const numbers: Omit<OverviewView, 'projectId' | 'generatedAt' | 'activity' | 'diagnosis'> = {
+    days,
+    visits:
+      visits.state === 'ok'
+        ? { state: 'ok', value: { daily: perDay(days, visits.days, (d) => d.visits) } }
+        : visits,
+    signups:
+      signups.state === 'ok'
+        ? { state: 'ok', value: { daily: perDay(days, signups.days, (d) => d.signups) } }
+        : signups,
+    search:
+      search.state === 'ok'
+        ? { state: 'ok', value: searchPerDay(days, search.days) }
+        : { state: 'missing', reason: search.state === 'failed' ? search.error : search.state },
+    published: publishedView(days, published),
+    geo: geoGrid(geo),
+    audit: findings ? { state: 'ok', value: findings } : { state: 'missing', reason: 'no_audit' },
+  }
   return {
     projectId,
     generatedAt: now.toISOString(),
-    week,
-    needs: needsOf({
-      waitingCards: cards.waiting,
-      failedCards: cards.failed,
-      failedRuns,
-      chatgptConnected: chatgpt,
-      social: deps.social(),
-      google:
-        google.state === 'connected'
-          ? { state: 'connected', permissions: google.permissions }
-          : { state: google.state },
-    }),
+    ...numbers,
     activity: activity.slice(0, ACTIVITY_SHOWN),
-    traffic:
-      cf.state === 'ok'
-        ? {
-            state: 'ok',
-            value: {
-              visits: weekMetric(cf.weeks, week, (w) => w.visits),
-              signups: weekMetric(cf.weeks, week, (w) => w.signups),
-            },
-          }
-        : { state: 'missing', reason: cf.state === 'failed' ? cf.error : cf.state },
-    search:
-      sc.state === 'ok'
-        ? {
-            state: 'ok',
-            value: {
-              clicks: weekMetric(sc.weeks, week, (w) => w.clicks),
-              position: weekMetric(sc.weeks, week, (w) => w.position),
-            },
-          }
-        : { state: 'missing', reason: sc.state === 'failed' ? sc.error : sc.state },
-    upcoming: upcoming.flatMap((u) =>
-      isDraftStatus(u.status) ? [{ ...u, status: u.status }] : [],
-    ),
-    audit,
-    keywords: keywordMoves(ranks),
-    geo: geoSummary(geo),
+    diagnosis: diagnose({ ...numbers, needs }),
   }
 }

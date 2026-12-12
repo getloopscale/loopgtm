@@ -3,7 +3,7 @@
  * wait or failed, and the posts about to go out. Each source keeps its own table; this joins them
  * into one list the home screen reads top to bottom.
  */
-import { and, desc, eq, gte, inArray, lt, sql } from 'drizzle-orm'
+import { and, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm'
 
 import type { OverviewActivity } from '../../shared/panel'
 import type { Database } from '../db'
@@ -164,30 +164,6 @@ export async function readCardCounts(db: Database, projectId: string) {
   return { waiting: count(['draft', 'needs_check']), failed: count(['failed']) }
 }
 
-/** The project's cards that go out between `from` and `to`, approved or still waiting, soonest first. */
-export async function readUpcoming(db: Database, projectId: string, from: Date, to: Date) {
-  const rows = await db
-    .select({
-      id: drafts.id,
-      agent: drafts.agent,
-      channel: drafts.channel,
-      title: drafts.title,
-      status: drafts.status,
-      at: drafts.scheduledFor,
-    })
-    .from(drafts)
-    .where(
-      and(
-        eq(drafts.projectId, projectId),
-        inArray(drafts.status, ['draft', 'needs_check', 'approved', 'scheduled']),
-        gte(drafts.scheduledFor, from),
-        lt(drafts.scheduledFor, to),
-      ),
-    )
-    .orderBy(drafts.scheduledFor)
-  return rows.flatMap((r) => (r.at ? [{ ...r, at: r.at.toISOString() }] : []))
-}
-
 /** The latest audit of the project, with how many problems it found. */
 export async function readLatestAudit(db: Database, projectId: string) {
   const [run] = await db
@@ -206,4 +182,26 @@ export async function readLatestAudit(db: Database, projectId: string) {
     findings: findings ?? 0,
     finishedAt: run.finishedAt?.toISOString() ?? null,
   }
+}
+
+/**
+ * The findings of the project's latest finished audit that no pull request fixes yet, counted by
+ * kind, most first. Null when no audit of the project has finished.
+ */
+export async function readOpenFindings(db: Database, projectId: string) {
+  const [run] = await db
+    .select({ id: auditRuns.id, finishedAt: auditRuns.finishedAt })
+    .from(auditRuns)
+    .where(and(eq(auditRuns.projectId, projectId), eq(auditRuns.state, 'done')))
+    .orderBy(desc(auditRuns.startedAt))
+    .limit(1)
+  if (!run) return null
+  const count = sql<number>`count(*)`.mapWith(Number)
+  const findings = await db
+    .select({ kind: auditFindings.kind, count })
+    .from(auditFindings)
+    .where(and(eq(auditFindings.runId, run.id), isNull(auditFindings.pullRequestUrl)))
+    .groupBy(auditFindings.kind)
+    .orderBy(desc(count), auditFindings.kind)
+  return { finishedAt: run.finishedAt?.toISOString() ?? null, findings }
 }

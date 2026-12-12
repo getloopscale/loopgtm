@@ -18,30 +18,9 @@ import type { AnswerView, CitationView } from '../../shared/panel'
 import { resultCsv, sortRows } from '../lib/analysis'
 import { useCopy } from '../lib/copy'
 import { useResource } from '../lib/live'
-import { onceLoaded } from '../lib/loader'
+import { loadEcharts } from '../lib/echarts'
 
 type Result = AnswerView['results'][number]
-
-/** ECharts with only the pieces a bot chart uses, loaded the first time a chart is shown. */
-const loadEcharts = onceLoaded(() =>
-  Promise.all([
-    import('echarts/core'),
-    import('echarts/charts'),
-    import('echarts/components'),
-    import('echarts/renderers'),
-  ]).then(([core, charts, components, renderers]) => {
-    core.use([
-      charts.LineChart,
-      charts.BarChart,
-      components.GridComponent,
-      components.TooltipComponent,
-      components.LegendComponent,
-      components.TitleComponent,
-      renderers.SVGRenderer,
-    ])
-    return core
-  }),
-)
 
 /** A chart a bot drew, interactive: hover for each value, the legend turns a series off. */
 function ChartView({

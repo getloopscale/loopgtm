@@ -718,88 +718,242 @@ export const ptBR: Copy = {
   },
   overview: {
     heading: 'Visão geral',
-    lede: 'O que precisa de você, o que os agentes estão fazendo e como foi a semana passada.',
+    lede: 'Como foram os últimos 7 dias contra os 7 anteriores, e o que fazer primeiro.',
     openChat: 'Abrir o chat',
     loading: 'Carregando a visão geral…',
     loadError: 'Não foi possível carregar a visão geral',
     updated: (ago: string) => `Atualizado ${ago}`,
+    range: (from: string, to: string) =>
+      `Últimos 7 dias (${from} a ${to}) comparados com os 7 anteriores`,
     noProject:
-      'Adicione um site em Projetos e a visão geral mostra aqui os agentes e os números dele.',
-    needs: {
-      heading: 'Precisa de você',
-      none: 'Tudo em dia',
-      noneDetail: 'Nada espera por você agora.',
-      cards: (n: number) => (n === 1 ? '1 card para aprovar' : `${n} cards para aprovar`),
-      failedCards: (n: number) =>
-        n === 1 ? '1 card não foi publicado' : `${n} cards não foram publicados`,
-      failedRuns: (n: number) =>
-        n === 1 ? '1 execução de agente falhou hoje' : `${n} execuções de agentes falharam hoje`,
-      chatgpt: 'O ChatGPT não está conectado, então os agentes não rodam',
-      connect: (name: string) => `${name} não está conectado`,
-      google: {
-        not_connected: 'O Google não está conectado',
-        missing_permission: 'Falta uma permissão do Google',
-        failed: 'Não foi possível consultar o Google',
+      'Adicione um site em Projetos e a visão geral mostra aqui os números e os agentes dele.',
+    diagnosis: {
+      label: 'Diagnóstico',
+      level: { good: 'Tudo bem', attention: 'Atenção', critical: 'Algo quebrou' },
+      headline: {
+        failedRuns: (n: number) =>
+          n === 1 ? '1 execução de agente falhou hoje' : `${n} execuções de agentes falharam hoje`,
+        failedCards: (n: number) =>
+          n === 1 ? '1 card não foi publicado' : `${n} cards não foram publicados`,
+        agentsOffline: 'O ChatGPT não está conectado, então os agentes não rodam',
+        cardsWaiting: (n: number) =>
+          n === 1 ? '1 card espera a sua aprovação' : `${n} cards esperam a sua aprovação`,
+        visitsFell: (percent: number, recent: number, previous: number) =>
+          `As visitas caíram ${percent}%, de ${previous} para ${recent}`,
+        visitsRose: (percent: number, recent: number, previous: number) =>
+          `As visitas subiram ${percent}%, de ${previous} para ${recent}`,
+        noPublications: (previous: number) =>
+          previous > 0
+            ? `Nada foi publicado nos últimos 7 dias, contra ${previous} nos 7 anteriores`
+            : 'Nada foi publicado nos últimos 7 dias',
+        noSignups: (visits: number) =>
+          visits === 1 ? 'Nenhum cadastro em 1 visita' : `Nenhum cadastro em ${visits} visitas`,
+        lowCtr: (impressions: number, clicks: number) =>
+          `O Google mostrou o site ${impressions} vezes em 28 dias e recebeu ${clicks === 1 ? '1 clique' : `${clicks} cliques`}`,
+        positionWorse: (previous: number, recent: number) =>
+          `A posição média no Google piorou de ${previous} para ${recent}`,
+        aiNotCited: (asked: number) =>
+          asked === 1
+            ? 'A única resposta de IA lida não cita vocês'
+            : `Nenhuma de ${asked} respostas de IA cita vocês ainda`,
+        auditOpen: (n: number) =>
+          n === 1
+            ? '1 problema no site espera correção'
+            : `${n} problemas no site esperam correção`,
+        sourceMissing: (area: string) => `${area}: ainda sem dados`,
+        allClear: 'Tudo vai na direção certa nesta semana',
       },
-      act: {
-        cards: 'Revisar',
-        failed_cards: 'Ver motivo',
-        failed_runs: 'Ver motivo',
-        chatgpt: 'Conectar',
-        connect: 'Conectar',
-        google: 'Resolver',
+      facts: {
+        visits: (recent: number, previous: number) => `${recent} visitas contra ${previous}`,
+        clicks: (n: number) =>
+          n === 1 ? '1 clique no Google em 28 dias' : `${n} cliques no Google em 28 dias`,
+        ai: (cited: number, asked: number) => `${cited} de ${asked} respostas de IA citam vocês`,
+        site: (n: number) =>
+          n === 1 ? '1 correção do site aberta' : `${n} correções do site abertas`,
+      },
+      actionsHeading: 'O que fazer agora, por impacto',
+      none: 'Nada para fazer agora.',
+      startError: 'Não foi possível começar a semana',
+      actions: {
+        fixFailedRuns: {
+          title: 'Ver as execuções que falharam',
+          detail: (n: number) => (n === 1 ? '1 falhou hoje' : `${n} falharam hoje`),
+          go: 'Automações',
+        },
+        fixFailedCards: {
+          title: 'Corrigir os cards que falharam',
+          detail: (n: number) => (n === 1 ? '1 não foi publicado' : `${n} não foram publicados`),
+          go: 'Fila',
+        },
+        connectChatgpt: {
+          title: 'Conectar o ChatGPT',
+          detail: 'Os agentes escrevem com ele; sem ele nada roda',
+          go: 'Configuração',
+        },
+        reviewCards: {
+          title: (n: number) => (n === 1 ? 'Aprovar 1 card' : `Aprovar ${n} cards`),
+          detail: 'Já escritos, esperam um toque',
+          go: 'Fila',
+        },
+        publish: {
+          title: 'Voltar a publicar',
+          detail: (previous: number) =>
+            previous > 0
+              ? `0 posts em 7 dias; os 7 anteriores tiveram ${previous}`
+              : '0 posts nos últimos 14 dias',
+          go: 'Rodar a semana',
+        },
+        connectGoogle: {
+          title: 'Conectar o Google',
+          detail: {
+            not_connected: 'O Search Console mostra como o Google vê o site',
+            missing_permission: 'Falta uma permissão',
+            failed: 'Não foi possível verificar a conexão',
+          },
+          go: 'Configuração',
+        },
+        connectCloudflare: {
+          title: 'Conectar o Cloudflare',
+          detail: 'As visitas e os cadastros vêm dele',
+          go: 'Configuração',
+        },
+        getCited: {
+          title: 'Entrar nas respostas das IAs',
+          detail: (cited: number, asked: number) => `${cited} de ${asked} respostas citam vocês`,
+          go: 'Ver lacunas',
+        },
+        improveSearch: {
+          title: 'Transformar aparições no Google em cliques',
+          detail: (impressions: number, clicks: number) =>
+            `${impressions} impressões e ${clicks === 1 ? '1 clique' : `${clicks} cliques`} em 28 dias`,
+          go: 'Abrir SEO',
+        },
+        fixSeo: {
+          title: (n: number) =>
+            n === 1 ? 'Corrigir 1 problema do site' : `Corrigir ${n} problemas do site`,
+          detail: 'Um PR por correção, com um clique',
+          go: 'Abrir SEO',
+        },
+        checkSignups: {
+          title: 'Revisar o caminho do cadastro',
+          detail: (visits: number) => `${visits} visitas e nenhum cadastro em 7 dias`,
+          go: 'Analytics',
+        },
+        connectSocial: {
+          title: (platform: string) => `Conectar o ${platform}`,
+          detail: 'Os agentes publicam lá depois da sua aprovação',
+          go: 'Configuração',
+        },
       },
     },
-    agents: {
-      heading: 'Agentes',
-      lede: 'A última semana, do mais recente para o mais antigo.',
-      none: 'Os agentes não fizeram nada nesta semana. Comece um pelo chat ou ligue uma automação.',
+    health: {
+      label: 'Saúde por área',
+      names: {
+        visits: 'Visitas',
+        signups: 'Cadastros',
+        google: 'Google',
+        ai: 'Respostas de IA',
+        site: 'Saúde do site',
+      },
+      codes: {
+        visits: {
+          falling: 'Caindo',
+          rising: 'Subindo',
+          steady: 'Estável',
+          low: 'Baixo',
+          missing: 'Sem dados',
+        },
+        signups: { stalled: 'Parado', coming: 'Chegando', missing: 'Sem dados' },
+        google: {
+          showing: 'Aparece',
+          low_ctr: 'Poucos cliques',
+          position_worse: 'Caindo',
+          not_showing: 'Não aparece',
+          missing: 'Sem dados',
+        },
+        ai: { cited: 'Citado', absent: 'Ausente', missing: 'Sem dados' },
+        site: { clean: 'Limpo', fixes: 'Ajustes', broken: 'Quebrado', missing: 'Sem dados' },
+      },
+      inWeek: 'em 7 dias',
+      impressions: 'impressões',
+      fixes: 'correções',
+      change: (change: string, previous: number) => `${change} vs ${previous}`,
+      noCompare: 'pouco para comparar',
+      inMonth: (n: number) => `${n} em 28 dias`,
+      clicks: (n: number) => (n === 1 ? '1 clique' : `${n} cliques`),
+      broken: (n: number) => (n === 1 ? '1 quebra uma página' : `${n} quebram uma página`),
+      noData: 'Nenhuma visita registrada para o site ainda',
+      noneOpen: 'nada aberto',
+      sparkline: (name: string) => `${name}, últimos 28 dias`,
+      connect: {
+        cloudflare: 'Conectar o Cloudflare',
+        google: 'Conectar o Google',
+        geo: 'Adicionar perguntas',
+        audit: 'Rodar uma auditoria',
+      },
+    },
+    visits: {
+      heading: 'Visitas por dia e o que foi publicado',
+      lede: 'Cada ponto é um dia em que algo foi publicado.',
+      more: 'Analytics',
+      visits: 'Visitas',
+      signups: 'Cadastros',
+      published: 'Publicado',
+      none: 'Nenhuma visita nestes 28 dias.',
+    },
+    google: {
+      heading: 'Google: impressões por dia',
+      more: 'Analytics',
+      impressions: 'Impressões',
+      clicks: 'Cliques',
+      position: 'Posição média (menor é melhor)',
+      positionShort: 'Posição',
+      notReported: 'ainda não informado',
+    },
+    ai: {
+      heading: 'As IAs citam vocês?',
+      lede: (n: number) =>
+        n === 1
+          ? '1 pergunta que um cliente faria, em cada IA.'
+          : `${n} perguntas que um cliente faria, em cada IA.`,
+      more: 'GEO',
+      cited: 'Cita vocês',
+      notCited: 'Não cita vocês',
+      unknown: 'Sem resposta',
+      question: (n: number) => `P${n}`,
+      questions: 'As perguntas',
+    },
+    site: {
+      heading: 'Saúde do site',
+      more: 'SEO',
+      kind: 'Problema',
+      count: 'Páginas',
+      none: 'A última auditoria não deixou nada aberto.',
+    },
+    published: {
+      heading: 'Publicações por semana e canal',
+      more: 'Calendário',
+      week: 'Semana de',
+      other: 'Outros',
+      total: 'Total',
+    },
+    team: {
+      heading: 'O time agora',
+      more: 'Automações',
+      none: 'Os agentes não fizeram nada nesta semana. Rode a semana ou ligue uma automação.',
       who: {
         automation: 'Automação',
         routine: 'Rotina de bot',
         crawl: 'Leitura do site',
         audit: 'Auditoria de SEO',
-        draft: 'Card novo',
+        draft: 'Novo card',
       } as Record<string, string>,
-      state: { queued: 'Na fila', running: 'Rodando', done: 'Concluído', failed: 'Falhou' },
+      state: { queued: 'Na fila', running: 'Rodando', done: 'Feito', failed: 'Falhou' },
       crawl: (n: number) =>
         n === 1 ? '1 página nova ou alterada' : `${n} páginas novas ou alteradas`,
       audit: (n: number) => (n === 1 ? '1 problema encontrado' : `${n} problemas encontrados`),
     },
-    week: {
-      heading: 'Semana passada',
-      lede: (from: string, to: string) => `De ${from} a ${to}, comparada com a semana anterior.`,
-      more: 'Todo o analytics',
-      visits: 'Visitas',
-      signups: 'Cadastros',
-      clicks: 'Cliques no Google',
-      position: 'Posição no Google',
-      ai: 'Citado por IAs',
-      aiNote: 'Última resposta de cada prompt',
-      noPrevious: 'sem semana anterior',
-      connect: { cloudflare: 'Conectar Cloudflare', google: 'Conectar Google' },
-    },
-    posts: {
-      heading: 'Próximos posts',
-      more: 'Calendário',
-      none: 'Nada agendado para os próximos 7 dias.',
-      waits: 'Espera por você',
-      ready: 'Aprovado',
-    },
-    seo: {
-      heading: 'SEO e IA',
-      audit: 'Saúde do site',
-      findings: (n: number) => (n === 1 ? '1 problema' : `${n} problemas`),
-      noAudit: 'Nenhuma auditoria ainda',
-      keywords: 'Palavras acompanhadas',
-      up: (n: number) => `${n} subiram`,
-      down: (n: number) => `${n} caíram`,
-      noKeywords: 'Nenhuma acompanhada',
-      steady: 'sem mudança',
-      ai: 'Assistentes de IA',
-      noGeo: 'Nenhum prompt ainda',
-      cited: (cited: number, asked: number) => `cita você em ${cited} de ${asked}`,
-    },
+    table: { show: 'Ver os números', day: 'Dia' },
   },
   googleConnection: {
     heading: 'Google',

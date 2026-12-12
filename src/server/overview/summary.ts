@@ -1,65 +1,137 @@
 /**
- * The pure parts of the overview (the home screen): which week the numbers count, how a number
- * compares with the week before, which tracked keywords moved, how often each AI assistant cites
- * the site, and what waits for the owner. Everything here takes rows and returns rows.
+ * The pure parts of the overview (the home screen): the 28 days it charts, the daily numbers laid
+ * on those days, what was published when, the latest AI answer to each prompt, and what waits for
+ * the owner. Everything here takes rows and returns rows.
  */
-import type { GooglePermissions, OverviewMetric, OverviewNeed } from '../../shared/panel'
+import type {
+  GooglePermissions,
+  OverviewChannelCount,
+  OverviewNeed,
+  OverviewView,
+} from '../../shared/panel'
 import { weekStart } from '../analytics/cloudflare'
 
 const DAY_MS = 86_400_000
 
+/** The overview charts four weeks of days: enough for two rolling 7 day windows and a trend. */
+export const OVERVIEW_DAYS = 28
+
 const shiftDays = (day: string, days: number) =>
   new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10)
 
-/** The Monday of the last full week before `today`: the current week is still running. */
-export function lastFullWeek(today: string): string {
-  return shiftDays(weekStart(today), -7)
+/** The 28 complete days before `today`, oldest first. Today is still running, so it is left out. */
+export function overviewDays(today: string): string[] {
+  return Array.from({ length: OVERVIEW_DAYS }, (_, i) => shiftDays(today, i - OVERVIEW_DAYS))
+}
+
+/** A value per day of `days` from rows keyed by day, added up; a day with no row counts zero. */
+export function perDay<R extends { day: string }>(
+  days: string[],
+  rows: R[],
+  value: (row: R) => number,
+): number[] {
+  const totals = new Map<string, number>()
+  for (const row of rows) totals.set(row.day, (totals.get(row.day) ?? 0) + value(row))
+  return days.map((day) => totals.get(day) ?? 0)
+}
+
+type SearchRow = { day: string; clicks: number; impressions: number; position: number }
+
+/**
+ * Search Console's numbers per day. It leaves out days without impressions, which are zero, and
+ * the newest days it has not reported yet, which are unknown: those after its last row are null.
+ */
+export function searchPerDay(days: string[], rows: SearchRow[]): OverviewSearchDaily {
+  const byDay = new Map(rows.map((r) => [r.day, r]))
+  const last = rows.reduce((max, r) => (r.day > max ? r.day : max), '')
+  const pick = (value: (r: SearchRow) => number | null) =>
+    days.map((day) => {
+      const row = byDay.get(day)
+      if (row) return value(row)
+      return day > last ? null : value({ day, clicks: 0, impressions: 0, position: 0 })
+    })
+  return {
+    impressions: pick((r) => r.impressions),
+    clicks: pick((r) => r.clicks),
+    position: pick((r) => (r.impressions > 0 ? Math.round(r.position * 10) / 10 : null)),
+  }
+}
+
+type OverviewSearchDaily = Extract<OverviewView['search'], { state: 'ok' }>['value']
+
+const channelCounts = (rows: { channel: string; published: number }[]): OverviewChannelCount[] => {
+  const totals = new Map<string, number>()
+  for (const r of rows) totals.set(r.channel, (totals.get(r.channel) ?? 0) + r.published)
+  return [...totals].map(([channel, count]) => ({ channel, count }))
 }
 
 /**
- * The value of the last full week, the value of the week before, and the values of every full week
- * as the trend. A missing week or a null value is unknown, never zero.
+ * What went out, from rows per day and channel: the days of the window something was published,
+ * and every week that touches the window, from its Monday.
  */
-export function weekMetric<W extends { week: string }>(
-  weeks: W[],
-  fullWeek: string,
-  value: (week: W) => number | null,
-): OverviewMetric {
-  const of = (week: string) => {
-    const row = weeks.find((w) => w.week === week)
-    return row ? value(row) : null
+export function publishedView(
+  days: string[],
+  rows: { day: string; channel: string; published: number }[],
+): OverviewView['published'] {
+  const inWindow = new Set(days)
+  const dayList = [...new Set(rows.map((r) => r.day))]
+    .filter((day) => inWindow.has(day))
+    .sort()
+    .map((day) => ({ day, channels: channelCounts(rows.filter((r) => r.day === day)) }))
+  const weeks: string[] = []
+  for (let week = weekStart(days[0]!); week <= days.at(-1)!; week = shiftDays(week, 7)) {
+    weeks.push(week)
   }
-  const series = weeks
-    .filter((w) => w.week <= fullWeek)
-    .sort((a, b) => a.week.localeCompare(b.week))
-    .map(value)
-    .filter((v): v is number => v !== null)
-  return { current: of(fullWeek), previous: of(shiftDays(fullWeek, -7)), series }
+  return {
+    days: dayList,
+    weeks: weeks.map((week) => ({
+      week,
+      channels: channelCounts(rows.filter((r) => weekStart(r.day) === week)),
+    })),
+  }
 }
 
-type KeywordDays = { days: { day: string; position: number }[] }
+type PromptAnswers = {
+  id: string
+  prompt: string
+  enabled: boolean
+  answers: { engine: string; askedAt: Date; domainCited: boolean | null; error: string | null }[]
+}
 
 /**
- * How many tracked keywords rose or fell: the latest position against the latest one at least a
- * week before it. A lower position is better, so going from 12 to 8 is up.
+ * The latest answer of each assistant to each enabled prompt: cited, not cited, or null when it
+ * never answered or its answer failed. Missing when no prompt has an answer yet.
  */
-export function keywordMoves(keywords: KeywordDays[]): {
-  tracked: number
-  up: number
-  down: number
-} {
-  let up = 0
-  let down = 0
-  for (const { days } of keywords) {
-    const latest = days.at(-1)
-    if (!latest) continue
-    const weekBefore = shiftDays(latest.day, -7)
-    const earlier = days.filter((d) => d.day <= weekBefore).at(-1)
-    if (!earlier) continue
-    if (latest.position < earlier.position) up++
-    else if (latest.position > earlier.position) down++
+export function geoGrid(prompts: PromptAnswers[]): OverviewView['geo'] {
+  const enabled = prompts.filter((p) => p.enabled)
+  if (enabled.length === 0) return { state: 'missing', reason: 'no_prompts' }
+  const answers = enabled.flatMap((p) => p.answers.filter((a) => !a.error))
+  if (answers.length === 0) return { state: 'missing', reason: 'not_run' }
+  const engines = [...new Set(answers.map((a) => a.engine))].sort()
+  const askedAt = answers.reduce(
+    (max, a) => (a.askedAt > max ? a.askedAt : max),
+    answers[0]!.askedAt,
+  )
+  return {
+    state: 'ok',
+    value: {
+      engines,
+      askedAt: askedAt.toISOString(),
+      prompts: enabled.map((p) => ({
+        id: p.id,
+        prompt: p.prompt,
+        cited: engines.map((engine) => {
+          const latest = p.answers
+            .filter((a) => a.engine === engine && !a.error)
+            .reduce<PromptAnswers['answers'][number] | null>(
+              (best, a) => (!best || a.askedAt > best.askedAt ? a : best),
+              null,
+            )
+          return latest ? latest.domainCited : null
+        }),
+      })),
+    },
   }
-  return { tracked: keywords.length, up, down }
 }
 
 type Answer = { engine: string; askedAt: Date; domainCited: boolean | null; error: string | null }
