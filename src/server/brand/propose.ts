@@ -6,6 +6,7 @@ import {
   brandKitSchema,
   brandHexSchema,
   brandPaletteSchema,
+  brandSymbolSchema,
   type BrandKit,
 } from '../../shared/brand'
 import type { Database } from '../db'
@@ -173,8 +174,66 @@ export async function applyPatch(
   }
 }
 
-/** Queues the preview renders and the approval card of a proposed version. */
-export type QueuePreview = (versionId: string, rationale: string | null) => Promise<unknown>
+/**
+ * Queues the preview renders and the approval card of a proposed version. `coverSymbol` names the
+ * symbol its sample cover draws; without it the cover keeps the symbol the base version's cover has.
+ */
+export type QueuePreview = (
+  versionId: string,
+  rationale: string | null,
+  coverSymbol?: string,
+) => Promise<unknown>
+
+async function requireActiveKit(db: Database, projectId: string): Promise<BrandVersion> {
+  const active = await activeKit(db, projectId)
+  if (!active) {
+    throw new BrandProposalError(
+      'the project has no brand kit yet; generate one from the site first (start_task brand)',
+    )
+  }
+  return active
+}
+
+/** What a model sends to draw a new cover symbol: everything but the seed, which the server picks. */
+export const symbolProposalSchema = brandSymbolSchema.omit({ seed: true })
+
+/**
+ * Proposes a new cover symbol: the active kit plus the symbol, as a `proposed` version whose sample
+ * cover draws the new symbol. The seed is the highest in the kit plus 1, so the symbol never takes
+ * the drawing of another. Shapes that break the schema, or a name the kit has, throw
+ * `BrandProposalError`.
+ */
+export async function proposeSymbol(
+  db: Database,
+  input: { projectId: string; author: string; symbol: unknown },
+  queuePreview: QueuePreview,
+): Promise<BrandVersion> {
+  const proposed = symbolProposalSchema.safeParse(input.symbol)
+  if (!proposed.success) throw new BrandProposalError(z.prettifyError(proposed.error))
+  const { name, meaning } = proposed.data
+  const active = await requireActiveKit(db, input.projectId)
+  if (active.kit.symbols.some((s) => s.name === name)) {
+    throw new BrandProposalError(`the kit already has a symbol named "${name}"; pick another name`)
+  }
+  const seed = Math.max(0, ...active.kit.symbols.map((s) => s.seed)) + 1
+  const kit = brandKitSchema.safeParse({
+    ...active.kit,
+    symbols: [...active.kit.symbols, { ...proposed.data, seed }],
+  })
+  if (!kit.success) {
+    throw new BrandProposalError(new InvalidBrandKitError(z.prettifyError(kit.error)).message)
+  }
+  const version = await createVersion(db, {
+    projectId: input.projectId,
+    kit: kit.data,
+    origin: 'proposal',
+    author: input.author,
+    summary: `New cover symbol ${name}: ${meaning}`,
+    baseVersionId: active.id,
+  })
+  await queuePreview(version.id, null, name)
+  return version
+}
 
 /**
  * Builds a proposal from the active kit and a patch: the merged kit is checked like any kit, kept
@@ -187,12 +246,7 @@ export async function proposeBrandChange(
   input: { projectId: string; author: string; patch: BrandPatch; rationale: string },
   queuePreview: QueuePreview,
 ): Promise<BrandVersion> {
-  const active = await activeKit(db, input.projectId)
-  if (!active) {
-    throw new BrandProposalError(
-      'the project has no brand kit yet; generate one from the site first (start_task brand)',
-    )
-  }
+  const active = await requireActiveKit(db, input.projectId)
   const merged = await applyPatch(db, input.projectId, active.kit, input.patch)
   const parsed = brandKitSchema.safeParse(merged)
   if (!parsed.success) {

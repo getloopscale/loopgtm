@@ -12,12 +12,21 @@ import { rendererClient } from '../video/renderer'
  * card instead of holding the card back. The card is filed once per version.
  */
 export default defineJob('brand-preview', {
-  input: z.object({ versionId: z.uuid(), rationale: z.string().max(400).nullable() }),
+  input: z.object({
+    versionId: z.uuid(),
+    rationale: z.string().max(400).nullable(),
+    /** The symbol the "after" cover draws, for a proposal that adds one. */
+    coverSymbol: z.string().optional(),
+  }),
   maxAttempts: 3,
   async handler({ input, signal }) {
-    const outcome = await queueProposalCard(getDb(), input.versionId, input.rationale, {
-      videoFrame: rendererVideoFrame(rendererClient({ signal }), videosDir()),
-    })
+    const outcome = await queueProposalCard(
+      getDb(),
+      input.versionId,
+      input.rationale,
+      { videoFrame: rendererVideoFrame(rendererClient({ signal }), videosDir()) },
+      input.coverSymbol,
+    )
     console.log(previewBudgetLine(input.versionId, outcome))
   },
 })
