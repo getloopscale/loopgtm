@@ -226,6 +226,51 @@ describe('a workspace that answers in one channel only', () => {
   })
 })
 
+describe("a reply in a meeting's thread", () => {
+  const inThread = message({ threadTs: '1.1', text: '@atlas which pages?' })
+
+  it('goes to the meeting while it runs, and no teammate answers it', async () => {
+    const handed: SlackMessage[] = []
+    const f = fakeDeps({
+      lastBotInChat: async () => 'gauge',
+      meetingReply: async (m) => {
+        handed.push(m)
+        return 'meeting'
+      },
+    })
+
+    expect(await handleSlackMessage(inThread, f.deps)).toBe('meeting')
+    expect(handed).toEqual([inThread])
+    expect(f.asked).toEqual([])
+    expect(f.posts).toEqual([])
+  })
+
+  it('reaches the meeting even when the workspace answers in another channel only', async () => {
+    const f = fakeDeps({
+      workspace: async (teamId) => ({
+        teamId,
+        projectId: 'p1',
+        name: 'Acme',
+        botUserId: 'UBOT',
+        answerChannelId: 'CGTM',
+      }),
+      meetingReply: async () => 'meeting',
+    })
+
+    expect(await handleSlackMessage(inThread, f.deps)).toBe('meeting')
+  })
+
+  it('is answered by the team as before once the meeting is over', async () => {
+    const f = fakeDeps({
+      lastBotInChat: async () => 'gauge',
+      meetingReply: async () => 'not_meeting',
+    })
+
+    expect(await handleSlackMessage(inThread, f.deps)).toBe('answered')
+    expect(f.asked.map((a) => a.handle)).toEqual(['gauge'])
+  })
+})
+
 describe('the key a conversation is kept under', () => {
   it('is the thread in a channel, and the conversation in a direct message', () => {
     expect(slackChatKey(message())).toBe('slack:T1:C1:1712345678.000100')
