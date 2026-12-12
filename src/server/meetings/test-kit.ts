@@ -47,7 +47,7 @@ const unavailable = (what: string) => async (): Promise<never> => {
   throw new MetricUnavailableError(`${what} is not connected in this test.`)
 }
 
-/** Pack sources where only the overview and the queue answer. */
+/** Pack sources where only the overview and the queue answer; no document is written. */
 export function testPackDeps(over: Partial<PackDeps> = {}): PackDeps {
   const metrics: AnalysisSources = {
     today: () => TODAY,
@@ -62,6 +62,10 @@ export function testPackDeps(over: Partial<PackDeps> = {}): PackDeps {
     metrics,
     overview: async () => testOverview(),
     queue: async () => ({ today: TODAY, waiting: 2, failed: 0, scheduled: [] }),
+    news: async () => [],
+    competitors: async () => ({ site: 'acme.example', competitors: [], answers: [] }),
+    publishedItems: async () => [],
+    document: async () => null,
     ...over,
   }
 }
@@ -197,6 +201,76 @@ export function validScript(actions: readonly unknown[] = [testAction()]): Scrip
           {
             message: 'Visits fell to [[q1.last.visits]]; the team picked what to do first.',
             actions,
+          },
+        ]
+    }
+  }
+}
+
+/** The first trackable fact a round's message lists, with the value its pack gives it. */
+function firstTrackable(message: string): { fact: string; value: number } {
+  const listed = /## Trackable facts \(a baseline must be one\)\n([^\n]+)/.exec(message)?.[1]
+  const fact = listed?.split(', ')[0]
+  if (!fact || fact === 'none') throw new Error('The message lists no trackable fact')
+  const escaped = fact.replace(/\./g, '\\.')
+  const value = new RegExp(`"value":(-?[\\d.e+-]+),"cite":"\\[\\[${escaped}\\]\\]"`).exec(message)
+  if (!value) throw new Error(`The message gives no value for ${fact}`)
+  return { fact, value: Number(value[1]) }
+}
+
+/**
+ * A script valid for any agenda's pack: every turn cites the first trackable fact the message
+ * lists, the debate replies to the first idea of `critiqued` (or of `fallback` for that bot), and
+ * the synthesis closes with one hand-off action owned by `owner`.
+ */
+export function packScript(opts: { critiqued: string; fallback: string; owner: string }): Script {
+  return ({ round, handle, message }) => {
+    const { fact, value } = firstTrackable(message)
+    const token = `[[${fact}]]`
+    const target = value > 0 ? Math.round(value * 1.5 * 100) / 100 + 1 : 1
+    switch (round) {
+      case 1:
+        return [{ message: `@team, the number I watch is ${token}, because it moves first.` }]
+      case 2:
+        return [
+          {
+            message: 'One idea:',
+            ideas: [
+              {
+                title: `The idea of ${handle}`,
+                pitch: `With ${token} where it is, one more piece a week moves it.`,
+                baseline: { fact, value },
+                target,
+              },
+            ],
+          },
+        ]
+      case 3:
+        return [
+          {
+            critiques: [
+              {
+                idea: `${handle === opts.critiqued ? opts.fallback : opts.critiqued}-1`,
+                verdict: 'support',
+                message: `Yes, ${token} backs it.`,
+              },
+            ],
+          },
+        ]
+      default:
+        return [
+          {
+            message: `We start from ${token}; the team picked one thing to do first.`,
+            actions: [
+              testAction({
+                title: 'Publish one more guide a week',
+                owner: opts.owner,
+                baseline: { fact, value },
+                target,
+                kickoff: { kind: 'handoff', instruction: 'Write one guide a week for a month.' },
+                rationale: `It starts from ${token}.`,
+              }),
+            ],
           },
         ]
     }

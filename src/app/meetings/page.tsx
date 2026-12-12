@@ -1,4 +1,4 @@
-import { Button, Textarea } from '@getloopscale/ui'
+import { Button, Input, Textarea } from '@getloopscale/ui'
 import { X } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
@@ -36,6 +36,8 @@ function CallDialog({
   const panel = useRef<HTMLDivElement>(null)
   const [agenda, setAgenda] = useState<MeetingAgenda>('weekly-diagnosis')
   const [context, setContext] = useState('')
+  const [launchDate, setLaunchDate] = useState('')
+  const launch = agenda === 'launch'
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
 
@@ -52,6 +54,7 @@ function CallDialog({
         const meeting = await post<MeetingListItem>(`/api/projects/${projectId}/meetings`, {
           agenda,
           ...(said ? { context: said } : {}),
+          ...(launch && launchDate ? { launchDate } : {}),
         })
         onStarted(meeting.id)
       } catch (e) {
@@ -122,9 +125,10 @@ function CallDialog({
               ))}
             </fieldset>
             <label className="text-sm">
-              <span className="block">{c.context}</span>
+              <span className="block">{launch ? c.contextLaunch : c.context}</span>
               <Textarea
-                aria-label={c.context}
+                aria-label={launch ? c.contextLaunch : c.context}
+                aria-required={launch}
                 value={context}
                 onChange={(e) => setContext(e.target.value)}
                 maxLength={MEETING_CONTEXT_MAX}
@@ -132,6 +136,19 @@ function CallDialog({
                 className="mt-1 w-full"
               />
             </label>
+            {launch ? (
+              <label className="text-sm">
+                <span className="block">{c.launchDate}</span>
+                <Input
+                  type="date"
+                  aria-label={c.launchDate}
+                  value={launchDate}
+                  onChange={(e) => setLaunchDate(e.target.value)}
+                  className="mt-1 w-full sm:w-auto"
+                />
+                <span className="mt-1 block text-xs text-muted-foreground">{c.launchDateHint}</span>
+              </label>
+            ) : null}
           </div>
           <footer className="flex flex-wrap items-center gap-2 border-t border-border px-5 py-3">
             <div className="min-w-0 flex-1">

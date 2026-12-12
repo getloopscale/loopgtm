@@ -450,3 +450,52 @@ describe('every round schema', () => {
     ).not.toThrow()
   })
 })
+
+describe('an opening reading', () => {
+  it('refuses a reading that walks through three numbers, asking for the one that matters', () => {
+    const message = refusal(readingSchema(validator()), {
+      message:
+        'Visits rose to [[q1.last.visits]] from [[q1.previous.visits]], and position is [[q1.last.position]].',
+    })
+    expect(message).toMatch(/message: .*3 different numbers.*the one number/)
+  })
+
+  it('accepts one number cited twice and the one it is compared with', () => {
+    expect(
+      refusal(readingSchema(validator()), {
+        message: `${PROSE} @atlas, [[q1.last.visits]] is the one I watch this week.`,
+      }),
+    ).toBe('')
+  })
+})
+
+describe('numbers the bots may read but never cite', () => {
+  // A strategy document or the owner's launch context: read as known text, never as a fact.
+  const read = () =>
+    validator().withKnown('Content plan: reach 5000 visits a month with 4 guides a week.')
+
+  it('lets a number of the document be written in prose', () => {
+    expect(
+      refusal(readingSchema(read()), {
+        message: 'The plan asks for 4 guides a week; visits stand at [[q1.last.visits]].',
+      }),
+    ).toBe('')
+  })
+
+  it('refuses a number of the document as a baseline, naming the fact value', () => {
+    const message = refusal(
+      ideasSchema(read()),
+      ideas([idea({ baseline: { fact: 'q1.last.visits', value: 5000 }, target: 6000 })]),
+    )
+    expect(message).toMatch(/baseline: .*812.*not 5000|baseline: .*5000.*812/)
+  })
+})
+
+describe('a synthesis of a launch', () => {
+  it('refuses a deadline past the launch bound, naming the bound', () => {
+    const schema = synthesisSchema(validator(), { team: TEAM, ideas: IDEAS, maxDeadlineDays: 20 })
+    const message = refusal(schema, synthesis([action({ deadline_days: 30 })]))
+    expect(message).toMatch(/deadline_days: .*20 days/)
+    expect(refusal(schema, synthesis([action({ deadline_days: 20 })]))).toBe('')
+  })
+})

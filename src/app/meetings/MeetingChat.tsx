@@ -984,7 +984,7 @@ export function MeetingChat({ projectId, meetingId }: { projectId: string; meeti
 
   return (
     <HotFact.Provider value={{ hot, setHot }}>
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
         <section
           aria-label={c.thread}
           className="flex min-w-0 flex-col rounded-2xl border border-border bg-card/40"
@@ -998,7 +998,7 @@ export function MeetingChat({ projectId, meetingId }: { projectId: string; meeti
               </p>
             </div>
             <StageBar view={view} />
-            <div className="ml-auto flex items-center gap-1.5">
+            <div className="ml-auto flex flex-wrap items-center gap-1.5">
               {active ? null : <StateTag state={meeting.state} />}
               {view.participants.map((p) => (
                 <span key={p.handle} title={`${p.name} @${p.handle}`} className="relative">
