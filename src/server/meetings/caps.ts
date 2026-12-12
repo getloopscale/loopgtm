@@ -29,3 +29,9 @@ export const TURN_TIMEOUT_MS = 120_000
 /** USD ceiling of one call, and the model rounds it may take to submit a valid answer. */
 export const CALL_BUDGET_USD = 0.5
 export const CALL_MAX_ITERATIONS = 4
+
+/**
+ * The waits before a turn runs again when its provider was too busy (overloaded, HTTP 503). A real
+ * meeting met this on the ChatGPT provider with three turns at once. Each try takes a call.
+ */
+export const BUSY_RETRY_DELAYS_MS: readonly number[] = [5_000, 20_000]

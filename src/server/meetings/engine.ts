@@ -4,6 +4,8 @@
  * again from where it stopped: a stored turn is never run twice, and the calls it spent stay
  * counted. A turn has no tools and no side effect, which is what makes running it again safe.
  */
+import { setTimeout as sleep } from 'node:timers/promises'
+
 import { NoResultSubmittedError } from 'loopzero-agents'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { z } from 'zod'
@@ -22,13 +24,19 @@ import {
   meetingTurns,
   projects,
 } from '../db/schema'
-import type { ModelChoice } from '../models/fallback'
+import { isProviderBusyError, type ModelChoice } from '../models/fallback'
 import type { runForResult } from '../models/run'
 import { ModelGaveNoAnswerError, retryOnNoResult } from '../models/settle'
 import { publicOrigin } from '../oauth-state'
 import { fileActions } from './actions'
 import { AGENDAS, type AgendaTemplate } from './agendas'
-import { CALL_BUDGET_USD, CALL_MAX_ITERATIONS, SYNTHESIS_CALLS, TURN_TIMEOUT_MS } from './caps'
+import {
+  BUSY_RETRY_DELAYS_MS,
+  CALL_BUDGET_USD,
+  CALL_MAX_ITERATIONS,
+  SYNTHESIS_CALLS,
+  TURN_TIMEOUT_MS,
+} from './caps'
 import { MeetingValidator } from './citations'
 import { notifyMeeting } from './notify'
 import { buildPack } from './pack/build'
@@ -58,6 +66,8 @@ export type EngineDeps = {
   finalAttempt: boolean
   /** The waits before a model call that gave no answer runs again; the defaults unless given. */
   retryDelaysMs?: readonly number[]
+  /** The waits before a call the provider was too busy for runs again; the defaults unless given. */
+  busyDelaysMs?: readonly number[]
   turnTimeoutMs?: number
   /** The models a call runs on, the main one first. */
   choices?: readonly ModelChoice[]
@@ -154,7 +164,7 @@ type CallOutcome<T> =
  * answer. What ends a turn without an answer is returned, so the meeting goes on; anything else
  * goes up.
  */
-async function callModel<T>(
+async function callOnce<T>(
   room: Room,
   input: {
     round: MeetingRound
@@ -212,6 +222,31 @@ async function callModel<T>(
       return { ok: false, state: 'timed_out', error: `No answer within ${ms / 1000} seconds` }
     }
     throw error
+  }
+}
+
+/** One turn's call, run again after a wait when the provider was too busy for it. */
+async function callModel<T>(room: Room, input: Parameters<typeof callOnce<T>>[1]) {
+  const { deps, meeting } = room
+  const delays = deps.busyDelaysMs ?? BUSY_RETRY_DELAYS_MS
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await callOnce(room, input)
+    } catch (error) {
+      const wait = delays[attempt]
+      if (wait === undefined || deps.signal.aborted || !isProviderBusyError(error)) throw error
+      console.warn(
+        JSON.stringify({
+          event: 'meeting_turn_busy',
+          meetingId: meeting.id,
+          handle: input.handle,
+          round: input.round,
+          waitMs: wait,
+          message: message(error),
+        }),
+      )
+      await sleep(wait, undefined, { signal: deps.signal })
+    }
   }
 }
 

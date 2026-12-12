@@ -52,6 +52,7 @@ describe.skipIf(!url)('a meeting of bots, in Postgres', () => {
       signal: new AbortController().signal,
       finalAttempt: true,
       retryDelaysMs: [],
+      busyDelaysMs: [0, 0],
       ...over,
     }
   }
@@ -195,6 +196,51 @@ describe.skipIf(!url)('a meeting of bots, in Postgres', () => {
     const meeting = await meetingOf(id)
     expect(meeting.state).toBe('closed')
     expect(meeting.callsUsed).toBe(7)
+  })
+
+  it('runs a turn again when the provider was too busy for it, and closes', async () => {
+    const projectId = await newProject('overloaded')
+    const id = await called(projectId)
+    const valid = validScript()
+    let busy = true
+    const fake = fakeRun((call) => {
+      if (call.round === 2 && call.handle === 'relay' && busy) {
+        busy = false
+        // The ChatGPT provider's answer under load, as a real meeting met it.
+        return [
+          new Error(
+            'Delegation to agent "meeting-r2-relay" failed: Our servers are currently overloaded. Please try again later. (server_is_overloaded)',
+          ),
+        ]
+      }
+      return valid(call)
+    })
+    await runMeeting(db, id, deps(fake.run))
+    const relayIdeas = fake.calls.filter((c) => c.round === 2 && c.handle === 'relay')
+    expect(relayIdeas).toHaveLength(2)
+    const meeting = await meetingOf(id)
+    expect(meeting.state).toBe('closed')
+    // The second try took a call, so one critique found the budget spent: 11 calls, 2 kept for the
+    // synthesis, and 1 of those left unused.
+    expect(meeting.callsUsed).toBe(10)
+    const relay = (await turnsOf(id)).find((t) => t.round === 2 && t.handle === 'relay')
+    expect(relay?.state).toBe('done')
+  })
+
+  it('gives up on a provider that stays too busy and leaves the meeting to the next attempt', async () => {
+    const projectId = await newProject('overloaded-twice')
+    const id = await called(projectId)
+    const valid = validScript()
+    const fake = fakeRun((call) =>
+      call.round === 2 && call.handle === 'relay'
+        ? [new Error('Our servers are currently overloaded. (server_is_overloaded)')]
+        : valid(call),
+    )
+    await expect(runMeeting(db, id, deps(fake.run, { finalAttempt: false }))).rejects.toThrow(
+      'server_is_overloaded',
+    )
+    expect(fake.calls.filter((c) => c.round === 2 && c.handle === 'relay')).toHaveLength(3)
+    expect((await meetingOf(id)).state).toBe('running')
   })
 
   it('does not run stored turns again when a killed job runs again, nor count their calls twice', async () => {
