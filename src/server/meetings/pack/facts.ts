@@ -27,13 +27,16 @@ export type PackEntry = { ref: string; origin: PackOrigin; result: MetricResult;
 export const PACK_ROWS_MAX = 20
 
 /**
- * The figures a target can follow, per origin: the latest value of a series, and the queue's
- * counts now. A total or a change is a figure of a period that has passed; a row is a fixed week.
+ * The figures a target can follow, per origin: the latest value of a series, the queue's counts
+ * now, and the site's own counts in the AI answers. A total or a change is a figure of a period
+ * that has passed; a row is a fixed week; a news story is never a measure of the site.
  */
 const TRACKABLE_STATS: Record<PackOrigin['kind'], readonly string[]> = {
   metric: ['last'],
   overview: ['last'],
   queue: ['now'],
+  news: [],
+  competitors: ['site'],
 }
 
 const DAY_MS = 86_400_000

@@ -97,16 +97,34 @@ function checkBaseline(
     addAll(ctx, [...path, 'target'], v.targetIssues(value.target, value.baseline.fact))
 }
 
-/** Round 1: what the bot reads in its part of the pack, said to the table. */
+/**
+ * The different facts an opening reading may cite: the one number that matters, and the one it is
+ * compared with. More is a walk through the pack, which reads as a report.
+ */
+export const READING_FACTS_MAX = 2
+
+/** Round 1: the one number of the bot's domain that matters most, and why, said to the table. */
 export function readingSchema(v: MeetingValidator) {
   return z
     .object({
       message: chatText(
         MESSAGE_MAX,
-        'What the numbers of your domain say, to your teammates, every number as its token.',
+        'The one number of your domain that matters most and why, said to the table, as its token.',
       ),
     })
-    .superRefine((value, ctx) => checkChat(v, ctx, ['message'], value.message))
+    .superRefine((value, ctx) => {
+      checkChat(v, ctx, ['message'], value.message)
+      const cited = new Set(v.citations(value.message).map((c) => c.token))
+      if (cited.size > READING_FACTS_MAX) {
+        addAll(
+          ctx,
+          ['message'],
+          [
+            `cites ${cited.size} different numbers; open with the one number that matters most, and at most the one it is compared with.`,
+          ],
+        )
+      }
+    })
 }
 export type Reading = z.infer<ReturnType<typeof readingSchema>>
 
@@ -235,7 +253,13 @@ const score = z.number().int().min(1).max(10)
  */
 export function synthesisSchema(
   v: MeetingValidator,
-  opts: { team: readonly Teammate[]; ideas: readonly IdeaRef[]; dismissed?: readonly string[] },
+  opts: {
+    team: readonly Teammate[]
+    ideas: readonly IdeaRef[]
+    dismissed?: readonly string[]
+    /** A launch meeting: the longest deadline its launch date allows. */
+    maxDeadlineDays?: number
+  },
 ) {
   const owners = opts.team.map((t) => `@${t.handle}`).join(', ')
   const dismissed = new Set(opts.dismissed ?? [])
@@ -331,6 +355,15 @@ export function synthesisSchema(
         }
         checkChat(v, ctx, [...path, 'rationale'], action.rationale)
         checkBaseline(v, ctx, path, action)
+        if (opts.maxDeadlineDays !== undefined && action.deadline_days > opts.maxDeadlineDays) {
+          addAll(
+            ctx,
+            [...path, 'deadline_days'],
+            [
+              `is ${action.deadline_days}; the launch date allows at most ${opts.maxDeadlineDays} days, so the target is judged right after the launch.`,
+            ],
+          )
+        }
       })
     })
 }

@@ -20,13 +20,24 @@ export const MEETING_CHANNEL = 'meeting'
 export const NOT_PUBLISHED_CHANNELS: readonly string[] = [BRAND_CHANNEL, MEETING_CHANNEL]
 
 /** The agendas a meeting can be called on. */
-export const MEETING_AGENDAS = ['weekly-diagnosis', 'search-and-ai'] as const
+export const MEETING_AGENDAS = [
+  'weekly-diagnosis',
+  'search-and-ai',
+  'content-brainstorm',
+  'published-review',
+  'launch',
+  'competition',
+] as const
 export type MeetingAgenda = (typeof MEETING_AGENDAS)[number]
 
 /** Each agenda as the chat apps and the cards name it, in English. The panel has its own copy. */
 export const AGENDA_NAMES: Record<MeetingAgenda, string> = {
   'weekly-diagnosis': 'weekly diagnosis',
   'search-and-ai': 'search and AI',
+  'content-brainstorm': 'content brainstorm',
+  'published-review': 'published review',
+  launch: 'launch',
+  competition: 'competition',
 }
 
 /** The agenda a value names, or null for anything else. */
@@ -99,8 +110,17 @@ export type MeetingOrigin = {
 export type ActionKickoff =
   { kind: 'task'; task: string; kinds?: string[] } | { kind: 'handoff'; instruction: string }
 
+/**
+ * A strategy document a meeting reads as context, cut to a cap: the bots read it and never cite
+ * it, so every idea and action still rests on a number of the pack.
+ */
+export type MeetingDocument = { kind: string; title: string; text: string; cut: boolean }
+
 /** The longest context the owner may give a meeting. */
 export const MEETING_CONTEXT_MAX = 2000
+
+/** The shortest context a launch meeting takes: what launches, when and where, in a sentence. */
+export const LAUNCH_CONTEXT_MIN = 40
 
 /** The longest message the owner may write in a meeting. */
 export const OWNER_MESSAGE_MAX = 1000
@@ -130,6 +150,8 @@ export const startMeetingBody = z.object({
   convener: handle.optional(),
   invitees: z.array(handle).min(2).max(4).optional(),
   context: z.string().trim().max(MEETING_CONTEXT_MAX).optional(),
+  /** The launch agenda only: the day it launches, which bounds the actions' deadlines. */
+  launchDate: z.iso.date().optional(),
 })
 export type StartMeetingBody = z.infer<typeof startMeetingBody>
 

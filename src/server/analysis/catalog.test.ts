@@ -96,6 +96,17 @@ describe('published', () => {
     const result = await read({ metric: 'published', weeks: 8 })
     expect(result.stats.find((s) => s.key === 'total_blog')?.value).toBe(10)
   })
+
+  it('gives the items of the last complete week and of the week before, every channel added up', async () => {
+    const result = await read({ metric: 'published', weeks: 8 })
+    const weekTotal = (week: string) =>
+      result.rows.filter((r) => r.week === week).reduce((sum, r) => sum + Number(r.items), 0)
+    const stat = (key: string) =>
+      result.stats.find((s) => s.key === key && s.column === 'items')?.value
+    expect(stat('last')).toBe(weekTotal(world.weeks.at(-1)!))
+    expect(stat('previous')).toBe(weekTotal(world.weeks.at(-2)!))
+    expect(stat('last')).toBeGreaterThan(0)
+  })
 })
 
 describe('keyword_ranks', () => {

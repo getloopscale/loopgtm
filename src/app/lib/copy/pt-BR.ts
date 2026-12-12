@@ -1378,19 +1378,34 @@ export const ptBR: Copy = {
     list: 'Reuniões',
     call: 'Chamar uma reunião',
     callLede:
-      'O bot que conduz a pauta traz dois colegas. A reunião faz umas 11 chamadas de modelo e leva alguns minutos.',
+      'O bot que conduz a pauta traz dois ou três colegas. A reunião faz de 11 a 16 chamadas de modelo e leva alguns minutos.',
     agenda: 'Pauta',
     agendas: {
       'weekly-diagnosis': 'Diagnóstico da semana',
       'search-and-ai': 'Busca e respostas de IA',
+      'content-brainstorm': 'Brainstorm de conteúdo',
+      'published-review': 'Revisão do que foi publicado',
+      launch: 'Lançamento',
+      competition: 'Concorrência',
     },
     agendaLedes: {
       'weekly-diagnosis':
         'O que mudou na semana, o que está sem dados e a ação que corrige o pior número. Conduzida pelo bot de medição.',
       'search-and-ai':
         'Onde o site aparece no Google e nos assistentes de IA, e como subir. Conduzida pelo bot de pesquisa.',
+      'content-brainstorm':
+        'O que publicar a seguir, a partir do que funcionou, das notícias da semana e da estratégia de conteúdo. Conduzida pelo bot de estratégia.',
+      'published-review':
+        'O que saiu nas últimas 4 semanas e o que trouxe. Precisa de algo publicado nesse período. Conduzida pelo bot de medição.',
+      launch:
+        'Como o time anuncia o que você lança. Diga o que lança, quando e onde. Conduzida pelo bot de estratégia.',
+      competition:
+        'Quem os assistentes de IA citam no lugar do site. Precisa do documento de concorrentes e dos concorrentes na tela de GEO. Conduzida pelo bot de estratégia.',
     },
     context: 'Algo que os bots devem saber (opcional)',
+    contextLaunch: 'O que lança, quando e onde (obrigatório, pelo menos 40 caracteres)',
+    launchDate: 'Dia do lançamento (opcional)',
+    launchDateHint: 'Cada ação é avaliada até duas semanas depois dele.',
     start: 'Começar a reunião',
     starting: 'Começando…',
     close: 'Fechar',

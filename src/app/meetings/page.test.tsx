@@ -393,6 +393,72 @@ describe('the meetings page', () => {
     )
   })
 
+  it('lists all six agendas in the call dialog', async () => {
+    serve({ 'GET /api/projects/p1/meetings': { body: [] } })
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: t.call }))
+    const dialog = within(await screen.findByRole('dialog', { name: t.call }))
+    expect(dialog.getAllByRole('radio')).toHaveLength(6)
+    for (const name of Object.values(t.agendas)) {
+      expect(dialog.getByRole('radio', { name: new RegExp(name) })).toBeDefined()
+    }
+  })
+
+  it('asks a launch for its context and date, and sends both', async () => {
+    const fetch = serve({
+      'GET /api/projects/p1/meetings': { body: [] },
+      'POST /api/projects/p1/meetings': {
+        status: 202,
+        body: { ...ITEM, id: 'm3', agenda: 'launch', state: 'queued' },
+      },
+    })
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: t.call }))
+    const dialog = within(await screen.findByRole('dialog', { name: t.call }))
+    expect(dialog.queryByLabelText(t.launchDate)).toBeNull()
+    fireEvent.click(dialog.getByRole('radio', { name: new RegExp(t.agendas.launch) }))
+    const context = dialog.getByLabelText(t.contextLaunch)
+    expect(context.getAttribute('aria-required')).toBe('true')
+    fireEvent.change(context, {
+      target: { value: 'The reminders feature launches on the site and Product Hunt.' },
+    })
+    fireEvent.change(dialog.getByLabelText(t.launchDate), { target: { value: '2026-12-20' } })
+    fireEvent.click(dialog.getByRole('button', { name: t.start }))
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith(
+        '/api/projects/p1/meetings',
+        expect.objectContaining({
+          body: JSON.stringify({
+            agenda: 'launch',
+            context: 'The reminders feature launches on the site and Product Hunt.',
+            launchDate: '2026-12-20',
+          }),
+        }),
+      ),
+    )
+  })
+
+  it('shows a refused agenda as the plain reason the server gave', async () => {
+    serve({
+      'GET /api/projects/p1/meetings': { body: [] },
+      'POST /api/projects/p1/meetings': {
+        status: 422,
+        body: {
+          error: 'agenda_precondition',
+          message: 'Nothing was published in the last 28 days, so there is nothing to review.',
+        },
+      },
+    })
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: t.call }))
+    const dialog = within(await screen.findByRole('dialog', { name: t.call }))
+    fireEvent.click(dialog.getByRole('radio', { name: new RegExp(t.agendas['published-review']) }))
+    fireEvent.click(dialog.getByRole('button', { name: t.start }))
+    expect((await dialog.findByRole('alert')).textContent).toBe(
+      'Nothing was published in the last 28 days, so there is nothing to review.',
+    )
+  })
+
   it('says why a meeting could not be called', async () => {
     serve({
       'GET /api/projects/p1/meetings': { body: [] },

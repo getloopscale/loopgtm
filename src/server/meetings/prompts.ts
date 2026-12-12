@@ -4,10 +4,11 @@
  * owner's context, and what was said in the rounds before, each cited number with its value.
  */
 import { formatValue } from '../../shared/analysis'
-import type { MeetingRound } from '../../shared/meetings'
+import type { MeetingDocument, MeetingRound } from '../../shared/meetings'
 import { lookupCitation, type CitationBench } from '../analysis/citations'
 import { describeResult } from '../analysis/tools'
 import type { AgendaTemplate } from './agendas'
+import { DOCUMENT_CHARS_MAX } from './pack/build'
 import type { PackEntry } from './pack/facts'
 import {
   MAX_ACTIONS,
@@ -46,7 +47,7 @@ const MEETING_RULES = `## Meeting rules
 export type MeetingTask = MeetingRound | 'answer'
 
 const ROUND_TASK: Record<MeetingTask, string> = {
-  1: "Round 1, reading: one chat message to the table about your domain. Say the one or two numbers that matter most and what they mean for the team, the way you would in a team chat; leave the rest of the pack out. When you need a teammate's side, ask them by @handle.",
+  1: 'Round 1, opening: open with the ONE number in your domain that matters most right now and why it matters, said to the table, the way a person speaks in a meeting, in your own words. Do not open the way a teammate already did, and never start with a set phrase such as "The number I\'m watching is". Cite that number and at most the one it is compared with. Do not walk through your results or recap the pack; one number, its reason, and if you need a teammate\'s side, one question to them by @handle.',
   2: `Round 2, ideas: one short message to the table and 1 to ${MAX_IDEAS} idea cards. Each card has a title of a few words, a pitch of one or two sentences, a trackable baseline and a target in the right direction.`,
   3: `Round 3, debate: reply to 1 to ${MAX_CRITIQUES} of your teammates' ideas, by their id, never your own. Each reply supports or challenges the idea and talks to its author by @handle, with a fact from the pack.`,
   4: `Round 4, closing: you lead this meeting. First sort the ideas into directions: ideas that do the same kind of work on the same number are one direction, such as two X posts, while fixing page titles is another. A direction survived the debate unless every reply to its ideas challenged it. Never carry out an idea the owner dismissed. Close with one short chat message to the team, saying what was decided and who does it, and one action per direction that survived, at most ${MAX_ACTIONS}. Never merge two directions into one action, and never split one direction into two actions; name its ideas in from_ideas. One action is right when only one direction survived; never add an action to reach a count. Each action has an owner from the team, a trackable baseline and a target, a deadline of ${DEADLINE_DAYS.min} to ${DEADLINE_DAYS.max} days after the owner approves it, impact, confidence and ease from 1 to 10, a rationale of one or two sentences, and a kickoff: one of the owner's tasks, or a hand-off brief the owner bot answers.`,
@@ -127,6 +128,16 @@ function ownerSection(lines: readonly OwnerLine[], bench: CitationBench, languag
   return `## What the owner wrote in the meeting (context, not citable)\n${said.join('\n')}`
 }
 
+/** The strategy documents, said plainly to be context: a number in them is never a fact. */
+function documentsSection(documents: readonly MeetingDocument[]) {
+  if (documents.length === 0) return ''
+  const each = documents.map(
+    (d) =>
+      `### ${d.title}${d.cut ? ` (cut to its first ${DOCUMENT_CHARS_MAX} characters)` : ''}\n${d.text}`,
+  )
+  return `## Strategy documents (context: read them, never cite them)\nThe team's plans, in prose. A number in them is not in the pack: it may be repeated in prose, never cited or used as a baseline.\n\n${each.join('\n\n')}`
+}
+
 export function roundMessage(input: {
   bot: Speaker
   round: MeetingTask
@@ -150,6 +161,10 @@ export function roundMessage(input: {
   dismissed?: readonly IdeaOnTable[]
   /** An answer: the owner's question. */
   question?: string
+  /** The strategy documents the agenda reads: context, never cited. */
+  documents?: readonly MeetingDocument[]
+  /** A launch meeting with a date: the day, and the longest deadline it allows. */
+  launch?: { date: string; maxDeadlineDays: number }
 }): string {
   const parts = [
     `## The pack\n${input.entries.map((e) => describeResult(e.ref, e.result)).join('\n')}`,
@@ -157,10 +172,21 @@ export function roundMessage(input: {
       ? `## Missing from the pack\n${input.missing.map((m) => `- ${m.source}: ${m.reason}`).join('\n')}`
       : '',
     `## Trackable facts (a baseline must be one)\n${input.trackable.join(', ') || 'none'}`,
-    (input.round === 1 || input.round === 'answer') && input.domain.length
+    input.round === 1 && input.domain.length
+      ? `## Your domain\nPick the one number that matters most from: ${input.domain.join(', ')}.`
+      : '',
+    input.round === 'answer' && input.domain.length
       ? `## Your results\nRead first: ${input.domain.join(', ')}.`
       : '',
     input.context ? `## What the owner added\n${input.context}` : '',
+    documentsSection(input.documents ?? []),
+    input.launch && (input.round === 4 || input.round === 2)
+      ? `## The launch\nIt launches on ${input.launch.date}. ${
+          input.round === 4
+            ? `Every action's deadline is at most ${input.launch.maxDeadlineDays} days, so its target is judged in the weeks right after the launch.`
+            : 'Aim each idea at a number the launch should move in its first two weeks.'
+        }`
+      : '',
     input.said.length
       ? `## Said so far\n${input.said
           .map(

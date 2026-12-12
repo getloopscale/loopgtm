@@ -31,6 +31,7 @@ import type {
   ActionOutcome,
   ActionState,
   MeetingAgenda,
+  MeetingDocument,
   MeetingOrigin,
   MeetingState,
   MeetingTrigger,
@@ -1211,6 +1212,16 @@ export const meetings = pgTable(
     requestedBy: text('requested_by').notNull(),
     /** What the owner added for the meeting; numbers in it may be written, never cited. */
     context: text('context'),
+    /** A launch meeting's launch day, `YYYY-MM-DD`: it bounds the actions' deadlines. */
+    launchDate: date('launch_date', { mode: 'string' }),
+    /**
+     * The strategy documents the agenda reads, as they were when the pack was read: context the
+     * bots read, never a fact they cite.
+     */
+    documents: jsonb('documents')
+      .$type<MeetingDocument[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
     origin: jsonb('origin').$type<MeetingOrigin>().notNull(),
     /** The project's language when it was called: the transcript is written in it. */
     language: text('language').notNull(),

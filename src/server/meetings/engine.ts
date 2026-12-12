@@ -55,6 +55,7 @@ import {
 import {
   answerSchema,
   critiqueSchema,
+  DEADLINE_DAYS,
   ideasSchema,
   rankActions,
   readingSchema,
@@ -62,6 +63,7 @@ import {
   type Synthesis,
   type Teammate,
 } from './rounds'
+import { launchDeadlineMax } from './preconditions'
 import { loadPack } from './store'
 import { ideasOf, repliesOf } from './turns'
 
@@ -449,8 +451,19 @@ function messageFor(
     said: said(turns, round === 'answer' ? 5 : round),
     bench: validator.bench,
     language: meeting.language,
+    documents: meeting.documents,
+    ...(meeting.launchDate
+      ? { launch: { date: meeting.launchDate, maxDeadlineDays: launchBound(meeting) } }
+      : {}),
     ...extra,
   })
+}
+
+/** The longest deadline a launch meeting's actions may take, counted from today. */
+function launchBound(meeting: MeetingRow): number {
+  return meeting.launchDate
+    ? launchDeadlineMax(meeting.launchDate, new Date().toISOString().slice(0, 10))
+    : DEADLINE_DAYS.max
 }
 
 function systemFor(room: Room, seat: Seat, round: MeetingTask) {
@@ -594,7 +607,12 @@ async function synthesize(room: Room): Promise<Synthesis> {
   const dismissed = row?.dismissed ?? []
   const owner = await ownerLines(room)
   const validator = validatorWith(room, owner)
-  const schema = synthesisSchema(validator, { team: room.team, ideas, dismissed })
+  const schema = synthesisSchema(validator, {
+    team: room.team,
+    ideas,
+    dismissed,
+    ...(meeting.launchDate ? { maxDeadlineDays: launchBound(meeting) } : {}),
+  })
   const stored = turns.find(
     (t) => t.messageId === null && t.round === 4 && t.handle === convener.handle,
   )
@@ -650,9 +668,16 @@ async function preparePack(
   agenda: AgendaTemplate,
   deps: EngineDeps,
 ) {
-  const pack = await buildPack(agenda.sources, deps.pack, { maxAgeDays: agenda.maxAgeDays })
+  const pack = await buildPack(agenda.sources, deps.pack, {
+    maxAgeDays: agenda.maxAgeDays,
+    ...(agenda.documents ? { documents: agenda.documents } : {}),
+    ...(agenda.unmeasuredDays !== undefined ? { unmeasuredDays: agenda.unmeasuredDays } : {}),
+  })
   if (!pack.facts.some((f) => f.trackable)) {
-    await db.update(meetings).set({ packMissing: pack.missing }).where(eq(meetings.id, meeting.id))
+    await db
+      .update(meetings)
+      .set({ packMissing: pack.missing, documents: pack.documents })
+      .where(eq(meetings.id, meeting.id))
     throw new PackEmptyError(meeting.id, pack.missing)
   }
   return db.transaction(async (tx) => {
@@ -668,7 +693,13 @@ async function preparePack(
       .onConflictDoNothing()
     const [next] = await tx
       .update(meetings)
-      .set({ state: 'running', round: 1, packMissing: pack.missing, updatedAt: new Date() })
+      .set({
+        state: 'running',
+        round: 1,
+        packMissing: pack.missing,
+        documents: pack.documents,
+        updatedAt: new Date(),
+      })
       .where(and(eq(meetings.id, meeting.id), eq(meetings.state, 'preparing')))
       .returning()
     return next ?? meeting
@@ -732,7 +763,12 @@ async function openRoom(db: Database, meeting: MeetingRow, deps: EngineDeps): Pr
     validator: new MeetingValidator({
       entries: pack.entries,
       facts: pack.facts,
-      known: [...agenda.questions, meeting.context ?? ''].join('\n'),
+      // The owner's context and the strategy documents may be repeated in prose, never cited.
+      known: [
+        ...agenda.questions,
+        meeting.context ?? '',
+        ...meeting.documents.map((d) => d.text),
+      ].join('\n'),
       language: meeting.language,
     }),
     seats,

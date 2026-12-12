@@ -8,6 +8,33 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- Four more meeting agendas: a content brainstorm led by Compass with Scout, Quill and Pixel, a
+  review of what was published led by Gauge with Quill and Compass, a launch led by Compass with
+  Quill, Pixel and Relay, and a competition meeting led by Compass with Scout and Atlas (#114)
+- The content brainstorm and the competition meeting read the stories of the week from the news
+  radar, with how many sources carry each and how relevant it is. A story is never a baseline (#114)
+- The competition meeting counts, per competitor, the latest AI answers that cite it or name it,
+  and the site's own counts can be an action's baseline (#114)
+- The published review lists the items of the last 28 days that have no metrics, and it is refused
+  when nothing was published in that time (#114)
+- A launch meeting needs at least 40 characters on what launches, when and where, and takes an
+  optional launch day that keeps every action's deadline within two weeks after it (#114)
+- The competition meeting is refused until the competitors document is ready and the GEO profile
+  lists competitors, and the refusal names the task that writes the document (#114)
+- The content brainstorm reads the content strategy and the competition meeting reads the
+  competitors document, the first 4000 characters of each, as context the bots never cite (#114)
+- The "Call a meeting" dialog lists the six agendas, asks a launch for its context and day, and
+  shows why the server refused an agenda (#114)
+- The published items metric gives the items of the last complete week and of the week before, so
+  a meeting can aim at publishing more (#114)
+
+### Changed
+
+- In the first round of a meeting each bot opens with the one number of its domain that matters
+  most and why, and a reading that cites more than two numbers is sent back (#114)
+
 ## [0.27.0] - 2026-12-12
 
 ### Added
