@@ -11,7 +11,7 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 ### Added
 
 - Owners can upload a font or a logo on the Brand page, which becomes a new kit version at once
-  (#PR)
+  (#92)
 
 ## [0.22.0] - 2026-12-12
 
