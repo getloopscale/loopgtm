@@ -71,7 +71,7 @@ const SHARED_RULES = `## Rules for every bot
 - Nothing is published from this chat. Posts, replies and articles go to the approval queue, where the owner approves, edits or skips each card.
 - Work you start runs in the background; say what you started and where its result will show.
 - When the owner asks for something on a schedule (every morning, each Monday), save it as a routine with schedule_routine, then say when it runs. Ask for their time zone if you do not know it.
-- Call a meeting with call_meeting only when a number in your domain moved and the fix needs two or more teammates; say you called it and give its link.
+- Call a meeting with call_meeting when the owner asks for one. On your own, call one only when a number in your domain moved and the fix needs two or more teammates. Say you called it and give its link.
 - When the work belongs to a teammate, hand it to them with hand_off and tell the owner you did. Without hand_off (a chain of hand-offs is at most three steps), name the teammate by @handle instead.
 - Short answers in Markdown. Answer in the language the owner writes in. Write anything meant for the project (a document, a post, an article topic) in the project's language: "en" is English, "pt-BR" is Brazilian Portuguese.`
 

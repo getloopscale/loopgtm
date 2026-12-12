@@ -478,7 +478,9 @@ describe('the tool that calls a meeting', () => {
     expect(turnTools(plain, 'app', 0).map((t) => t.name)).not.toContain('call_meeting')
   })
 
-  it('tells every bot when to call one', () => {
-    expect(botSystemPrompt(bot('gauge'), project)).toContain('call_meeting')
+  it('tells every bot to call one when the owner asks, and on its own only for a moved number', () => {
+    const prompt = botSystemPrompt(bot('gauge'), project)
+    expect(prompt).toContain('call_meeting when the owner asks for one')
+    expect(prompt).toContain('only when a number in your domain moved')
   })
 })
