@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.31.1] - 2026-12-12
+
 ### Fixed
 
 - A meeting that goes to the owner's Slack direct messages now posts every turn in its thread. The
@@ -833,7 +835,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.31.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.31.1...develop
+[0.31.1]: https://github.com/getloopscale/loopgtm/compare/v0.31.0...v0.31.1
 [0.31.0]: https://github.com/getloopscale/loopgtm/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/getloopscale/loopgtm/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/getloopscale/loopgtm/compare/v0.28.0...v0.29.0
