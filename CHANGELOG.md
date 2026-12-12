@@ -11,20 +11,20 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 ### Added
 
 - The meeting page follows each started action: its number is read again every day, drawn as a
-  small trend line, and after the deadline it says whether the metric reached the target (#PR)
+  small trend line, and after the deadline it says whether the metric reached the target (#108)
 - A meeting holds its actions while 6 meeting cards already wait in the queue, and a held action
   has a File button that puts its card in the queue. A meeting card left waiting for 7 days is
-  skipped, with the reason on the card and on its action (#PR)
+  skipped, with the reason on the card and on its action (#108)
 
 ### Changed
 
 - A meeting now closes with one action for each direction its ideas took that survived the
-  critique, instead of folding them into one action, and an idea can back only one action (#PR)
+  critique, instead of folding them into one action, and an idea can back only one action (#108)
 
 ### Fixed
 
 - A meeting turn that runs again, because the provider was busy or gave an empty answer, now uses
-  one of two spare calls and can no longer leave a teammate's turn with no call (#PR)
+  one of two spare calls and can no longer leave a teammate's turn with no call (#108)
 
 ## [0.25.0] - 2026-12-12
 
