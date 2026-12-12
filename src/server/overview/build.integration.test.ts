@@ -4,41 +4,46 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import pg from 'pg'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { AnalyticsView } from '../../shared/panel'
+import type { DailySources } from '../analytics/project'
 import type { Database } from '../db'
 import * as schema from '../db/schema'
 import { buildOverview, forgetOverviewCache, type OverviewDeps } from './build'
 
 const url = process.env.DATABASE_URL
-const NOW = new Date('2026-12-07T12:00:00Z') // a Monday: the last full week began 2026-11-30
+const NOW = new Date('2026-12-12T12:00:00Z') // the 28 complete days run 2026-11-14 to 2026-12-11
+const at = (iso: string) => new Date(iso)
 
-const analytics: AnalyticsView = {
-  from: '2026-10-06',
-  cloudflare: {
+/** The launch on 2026-11-30, then 10 visits a day for the last 7 days. */
+const daily: DailySources = {
+  visits: {
     state: 'ok',
-    signupsConnected: true,
-    weeks: [
-      {
-        week: '2026-11-23',
-        visits: 300,
-        pageViews: 500,
-        signups: 5,
-        bySource: {},
-        conversion: null,
-      },
-      {
-        week: '2026-11-30',
-        visits: 412,
-        pageViews: 700,
-        signups: 7,
-        bySource: {},
-        conversion: null,
-      },
-      { week: '2026-12-07', visits: 20, pageViews: 30, signups: 0, bySource: {}, conversion: null },
+    days: [
+      { day: '2026-11-13', pageViews: 900, visits: 900 }, // before the window
+      { day: '2026-11-30', pageViews: 600, visits: 430 },
+      { day: '2026-12-01', pageViews: 90, visits: 70 },
+      ...['05', '06', '07', '08', '09', '10', '11'].map((d) => ({
+        day: `2026-12-${d}`,
+        pageViews: 12,
+        visits: 10,
+      })),
+      { day: '2026-12-12', pageViews: 50, visits: 40 }, // today, still running
     ],
   },
-  searchConsole: { state: 'not_connected' },
-  published: [],
+  signups: {
+    state: 'ok',
+    days: [
+      { day: '2026-11-30', source: 'x', signups: 1 },
+      { day: '2026-11-30', source: 'direct', signups: 2 },
+    ],
+  },
+  search: {
+    state: 'ok',
+    site: 'sc-domain:example.com',
+    days: [
+      { day: '2026-12-01', clicks: 1, impressions: 10, position: 9.84 },
+      { day: '2026-12-10', clicks: 0, impressions: 7, position: 27.7 },
+    ],
+  },
 }
 
 describe.skipIf(!url)('the overview of a project', () => {
@@ -56,24 +61,43 @@ describe.skipIf(!url)('the overview of a project', () => {
       .values({ name: 'Built', siteUrl: `https://overview-built-${Date.now()}.example/` })
       .returning()
     projectId = project!.id
-    await db.insert(schema.drafts).values({
+    const published = (channel: string, publishedAt: string) => ({
       projectId,
       agent: 'writer',
-      channel: 'blog',
-      title: 'Agent hosting',
+      channel,
+      title: `${channel} item`,
       body: 'b',
-      status: 'draft',
-      createdAt: new Date('2026-12-07T10:00:00Z'),
-      scheduledFor: new Date('2026-12-08T09:00:00Z'),
+      status: 'published',
+      publishedAt: at(publishedAt),
+      createdAt: at(publishedAt),
     })
+    await db.insert(schema.drafts).values([
+      published('blog', '2026-11-30T09:00:00Z'),
+      published('blog', '2026-11-30T23:30:00Z'),
+      published('x', '2026-11-30T12:00:00Z'),
+      published('x', '2026-11-11T12:00:00Z'), // in the week of 2026-11-09, before the days
+      published('linkedin', '2026-12-12T08:00:00Z'), // today
+      {
+        ...published('x', '2026-12-11T08:00:00Z'),
+        status: 'draft',
+        publishedAt: null,
+        createdAt: at('2026-12-11T08:00:00Z'),
+      },
+    ])
   })
 
   beforeEach(() => {
     forgetOverviewCache()
+    const answer = (engine: string, askedAt: string, domainCited: boolean, error?: string) => ({
+      engine,
+      askedAt: at(askedAt),
+      domainCited,
+      error: error ?? null,
+    })
     deps = {
       db,
       now: () => NOW,
-      analytics: vi.fn(async () => analytics),
+      daily: vi.fn(async () => daily),
       google: async () => ({
         state: 'connected',
         connectPath: '/api/connect/google',
@@ -81,16 +105,27 @@ describe.skipIf(!url)('the overview of a project', () => {
       }),
       chatgptConnected: () => true,
       social: () => [],
-      ranks: async () => [
+      geo: async () => [
         {
-          days: [
-            { day: '2026-11-29', position: 12 },
-            { day: '2026-12-06', position: 8 },
+          id: 'p1',
+          prompt: 'best place to host an agent',
+          enabled: true,
+          answers: [
+            answer('chatgpt', '2026-12-10T08:00:00Z', false),
+            answer('chatgpt', '2026-12-03T08:00:00Z', true), // older, replaced
+            answer('gemini', '2026-12-10T08:00:00Z', false),
           ],
         },
-      ],
-      geo: async () => [
-        { answers: [{ engine: 'chatgpt', askedAt: NOW, domainCited: true, error: null }] },
+        {
+          id: 'p2',
+          prompt: 'deploy a typescript agent',
+          enabled: true,
+          answers: [
+            answer('gemini', '2026-12-10T08:00:00Z', true),
+            answer('chatgpt', '2026-12-10T08:00:00Z', true, 'quota'), // failed: unknown
+          ],
+        },
+        { id: 'p3', prompt: 'switched off', enabled: false, answers: [] },
       ],
     }
   })
@@ -100,40 +135,111 @@ describe.skipIf(!url)('the overview of a project', () => {
     await pool?.end()
   })
 
-  it('answers every block from the database and the outside sources', async () => {
+  it('charts the 28 complete days before today, one value per day', async () => {
     const overview = await buildOverview(projectId, deps)
-    expect(overview.week).toBe('2026-11-30')
-    expect(overview.needs).toEqual([{ kind: 'cards', count: 1 }])
-    expect(overview.activity.map((a) => [a.source, a.subject])).toEqual([
-      ['draft', 'Agent hosting'],
+    expect(overview.days).toHaveLength(28)
+    expect([overview.days[0], overview.days.at(-1)]).toEqual(['2026-11-14', '2026-12-11'])
+    expect(deps.daily).toHaveBeenCalledWith(projectId, { from: '2026-11-14', to: '2026-12-11' })
+    if (overview.visits.state !== 'ok' || overview.signups.state !== 'ok') throw new Error('ok')
+    expect(overview.visits.value.daily).toHaveLength(28)
+    expect(overview.visits.value.daily[16]).toBe(430) // 2026-11-30
+    expect(overview.visits.value.daily.reduce((a, b) => a + b, 0)).toBe(430 + 70 + 70)
+    expect(overview.signups.value.daily[16]).toBe(3)
+  })
+
+  it('leaves the days Search Console has not reported yet unknown', async () => {
+    const overview = await buildOverview(projectId, deps)
+    if (overview.search.state !== 'ok') throw new Error('search should be ok')
+    const { impressions, position } = overview.search.value
+    expect(impressions[17]).toBe(10) // 2026-12-01
+    expect(impressions[18]).toBe(0)
+    expect(impressions.at(-1)).toBeNull() // 2026-12-11
+    expect(position[17]).toBe(9.8)
+    expect(position[18]).toBeNull()
+  })
+
+  it('compares the last 7 complete days with the 7 before them', async () => {
+    const { diagnosis } = await buildOverview(projectId, deps)
+    expect(diagnosis.areas.visits).toEqual({
+      status: 'bad',
+      code: 'falling',
+      recent: 70,
+      previous: 500,
+      change: -0.86,
+    })
+    expect(diagnosis.areas.signups).toMatchObject({ code: 'stalled', recent: 0, total: 3 })
+  })
+
+  it('marks the days something went out and counts every week by channel', async () => {
+    const { published, diagnosis } = await buildOverview(projectId, deps)
+    expect(published.days).toEqual([
+      {
+        day: '2026-11-30',
+        channels: [
+          { channel: 'blog', count: 2 },
+          { channel: 'x', count: 1 },
+        ],
+      },
     ])
-    expect(overview.traffic).toEqual({
+    expect(published.weeks).toEqual([
+      { week: '2026-11-09', channels: [{ channel: 'x', count: 1 }] },
+      { week: '2026-11-16', channels: [] },
+      { week: '2026-11-23', channels: [] },
+      {
+        week: '2026-11-30',
+        channels: [
+          { channel: 'blog', count: 2 },
+          { channel: 'x', count: 1 },
+        ],
+      },
+      { week: '2026-12-07', channels: [] },
+    ])
+    expect(diagnosis.actions).toContainEqual({ kind: 'publish', to: '/calendar', previous: 3 })
+  })
+
+  it('lays the latest answer of each assistant to each enabled prompt on a grid', async () => {
+    const { geo, diagnosis } = await buildOverview(projectId, deps)
+    expect(geo).toEqual({
       state: 'ok',
       value: {
-        visits: { current: 412, previous: 300, series: [300, 412] },
-        signups: { current: 7, previous: 5, series: [5, 7] },
+        engines: ['chatgpt', 'gemini'],
+        askedAt: '2026-12-10T08:00:00.000Z',
+        prompts: [
+          { id: 'p1', prompt: 'best place to host an agent', cited: [false, false] },
+          { id: 'p2', prompt: 'deploy a typescript agent', cited: [null, true] },
+        ],
       },
     })
-    expect(overview.search).toEqual({ state: 'missing', reason: 'not_connected' })
-    expect(overview.upcoming.map((u) => [u.title, u.status])).toEqual([['Agent hosting', 'draft']])
-    expect(overview.audit).toBeNull()
-    expect(overview.keywords).toEqual({ tracked: 1, up: 1, down: 0 })
-    expect(overview.geo).toEqual([{ engine: 'chatgpt', cited: 1, asked: 1 }])
+    expect(diagnosis.areas.ai).toMatchObject({ status: 'good', cited: 1, asked: 3 })
   })
 
-  it('asks the analytics once for repeated refreshes within a few minutes', async () => {
-    await buildOverview(projectId, deps)
-    await buildOverview(projectId, deps)
-    expect(deps.analytics).toHaveBeenCalledOnce()
+  it('says the site health is unknown before the first audit', async () => {
+    const overview = await buildOverview(projectId, deps)
+    expect(overview.audit).toEqual({ state: 'missing', reason: 'no_audit' })
+    expect(overview.diagnosis.areas.site.status).toBe('unknown')
   })
 
-  it('asks the analytics again after a failed answer', async () => {
-    deps.analytics = vi
-      .fn()
-      .mockRejectedValueOnce(new Error('Cloudflare 502'))
-      .mockResolvedValue(analytics)
+  it('keeps the reason of a source that is missing', async () => {
+    deps.daily = async () => ({
+      ...daily,
+      visits: { state: 'missing', reason: 'not_configured' },
+      search: { state: 'failed', error: 'Search Console 500' },
+    })
+    const overview = await buildOverview(projectId, deps)
+    expect(overview.visits).toEqual({ state: 'missing', reason: 'not_configured' })
+    expect(overview.search).toEqual({ state: 'missing', reason: 'Search Console 500' })
+  })
+
+  it('asks the outside sources once for repeated refreshes within a few minutes', async () => {
+    await buildOverview(projectId, deps)
+    await buildOverview(projectId, deps)
+    expect(deps.daily).toHaveBeenCalledOnce()
+  })
+
+  it('asks the outside sources again after a failed answer', async () => {
+    deps.daily = vi.fn().mockRejectedValueOnce(new Error('Cloudflare 502')).mockResolvedValue(daily)
     await expect(buildOverview(projectId, deps)).rejects.toThrow('Cloudflare 502')
     await buildOverview(projectId, deps)
-    expect(deps.analytics).toHaveBeenCalledTimes(2)
+    expect(deps.daily).toHaveBeenCalledTimes(2)
   })
 })

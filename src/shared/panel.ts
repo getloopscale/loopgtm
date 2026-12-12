@@ -717,31 +717,148 @@ export type OverviewActivity = {
   at: string
 }
 
-/** A number of the last full week next to the week before it, and the full weeks behind it. */
-export type OverviewMetric = { current: number | null; previous: number | null; series: number[] }
-
 export type OverviewSource<T> = { state: 'ok'; value: T } | { state: 'missing'; reason: string }
 
+/** How many items went out on one channel (`blog`, `x`, `linkedin`, as stored). */
+export type OverviewChannelCount = { channel: string; count: number }
+
+/** The status of one area of the diagnosis. A missing source is `unknown`, never `good`. */
+export type OverviewStatus = 'good' | 'warn' | 'bad' | 'unknown'
+
+export type OverviewArea = 'visits' | 'signups' | 'google' | 'ai' | 'site'
+
+/**
+ * The state of each area, with the numbers behind it. `recent` is the last 7 complete days and
+ * `previous` the 7 before them; `change` is the change between the two as a fraction (-0.65 is a
+ * fall of 65%), null when the previous window is too small to compare.
+ */
+export type OverviewAreas = {
+  visits: {
+    status: OverviewStatus
+    code: 'falling' | 'rising' | 'steady' | 'low' | 'missing'
+    recent: number | null
+    previous: number | null
+    change: number | null
+  }
+  signups: {
+    status: OverviewStatus
+    code: 'stalled' | 'coming' | 'missing'
+    recent: number | null
+    /** Sign ups over the 28 days. */
+    total: number | null
+  }
+  google: {
+    status: OverviewStatus
+    code: 'showing' | 'low_ctr' | 'position_worse' | 'not_showing' | 'missing'
+    impressions: number | null
+    previousImpressions: number | null
+    change: number | null
+    /** Clicks over the 28 days, and their share of the impressions over the same days. */
+    clicks: number | null
+    ctr: number | null
+    /** Average position weighted by impressions; lower is better. */
+    position: number | null
+    previousPosition: number | null
+  }
+  ai: {
+    status: OverviewStatus
+    code: 'cited' | 'absent' | 'missing'
+    cited: number | null
+    asked: number | null
+    engines: { engine: string; cited: number; asked: number }[]
+  }
+  site: {
+    status: OverviewStatus
+    code: 'clean' | 'fixes' | 'broken' | 'missing'
+    /** Findings of the latest finished audit with no pull request opened for them yet. */
+    open: number | null
+    /** Of those, pages that answer an error or links that lead nowhere. */
+    broken: number | null
+  }
+}
+
+/** One fact of the diagnosis, as a code with its numbers: the panel writes the sentence. */
+export type OverviewFinding =
+  | { code: 'failed_runs'; count: number }
+  | { code: 'failed_cards'; count: number }
+  | { code: 'agents_offline' }
+  | { code: 'cards_waiting'; count: number }
+  | { code: 'visits_fell'; percent: number; recent: number; previous: number }
+  | { code: 'visits_rose'; percent: number; recent: number; previous: number }
+  | { code: 'no_publications'; previous: number }
+  | { code: 'no_signups'; visits: number }
+  | { code: 'low_ctr'; impressions: number; clicks: number }
+  | { code: 'position_worse'; previous: number; recent: number }
+  | { code: 'ai_not_cited'; asked: number }
+  | { code: 'audit_open'; count: number }
+  | { code: 'source_missing'; area: OverviewArea }
+  | { code: 'all_clear' }
+
+/** One thing to do, with the numbers its sentence cites and the page it is done on. */
+export type OverviewAction =
+  | { kind: 'fix_failed_runs'; to: string; count: number }
+  | { kind: 'fix_failed_cards'; to: string; count: number }
+  | { kind: 'connect_chatgpt'; to: string }
+  | { kind: 'review_cards'; to: string; count: number }
+  /** "Run the week": the panel starts the run in place; `to` is where the posts are planned. */
+  | { kind: 'publish'; to: string; previous: number }
+  | {
+      kind: 'connect_google'
+      to: string
+      reason: 'not_connected' | 'missing_permission' | 'failed'
+    }
+  | { kind: 'connect_cloudflare'; to: string }
+  | { kind: 'get_cited'; to: string; cited: number; asked: number }
+  | { kind: 'improve_search'; to: string; impressions: number; clicks: number }
+  | { kind: 'fix_seo'; to: string; count: number }
+  | { kind: 'check_signups'; to: string; visits: number }
+  | { kind: 'connect_social'; to: string; platform: 'linkedin' | 'x' }
+
+export type OverviewDiagnosis = {
+  level: 'good' | 'attention' | 'critical'
+  /** The two or three most important findings, most important first. */
+  headline: OverviewFinding[]
+  areas: OverviewAreas
+  /** At most three, by impact. */
+  actions: OverviewAction[]
+}
+
+/** The home screen of one project (`GET /api/projects/:id/overview`). */
 export type OverviewView = {
   projectId: string
   generatedAt: string
-  /** The last full week, Monday to Sunday, the numbers count. */
-  week: string
-  needs: OverviewNeed[]
+  /**
+   * The 28 complete days the daily numbers cover, oldest first. Today is still running, so it is
+   * left out; every daily array below has one entry per day here.
+   */
+  days: string[]
+  visits: OverviewSource<{ daily: number[] }>
+  signups: OverviewSource<{ daily: number[] }>
+  /**
+   * Google Search per day. Search Console reports a day late, so the newest days it has not
+   * reported yet are null, not zero; so is the position of a day without impressions.
+   */
+  search: OverviewSource<{
+    impressions: (number | null)[]
+    clicks: (number | null)[]
+    position: (number | null)[]
+  }>
+  published: {
+    /** Only the days something went out. */
+    days: { day: string; channels: OverviewChannelCount[] }[]
+    /** Every week (from its Monday, UTC) that touches the 28 days, oldest first. */
+    weeks: { week: string; channels: OverviewChannelCount[] }[]
+  }
+  /** The latest answer of each assistant to each enabled prompt. */
+  geo: OverviewSource<{
+    engines: string[]
+    prompts: { id: string; prompt: string; cited: (boolean | null)[] }[]
+    askedAt: string
+  }>
+  /** The open findings of the latest finished audit, by kind, most first. */
+  audit: OverviewSource<{ finishedAt: string | null; findings: { kind: string; count: number }[] }>
   activity: OverviewActivity[]
-  traffic: OverviewSource<{ visits: OverviewMetric; signups: OverviewMetric }>
-  search: OverviewSource<{ clicks: OverviewMetric; position: OverviewMetric }>
-  upcoming: {
-    id: string
-    agent: string
-    channel: string
-    title: string | null
-    status: DraftStatus
-    at: string
-  }[]
-  audit: { state: string; findings: number; finishedAt: string | null } | null
-  keywords: { tracked: number; up: number; down: number }
-  geo: { engine: string; cited: number; asked: number }[]
+  diagnosis: OverviewDiagnosis
 }
 
 /** A piece of an analyst answer: Markdown whose numbers link to `#cite-<n>`, or a placed chart. */

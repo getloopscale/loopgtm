@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import type { Database } from '../db'
 import * as schema from '../db/schema'
-import { readActivity, readCardCounts, readLatestAudit, readUpcoming } from './read'
+import { readActivity, readCardCounts, readLatestAudit, readOpenFindings } from './read'
 
 const url = process.env.DATABASE_URL
 const at = (iso: string) => new Date(iso)
@@ -109,15 +109,22 @@ describe.skipIf(!url)('what the overview reads from Postgres', () => {
         finishedAt: at('2026-12-03T07:10:00Z'),
       })
       .returning()
-    await db.insert(schema.auditFindings).values(
-      ['a', 'b'].map((p) => ({
-        runId: audit!.id,
-        pageUrl: p,
-        kind: 'title',
-        detail: 'd',
-        fix: 'f',
-      })),
-    )
+    const finding = (pageUrl: string, kind: string, pullRequestUrl: string | null = null) => ({
+      runId: audit!.id,
+      pageUrl,
+      kind,
+      detail: 'd',
+      fix: 'f',
+      pullRequestUrl,
+    })
+    await db
+      .insert(schema.auditFindings)
+      .values([
+        finding('a', 'title'),
+        finding('b', 'title'),
+        finding('c', 'broken_link'),
+        finding('d', 'title', 'https://github.com/acme/site/pull/1'),
+      ])
   })
 
   afterAll(async () => {
@@ -135,7 +142,7 @@ describe.skipIf(!url)('what the overview reads from Postgres', () => {
       ['automation', 'x', 'failed', null, 'x', 'quota'],
       ['draft', 'writer', 'done', 'needs_check card', 'linkedin', null],
       ['crawl', 'crawl', 'done', '5', null, null],
-      ['audit', 'audit', 'done', '2', null, null],
+      ['audit', 'audit', 'done', '4', null, null],
     ])
   })
 
@@ -143,23 +150,24 @@ describe.skipIf(!url)('what the overview reads from Postgres', () => {
     expect(await readCardCounts(db, projectId)).toEqual({ waiting: 2, failed: 1 })
   })
 
-  it('lists the cards about to go out, approved or waiting, soonest first', async () => {
-    const upcoming = await readUpcoming(
-      db,
-      projectId,
-      at('2026-12-08T00:00:00Z'),
-      at('2026-12-15T00:00:00Z'),
-    )
-    expect(upcoming.map((u) => [u.status, u.at])).toEqual([
-      ['draft', '2026-12-08T13:00:00.000Z'],
-      ['approved', '2026-12-09T09:00:00.000Z'],
-    ])
+  it('counts the open findings of the latest finished audit by kind, most first', async () => {
+    expect(await readOpenFindings(db, projectId)).toEqual({
+      finishedAt: '2026-12-03T07:10:00.000Z',
+      findings: [
+        { kind: 'title', count: 2 },
+        { kind: 'broken_link', count: 1 },
+      ],
+    })
+  })
+
+  it('has no findings to count for a project that never finished an audit', async () => {
+    expect(await readOpenFindings(db, otherId)).toBeNull()
   })
 
   it('reads the latest audit with how many problems it found', async () => {
     expect(await readLatestAudit(db, projectId)).toEqual({
       state: 'done',
-      findings: 2,
+      findings: 4,
       finishedAt: '2026-12-03T07:10:00.000Z',
     })
   })
