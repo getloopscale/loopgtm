@@ -136,6 +136,33 @@ function seats(team: readonly Bot[], input: StartMeetingInput) {
  * and the bots are seated before anything is stored. When `enqueue` fails, the meeting is failed so
  * it never holds the project, and the error goes up.
  */
+/** Why a meeting that stopped moving was failed. */
+export const STALLED_ERROR =
+  'The meeting stopped moving, probably because the server restarted under it'
+
+/**
+ * Fails every active meeting that has not moved for `STALE_AFTER_MS`, of one project or of all,
+ * and returns how many. A meeting job runs for 15 minutes at most, so such a meeting has no worker.
+ */
+export async function failStalledMeetings(
+  db: Database,
+  now: Date,
+  projectId?: string,
+): Promise<number> {
+  const stalled = await db
+    .update(meetings)
+    .set({ state: 'failed', error: STALLED_ERROR, finishedAt: now, updatedAt: now })
+    .where(
+      and(
+        projectId ? eq(meetings.projectId, projectId) : undefined,
+        inArray(meetings.state, [...ACTIVE_MEETING_STATES]),
+        lt(meetings.updatedAt, new Date(now.getTime() - STALE_AFTER_MS)),
+      ),
+    )
+    .returning({ id: meetings.id })
+  return stalled.length
+}
+
 export async function startMeeting(
   db: Database,
   input: StartMeetingInput,
@@ -148,21 +175,7 @@ export async function startMeeting(
     .where(eq(projects.id, input.projectId))
   if (!project) throw new MeetingProjectNotFoundError(input.projectId)
 
-  await db
-    .update(meetings)
-    .set({
-      state: 'failed',
-      error: 'The meeting stopped moving, probably because the server restarted under it',
-      finishedAt: now,
-      updatedAt: now,
-    })
-    .where(
-      and(
-        eq(meetings.projectId, input.projectId),
-        inArray(meetings.state, [...ACTIVE_MEETING_STATES]),
-        lt(meetings.updatedAt, new Date(now.getTime() - STALE_AFTER_MS)),
-      ),
-    )
+  await failStalledMeetings(db, now, input.projectId)
 
   const cap = CAPS[input.trigger]
   if (cap !== undefined) {

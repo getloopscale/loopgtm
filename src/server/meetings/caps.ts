@@ -11,6 +11,11 @@ export const BOT_MEETINGS_PER_DAY = 2
 /** Cards one meeting files; the actions below them are held. */
 export const MAX_CARDS_PER_MEETING = 3
 
+/** Meeting cards waiting in a project's queue at most; a new meeting's actions past it are held. */
+export const MAX_WAITING_MEETING_CARDS = 6
+/** Days a meeting card waits before it is skipped: by then its numbers are a week old. */
+export const CARD_TTL_DAYS = 7
+
 /** A meeting that has not moved for this long stopped, most likely with the server under it. */
 export const STALE_AFTER_MS = 30 * 60_000
 
