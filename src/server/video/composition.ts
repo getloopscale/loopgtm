@@ -131,16 +131,19 @@ function readablePalette(ground: string, ink: string, accents: string[]): VideoP
 }
 
 /**
- * A kit as a video draws it: the dark palette (background as ground, text as ink, the accent fill
- * or else the accent) and the sans font. A font whose licence is `unknown` is never embedded: the
+ * A kit as a video draws it: the palette its `video.mode` names, light unless the kit says dark
+ * (background as ground, text as ink, the accent fill or else the accent) and the sans font. A font whose licence is `unknown` is never embedded: the
  * text uses the kit's fallback list.
  */
 export function kitVideoBrand(
   kit: BrandKit,
   fontBytes: ReadonlyMap<string, Uint8Array>,
 ): VideoBrand {
-  const dark = kit.colors.dark
-  const palette = readablePalette(dark.background, dark.text, [dark.accentFill, dark.accent])
+  const colors = kit.colors[kit.video?.mode ?? 'light']
+  const palette = readablePalette(colors.background, colors.text, [
+    colors.accentFill,
+    colors.accent,
+  ])
   const sans = kit.fonts.sans
   const fallback = safeFontList(sans.fallback)
   if (sans.licence === 'unknown') {

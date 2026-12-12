@@ -8,6 +8,18 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-11
+
+### Added
+
+- LoopGTM generates a project's brand kit from its site after the first strategy run, and on
+  demand from the Brand page (#82)
+
+### Changed
+
+- Videos use the brand kit's light palette unless the kit sets videos to dark, which the Brand
+  page shows (#83)
+
 ## [0.19.0] - 2026-12-11
 
 ### Changed
@@ -639,7 +651,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.19.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.20.0...develop
+[0.20.0]: https://github.com/getloopscale/loopgtm/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/getloopscale/loopgtm/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/getloopscale/loopgtm/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/getloopscale/loopgtm/compare/v0.16.0...v0.17.0

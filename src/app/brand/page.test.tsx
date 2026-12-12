@@ -245,6 +245,13 @@ describe('the brand page', () => {
     }
   })
 
+  it('says videos use the light palette when the kit does not choose', async () => {
+    serve({ 'GET /api/projects': { body: [PROJECT] }, [`GET ${BRAND}`]: { body: TWO_VERSIONS } })
+    mount()
+    const imagery = await section(en.brand.imagery)
+    expect(within(imagery).getByText(en.brand.videoLight)).toBeDefined()
+  })
+
   it('says previews come with proposals instead of showing any', async () => {
     serve({ 'GET /api/projects': { body: [PROJECT] }, [`GET ${BRAND}`]: { body: TWO_VERSIONS } })
     mount()
@@ -300,5 +307,44 @@ describe('the brand page', () => {
     const history = await section(en.brand.history)
     await within(history).findByText(en.brand.version(2))
     expect(within(history).queryByRole('button', { name: en.brand.restore })).toBeNull()
+  })
+
+  it('generates the kit from the site when an editor presses the button, and says so', async () => {
+    const calls = serve({
+      'GET /api/projects': { body: [PROJECT] },
+      [`GET ${BRAND}`]: { body: { active: null, versions: [] } },
+      [`POST ${BRAND}/generate`]: { status: 202, body: { queued: true } },
+    })
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: en.brand.generate }))
+    expect(await screen.findByText(en.brand.generateQueued)).toBeDefined()
+    expect(calls.filter((c) => c.method === 'POST').map((c) => c.url)).toEqual([
+      `${BRAND}/generate`,
+    ])
+  })
+
+  it('offers no generate button to someone who may only view the project', async () => {
+    serve({
+      'GET /api/projects': { body: [{ ...PROJECT, role: 'viewer' }] },
+      [`GET ${BRAND}`]: { body: { active: null, versions: [] } },
+    })
+    mount()
+    await screen.findByText(en.brand.empty)
+    expect(screen.queryByRole('button', { name: en.brand.generate })).toBeNull()
+  })
+
+  it('lists a proposed version in the history with its state', async () => {
+    const proposed = version({ id: 'v3', number: 3, state: 'proposed', origin: 'site' })
+    serve({
+      'GET /api/projects': { body: [PROJECT] },
+      [`GET ${BRAND}`]: {
+        body: { ...TWO_VERSIONS, versions: [proposed, ...TWO_VERSIONS.versions] },
+      },
+    })
+    mount()
+    const history = await section(en.brand.history)
+    const row = (await within(history).findByText(en.brand.version(3))).closest('li')
+    expect(row?.textContent).toContain(en.brand.state.proposed)
+    expect(row?.textContent).toContain(en.brand.origin.site)
   })
 })

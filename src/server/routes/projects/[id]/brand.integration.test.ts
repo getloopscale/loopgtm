@@ -13,6 +13,7 @@ import type { Database } from '../../../db'
 import * as schema from '../../../db/schema'
 import { brandAssetResponse } from '../../brand-assets/[id]'
 import { projectBrand } from './brand'
+import { startGeneration } from './brand/generate'
 import { symbolResponse } from './brand/symbols/[name]'
 import { restoreVersion } from './brand/versions/[vid]/restore'
 
@@ -175,6 +176,30 @@ describe.skipIf(!url)('the brand routes', () => {
       await expect(restoreVersion(db, projectId, theirs.id, 'owner')).rejects.toThrow(
         /No brand version/,
       )
+    })
+  })
+
+  describe('POST /api/projects/:id/brand/generate', () => {
+    it('queues a generation for the project, with who asked, and answers 202', async () => {
+      const projectId = await newProject('generate')
+      const queued: unknown[] = []
+      const res = await startGeneration(db, projectId, 'github:paulo', (input) =>
+        queued.push(input),
+      )
+      expect(res.status).toBe(202)
+      expect(queued).toEqual([{ projectId, author: 'github:paulo' }])
+    })
+
+    it('answers 404 and queues nothing for a project that does not exist', async () => {
+      const queued: unknown[] = []
+      const res = await startGeneration(
+        db,
+        '00000000-0000-4000-8000-000000000000',
+        'owner',
+        (input) => queued.push(input),
+      )
+      expect(res.status).toBe(404)
+      expect(queued).toEqual([])
     })
   })
 })

@@ -1,9 +1,11 @@
 import { eq } from 'drizzle-orm'
 import { resolveWebSearchAdapter, screenedFetch } from 'loopzero-agents/tools'
 
+import { generateBrand, modelDraft, queueBrandAfterDocuments } from '../brand/generate'
 import { crawlSite } from '../crawl/crawl'
 import { finishRun, postgresPageStore, startRun } from '../crawl/pg-store'
 import type { Database } from '../db'
+import { jobBackend } from '../db/job-backend'
 import { pages, projects } from '../db/schema'
 import { generateMarkdown } from '../strategy/generate'
 import { DOCUMENT_KINDS, type DocumentKind } from '../strategy/kinds'
@@ -69,6 +71,7 @@ export async function runWriteDocuments(
   const crawled = await db.select().from(pages).where(eq(pages.projectId, project.id))
   const search = resolveWebSearchAdapter(process.env)
   const states: string[] = []
+  const outcomes: { state: string }[] = []
   await writeDocuments({
     siteUrl: project.siteUrl,
     pages: crawled,
@@ -79,9 +82,33 @@ export async function runWriteDocuments(
     language: project.language === 'pt-BR' ? 'pt-BR' : 'en',
     save: async (outcome) => {
       states.push(`${outcome.kind} ${outcome.state}`)
+      outcomes.push(outcome)
       await saveOutcome(db, project.id, outcome)
     },
     beforeEach: () => extendLease(LEASE_PER_DOCUMENT_SECONDS),
   })
-  return `Documents: ${states.join(', ')}.`
+  // A project's first documents are the moment it gets a brand kit, when it has none yet.
+  const brand = await queueBrandAfterDocuments(db, project.id, outcomes, (job) =>
+    jobBackend().enqueue(job),
+  )
+  return `Documents: ${states.join(', ')}.${brand ? ' Brand kit generation queued.' : ''}`
+}
+
+/** The lease a brand generation asks for before each model call. */
+const LEASE_PER_BRAND_CALL_SECONDS = 600
+
+/** Generates the project's brand kit from its site: active when it had none, else proposed. */
+export async function runGenerateBrand(
+  projectId: string,
+  { db, signal, extendLease }: TaskContext,
+  author?: string,
+) {
+  const result = await generateBrand(db, projectId, {
+    fetch: (url) => screenedFetch(url, { signal }),
+    generate: modelDraft(projectId, signal),
+    author,
+    beforeModel: () => extendLease(LEASE_PER_BRAND_CALL_SECONDS),
+  })
+  const notes = result.notes.length > 0 ? ` ${result.notes.join('; ')}.` : ''
+  return `Brand kit version ${result.version} generated from the site, ${result.state}.${notes}`
 }

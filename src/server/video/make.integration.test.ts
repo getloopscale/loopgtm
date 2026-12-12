@@ -262,7 +262,7 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
       expect(write).toHaveBeenCalled()
       for (const ratio of ['9x16', '1x1', '16x9']) {
         const html = await readFile(join(dir, video.id, ratio, 'index.html'), 'utf8')
-        expect(html).toContain('--ground: #111415')
+        expect(html).toContain('--ground: #F4F3EF')
         expect(html).toContain("url('brand-sans.woff2')")
         expect(html).not.toContain('fonts.googleapis.com')
         expect(await readFile(join(dir, video.id, ratio, 'brand-sans.woff2'))).toEqual(HANKEN)
