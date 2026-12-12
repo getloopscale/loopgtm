@@ -16,7 +16,7 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 ### Changed
 
 - Videos use the brand kit's light palette unless the kit sets videos to dark, which the Brand
-  page shows (#PR)
+  page shows (#83)
 
 ## [0.19.0] - 2026-12-11
 
