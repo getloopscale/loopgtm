@@ -122,6 +122,7 @@ describe.skipIf(!url)('a meeting of bots, in Postgres', () => {
     const id = await called(projectId)
     const valid = validScript()
     const idea = (title: string) => ({
+      message: 'Mine:',
       ideas: [
         {
           title,
@@ -132,7 +133,7 @@ describe.skipIf(!url)('a meeting of bots, in Postgres', () => {
       ],
     })
     const critique = (target: string, verdict: 'support' | 'challenge') => ({
-      critiques: [{ idea: target, verdict, argument: 'Visits at [[q1.last.visits]] back this.' }],
+      critiques: [{ idea: target, verdict, message: 'Visits at [[q1.last.visits]] back this.' }],
     })
     const fake = fakeRun((call) => {
       if (call.round === 2) {
@@ -157,7 +158,7 @@ describe.skipIf(!url)('a meeting of bots, in Postgres', () => {
     })
     await runMeeting(db, id, deps(fake.run))
     const synthesis = fake.calls.find((c) => c.round === 4)!
-    expect(synthesis.system).toContain('one action per direction that survived the critique')
+    expect(synthesis.system).toContain('one action per direction that survived')
     expect(synthesis.system).toContain('Never merge two directions into one action')
     expect(synthesis.system).toContain('One action is right when only one direction survived')
     expect(synthesis.message).toContain(
@@ -200,7 +201,7 @@ describe.skipIf(!url)('a meeting of bots, in Postgres', () => {
     const valid = validScript()
     const fake = fakeRun((call) =>
       call.round === 4
-        ? [{ summary: 'Visits fell to [[q1.last.visits]]; nothing to do this week.', actions: [] }]
+        ? [{ message: 'Visits fell to [[q1.last.visits]]; nothing to do this week.', actions: [] }]
         : valid(call),
     )
     await expect(runMeeting(db, id, deps(fake.run))).rejects.toThrow(/actions/)
@@ -223,7 +224,7 @@ describe.skipIf(!url)('a meeting of bots, in Postgres', () => {
       if (call.round !== 4) return valid(call)
       synthesis += 1
       return synthesis === 1
-        ? [{ summary: 'Visits fell to [[q1.last.visits]]; nothing to do.', actions: [] }]
+        ? [{ message: 'Visits fell to [[q1.last.visits]]; nothing to do.', actions: [] }]
         : valid(call)
     })
     await runMeeting(db, id, deps(fake.run))
@@ -235,7 +236,7 @@ describe.skipIf(!url)('a meeting of bots, in Postgres', () => {
     const projectId = await newProject('refused bot')
     const id = await called(projectId)
     const valid = validScript()
-    const uncited = { statement: 'Traffic looks fine this week and nothing needs to change.' }
+    const uncited = { message: 'Traffic looks fine this week and nothing needs to change.' }
     const fake = fakeRun((call) =>
       call.round === 1 && call.handle === 'atlas' ? [uncited, uncited] : valid(call),
     )

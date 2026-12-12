@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MeetingListItem, MeetingView } from '../../shared/meetings'
 import { CopyProvider, LANGUAGE_KEY } from '../lib/copy'
 import { en } from '../lib/copy/en'
+import { ptBR } from '../lib/copy/pt-BR'
 
 import MeetingsPage from './page'
 
@@ -94,31 +95,18 @@ const VIEW: MeetingView = {
     ],
     missing: [{ source: 'search', reason: 'Search Console is not connected.' }],
   },
-  rounds: [
-    {
-      round: 1,
-      turns: [
-        {
-          handle: 'gauge',
-          name: 'Gauge',
-          state: 'done',
-          payload: null,
-          error: null,
-          parts: text('Visits are at [49](#cite-0).'),
-          citations: [VISITS],
-        },
-        {
-          handle: 'atlas',
-          name: 'Atlas',
-          state: 'refused',
-          payload: null,
-          error: 'cites no fact',
-          parts: [],
-          citations: [],
-        },
-      ],
-    },
-  ],
+  thread: [],
+  live: {
+    stages: { reading: 'done', ideas: 'done', debate: 'done', closing: 'done' },
+    typing: [],
+    questionsLeft: 2,
+    questionsMax: 3,
+    endRequested: false,
+    open: false,
+    canDismiss: false,
+  },
+  cited: ['q1.last.visits'],
+  shaping: [],
   actions: [
     {
       id: 'a1',
@@ -177,6 +165,140 @@ const VIEW: MeetingView = {
       outcomeReason: null,
     },
   ],
+}
+
+const at = (minute: number) => `2026-12-12T10:${String(minute).padStart(2, '0')}:00Z`
+const cited = (markdown: string) => ({ parts: text(markdown), citations: [VISITS] })
+
+VIEW.thread = [
+  { kind: 'stage', key: 's1', stage: 'reading', at: at(1) },
+  {
+    kind: 'bot',
+    key: 'b1',
+    handle: 'gauge',
+    name: 'Gauge',
+    at: at(1),
+    round: 1,
+    text: cited('Visits are at [49](#cite-0). @atlas, what moved in Google?'),
+    replyTo: null,
+    ideas: [],
+  },
+  {
+    kind: 'missed',
+    key: 'b2',
+    handle: 'atlas',
+    name: 'Atlas',
+    at: at(1),
+    round: 1,
+    state: 'refused',
+    error: 'cites no fact',
+  },
+  {
+    kind: 'owner',
+    key: 'o1',
+    id: 'o1',
+    at: at(2),
+    text: 'The peak was the launch. @atlas which pages?',
+    mentions: ['atlas'],
+  },
+  {
+    kind: 'answer',
+    key: 'o1a',
+    handle: 'atlas',
+    name: 'Atlas',
+    at: at(2),
+    messageId: 'o1',
+    text: cited('Only the total, [49](#cite-0).'),
+  },
+  { kind: 'stage', key: 's2', stage: 'ideas', at: at(3) },
+  {
+    kind: 'bot',
+    key: 'b3',
+    handle: 'atlas',
+    name: 'Atlas',
+    at: at(3),
+    round: 2,
+    text: cited('My proposal:'),
+    replyTo: null,
+    ideas: [
+      {
+        id: 'atlas-1',
+        by: 'atlas',
+        title: 'Fix the titles of the pages Google shows',
+        pitch: cited('Visits at [49](#cite-0) come from them.'),
+        metricLabel: 'latest visits',
+        baselineFact: 'q1.last.visits',
+        baselineText: '49',
+        targetText: '60',
+        reactions: [
+          { handle: 'gauge', name: 'Gauge', verdict: 'challenge' },
+          { handle: 'relay', name: 'Relay', verdict: 'support' },
+        ],
+        dismissed: false,
+      },
+    ],
+  },
+  { kind: 'stage', key: 's3', stage: 'debate', at: at(4) },
+  {
+    kind: 'bot',
+    key: 'b4',
+    handle: 'gauge',
+    name: 'Gauge',
+    at: at(4),
+    round: 3,
+    text: cited('@atlas, check the pages first.'),
+    replyTo: {
+      ideaId: 'atlas-1',
+      by: 'atlas',
+      byName: 'Atlas',
+      title: 'Fix the titles of the pages Google shows',
+      verdict: 'challenge',
+    },
+    ideas: [],
+  },
+  { kind: 'stage', key: 's4', stage: 'closing', at: at(5) },
+  {
+    kind: 'closing',
+    key: 'c1',
+    handle: 'gauge',
+    name: 'Gauge',
+    at: at(5),
+    text: cited('We close with one front, by ICE.'),
+    actions: VIEW.actions,
+  },
+]
+
+/** The same meeting in the debate: the closing has not come, Relay is still writing. */
+const LIVE: MeetingView = {
+  ...VIEW,
+  meeting: { ...VIEW.meeting, state: 'running', round: 3, summary: null, finishedAt: null },
+  thread: VIEW.thread.slice(0, -2),
+  live: {
+    stages: { reading: 'done', ideas: 'done', debate: 'current', closing: 'pending' },
+    typing: [{ handle: 'relay', name: 'Relay' }],
+    questionsLeft: 2,
+    questionsMax: 3,
+    endRequested: false,
+    open: true,
+    canDismiss: true,
+  },
+  shaping: [
+    {
+      id: 'atlas-1',
+      by: 'atlas',
+      title: 'Fix the titles of the pages Google shows',
+      support: 1,
+      challenge: 1,
+      dismissed: false,
+    },
+  ],
+  actions: [],
+}
+
+/** All actions, by ICE: the table the rail opens. */
+async function actionsTable() {
+  fireEvent.click(await screen.findByRole('button', { name: t.allActions }))
+  return within(await screen.findByRole('table', { name: t.actions }))
 }
 
 beforeEach(() => window.localStorage.setItem(LANGUAGE_KEY, 'en'))
@@ -289,34 +411,204 @@ describe('the meetings page', () => {
     expect((await dialog.findByRole('alert')).textContent).toContain('already has meeting m1')
   })
 
-  it('shows a closed meeting: summary, ranked actions, rounds and the pack with what was missing', async () => {
+  it('shows a closed meeting as a chat: messages, an idea card with its reactions and the actions', async () => {
     serve({
       'GET /api/projects/p1/meetings': { body: [ITEM] },
       'GET /api/projects/p1/meetings/m1': { body: VIEW },
     })
     mount('/meetings?project=p1&meeting=m1')
-    const actions = within(await screen.findByRole('table', { name: t.actions }))
-    const rows = actions.getAllByRole('row').slice(1)
-    expect(rows.map((r) => r.id)).toEqual(['action-a1', 'action-a2'])
-    expect(within(rows[0]!).getByText('Run an SEO audit of the pricing page')).toBeDefined()
-    expect(within(rows[0]!).getByText(t.measure('49', '60'))).toBeDefined()
-    // Each row says its state twice: in its column, and under the title for a phone.
-    expect(within(rows[0]!).getAllByText(t.actionStates.started)).toHaveLength(2)
-    expect(within(rows[1]!).getAllByText(t.actionStates.held)).toHaveLength(2)
-    expect(within(rows[1]!).getAllByText('below the top 3 by ICE')).toHaveLength(2)
+    const chat = within(await screen.findByRole('region', { name: t.thread }))
+    expect(await chat.findByText(/what moved in Google/)).toBeDefined()
+    expect(chat.getAllByRole('link', { name: '49' }).length).toBeGreaterThan(0)
+    expect(chat.getByText(t.missed.refused('Atlas', 'cites no fact'))).toBeDefined()
+    const owner = chat.getByText(
+      (_, el) =>
+        el?.tagName === 'P' && el.textContent === 'The peak was the launch. @atlas which pages?',
+    )
+    expect(within(owner).getByText('@atlas').tagName).toBe('B')
+    expect(
+      chat.getByText(
+        `${t.answering} · ${new Intl.DateTimeFormat('en', { timeStyle: 'short' }).format(new Date(at(2)))}`,
+      ),
+    ).toBeDefined()
 
-    const summary = within(screen.getByRole('region', { name: t.summary }))
-    expect(await summary.findByText(/Visits fell to/)).toBeDefined()
-    expect(summary.getByRole('link', { name: '49' })).toBeDefined()
+    const idea = within(
+      chat.getByRole('article', { name: `${t.idea}: Fix the titles of the pages Google shows` }),
+    )
+    expect(idea.getByText(t.reactions.challenge('Gauge'))).toBeDefined()
+    expect(idea.getByText(t.reactions.support('Relay'))).toBeDefined()
+    expect(idea.getByText(t.target('latest visits', '49', '60'))).toBeDefined()
+    expect(
+      chat.getByText(t.replyTo('Atlas', 'Fix the titles of the pages Google shows')),
+    ).toBeDefined()
 
-    const round = within(screen.getByRole('region', { name: t.rounds[1] }))
-    expect(await round.findByText(/Visits are at/)).toBeDefined()
-    expect(round.getByText(t.turnStates.refused('cites no fact'))).toBeDefined()
+    const action = within(
+      chat.getByRole('article', { name: 'Run an SEO audit of the pricing page' }),
+    )
+    expect(action.getByText(t.actionStates.started)).toBeDefined()
+    expect(action.getByText('63')).toBeDefined()
+    expect(chat.queryByRole('button', { name: t.approve })).toBeNull()
+    expect(screen.getByText(t.closedComposer)).toBeDefined()
+    expect(screen.getByRole('meter', { name: t.calls(10, 11) })).toBeDefined()
+  })
 
-    const pack = within(screen.getByRole('table', { name: t.pack }))
+  it('opens every number of the pack and what was missing from the rail', async () => {
+    serve({
+      'GET /api/projects/p1/meetings': { body: [ITEM] },
+      'GET /api/projects/p1/meetings/m1': { body: VIEW },
+    })
+    mount('/meetings?project=p1&meeting=m1')
+    fireEvent.click(await screen.findByRole('button', { name: t.allNumbers }))
+    const pack = within(await screen.findByRole('table', { name: t.pack }))
     expect(pack.getByText('latest visits')).toBeDefined()
     expect(screen.getByText(t.missing('search', 'Search Console is not connected.'))).toBeDefined()
-    expect(screen.getByText(t.calls(10, 11))).toBeDefined()
+  })
+
+  it('lights up a fact in the rail while the pointer is on its number in the chat', async () => {
+    serve({
+      'GET /api/projects/p1/meetings': { body: [ITEM] },
+      'GET /api/projects/p1/meetings/m1': { body: VIEW },
+    })
+    mount('/meetings?project=p1&meeting=m1')
+    const chat = within(await screen.findByRole('region', { name: t.thread }))
+    const fact = within(screen.getByRole('complementary')).getByText('latest visits').closest('li')!
+    expect(fact.dataset.hot).toBeUndefined()
+    fireEvent.mouseOver((await chat.findAllByRole('link', { name: '49' }))[0]!)
+    expect(fact.dataset.hot).toBe('true')
+  })
+
+  it('shows a running meeting: the stage bar, who is still writing and the ideas taking shape', async () => {
+    serve({
+      'GET /api/projects/p1/meetings': { body: [ITEM] },
+      'GET /api/projects/p1/meetings/m1': { body: LIVE },
+    })
+    mount('/meetings?project=p1&meeting=m1')
+    const bar = within(await screen.findByRole('list', { name: t.stageBar }))
+    const stages = bar.getAllByRole('listitem')
+    expect(stages.map((s) => s.dataset.state)).toEqual(['done', 'done', 'current', 'pending'])
+    expect(stages[2]!.getAttribute('aria-current')).toBe('step')
+    expect(screen.getByText(t.typing('Relay'))).toBeDefined()
+    const rail = within(screen.getByRole('complementary'))
+    expect(rail.getByText(t.shaping)).toBeDefined()
+    expect(rail.getByText(t.supports(1))).toBeDefined()
+    expect(rail.getByText(t.challenges(1))).toBeDefined()
+  })
+
+  it('sends what the owner writes and says how many questions are left', async () => {
+    const fetch = serve({
+      'GET /api/projects/p1/meetings': { body: [ITEM] },
+      'GET /api/projects/p1/meetings/m1': { body: LIVE },
+      'POST /api/projects/p1/meetings/m1/messages': {
+        status: 201,
+        body: { id: 'o2', text: '@relay when?', mentions: ['relay'], questionsLeft: 1 },
+      },
+    })
+    mount('/meetings?project=p1&meeting=m1')
+    expect(await screen.findByText(t.questionsLeft(2, 3))).toBeDefined()
+    fireEvent.change(screen.getByLabelText(t.composer), { target: { value: '@relay when?' } })
+    fireEvent.click(screen.getByRole('button', { name: t.send }))
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith(
+        '/api/projects/p1/meetings/m1/messages',
+        expect.objectContaining({ method: 'POST', body: JSON.stringify({ text: '@relay when?' }) }),
+      ),
+    )
+  })
+
+  it('turns questions off after the third, while a note without @ can still go', async () => {
+    serve({
+      'GET /api/projects/p1/meetings': { body: [ITEM] },
+      'GET /api/projects/p1/meetings/m1': {
+        body: { ...LIVE, live: { ...LIVE.live, questionsLeft: 0 } },
+      },
+    })
+    mount('/meetings?project=p1&meeting=m1')
+    const box = await screen.findByLabelText(t.composer)
+    expect(screen.queryByRole('button', { name: t.askChip('atlas') })).toBeNull()
+    fireEvent.change(box, { target: { value: '@atlas one more?' } })
+    expect(screen.getByRole('button', { name: t.send }).hasAttribute('disabled')).toBe(true)
+    expect(screen.getByText(t.noQuestionsLeft)).toBeDefined()
+    fireEvent.change(box, { target: { value: 'Carry on without me.' } })
+    expect(screen.getByRole('button', { name: t.send }).hasAttribute('disabled')).toBe(false)
+  })
+
+  it('dismisses an idea and ends the meeting from the chat', async () => {
+    const fetch = serve({
+      'GET /api/projects/p1/meetings': { body: [ITEM] },
+      'GET /api/projects/p1/meetings/m1': { body: LIVE },
+      'POST /api/projects/p1/meetings/m1/ideas/atlas-1/dismiss': {
+        body: { dismissed: ['atlas-1'] },
+      },
+      'POST /api/projects/p1/meetings/m1/end': { status: 202, body: { endRequestedAt: at(5) } },
+    })
+    mount('/meetings?project=p1&meeting=m1')
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: t.dismissIdea('Fix the titles of the pages Google shows'),
+      }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: t.endNow }))
+    await waitFor(() => {
+      expect(fetch).toHaveBeenCalledWith(
+        '/api/projects/p1/meetings/m1/ideas/atlas-1/dismiss',
+        expect.objectContaining({ method: 'POST' }),
+      )
+      expect(fetch).toHaveBeenCalledWith(
+        '/api/projects/p1/meetings/m1/end',
+        expect.objectContaining({ method: 'POST' }),
+      )
+    })
+  })
+
+  it('approves and skips an action of the closing through the queue', async () => {
+    const proposed = { ...VIEW.actions[0]!, id: 'a3', state: 'proposed' as const, draftId: 'd3' }
+    const closing = VIEW.thread.at(-1)!
+    const fetch = serve({
+      'GET /api/projects/p1/meetings': { body: [ITEM] },
+      'GET /api/projects/p1/meetings/m1': {
+        body: {
+          ...VIEW,
+          thread: [...VIEW.thread.slice(0, -1), { ...closing, actions: [proposed] }],
+          actions: [proposed],
+        },
+      },
+      'POST /api/queue/d3': { body: { id: 'd3' } },
+    })
+    mount('/meetings?project=p1&meeting=m1')
+    const action = within(
+      await screen.findByRole('article', { name: 'Run an SEO audit of the pricing page' }),
+    )
+    fireEvent.click(action.getByRole('button', { name: t.approve }))
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith(
+        '/api/queue/d3',
+        expect.objectContaining({ method: 'POST', body: JSON.stringify({ action: 'approve' }) }),
+      ),
+    )
+    fireEvent.click(action.getByRole('button', { name: t.skip }))
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith(
+        '/api/queue/d3',
+        expect.objectContaining({
+          body: JSON.stringify({ action: 'skip', reason: t.skipReason }),
+        }),
+      ),
+    )
+  })
+
+  it('speaks Brazilian Portuguese in the chat', async () => {
+    window.localStorage.setItem(LANGUAGE_KEY, 'pt-BR')
+    serve({
+      'GET /api/projects/p1/meetings': { body: [ITEM] },
+      'GET /api/projects/p1/meetings/m1': { body: LIVE },
+    })
+    mount('/meetings?project=p1&meeting=m1')
+    const p = ptBR.meetings
+    expect(await screen.findByRole('list', { name: p.stageBar })).toBeDefined()
+    expect(screen.getByText(p.typing('Relay'))).toBeDefined()
+    expect(screen.getByLabelText(p.composer)).toBeDefined()
+    expect(screen.getByRole('button', { name: p.endNow })).toBeDefined()
+    expect(p.typing('Relay')).not.toBe(t.typing('Relay'))
   })
 
   it('shows the tracked value, its sparkline and that the metric reached the target', async () => {
@@ -325,7 +617,7 @@ describe('the meetings page', () => {
       'GET /api/projects/p1/meetings/m1': { body: VIEW },
     })
     mount('/meetings?project=p1&meeting=m1')
-    const actions = within(await screen.findByRole('table', { name: t.actions }))
+    const actions = await actionsTable()
     const started = within(actions.getAllByRole('row')[1]!)
     expect(started.getAllByText('63')).toHaveLength(2)
     expect(started.getAllByRole('img', { name: t.trend('latest visits') })).toHaveLength(2)
@@ -354,7 +646,7 @@ describe('the meetings page', () => {
       },
     })
     mount('/meetings?project=p1&meeting=m1')
-    const actions = within(await screen.findByRole('table', { name: t.actions }))
+    const actions = await actionsTable()
     const [unknown, waiting] = actions.getAllByRole('row').slice(1)
     expect(within(unknown!).getAllByText(t.outcomes.unknown)).toHaveLength(2)
     expect(within(unknown!).getAllByText(/Search Console is not connected/)).toHaveLength(2)
@@ -371,7 +663,7 @@ describe('the meetings page', () => {
       },
     })
     mount('/meetings?project=p1&meeting=m1')
-    const actions = within(await screen.findByRole('table', { name: t.actions }))
+    const actions = await actionsTable()
     const [started, held] = actions.getAllByRole('row').slice(1)
     expect(within(started!).queryAllByRole('button', { name: t.file })).toEqual([])
     fireEvent.click(within(held!).getAllByRole('button', { name: t.file })[0]!)
@@ -393,7 +685,7 @@ describe('the meetings page', () => {
       },
     })
     mount('/meetings?project=p1&meeting=m1')
-    const actions = within(await screen.findByRole('table', { name: t.actions }))
+    const actions = await actionsTable()
     fireEvent.click(actions.getAllByRole('button', { name: t.file })[0]!)
     expect((await actions.findByRole('alert')).textContent).toContain('more than 7 days old')
   })

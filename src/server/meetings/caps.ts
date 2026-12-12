@@ -45,3 +45,11 @@ export const CALL_MAX_ITERATIONS = 4
  * meeting met this on the ChatGPT provider with three turns at once. Each try takes a call.
  */
 export const BUSY_RETRY_DELAYS_MS: readonly number[] = [5_000, 20_000]
+
+/**
+ * Questions the owner may ask the bots by @handle in one meeting. Each answer is one model call,
+ * counted apart from `call_budget`, so asking never takes a call from the rounds.
+ */
+export const MAX_OWNER_QUESTIONS = 3
+/** Messages the owner may write in one meeting; every later prompt carries them all. */
+export const MAX_OWNER_MESSAGES = 30

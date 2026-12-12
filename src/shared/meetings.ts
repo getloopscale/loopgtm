@@ -102,6 +102,23 @@ export type ActionKickoff =
 /** The longest context the owner may give a meeting. */
 export const MEETING_CONTEXT_MAX = 2000
 
+/** The longest message the owner may write in a meeting. */
+export const OWNER_MESSAGE_MAX = 1000
+
+/** What `POST /api/projects/:id/meetings/:meetingId/messages` takes. */
+export const ownerMessageBody = z.object({
+  text: z.string().trim().min(1).max(OWNER_MESSAGE_MAX),
+})
+export type OwnerMessageBody = z.infer<typeof ownerMessageBody>
+
+/** The handles a text names with @, in order, once each. */
+export function mentionsIn(text: string, handles: readonly string[]): string[] {
+  const named = [...text.matchAll(/(?<![\w@])@([a-z][a-z0-9-]{1,23})/gi)].map((m) =>
+    m[1]!.toLowerCase(),
+  )
+  return [...new Set(named)].filter((h) => handles.includes(h))
+}
+
 const handle = z
   .string()
   .regex(/^[a-z][a-z0-9-]{1,23}$/)
@@ -148,15 +165,6 @@ export type MeetingFactView = {
 /** A text of the meeting with its cited numbers linked, as `panelAnswer` gives it. */
 export type CitedView = { parts: AnswerPartView[]; citations: CitationView[] }
 
-export type MeetingTurnView = CitedView & {
-  handle: string
-  name: string
-  state: TurnState
-  /** The validated round object; null for a turn that was refused or timed out. */
-  payload: unknown
-  error: string | null
-}
-
 export type MeetingActionView = {
   id: string
   rank: number
@@ -188,6 +196,110 @@ export type MeetingActionView = {
   outcomeReason: string | null
 }
 
+/** The stages of a meeting as its chat shows them: the rounds 1 to 4. */
+export const MEETING_STAGES = ['reading', 'ideas', 'debate', 'closing'] as const
+export type MeetingStage = (typeof MEETING_STAGES)[number]
+/** Where a stage stands; `skipped` is a round the owner ended the meeting before. */
+export type StageState = 'done' | 'current' | 'pending' | 'skipped'
+
+export type Verdict = 'support' | 'challenge'
+
+/** A teammate's support or challenge of an idea, from a reply in the debate. */
+export type ThreadReaction = { handle: string; name: string; verdict: Verdict }
+
+/** An idea card in the chat. */
+export type ThreadIdea = {
+  id: string
+  by: string
+  title: string
+  pitch: CitedView
+  /** The metric the idea aims at, its baseline and target, as the project's language writes them. */
+  metricLabel: string | null
+  baselineFact: string | null
+  baselineText: string | null
+  targetText: string | null
+  reactions: ThreadReaction[]
+  dismissed: boolean
+}
+
+/** What a reply in the debate answers: the idea, quoted. */
+export type ThreadQuote = {
+  ideaId: string
+  by: string
+  byName: string
+  title: string
+  verdict: Verdict
+}
+
+/** One entry of a meeting's chat, in the order it happened. */
+export type ThreadItem =
+  | { kind: 'stage'; key: string; stage: MeetingStage; at: string }
+  | {
+      kind: 'bot'
+      key: string
+      handle: string
+      name: string
+      at: string
+      round: MeetingRound
+      text: CitedView
+      /** A reply of the debate quotes the idea it answers. */
+      replyTo: ThreadQuote | null
+      ideas: ThreadIdea[]
+    }
+  | {
+      kind: 'missed'
+      key: string
+      handle: string
+      name: string
+      at: string
+      round: MeetingRound | 0
+      state: Exclude<TurnState, 'done'>
+      error: string | null
+    }
+  | { kind: 'owner'; key: string; id: string; at: string; text: string; mentions: string[] }
+  | {
+      kind: 'answer'
+      key: string
+      handle: string
+      name: string
+      at: string
+      messageId: string
+      text: CitedView
+    }
+  | {
+      kind: 'closing'
+      key: string
+      handle: string
+      name: string
+      at: string
+      text: CitedView
+      actions: MeetingActionView[]
+    }
+  | { kind: 'ended'; key: string; at: string }
+
+/** An idea as the rail lists it while the actions take shape. */
+export type ShapingIdea = {
+  id: string
+  by: string
+  title: string
+  support: number
+  challenge: number
+  dismissed: boolean
+}
+
+/** What the chat shows around the thread while the meeting runs. */
+export type MeetingLive = {
+  stages: Record<MeetingStage, StageState>
+  /** The bots whose turn in the current round, or whose answer to the owner, is still missing. */
+  typing: { handle: string; name: string }[]
+  questionsLeft: number
+  questionsMax: number
+  endRequested: boolean
+  /** The owner may still write, dismiss an idea or end the meeting. */
+  open: boolean
+  canDismiss: boolean
+}
+
 /** One meeting as its page shows it, `GET /api/projects/:id/meetings/:meetingId`. */
 export type MeetingView = {
   meeting: MeetingListItem & {
@@ -208,7 +320,12 @@ export type MeetingView = {
     facts: MeetingFactView[]
     missing: { source: string; reason: string }[]
   }
-  rounds: { round: MeetingRound; turns: MeetingTurnView[] }[]
+  /** The chat, in order: stages, messages, idea cards, the owner and the closing. */
+  thread: ThreadItem[]
+  live: MeetingLive
+  /** The fact ids the chat cited so far, in the order they were first cited. */
+  cited: string[]
+  shaping: ShapingIdea[]
   actions: MeetingActionView[]
 }
 

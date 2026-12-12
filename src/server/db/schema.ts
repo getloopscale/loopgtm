@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
   customType,
@@ -1224,6 +1225,15 @@ export const meetings = pgTable(
     costUnknown: boolean('cost_unknown').notNull().default(false),
     /** The synthesis, with its number tokens. */
     summaryTemplate: text('summary_template'),
+    /** Questions the owner asked the bots by @handle; the owner's budget, outside `call_budget`. */
+    questionsUsed: integer('questions_used').notNull().default(0),
+    /** Ideas the owner dismissed, by id (`atlas-1`): the synthesis may not carry them out. */
+    dismissedIdeas: jsonb('dismissed_ideas')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    /** Set when the owner ended the meeting: the rounds not started are skipped for the synthesis. */
+    endRequestedAt: timestamp('end_requested_at', { withTimezone: true }),
     /** Sources the pack could not read, with the reason. */
     packMissing: jsonb('pack_missing')
       .$type<{ source: string; reason: string }[]>()
@@ -1312,7 +1322,10 @@ export const meetingFacts = pgTable(
   (t) => [primaryKey({ columns: [t.meetingId, t.id] })],
 )
 
-/** One bot's turn in one round. The unique index is what lets a retried job skip stored turns. */
+/**
+ * One bot's turn in one round, or its answer to an owner's question (round 0, with the message).
+ * The unique indexes are what let a retried job skip stored turns and answers.
+ */
 export const meetingTurns = pgTable(
   'meeting_turns',
   {
@@ -1334,9 +1347,45 @@ export const meetingTurns = pgTable(
     error: text('error'),
     model: text('model'),
     cost: doublePrecision('cost'),
+    /** The owner's message this turn answers; null for a turn of the rounds. */
+    messageId: uuid('message_id').references((): AnyPgColumn => meetingMessages.id, {
+      onDelete: 'cascade',
+    }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex('meeting_turns_round_idx').on(t.meetingId, t.round, t.handle)],
+  (t) => [
+    uniqueIndex('meeting_turns_round_idx')
+      .on(t.meetingId, t.round, t.handle)
+      .where(sql`${t.messageId} is null`),
+    uniqueIndex('meeting_turns_message_idx').on(t.messageId),
+  ],
+)
+
+/**
+ * What the owner wrote in a meeting while it ran. Every later turn reads it as context it cannot
+ * cite; one that names a bot by @handle is a question, and the bot's answer is a turn.
+ */
+export const meetingMessages = pgTable(
+  'meeting_messages',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    meetingId: uuid('meeting_id')
+      .notNull()
+      .references(() => meetings.id, { onDelete: 'cascade' }),
+    text: text('text').notNull(),
+    /** The handles of the participants it names; the first one answers. */
+    mentions: jsonb('mentions')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    /** Set while a bot answers, so a second run of the answer waits instead of calling twice. */
+    answerClaimedAt: timestamp('answer_claimed_at', { withTimezone: true }),
+    answerTurn: uuid('answer_turn').references((): AnyPgColumn => meetingTurns.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('meeting_messages_meeting_idx').on(t.meetingId, t.createdAt)],
 )
 
 /** One action a meeting closed with, ranked by ICE, and its card in the approval queue. */

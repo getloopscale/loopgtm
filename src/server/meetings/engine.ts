@@ -7,7 +7,7 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 
 import { NoResultSubmittedError } from 'loopzero-agents'
-import { and, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { z } from 'zod'
 
 import { formatValue } from '../../shared/analysis'
@@ -18,6 +18,7 @@ import type { Database } from '../db'
 import {
   bots,
   meetingFacts,
+  meetingMessages,
   meetingParticipants,
   meetingResults,
   meetings,
@@ -46,10 +47,13 @@ import {
   meetingSystemPrompt,
   roundMessage,
   type IdeaOnTable,
+  type MeetingTask,
+  type OwnerLine,
   type SaidTurn,
   type Speaker,
 } from './prompts'
 import {
+  answerSchema,
   critiqueSchema,
   ideasSchema,
   rankActions,
@@ -59,6 +63,7 @@ import {
   type Teammate,
 } from './rounds'
 import { loadPack } from './store'
+import { ideasOf, repliesOf } from './turns'
 
 export type EngineDeps = {
   run: typeof runForResult
@@ -207,11 +212,13 @@ type CallOutcome<T> =
 async function callOnce<T>(
   room: Room,
   input: {
-    round: MeetingRound
+    round: MeetingRound | 0
     handle: string
     schema: z.ZodType<T>
     system: string
     message: string
+    /** An answer to the owner is paid from the owner's questions, never from `call_budget`. */
+    ownerBudget?: boolean
   },
   /** What the try before this one ended with, when this call is a retry. */
   retryOf?: string,
@@ -224,7 +231,8 @@ async function callOnce<T>(
   try {
     const out = await retryOnNoResult(
       async () => {
-        await takeTurnCall(room, input.round, input.handle, previous)
+        if (!input.ownerBudget && input.round !== 0)
+          await takeTurnCall(room, input.round, input.handle, previous)
         return deps
           .run({
             name: `meeting-r${input.round}-${input.handle}`,
@@ -302,7 +310,7 @@ async function callModel<T>(room: Room, input: Parameters<typeof callOnce<T>>[1]
 async function storeTurn(
   room: Room,
   turn: {
-    round: MeetingRound
+    round: MeetingRound | 0
     handle: string
     state: TurnState
     template?: string | null
@@ -310,11 +318,13 @@ async function storeTurn(
     error?: string | null
     model?: string | null
     cost?: number | null
+    /** The owner's message an answer replies to. */
+    messageId?: string
   },
 ) {
   const { db, meeting, validator } = room
-  room.planned.delete(turnKey(turn.round, turn.handle))
-  await db
+  if (turn.round !== 0) room.planned.delete(turnKey(turn.round, turn.handle))
+  const [stored] = await db
     .insert(meetingTurns)
     .values({
       meetingId: meeting.id,
@@ -327,8 +337,10 @@ async function storeTurn(
       error: turn.error ?? null,
       model: turn.model ?? null,
       cost: turn.cost ?? null,
+      messageId: turn.messageId ?? null,
     })
     .onConflictDoNothing()
+    .returning({ id: meetingTurns.id })
   await db.update(meetings).set({ updatedAt: new Date() }).where(eq(meetings.id, meeting.id))
   if (turn.state !== 'done') {
     console.warn(
@@ -337,55 +349,29 @@ async function storeTurn(
         meetingId: meeting.id,
         handle: turn.handle,
         round: turn.round,
+        ...(turn.messageId ? { messageId: turn.messageId } : {}),
         message: turn.error,
       }),
     )
   }
+  return stored
 }
-
-const storedIdeas = z.object({
-  ideas: z.array(z.object({ title: z.string() })),
-})
 
 async function turnsOf(room: Room) {
   return room.db.select().from(meetingTurns).where(eq(meetingTurns.meetingId, room.meeting.id))
 }
 
-/** The ideas of round 2 under the ids the server gave them: `<handle>-<n>`. */
-function ideasOf(turns: Awaited<ReturnType<typeof turnsOf>>) {
-  return turns
-    .filter((t) => t.round === 2 && t.state === 'done')
-    .flatMap((t) => {
-      const parsed = storedIdeas.safeParse(t.payload)
-      return parsed.success
-        ? parsed.data.ideas.map((idea, i) => ({
-            id: `${t.handle}-${i + 1}`,
-            by: t.handle,
-            title: idea.title,
-          }))
-        : []
-    })
-}
-
-const storedCritiques = z.object({
-  critiques: z.array(z.object({ idea: z.string(), verdict: z.enum(['support', 'challenge']) })),
-})
+type Turns = Awaited<ReturnType<typeof turnsOf>>
 
 /** The ideas with who supported and who challenged each in round 3, for the synthesis to sort. */
-function withVerdicts(
-  ideas: ReturnType<typeof ideasOf>,
-  turns: Awaited<ReturnType<typeof turnsOf>>,
-): IdeaOnTable[] {
-  const critiques = turns
-    .filter((t) => t.round === 3 && t.state === 'done')
-    .flatMap((t) => {
-      const parsed = storedCritiques.safeParse(t.payload)
-      return parsed.success ? parsed.data.critiques.map((c) => ({ ...c, by: t.handle })) : []
-    })
+function withVerdicts(ideas: ReturnType<typeof ideasOf>, turns: Turns): IdeaOnTable[] {
+  const replies = repliesOf(turns)
   return ideas.map((idea) => {
-    const on = critiques.filter((c) => c.idea === idea.id)
+    const on = replies.filter((c) => c.idea === idea.id)
     return {
-      ...idea,
+      id: idea.id,
+      by: idea.by,
+      title: idea.title,
       verdicts: {
         support: on.filter((c) => c.verdict === 'support').map((c) => c.by),
         challenge: on.filter((c) => c.verdict === 'challenge').map((c) => c.by),
@@ -394,9 +380,9 @@ function withVerdicts(
   })
 }
 
-function said(turns: Awaited<ReturnType<typeof turnsOf>>, before: MeetingRound): SaidTurn[] {
+function said(turns: Turns, before: number): SaidTurn[] {
   return turns
-    .filter((t) => t.round < before && t.state === 'done' && t.template)
+    .filter((t) => t.messageId === null && t.round < before && t.state === 'done' && t.template)
     .sort((a, b) => a.round - b.round || a.createdAt.getTime() - b.createdAt.getTime())
     .flatMap((t) =>
       t.round >= 1 && t.round <= 4
@@ -409,12 +395,44 @@ function roundOf(n: number): MeetingRound {
   return n === 1 ? 1 : n === 2 ? 2 : n === 3 ? 3 : 4
 }
 
+/**
+ * What the owner wrote in the meeting so far, with the answers it got, read fresh before every
+ * call: the owner writes while a round is in flight, and the next call must see it.
+ */
+async function ownerLines(room: Room): Promise<OwnerLine[]> {
+  const rows = await room.db
+    .select({ message: meetingMessages, answer: meetingTurns })
+    .from(meetingMessages)
+    .leftJoin(meetingTurns, eq(meetingTurns.id, meetingMessages.answerTurn))
+    .where(eq(meetingMessages.meetingId, room.meeting.id))
+    .orderBy(asc(meetingMessages.createdAt))
+  return rows.map(({ message, answer }) => ({
+    at: message.createdAt,
+    text: message.text,
+    ...(answer?.state === 'done' && answer.template
+      ? { answer: { handle: answer.handle, template: answer.template } }
+      : {}),
+  }))
+}
+
+/** The checks of a call made now: the owner's numbers may be written, never cited. */
+function validatorWith(room: Room, owner: readonly OwnerLine[]) {
+  return room.validator.withKnown(owner.map((line) => line.text).join('\n'))
+}
+
 function messageFor(
   room: Room,
   seat: Seat,
-  round: MeetingRound,
-  turns: Awaited<ReturnType<typeof turnsOf>>,
-  extra: { ideas?: IdeaOnTable[]; team?: Teammate[]; refused?: string } = {},
+  round: MeetingTask,
+  turns: Turns,
+  extra: {
+    ideas?: IdeaOnTable[]
+    team?: Teammate[]
+    refused?: string
+    owner?: OwnerLine[]
+    dismissed?: IdeaOnTable[]
+    question?: string
+  } = {},
 ) {
   const { agenda, validator, meeting } = room
   const stage = room.team.find((t) => t.handle === seat.handle)?.stage
@@ -428,14 +446,14 @@ function messageFor(
     trackable: validator.trackableIds(),
     domain,
     context: meeting.context,
-    said: said(turns, round),
+    said: said(turns, round === 'answer' ? 5 : round),
     bench: validator.bench,
     language: meeting.language,
     ...extra,
   })
 }
 
-function systemFor(room: Room, seat: Seat, round: MeetingRound) {
+function systemFor(room: Room, seat: Seat, round: MeetingTask) {
   return meetingSystemPrompt({
     bot: seat,
     projectName: room.projectName,
@@ -445,55 +463,60 @@ function systemFor(room: Room, seat: Seat, round: MeetingRound) {
   })
 }
 
-/** One bot's turn in rounds 1 to 3. */
-async function runTurn(
+/** The text later rounds read of a turn of ideas: the message, then each card with its id. */
+function ideasTemplate(
   room: Room,
-  seat: Seat,
-  round: 1 | 2 | 3,
-  turns: Awaited<ReturnType<typeof turnsOf>>,
+  handle: string,
+  result: z.infer<ReturnType<typeof ideasSchema>>,
 ) {
   const { validator, meeting } = room
+  const cards = result.ideas.map((idea, i) => {
+    const fact = validator.fact(idea.baseline.fact)
+    const target = fact
+      ? formatValue(idea.target, fact.unit, meeting.language)
+      : String(idea.target)
+    return `**${handle}-${i + 1}: ${idea.title}**: ${idea.pitch} From [[${idea.baseline.fact}]] to ${target}.`
+  })
+  return [result.message, ...cards].join('\n\n')
+}
+
+/** One bot's turn in rounds 1 to 3. */
+async function runTurn(room: Room, seat: Seat, round: 1 | 2 | 3, turns: Turns) {
+  const owner = await ownerLines(room)
+  const validator = validatorWith(room, owner)
   const base = { round, handle: seat.handle, system: systemFor(room, seat, round) }
+  const failed = (out: { state: Exclude<TurnState, 'done'>; error: string }) =>
+    storeTurn(room, { round, handle: seat.handle, state: out.state, error: out.error })
   if (round === 1) {
     const out = await callModel(room, {
       ...base,
       schema: readingSchema(validator),
-      message: messageFor(room, seat, round, turns),
+      message: messageFor(room, seat, round, turns, { owner }),
     })
     return out.ok
       ? storeTurn(room, {
           round,
           handle: seat.handle,
           state: 'done',
-          template: out.result.statement,
+          template: out.result.message,
           payload: out.result,
           model: out.model,
           cost: out.cost,
         })
-      : storeTurn(room, { round, handle: seat.handle, state: out.state, error: out.error })
+      : failed(out)
   }
   if (round === 2) {
     const out = await callModel(room, {
       ...base,
       schema: ideasSchema(validator),
-      message: messageFor(room, seat, round, turns),
+      message: messageFor(room, seat, round, turns, { owner }),
     })
-    if (!out.ok)
-      return storeTurn(room, { round, handle: seat.handle, state: out.state, error: out.error })
-    const template = out.result.ideas
-      .map((idea, i) => {
-        const fact = validator.fact(idea.baseline.fact)
-        const target = fact
-          ? formatValue(idea.target, fact.unit, meeting.language)
-          : String(idea.target)
-        return `**${seat.handle}-${i + 1}: ${idea.title}**\n\n${idea.pitch}\n\nFrom [[${idea.baseline.fact}]] to ${target}.`
-      })
-      .join('\n\n')
+    if (!out.ok) return failed(out)
     return storeTurn(room, {
       round,
       handle: seat.handle,
       state: 'done',
-      template,
+      template: ideasTemplate(room, seat.handle, out.result),
       payload: out.result,
       model: out.model,
       cost: out.cost,
@@ -511,14 +534,11 @@ async function runTurn(
   const out = await callModel(room, {
     ...base,
     schema: critiqueSchema(validator, { critic: seat.handle, ideas }),
-    message: messageFor(room, seat, round, turns, { ideas }),
+    message: messageFor(room, seat, round, turns, { ideas, owner }),
   })
-  if (!out.ok)
-    return storeTurn(room, { round, handle: seat.handle, state: out.state, error: out.error })
+  if (!out.ok) return failed(out)
   const template = out.result.critiques
-    .map(
-      (c) => `**${c.verdict === 'support' ? 'Supports' : 'Challenges'} ${c.idea}**: ${c.argument}`,
-    )
+    .map((c) => `Replying to ${c.idea} (${c.verdict}): ${c.message}`)
     .join('\n\n')
   return storeTurn(room, {
     round,
@@ -539,7 +559,7 @@ async function runRound(room: Room, round: 1 | 2 | 3) {
     .where(eq(meetings.id, room.meeting.id))
   const turns = await turnsOf(room)
   const pending = room.seats.filter(
-    (s) => !turns.some((t) => t.round === round && t.handle === s.handle),
+    (s) => !turns.some((t) => t.messageId === null && t.round === round && t.handle === s.handle),
   )
   // Every turn ends and stores itself before an error goes up, so a retry skips them all.
   const settled = await Promise.allSettled(pending.map((seat) => runTurn(room, seat, round, turns)))
@@ -547,22 +567,42 @@ async function runRound(room: Room, round: 1 | 2 | 3) {
   if (failed) throw failed.reason
 }
 
-/** The convener's synthesis: one attempt, then one retry that quotes why the first was refused. */
+/** True once the owner asked to end the meeting: the rounds not started yet are skipped. */
+async function endRequested(room: Room): Promise<boolean> {
+  const [row] = await room.db
+    .select({ endRequestedAt: meetings.endRequestedAt })
+    .from(meetings)
+    .where(eq(meetings.id, room.meeting.id))
+  return Boolean(row?.endRequestedAt)
+}
+
+/**
+ * The convener's synthesis: one attempt, then one retry that quotes why the first was refused. The
+ * ideas the owner dismissed are read as the meeting turns to `synthesizing`; from then on the owner
+ * can no longer dismiss one, so the synthesis and the dismissals cannot cross.
+ */
 async function synthesize(room: Room): Promise<Synthesis> {
-  const { db, meeting, validator } = room
+  const { db, meeting } = room
   const convener = room.seats.find((s) => s.role === 'convener') ?? room.seats[0]!
   const turns = await turnsOf(room)
   const ideas = ideasOf(turns)
-  const schema = synthesisSchema(validator, { team: room.team, ideas })
-  const stored = turns.find((t) => t.round === 4 && t.handle === convener.handle)
+  const [row] = await db
+    .update(meetings)
+    .set({ state: 'synthesizing', round: 4, updatedAt: new Date() })
+    .where(eq(meetings.id, meeting.id))
+    .returning({ dismissed: meetings.dismissedIdeas })
+  const dismissed = row?.dismissed ?? []
+  const owner = await ownerLines(room)
+  const validator = validatorWith(room, owner)
+  const schema = synthesisSchema(validator, { team: room.team, ideas, dismissed })
+  const stored = turns.find(
+    (t) => t.messageId === null && t.round === 4 && t.handle === convener.handle,
+  )
   if (stored?.state === 'done') {
     const parsed = schema.safeParse(stored.payload)
     if (parsed.success) return parsed.data
   }
-  await db
-    .update(meetings)
-    .set({ state: 'synthesizing', round: 4, updatedAt: new Date() })
-    .where(eq(meetings.id, meeting.id))
+  const onTable = withVerdicts(ideas, turns)
   const system = systemFor(room, convener, 4)
   let refused: string | undefined
   const attempts = 2
@@ -573,9 +613,11 @@ async function synthesize(room: Room): Promise<Synthesis> {
       schema,
       system,
       message: messageFor(room, convener, 4, turns, {
-        ideas: withVerdicts(ideas, turns),
+        ideas: onTable.filter((i) => !dismissed.includes(i.id)),
+        dismissed: onTable.filter((i) => dismissed.includes(i.id)),
         team: room.team,
         refused,
+        owner,
       }),
     })
     if (out.ok) {
@@ -583,7 +625,7 @@ async function synthesize(room: Room): Promise<Synthesis> {
         round: 4,
         handle: convener.handle,
         state: 'done',
-        template: out.result.summary,
+        template: out.result.message,
         payload: out.result,
         model: out.model,
         cost: out.cost,
@@ -660,10 +702,59 @@ async function seatsOf(db: Database, meetingId: string): Promise<Seat[]> {
   }))
 }
 
+/** Reads everything a meeting's calls need: the pack, the project, the team and the seats. */
+async function openRoom(db: Database, meeting: MeetingRow, deps: EngineDeps): Promise<Room> {
+  const agenda = AGENDAS[meeting.agenda]
+  const pack = await loadPack(db, meeting.id)
+  const [project] = await db
+    .select({ name: projects.name })
+    .from(projects)
+    .where(eq(projects.id, meeting.projectId))
+  const team = (await listBots(db, meeting.projectId))
+    .filter((b) => b.enabled)
+    .map((b) => ({
+      handle: b.handle,
+      tasks: b.tasks,
+      stage: BOT_STAGES.find((s) => s === b.stage),
+    }))
+  const seats = await seatsOf(db, meeting.id)
+  const stored = await db
+    .select({ round: meetingTurns.round, handle: meetingTurns.handle })
+    .from(meetingTurns)
+    .where(and(eq(meetingTurns.meetingId, meeting.id), isNull(meetingTurns.messageId)))
+  return {
+    db,
+    deps,
+    meeting,
+    agenda,
+    projectName: project?.name ?? '',
+    entries: pack.entries,
+    validator: new MeetingValidator({
+      entries: pack.entries,
+      facts: pack.facts,
+      known: [...agenda.questions, meeting.context ?? ''].join('\n'),
+      language: meeting.language,
+    }),
+    seats,
+    team,
+    planned: new Set(
+      meeting.state === 'running'
+        ? ([1, 2, 3] as const).flatMap((round) =>
+            seats
+              .filter((s) => !stored.some((t) => t.round === round && t.handle === s.handle))
+              .map((s) => turnKey(round, s.handle)),
+          )
+        : [],
+    ),
+    callQueue: Promise.resolve(),
+  }
+}
+
 /**
  * Runs a meeting to its end, from wherever it stopped. A meeting already closed or failed is left
  * alone. A loud failure (no trackable fact, no action) fails it at once; any other error fails it
- * on the job's last attempt and is left to the next one before that.
+ * on the job's last attempt and is left to the next one before that. Between rounds it checks
+ * whether the owner ended it: the rounds not started then are skipped, and the synthesis closes it.
  */
 export async function runMeeting(db: Database, meetingId: string, deps: EngineDeps): Promise<void> {
   const [claimed] = await db
@@ -680,51 +771,15 @@ export async function runMeeting(db: Database, meetingId: string, deps: EngineDe
     const agenda = AGENDAS[claimed.agenda]
     const meeting =
       claimed.state === 'preparing' ? await preparePack(db, claimed, agenda, deps) : claimed
-    const pack = await loadPack(db, meetingId)
-    const [project] = await db
-      .select({ name: projects.name })
-      .from(projects)
-      .where(eq(projects.id, meeting.projectId))
-    const team = (await listBots(db, meeting.projectId))
-      .filter((b) => b.enabled)
-      .map((b) => ({
-        handle: b.handle,
-        tasks: b.tasks,
-        stage: BOT_STAGES.find((s) => s === b.stage),
-      }))
-    const seats = await seatsOf(db, meetingId)
-    const stored = await db
-      .select({ round: meetingTurns.round, handle: meetingTurns.handle })
-      .from(meetingTurns)
-      .where(eq(meetingTurns.meetingId, meetingId))
-    const room: Room = {
-      db,
-      deps,
-      meeting,
-      agenda,
-      projectName: project?.name ?? '',
-      entries: pack.entries,
-      validator: new MeetingValidator({
-        entries: pack.entries,
-        facts: pack.facts,
-        known: [...agenda.questions, meeting.context ?? ''].join('\n'),
-        language: meeting.language,
-      }),
-      seats,
-      team,
-      planned: new Set(
-        meeting.state === 'running'
-          ? ([1, 2, 3] as const).flatMap((round) =>
-              seats
-                .filter((s) => !stored.some((t) => t.round === round && t.handle === s.handle))
-                .map((s) => turnKey(round, s.handle)),
-            )
-          : [],
-      ),
-      callQueue: Promise.resolve(),
-    }
+    const room = await openRoom(db, meeting, deps)
     if (meeting.state === 'running') {
-      for (const round of [1, 2, 3] as const) await runRound(room, round)
+      for (const round of [1, 2, 3] as const) {
+        if (await endRequested(room)) {
+          console.info(JSON.stringify({ event: 'meeting_ended_by_owner', meetingId, round }))
+          break
+        }
+        await runRound(room, round)
+      }
     }
     const synthesis = await synthesize(room)
     const closed = await db.transaction(async (tx) => {
@@ -732,7 +787,7 @@ export async function runMeeting(db: Database, meetingId: string, deps: EngineDe
         .update(meetings)
         .set({
           state: 'closed',
-          summaryTemplate: synthesis.summary,
+          summaryTemplate: synthesis.message,
           finishedAt: new Date(),
           updatedAt: new Date(),
         })
@@ -753,4 +808,84 @@ export async function runMeeting(db: Database, meetingId: string, deps: EngineDe
       await fail(db, meetingId, message(error))
     throw error
   }
+}
+
+/** How long a claimed answer is left to its first run before another run may take it over. */
+const ANSWER_CLAIM_MS = 3 * 60_000
+
+/**
+ * The answer of the bot the owner named to one question. It is one model call, paid from the
+ * owner's questions and never from `call_budget`, and it runs beside the rounds, never holding
+ * them. Keyed by the message: a second run finds the answer stored, or the first run still at it,
+ * and makes no call. A refusal or a timeout is stored as the answer's turn, so it is not retried.
+ */
+export async function answerQuestion(
+  db: Database,
+  messageId: string,
+  deps: EngineDeps,
+): Promise<'answered' | 'already' | 'not_a_question'> {
+  const [claimed] = await db
+    .update(meetingMessages)
+    .set({ answerClaimedAt: new Date() })
+    .where(
+      and(
+        eq(meetingMessages.id, messageId),
+        isNull(meetingMessages.answerTurn),
+        sql`jsonb_array_length(${meetingMessages.mentions}) > 0`,
+        sql`(${meetingMessages.answerClaimedAt} is null or ${meetingMessages.answerClaimedAt} < ${new Date(Date.now() - ANSWER_CLAIM_MS)})`,
+      ),
+    )
+    .returning()
+  if (!claimed) {
+    const [row] = await db
+      .select({ mentions: meetingMessages.mentions })
+      .from(meetingMessages)
+      .where(eq(meetingMessages.id, messageId))
+    return row && row.mentions.length > 0 ? 'already' : 'not_a_question'
+  }
+  const [meeting] = await db.select().from(meetings).where(eq(meetings.id, claimed.meetingId))
+  if (!meeting) throw new Error(`Meeting ${claimed.meetingId} of message ${messageId} is gone`)
+  const room = await openRoom(db, meeting, deps)
+  const seat = room.seats.find((s) => s.handle === claimed.mentions[0])
+  if (!seat) {
+    throw new Error(
+      `@${claimed.mentions[0]} is not at the table of meeting ${meeting.id}, so message ${messageId} has no one to answer it`,
+    )
+  }
+  const turns = await turnsOf(room)
+  const owner = (await ownerLines(room)).filter((line) => line.at <= claimed.createdAt)
+  const out = await callModel(room, {
+    round: 0,
+    handle: seat.handle,
+    ownerBudget: true,
+    schema: answerSchema(validatorWith(room, owner)),
+    system: systemFor(room, seat, 'answer'),
+    message: messageFor(room, seat, 'answer', turns, { owner, question: claimed.text }),
+  })
+  const stored = await storeTurn(
+    room,
+    out.ok
+      ? {
+          round: 0,
+          handle: seat.handle,
+          state: 'done',
+          template: out.result.message,
+          payload: out.result,
+          model: out.model,
+          cost: out.cost,
+          messageId,
+        }
+      : { round: 0, handle: seat.handle, state: out.state, error: out.error, messageId },
+  )
+  const [turn] = stored
+    ? [stored]
+    : await db
+        .select({ id: meetingTurns.id })
+        .from(meetingTurns)
+        .where(eq(meetingTurns.messageId, messageId))
+  await db
+    .update(meetingMessages)
+    .set({ answerTurn: turn?.id ?? null })
+    .where(eq(meetingMessages.id, messageId))
+  return 'answered'
 }
