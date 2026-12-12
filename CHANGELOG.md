@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-12
+
 ### Added
 
 - Bots can propose a new hand drawn cover symbol, shown on the approval card before it joins the
@@ -663,7 +665,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.21.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.22.0...develop
+[0.22.0]: https://github.com/getloopscale/loopgtm/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/getloopscale/loopgtm/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/getloopscale/loopgtm/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/getloopscale/loopgtm/compare/v0.18.0...v0.19.0
