@@ -13,7 +13,7 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - A fix the coding agent could not make no longer looks like one never asked for. Next to the
   "Fix it with a pull request" button, the SEO and GEO pages now say why the last attempt failed,
   or that it found nothing to change, and the button stays so the owner can try again. A model
-  that gave no answer is explained in plain words, in English and Portuguese (#PR)
+  that gave no answer is explained in plain words, in English and Portuguese (#131)
 
 ## [0.31.1] - 2026-12-12
 
