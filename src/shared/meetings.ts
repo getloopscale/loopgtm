@@ -81,6 +81,14 @@ export const ACTION_STATES = [
 ] as const
 export type ActionState = (typeof ACTION_STATES)[number]
 
+/**
+ * Where a started action's metric stood at its deadline: it reached the target, it did not, or its
+ * source could not be read. Reaching the target is a fact about the metric; it does not prove the
+ * action caused it.
+ */
+export const ACTION_OUTCOMES = ['hit', 'miss', 'unknown'] as const
+export type ActionOutcome = (typeof ACTION_OUTCOMES)[number]
+
 /** Where a meeting was called from, which is where its summary goes. */
 export type MeetingOrigin = {
   channel: 'panel' | 'app' | 'telegram' | 'group' | 'routine' | 'cron' | 'week'
@@ -169,6 +177,15 @@ export type MeetingActionView = {
   state: ActionState
   stateReason: string | null
   draftId: string | null
+  /** Set on approval: the day the target is judged. */
+  deadlineAt: string | null
+  /** The tracked metric's latest read, as the project's language writes it. */
+  currentText: string | null
+  currentReadAt: string | null
+  /** One read a day since the action started, oldest first. */
+  readings: { day: string; value: number }[]
+  outcome: ActionOutcome | null
+  outcomeReason: string | null
 }
 
 /** One meeting as its page shows it, `GET /api/projects/:id/meetings/:meetingId`. */
