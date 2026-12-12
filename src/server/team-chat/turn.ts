@@ -1,7 +1,7 @@
 import { piecesOf, sourcesLine, type ChatPiece } from '../analysis/delivery'
 import type { BotAnswer } from '../analysis/turn'
 import type { Bot } from '../bots/store'
-import type { TeamRequest } from './request'
+import { namedTeammate, type TeamRequest } from './request'
 
 /** The reaction that tells the chat the bot read the message and is on it. */
 export const SEEN_REACTION = '👀'
@@ -74,7 +74,8 @@ export function helpText(mention: string, team: readonly Bot[]): string {
 
 /**
  * Answers one request in a linked chat with the teammate it is for, in that teammate's name: the
- * one named first, else the one whose answer it replies to, else the one the router picks. A bare
+ * one named first (by @handle, or by name or handle before a comma or a colon), else the one whose
+ * answer it replies to, else the one the router picks. A bare
  * mention gets the help text. The bot reacts first so people see it is on it; a reaction the chat
  * refuses is written down and the answer goes on. A failed answer is said in the chat and rethrown.
  */
@@ -96,8 +97,10 @@ export async function answerInChat(
 
   // A name that is not a teammate is most likely a person in the chat: the whole request goes on.
   const named = team.some((b) => b.handle === request.handle)
-  let handle = named ? request.handle : null
-  const text = named ? request.text : request.whole
+  // "Gauge, ..." names its teammate as plainly as "@gauge ...", so it beats a reply and the router.
+  const called = named ? null : namedTeammate(request.whole, team)
+  let handle = named ? request.handle : (called?.handle ?? null)
+  const text = named ? request.text : (called?.text ?? request.whole)
   if (!handle && request.replyTo !== null) {
     handle = await deps.botOfMessage(turn.projectId, turn.chatKey, request.replyTo)
   }

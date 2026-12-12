@@ -121,6 +121,7 @@ describe('Run the week on the Overview', () => {
       'waiting',
       'waiting',
       'waiting',
+      'waiting',
     ])
     expect(within(rows[0]!).getByText('Atlas')).toBeTruthy()
     expect(within(rows[0]!).getByText('No sitemap could be read')).toBeTruthy()
@@ -128,7 +129,7 @@ describe('Run the week on the Overview', () => {
     expect(within(rows[1]!).getByText('Documents: product ready.')).toBeTruthy()
     expect(within(rows[2]!).getByText('Scout')).toBeTruthy()
     expect(within(rows[2]!).getByText(en.week.steps.news)).toBeTruthy()
-    expect(screen.getByText(en.week.running(2, 8))).toBeTruthy()
+    expect(screen.getByText(en.week.running(2, 9))).toBeTruthy()
     expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('2')
     expect(screen.getByRole('button', { name: en.week.run }).hasAttribute('disabled')).toBe(true)
   })

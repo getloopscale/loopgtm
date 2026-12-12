@@ -4,11 +4,19 @@ import { AGENTS } from '../automations/agents'
 import { PRESET_BOTS } from '../bots/presets'
 import { WEEK_STEP_BOT, WEEK_STEP_KEYS } from '../../shared/week'
 import { weekGeo, weekGeoTask } from './geo'
+import { weekMeetingTask } from './meeting'
 import { WEEK_TASKS } from './run'
 
 describe('the steps of a week', () => {
-  it('are agents an automation can run, so each step calls real work', () => {
-    for (const key of WEEK_STEP_KEYS) expect(AGENTS[key], key).toBeDefined()
+  it('are agents an automation can run, so each step calls real work, besides the meeting', () => {
+    for (const key of WEEK_STEP_KEYS.filter((k) => k !== 'meeting')) {
+      expect(AGENTS[key], key).toBeDefined()
+    }
+  })
+
+  it('end with the meeting, led by @gauge, so it reads the fresh crawl, GEO and audit', () => {
+    expect(WEEK_STEP_KEYS.at(-1)).toBe('meeting')
+    expect(WEEK_STEP_BOT.meeting).toBe('gauge')
   })
 
   it('are shown with preset bots of the team', () => {
@@ -31,8 +39,12 @@ describe('the tasks a week runs', () => {
     expect(WEEK_TASKS.geo).toBe(weekGeoTask)
   })
 
+  it('use the meeting step of the week, which queues a meeting and does not wait for it', () => {
+    expect(WEEK_TASKS.meeting).toBe(weekMeetingTask)
+  })
+
   it('use the automation agent for every other step', () => {
-    for (const key of WEEK_STEP_KEYS.filter((k) => k !== 'geo')) {
+    for (const key of WEEK_STEP_KEYS.filter((k) => k !== 'geo' && k !== 'meeting')) {
       expect(WEEK_TASKS[key], key).toBe(AGENTS[key]!.run)
     }
   })

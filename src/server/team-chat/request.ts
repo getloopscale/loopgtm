@@ -38,3 +38,19 @@ export function readRequest<Ref>(
     replyTo,
   }
 }
+
+/**
+ * The teammate a request opens with by name or handle, followed by a comma or a colon, as people
+ * address someone in a chat ("Gauge, call Atlas and Quill about the traffic drop"), with what
+ * follows. Null when the request opens with no teammate that way.
+ */
+export function namedTeammate(
+  text: string,
+  team: readonly { handle: string; name: string }[],
+): { handle: string; text: string } | null {
+  const match = /^@?([^,:]{1,40}?)\s*[,:]\s*(\S[\s\S]*)$/.exec(text.trim())
+  if (!match) return null
+  const said = match[1]!.trim().toLowerCase()
+  const bot = team.find((b) => b.handle === said || b.name.trim().toLowerCase() === said)
+  return bot ? { handle: bot.handle, text: match[2]!.trim() } : null
+}
