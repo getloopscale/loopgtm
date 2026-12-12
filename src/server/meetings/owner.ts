@@ -58,7 +58,16 @@ const isActive = (state: MeetingState) => ACTIVE_MEETING_STATES.includes(state)
  */
 export async function postOwnerMessage(
   db: Database,
-  input: { projectId: string; meetingId: string; text: string },
+  input: {
+    projectId: string
+    meetingId: string
+    text: string
+    /**
+     * The chat message it came from, such as `slack:<ts>`: a second call with the same key gives
+     * back the stored message, marked `duplicate`, and counts nothing.
+     */
+    sourceKey?: string
+  },
 ) {
   return db.transaction(async (tx) => {
     const [meeting] = await tx
@@ -67,6 +76,24 @@ export async function postOwnerMessage(
       .where(and(eq(meetings.id, input.meetingId), eq(meetings.projectId, input.projectId)))
       .for('update')
     if (!meeting) throw new OwnerMeetingNotFoundError(input.meetingId)
+    if (input.sourceKey !== undefined) {
+      const [stored] = await tx
+        .select()
+        .from(meetingMessages)
+        .where(
+          and(
+            eq(meetingMessages.meetingId, meeting.id),
+            eq(meetingMessages.sourceKey, input.sourceKey),
+          ),
+        )
+      if (stored) {
+        return {
+          message: stored,
+          questionsLeft: MAX_OWNER_QUESTIONS - meeting.questionsUsed,
+          duplicate: true,
+        }
+      }
+    }
     if (!isActive(meeting.state)) {
       throw new MeetingNotOpenError(
         meeting.id,
@@ -104,11 +131,12 @@ export async function postOwnerMessage(
     }
     const [message] = await tx
       .insert(meetingMessages)
-      .values({ meetingId: meeting.id, text: input.text, mentions })
+      .values({ meetingId: meeting.id, text: input.text, mentions, sourceKey: input.sourceKey })
       .returning()
     return {
       message: message!,
       questionsLeft: MAX_OWNER_QUESTIONS - meeting.questionsUsed - (mentions.length > 0 ? 1 : 0),
+      duplicate: false,
     }
   })
 }

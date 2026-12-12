@@ -47,6 +47,7 @@ function message(
     mentions,
     answerClaimedAt: null,
     answerTurn: null,
+    sourceKey: null,
     createdAt: at(minute),
   }
 }
