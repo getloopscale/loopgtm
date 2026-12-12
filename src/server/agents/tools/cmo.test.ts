@@ -193,6 +193,10 @@ describe('every agent task over MCP', () => {
     'bot-reminder',
     'discord-reply',
     'linkedin-article-summary',
+    // Queued when an approved meeting action card is published.
+    'meeting-action',
+    // Queued by POST /api/projects/:id/meetings; a chat tool to call one comes later.
+    'meeting-run',
     'publish-draft',
     'remember-owner-message',
     'routine-delivery',
