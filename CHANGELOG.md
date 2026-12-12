@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-12
+
 ### Added
 
 - Owners can upload a font or a logo on the Brand page, which becomes a new kit version at once
@@ -670,7 +672,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.22.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.23.0...develop
+[0.23.0]: https://github.com/getloopscale/loopgtm/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/getloopscale/loopgtm/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/getloopscale/loopgtm/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/getloopscale/loopgtm/compare/v0.19.0...v0.20.0
