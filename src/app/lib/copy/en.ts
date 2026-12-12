@@ -588,6 +588,11 @@ export const en = {
     asked:
       'The coding agent is on it. The pull request link shows up here when it is open, in a few minutes.',
     view: 'Open the pull request',
+    failed: 'The last attempt failed:',
+    noChange: 'The last attempt found nothing to change:',
+    reasons: {
+      noAnswer: 'the model gave no answer three times in a row. Trying again usually works.',
+    },
   },
   findingKinds: {
     bad_status: 'Page does not answer 200',

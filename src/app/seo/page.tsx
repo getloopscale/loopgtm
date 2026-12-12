@@ -19,7 +19,7 @@ import {
   type PageSpeedView,
   type ProjectView,
 } from '../../shared/panel'
-import { FixPullRequest } from '../components/FixPullRequest'
+import { CodeFixAttempts, FixPullRequest, useCodeFixAttempts } from '../components/FixPullRequest'
 import { ProjectScope } from '../components/ProjectScope'
 import { Rankings } from './Rankings'
 import { PageHeader, Quiet, READABLE, STACK, Stats, Surface, TABLE } from '../components/ui/Surface'
@@ -275,6 +275,7 @@ function ProjectAudit({ project, choice }: { project: ProjectView; choice: React
   // The page cannot know the run state before it reads; it reads fast until it knows nothing is running.
   const [fast, setFast] = useState(false)
   const view = useResource<AuditView>(path, { everyMs: fast ? FAST_MS : SLOW_MS })
+  const attempts = useCodeFixAttempts(project.id, fast ? FAST_MS : SLOW_MS)
   const audit = view.data?.audit
   const run = audit?.run
   const queued = stillQueued(askedAt, run?.startedAt, now)
@@ -305,7 +306,7 @@ function ProjectAudit({ project, choice }: { project: ProjectView; choice: React
   const findings = audit?.findings ?? []
   const unverified = run?.linksUnverified ?? []
   return (
-    <>
+    <CodeFixAttempts attempts={attempts}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>{choice}</div>
         <Button size="sm" onClick={start} disabled={busy || queued || running}>
@@ -406,7 +407,7 @@ function ProjectAudit({ project, choice }: { project: ProjectView; choice: React
         </>
       )}
       <Rankings projectId={project.id} />
-    </>
+    </CodeFixAttempts>
   )
 }
 

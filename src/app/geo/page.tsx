@@ -22,7 +22,7 @@ import type {
   GeoView,
   ProjectView,
 } from '../../shared/panel'
-import { FixPullRequest } from '../components/FixPullRequest'
+import { CodeFixAttempts, FixPullRequest, useCodeFixAttempts } from '../components/FixPullRequest'
 import { ProjectScope } from '../components/ProjectScope'
 import { PageHeader, Quiet, READABLE, STACK, Stats, Surface } from '../components/ui/Surface'
 import { patch, post, put } from '../lib/api'
@@ -606,6 +606,7 @@ function ProjectGeo({ project, choice }: { project: ProjectView; choice: ReactNo
   const [runError, setRunError] = useState<string | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const view = useResource<GeoView>(path, { everyMs: askedAt !== null ? FAST_MS : SLOW_MS })
+  const attempts = useCodeFixAttempts(project.id, askedAt !== null ? FAST_MS : SLOW_MS)
   const data = view.data
   const progress = data && askedAt !== null ? roundProgress(data, askedAt) : null
   const waiting =
@@ -657,7 +658,7 @@ function ProjectGeo({ project, choice }: { project: ProjectView; choice: ReactNo
   const tracked = data.prompts.filter((p) => p.enabled).length
   const last = lastRound(data)
   return (
-    <>
+    <CodeFixAttempts attempts={attempts}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>{choice}</div>
         <Button size="sm" onClick={run} disabled={waiting || tracked === 0}>
@@ -771,7 +772,7 @@ function ProjectGeo({ project, choice }: { project: ProjectView; choice: ReactNo
           />
         </div>
       </div>
-    </>
+    </CodeFixAttempts>
   )
 }
 
