@@ -24,16 +24,23 @@ import { fakeRun, testPackDeps, validScript } from './test-kit'
 const url = process.env.DATABASE_URL
 const ORIGIN = 'https://panel.example'
 
-/** A Slack that keeps every post; a direct message to a user lands in that user's `D` conversation. */
+/**
+ * A Slack that keeps every post. A direct message to a user lands in that user's `D` conversation,
+ * except one sent under a bot's name and face: like the real Slack, it lands in a conversation of
+ * its own that the app cannot reply in, so a thread under it is refused with `channel_not_found`.
+ */
 function fakeSlack(over: Partial<SlackMirrorDeps> = {}) {
   const posts: (SlackMirrorPost & { ts: string })[] = []
   const logged: string[] = []
   const deps: SlackMirrorDeps = {
     post: async (post) => {
+      if (post.channelId === 'D_RENAMED')
+        throw new Error('An API error occurred: channel_not_found')
       const ts = `1800.${String(posts.length + 1).padStart(4, '0')}`
-      const channelId = post.channelId.startsWith('U')
-        ? `D${post.channelId.slice(1)}`
-        : post.channelId
+      let channelId = post.channelId
+      if (post.channelId.startsWith('U')) {
+        channelId = post.persona ? 'D_RENAMED' : `D${post.channelId.slice(1)}`
+      }
       posts.push({ ...post, channelId, ts })
       return { channelId, ts }
     },
@@ -203,6 +210,18 @@ describe.skipIf(!url)('a meeting mirrored in a Slack thread, in Postgres', () =>
       type: 'thread',
       topicId: header!.ts,
     })
+  })
+
+  it("posts in the owner's direct messages as the app, each message opening with the bot name", async () => {
+    const { id } = await called({ channel: 'cron', chatKey: null }, 'diagnosis')
+    const slack = fakeSlack()
+    const { outbox, asked } = fakeOutbox()
+    await runMeeting(db, id, engine(slack.deps, outbox))
+
+    expect(slack.logged).toEqual([])
+    expect(slack.posts.every((p) => p.persona === undefined)).toBe(true)
+    expect(slack.posts[0]!.text.startsWith('*Gauge*: ')).toBe(true)
+    expect(asked.get(`meeting:${id}:summary:0`)?.slackMrkdwn).toEqual({})
   })
 
   it('tries a turn Slack refused again when the next turn is stored, posting each turn once', async () => {

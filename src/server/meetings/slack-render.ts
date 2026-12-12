@@ -21,6 +21,16 @@ export type SlackMeetingPost = { text: string; persona?: { username: string; ico
  * Puts a message under its speaker. With `chat:write.customize` the app posts under the bot's own
  * name and face; without it, the message goes out as the app, its text opened by `*Name*:`.
  */
+/**
+ * Whether a message to this Slack conversation may carry a bot's name and face. In a channel it
+ * may. A direct message to a person (a `U` or `W` user id, or their `D` conversation) may not:
+ * Slack moves a renamed direct message into a conversation of its own, and the app cannot reply
+ * in a thread there (`channel_not_found`), so every turn after the header would be lost.
+ */
+export function postsAsBotIn(channelId: string): boolean {
+  return !/^[UWD]/.test(channelId)
+}
+
 export function asSpeaker(
   speaker: SlackSpeaker,
   text: string,

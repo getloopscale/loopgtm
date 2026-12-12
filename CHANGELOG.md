@@ -8,6 +8,13 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Fixed
+
+- A meeting that goes to the owner's Slack direct messages now posts every turn in its thread. The
+  turns were lost with `channel_not_found`: Slack moves a direct message sent under a bot's name
+  into a conversation the app cannot reply in. In direct messages each message is now posted as
+  the app and opens with the bot's name in bold (#126)
+
 ## [0.31.0] - 2026-12-12
 
 ### Added
