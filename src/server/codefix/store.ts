@@ -126,6 +126,7 @@ export async function runCodeFixJob(fixId: string, { db, signal, extendLease }: 
         return run.result
       },
       openPullRequest: (change) => openPullRequest(repo, change),
+      signal,
     })
     if (outcome.state === 'opened') {
       const table = fix.source === 'audit' ? auditFindings : geoAnswers

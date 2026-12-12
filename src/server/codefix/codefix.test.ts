@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { NoResultSubmittedError } from 'loopzero-agents'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { NoResultError } from '../models/settle'
 import { applyEdits, EditError, runCodeFix } from './codefix'
 
 describe('applyEdits', () => {
@@ -100,6 +102,88 @@ describe('runCodeFix', () => {
       },
     })
     expect(result).toEqual({ state: 'no_change', summary: 'The site already does this.' })
+  })
+})
+
+describe('runCodeFix when the model gives no answer', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const repo = { 'i18n/en.ts': 'export const en = { title: "LoopScale" }\n' } as Record<
+    string,
+    string
+  >
+  // Seen in production on 2026-12-11 (#66): the provider ended the turn with no submit_result call.
+  const emptyReply = () => new NoResultError({ finishReason: 'stop', cost: 0, tokens: 0 })
+  const edits = [{ path: 'i18n/en.ts', find: '"LoopScale"', replace: '"LoopScale hosting"' }]
+
+  function fixWith(overrides: Partial<Parameters<typeof runCodeFix>[0]>) {
+    return runCodeFix({
+      task: { title: 'Home title too short', detail: 'd', fix: 'f' },
+      listFiles: async () => Object.keys(repo),
+      readFile: async (path) => repo[path] ?? null,
+      pickFiles: async () => ['i18n/en.ts'],
+      writeEdits: async () => ({ summary: 'Lengthened the title.', edits }),
+      openPullRequest: async () => 'https://github.com/o/r/pull/1',
+      ...overrides,
+    })
+  }
+
+  it('retries a run that ended with no result and opens the pull request once', async () => {
+    vi.useFakeTimers()
+    let picks = 0
+    const opened: string[] = []
+    const fixing = fixWith({
+      pickFiles: async () => {
+        picks += 1
+        if (picks === 1) throw emptyReply()
+        return ['i18n/en.ts']
+      },
+      openPullRequest: async (change) => {
+        opened.push(change.branch)
+        return 'https://github.com/o/r/pull/1'
+      },
+    })
+    await vi.runAllTimersAsync()
+    const outcome = await fixing
+    expect(outcome).toEqual({
+      state: 'opened',
+      pullRequestUrl: 'https://github.com/o/r/pull/1',
+      summary: 'Lengthened the title.',
+    })
+    expect(picks).toBe(2)
+    expect(opened).toEqual(['fix/home-title-too-short'])
+  })
+
+  it('says the model gave no answer after three attempts and opens nothing', async () => {
+    vi.useFakeTimers()
+    let writes = 0
+    const fixing = fixWith({
+      writeEdits: async () => {
+        writes += 1
+        throw emptyReply()
+      },
+      openPullRequest: async () => {
+        throw new Error('must not open')
+      },
+    })
+    const failed = expect(fixing).rejects.toThrow('The model gave no answer after 3 attempts.')
+    await vi.runAllTimersAsync()
+    await failed
+    expect(writes).toBe(3)
+  })
+
+  it('fails at once when the model kept submitting results the schema refused', async () => {
+    let picks = 0
+    const fixing = fixWith({
+      pickFiles: async () => {
+        picks += 1
+        throw new NoResultSubmittedError('submit_result', 2)
+      },
+    })
+    await expect(fixing).rejects.toBeInstanceOf(NoResultSubmittedError)
+    expect(picks).toBe(1)
   })
 })
 
