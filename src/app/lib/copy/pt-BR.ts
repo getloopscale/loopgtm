@@ -706,6 +706,7 @@ export const ptBR: Copy = {
       x: 'Escreve os posts do X',
       linkedin: 'Escreve os posts do LinkedIn',
       writer: 'Escreve o artigo do blog',
+      meeting: 'Convoca a reunião de diagnóstico da semana',
     },
     state: { waiting: 'Esperando', running: 'Trabalhando', done: 'Pronto', failed: 'Falhou' },
     ready: 'Sua semana está pronta',

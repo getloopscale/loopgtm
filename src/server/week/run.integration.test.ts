@@ -62,7 +62,7 @@ describe.skipIf(!url)('Run the week in Postgres', () => {
     expect(await latestWeek(db, await newProject('week none'))).toBeNull()
   })
 
-  it('queues a run with the eight steps in order, each with its bot, and hands it to the queue', async () => {
+  it('queues a run with the nine steps in order, each with its bot, and hands it to the queue', async () => {
     const projectId = await newProject('week start')
     const queued: string[] = []
     const response = await startWeekResponse(db, projectId, async (runId) => {
@@ -81,8 +81,10 @@ describe.skipIf(!url)('Run the week in Postgres', () => {
       ['x', 'quill', 'waiting'],
       ['linkedin', 'quill', 'waiting'],
       ['writer', 'quill', 'waiting'],
+      ['meeting', 'gauge', 'waiting'],
     ])
     expect(run!.steps[1]!.label).toBe('Strategy documents')
+    expect(run!.steps.at(-1)!.label).toBe('Weekly diagnosis meeting')
   })
 
   it('refuses a second press with 409 while a run is queued or running, and allows one after it ends', async () => {
@@ -149,6 +151,7 @@ describe.skipIf(!url)('Run the week in Postgres', () => {
       'done',
       'done',
       'running',
+      'waiting',
       'waiting',
       'waiting',
       'waiting',

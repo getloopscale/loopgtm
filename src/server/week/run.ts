@@ -7,10 +7,12 @@ import { documents, drafts, projects, weekRuns } from '../db/schema'
 import { geoHistory } from '../geo/store'
 import { readLatestAudit } from '../overview/read'
 import { weekGeoTask } from './geo'
+import { weekMeetingTask } from './meeting'
 import { geoSummary } from '../overview/summary'
 import {
   WEEK_STEP_BOT,
   WEEK_STEP_KEYS,
+  WEEK_STEP_LABELS,
   weekRunStateSchema,
   type WeekRun,
   type WeekStep,
@@ -47,7 +49,7 @@ function firstSteps(): WeekStep[] {
   return WEEK_STEP_KEYS.map((key) => ({
     key,
     bot: WEEK_STEP_BOT[key],
-    label: AGENTS[key]?.label ?? key,
+    label: AGENTS[key]?.label ?? WEEK_STEP_LABELS[key] ?? key,
     state: 'waiting',
     result: null,
     error: null,
@@ -173,11 +175,13 @@ export async function weekSummary(
 
 /**
  * The work behind each step: the automation agent of the same name, except GEO, which first adds the
- * buyer questions a new project lacks (`./geo`).
+ * buyer questions a new project lacks (`./geo`), and the meeting, which queues a weekly-diagnosis
+ * meeting and does not wait for it (`./meeting`).
  */
 export const WEEK_TASKS: Partial<Record<WeekStepKey, AgentTask>> = {
   ...Object.fromEntries(WEEK_STEP_KEYS.map((key) => [key, AGENTS[key]?.run])),
   geo: weekGeoTask,
+  meeting: weekMeetingTask,
 }
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error))

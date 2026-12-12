@@ -6,8 +6,10 @@ import { z } from 'zod'
  */
 
 /**
- * The agents a week runs, in order. Each key is an agent of `server/automations/agents.ts`. The
- * strategy reads the crawled pages, and the news, GEO questions and posts read the strategy.
+ * The agents a week runs, in order. Each key is an agent of `server/automations/agents.ts`, except
+ * the last: the meeting, which queues a weekly-diagnosis meeting once the fresh crawl, GEO and
+ * audit are in. The strategy reads the crawled pages, and the news, GEO questions and posts read
+ * the strategy.
  */
 export const WEEK_STEP_KEYS = [
   'crawler',
@@ -18,6 +20,7 @@ export const WEEK_STEP_KEYS = [
   'x',
   'linkedin',
   'writer',
+  'meeting',
 ] as const
 
 export type WeekStepKey = (typeof WEEK_STEP_KEYS)[number]
@@ -32,6 +35,12 @@ export const WEEK_STEP_BOT: Record<WeekStepKey, string> = {
   x: 'quill',
   linkedin: 'quill',
   writer: 'quill',
+  meeting: 'gauge',
+}
+
+/** The label of a step that is no automation agent, which names its own. */
+export const WEEK_STEP_LABELS: Partial<Record<WeekStepKey, string>> = {
+  meeting: 'Weekly diagnosis meeting',
 }
 
 export const weekRunStateSchema = z.enum(['queued', 'running', 'done', 'failed'])
