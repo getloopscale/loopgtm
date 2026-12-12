@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-12
+
 ### Added
 
 - `LOOPGTM_DEMO_DATA=1` serves sample analytics of a made up shop, `brewline.example`, in place of
@@ -824,7 +826,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.30.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.31.0...develop
+[0.31.0]: https://github.com/getloopscale/loopgtm/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/getloopscale/loopgtm/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/getloopscale/loopgtm/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/getloopscale/loopgtm/compare/v0.27.0...v0.28.0
