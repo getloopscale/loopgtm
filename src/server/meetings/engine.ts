@@ -90,6 +90,15 @@ export type EngineDeps = {
    * sends nothing new; unset, the end shows on the panel only.
    */
   deliver?: (meeting: MeetingRow) => Promise<void>
+  /**
+   * The meeting's Slack thread: `open` posts its header when the meeting starts, `turns` posts the
+   * stored turns not posted yet. Both are keyed per post, so calling them again posts nothing twice;
+   * unset, the meeting shows on the panel only.
+   */
+  mirror?: {
+    open: (meeting: MeetingRow) => Promise<void>
+    turns: (meetingId: string) => Promise<void>
+  }
 }
 
 /** A meeting that cannot go on, whatever the attempt: it is failed with this message. */
@@ -349,6 +358,7 @@ async function storeTurn(
     .onConflictDoNothing()
     .returning({ id: meetingTurns.id })
   await db.update(meetings).set({ updatedAt: new Date() }).where(eq(meetings.id, meeting.id))
+  if (stored) await room.deps.mirror?.turns(meeting.id)
   if (turn.state !== 'done') {
     console.warn(
       JSON.stringify({
@@ -719,6 +729,7 @@ async function fail(db: Database, meetingId: string, reason: string, deps: Engin
     .returning()
   if (!failed) return
   notifyMeeting(failed)
+  await deps.mirror?.turns(meetingId)
   await deps.deliver?.(failed)
 }
 
@@ -813,10 +824,14 @@ export async function runMeeting(db: Database, meetingId: string, deps: EngineDe
     // An attempt that closed the meeting and died before its delivery went out: deliver it now.
     // The outbox keys each message by the meeting, so one already sent is not sent again.
     const [ended] = await db.select().from(meetings).where(eq(meetings.id, meetingId))
-    if (ended) await deps.deliver?.(ended)
+    if (ended) {
+      await deps.mirror?.turns(meetingId)
+      await deps.deliver?.(ended)
+    }
     return
   }
   try {
+    await deps.mirror?.open(claimed)
     const agenda = AGENDAS[claimed.agenda]
     const meeting =
       claimed.state === 'preparing' ? await preparePack(db, claimed, agenda, deps) : claimed
@@ -853,6 +868,7 @@ export async function runMeeting(db: Database, meetingId: string, deps: EngineDe
     })
     if (closed) {
       notifyMeeting(closed)
+      await deps.mirror?.turns(meetingId)
       await deps.deliver?.(closed)
     }
   } catch (error) {

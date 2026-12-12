@@ -9,6 +9,7 @@ import { listBots } from '../bots/store'
 import { getDb } from '../db'
 import { publicOrigin } from '../oauth-state'
 import { avatarPath } from '../bots/avatar'
+import { slackMeetingReply } from '../slack/meeting-reply'
 import { handleSlackMessage, type SlackPost } from '../slack/team-turn'
 import { slackMessageSchema } from '../slack/webhook'
 import { findWorkspace, readBotToken, slackTokenStore } from '../slack/workspaces'
@@ -136,6 +137,7 @@ export default defineJob('slack-reply', {
         sent(teamId, 'reactions.add', await adapter.react(channelId, ts, emoji))
       },
       warn: (message) => console.warn(message),
+      meetingReply: slackMeetingReply,
     })
   },
 })

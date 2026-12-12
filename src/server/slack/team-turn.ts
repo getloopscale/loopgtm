@@ -35,9 +35,14 @@ export type SlackTurnDeps = Pick<
   /** Posts in the workspace and gives the posted message's timestamp, its id. */
   post: (teamId: string, post: SlackPost) => Promise<string>
   react: (teamId: string, channelId: string, ts: string, emoji: string) => Promise<void>
+  /**
+   * Hands a reply in the thread of an active meeting to that meeting; `not_meeting` lets the team
+   * answer it as before. Unset, no message goes to a meeting.
+   */
+  meetingReply?: (message: SlackMessage) => Promise<'meeting' | 'not_meeting'>
 }
 
-export type SlackOutcome = 'ignored' | 'not_linked' | 'help' | 'answered'
+export type SlackOutcome = 'ignored' | 'not_linked' | 'help' | 'answered' | 'meeting'
 
 /** How the team is mentioned in Slack, for the help text. */
 export const SLACK_MENTION = '@LoopGTM'
@@ -58,7 +63,9 @@ export function slackChatKey(message: SlackMessage): string {
  * the thread. A mention of the app or a direct message is always for the team; a reply in a thread
  * without a mention only when a teammate already answered in that thread, so people talking among
  * themselves elsewhere run no model. Naming a teammate (`@quill`) picks who answers; otherwise the
- * one that last answered in the conversation goes on, and the router picks for a new one.
+ * one that last answered in the conversation goes on, and the router picks for a new one. A reply
+ * in the thread of a meeting still running goes to that meeting instead, and no teammate answers it
+ * here.
  */
 export async function handleSlackMessage(
   message: SlackMessage,
@@ -69,6 +76,8 @@ export async function handleSlackMessage(
     deps.warn(`slack:${message.teamId}: a message arrived from a workspace no project is linked to`)
     return 'not_linked'
   }
+  // Before the channel lock: an automatic meeting's thread is in the owner's direct messages.
+  if (deps.meetingReply && (await deps.meetingReply(message)) === 'meeting') return 'meeting'
   const chatKey = slackChatKey(message)
   const mention = `<@${message.botUserId}>`
   const direct = message.channelType === 'dm'

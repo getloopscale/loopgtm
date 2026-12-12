@@ -1251,6 +1251,15 @@ export const meetings = pgTable(
       .notNull()
       .default(sql`'[]'::jsonb`),
     error: text('error'),
+    /**
+     * The Slack thread the meeting is mirrored in, set once its header is posted; null when it is
+     * not mirrored. The owner's replies there feed the meeting while it runs.
+     */
+    slackThread: jsonb('slack_thread').$type<{
+      teamId: string
+      channelId: string
+      threadTs: string
+    }>(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     /** Every turn moves it, so a meeting that stopped moving can be told apart. */
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -1394,10 +1403,34 @@ export const meetingMessages = pgTable(
     answerTurn: uuid('answer_turn').references((): AnyPgColumn => meetingTurns.id, {
       onDelete: 'set null',
     }),
+    /**
+     * The chat message it came from, such as `slack:<ts>`, so a delivery the platform repeats is
+     * stored once; null for a message written on the panel.
+     */
+    sourceKey: text('source_key'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index('meeting_messages_meeting_idx').on(t.meetingId, t.createdAt)],
+  (t) => [
+    index('meeting_messages_meeting_idx').on(t.meetingId, t.createdAt),
+    uniqueIndex('meeting_messages_source_idx')
+      .on(t.meetingId, t.sourceKey)
+      .where(sql`${t.sourceKey} is not null`),
+  ],
 )
+
+/**
+ * One message a meeting posted in its Slack thread, by key (`meeting:<id>:header`,
+ * `meeting:<id>:turn:<turnId>`). The key is taken before the post, so a turn is posted once even
+ * when two runs reach it; `ts` is Slack's id of the message once it went out.
+ */
+export const meetingSlackPosts = pgTable('meeting_slack_posts', {
+  key: text('key').primaryKey(),
+  meetingId: uuid('meeting_id')
+    .notNull()
+    .references(() => meetings.id, { onDelete: 'cascade' }),
+  ts: text('ts'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+})
 
 /** One action a meeting closed with, ranked by ICE, and its card in the approval queue. */
 export const meetingActions = pgTable(
