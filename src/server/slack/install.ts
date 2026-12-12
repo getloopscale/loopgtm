@@ -33,6 +33,12 @@ export const SLACK_SCOPES = [
   'users:read',
 ] as const
 
+/**
+ * Whether the app may post under each teammate's name and face (`chat:write.customize`). Without
+ * that scope, a meeting's thread opens each message with the bot's name in bold instead.
+ */
+export const SLACK_POSTS_AS_BOTS = SLACK_SCOPES.some((scope) => scope === 'chat:write.customize')
+
 type Config = { clientId: string; clientSecret: string; redirectUri: string }
 
 export function slackConfig(env: NodeJS.ProcessEnv): { config: Config } | { missing: string[] } {

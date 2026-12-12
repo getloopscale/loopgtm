@@ -10,14 +10,17 @@ import { AGENDA_NAMES } from '../../shared/meetings'
 import { resolveAnswer } from '../analysis/citations'
 import { destinationOfPlace } from '../bots/reminders'
 import {
+  deliveryChannel,
   deliveryRequests,
+  type RoutineDeliveryRequest,
   type RoutineDestination,
   type RoutineOutbox,
 } from '../bots/routine-delivery'
 import type { Database } from '../db'
-import { meetingActions, meetingParticipants, meetings, slackWorkspaces } from '../db/schema'
+import { bots, meetingActions, meetingParticipants, meetings, slackWorkspaces } from '../db/schema'
 import { meetingLink } from './actions'
 import { packBench } from './pack/build'
+import { asSpeaker, closingText, slackCited } from './slack-render'
 import { loadPack, written } from './store'
 
 type MeetingRow = typeof meetings.$inferSelect
@@ -32,6 +35,11 @@ export type MeetingDeliveryDeps = {
   origin: string
   /** Where a summary that goes nowhere is written down, one line each. */
   log: (line: string) => void
+  /**
+   * How the end of a meeting mirrored in a Slack thread is posted there: under the convener's name
+   * and face when the app may (`customize`), with a `*Name*:` prefix otherwise.
+   */
+  slackAs?: { customize: boolean; avatarUrl: (bot: typeof bots.$inferSelect) => string }
 }
 
 /** Origins with nobody in a chat to answer: their summary goes to the project's Slack. */
@@ -119,6 +127,65 @@ async function summaryText(db: Database, meeting: MeetingRow): Promise<string> {
     .join('\n\n')
 }
 
+/** The end of a meeting mirrored in a Slack thread, as the convener's message in that thread. */
+async function threadEnding(
+  db: Database,
+  meeting: MeetingRow,
+  thread: NonNullable<MeetingRow['slackThread']>,
+  deps: MeetingDeliveryDeps,
+): Promise<RoutineDeliveryRequest> {
+  const link = meetingLink(deps.origin, meeting.projectId, meeting.id)
+  let text: string
+  if (meeting.state === 'closed') {
+    const pack = await loadPack(db, meeting.id)
+    const actions = await db
+      .select()
+      .from(meetingActions)
+      .where(eq(meetingActions.meetingId, meeting.id))
+      .orderBy(asc(meetingActions.rank))
+    text = closingText({
+      agenda: meeting.agenda,
+      summary: meeting.summaryTemplate
+        ? slackCited(meeting.summaryTemplate, packBench(pack.entries), meeting.language)
+        : '',
+      actions: actions.map((a) => ({
+        rank: a.rank,
+        title: a.title,
+        ownerHandle: a.ownerHandle,
+        metricLabel: a.metricLabel,
+        baselineText: written(a.baselineValue, a.unit, meeting.language),
+        targetText: written(a.targetValue, a.unit, meeting.language),
+        queued: a.draftId !== null,
+      })),
+      queueLink: `${deps.origin}/queue`,
+      meetingLink: link,
+    })
+  } else {
+    text = `The ${AGENDA_NAMES[meeting.agenda]} meeting failed: ${meeting.error ?? 'no reason was kept'}\n\n${link}`
+  }
+  const [convener] = await db
+    .select({ seat: meetingParticipants, bot: bots })
+    .from(meetingParticipants)
+    .leftJoin(bots, eq(bots.id, meetingParticipants.botId))
+    .where(
+      and(
+        eq(meetingParticipants.meetingId, meeting.id),
+        eq(meetingParticipants.handle, meeting.convener),
+      ),
+    )
+  const speaker = {
+    name: convener?.seat.name ?? `@${meeting.convener}`,
+    iconUrl: convener?.bot && deps.slackAs ? deps.slackAs.avatarUrl(convener.bot) : null,
+  }
+  const post = asSpeaker(speaker, text, deps.slackAs?.customize ?? false)
+  return {
+    platform: 'slack',
+    channel: deliveryChannel({ platform: 'slack', ...thread }),
+    text: post.text,
+    slackMrkdwn: post.persona ?? {},
+  }
+}
+
 /**
  * Tells the place a meeting came from how it ended: the summary of a closed meeting, the reason of
  * a failed one. Each message is keyed `meeting:<id>:summary:<part>` or `meeting:<id>:failed:<part>`,
@@ -130,6 +197,18 @@ export async function deliverMeeting(
   deps: MeetingDeliveryDeps,
 ): Promise<void> {
   if (meeting.state !== 'closed' && meeting.state !== 'failed') return
+  const kind = meeting.state === 'closed' ? 'summary' : 'failed'
+  // Read again: a thread whose header Slack refused at first may have opened since `meeting` was read.
+  const [mirrored] = await db
+    .select({ slackThread: meetings.slackThread })
+    .from(meetings)
+    .where(eq(meetings.id, meeting.id))
+  if (mirrored?.slackThread) {
+    // The meeting was mirrored in a Slack thread: its end closes the thread, from the convener.
+    const request = await threadEnding(db, meeting, mirrored.slackThread, deps)
+    await deps.outbox.send(request, { key: `meeting:${meeting.id}:${kind}:0` })
+    return
+  }
   const destination = await destinationOf(meeting, deps)
   if (!destination) return
   const [convener] = await db
@@ -153,7 +232,6 @@ export async function deliverMeeting(
     pieces: [],
     png: async () => Buffer.alloc(0),
   })
-  const kind = closed ? 'summary' : 'failed'
   for (const [part, request] of requests.entries()) {
     await deps.outbox.send(request, { key: `meeting:${meeting.id}:${kind}:${part}` })
   }

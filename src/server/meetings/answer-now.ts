@@ -9,7 +9,9 @@ import { modelChoices } from '../models/fallback'
 import { runForResult } from '../models/run'
 import { publicOrigin } from '../oauth-state'
 import { answerQuestion } from './engine'
+import { meetingMirrorDeps } from '../slack/meeting-mirror'
 import { packDeps } from './pack/sources'
+import { slackMirror } from './slack-mirror'
 
 export function answerDeps(projectId: string, signal: AbortSignal, finalAttempt: boolean) {
   return {
@@ -19,6 +21,8 @@ export function answerDeps(projectId: string, signal: AbortSignal, finalAttempt:
     finalAttempt,
     choices: modelChoices(),
     origin: publicOrigin(process.env),
+    // An answer to a question asked in the meeting's Slack thread is posted back there.
+    mirror: slackMirror(getDb(), meetingMirrorDeps()),
   }
 }
 

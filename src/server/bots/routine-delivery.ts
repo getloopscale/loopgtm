@@ -72,8 +72,20 @@ export function slackTargetOf(id: string): { teamId: string; channelId: string }
   return { teamId: id.slice(0, at), channelId: id.slice(at + 1) }
 }
 
-/** A message of a delivery: what the gateway sends, and for Slack the blocks of the pieces. */
-export type RoutineDeliveryRequest = DeliveryRequest & { slackBlocks?: readonly SlackBlock[] }
+/** Who a Slack message is posted as: a bot's name and face, or the app when neither is given. */
+export const slackPersonaSchema = z.object({
+  username: z.string().min(1).optional(),
+  iconUrl: z.string().min(1).optional(),
+})
+
+/**
+ * A message of a delivery: what the gateway sends, and for Slack the blocks of the pieces, or
+ * `slackMrkdwn` for text already written as Slack mrkdwn, posted under the name and face it gives.
+ */
+export type RoutineDeliveryRequest = DeliveryRequest & {
+  slackBlocks?: readonly SlackBlock[]
+  slackMrkdwn?: z.infer<typeof slackPersonaSchema>
+}
 
 /** Where a destination's messages go, as the gateway names the channel. */
 export function deliveryChannel(destination: RoutineDestination): DeliveryRequest['channel'] {
