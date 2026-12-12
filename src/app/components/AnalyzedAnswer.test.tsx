@@ -90,3 +90,19 @@ describe('an analyst answer in the panel', () => {
     expect(await screen.findByText(/Not verified: 900/)).toBeTruthy()
   })
 })
+
+describe('an answer read from sample data', () => {
+  it('says so above the answer, whatever the bot wrote', () => {
+    const sample: AnswerView = {
+      ...answer,
+      results: answer.results.map((r) => ({ ...r, result: { ...r.result, sample: true } })),
+    }
+    mount(sample)
+    expect(screen.getByText('Sample data')).toBeTruthy()
+  })
+
+  it('shows nothing of the kind for real numbers', () => {
+    mount()
+    expect(screen.queryByText('Sample data')).toBeNull()
+  })
+})

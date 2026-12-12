@@ -163,3 +163,46 @@ describe('a table that names only its measures', () => {
     expect(plan.kind === 'table' && plan.columns.map((c) => c.key)).toEqual(['week', 'visits'])
   })
 })
+
+describe('a table drawn along one dimension', () => {
+  it('still shows the other dimensions, so two rows of the same week are told apart', () => {
+    const plan = planChart(
+      chartSpec.parse({
+        result: 'q1',
+        kind: 'table',
+        title: 'Sign ups by source',
+        x: 'week',
+        y: ['signups'],
+      }),
+      bySource,
+    )
+    if (plan.kind !== 'table') throw new Error(`planned a ${plan.kind}`)
+    expect(plan.columns.map((c) => c.key)).toEqual(['week', 'source', 'signups'])
+  })
+})
+
+describe('a table split by a dimension', () => {
+  it('turns each value of the split into a column, one row per x', () => {
+    const plan = planChart(
+      chartSpec.parse({
+        result: 'q1',
+        kind: 'table',
+        title: 'Sign ups by source',
+        x: 'week',
+        y: ['signups'],
+        split: 'source',
+      }),
+      bySource,
+    )
+    if (plan.kind !== 'table') throw new Error(`planned a ${plan.kind}`)
+    expect(plan.columns.map((c) => [c.key, c.label, c.role])).toEqual([
+      ['week', 'week', 'dimension'],
+      ['organic', 'organic', 'measure'],
+      ['x', 'x', 'measure'],
+    ])
+    expect(plan.rows).toEqual([
+      { week: '2026-11-23', organic: 3, x: 2 },
+      { week: '2026-11-30', organic: 1, x: null },
+    ])
+  })
+})

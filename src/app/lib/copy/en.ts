@@ -1219,6 +1219,8 @@ export const en = {
     cited: 'Cited value',
     rows: (n: number) => (n === 1 ? '1 row' : `${n} rows`),
     csv: 'Download CSV',
+    sample: 'Sample data',
+    sampleHint: 'These numbers are made up for a demo. None of them is a real reading.',
     unverified: (numbers: string) => `Not verified: ${numbers} did not come from a stored result.`,
     figures: 'Figures',
     notes: 'Notes',

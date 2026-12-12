@@ -46,7 +46,8 @@ export type MetricResult = {
   rows: Row[]
   stats: Stat[]
   /** What the reader must know: a source that is not connected, sampled values, a partial week. */
-  notes: string[]
+  notes: string[] /** True when the rows are sample data (LOOPGTM_DEMO_DATA), never a real reading. */
+  sample?: boolean
 }
 
 /** The locale numbers are written in: the project's language. */
@@ -125,7 +126,9 @@ export const chartSpec = z.object({
   split: z
     .string()
     .optional()
-    .describe('A second dimension that makes one series per value, such as source or channel.'),
+    .describe(
+      'A second dimension that makes one series per value, such as source or channel. In a table, each value becomes a column, one row per x.',
+    ),
 })
 
 export type ChartSpec = z.infer<typeof chartSpec>
@@ -156,6 +159,42 @@ export class ChartSpecError extends Error {
 export const TABLE_ROWS = 50
 
 /** The chart a spec asks for, checked against the columns of its result. */
+/** A table with one row per x and one column per value of the split, for one measure. */
+function pivotTable(
+  spec: ChartSpec,
+  result: MetricResult,
+  column: (key: string) => Column,
+): ChartPlan {
+  const dimensions = result.columns.filter((c) => c.role === 'dimension')
+  const x = spec.x ? column(spec.x) : (dimensions.find((d) => d.unit === 'date') ?? dimensions[0])
+  const split = column(spec.split!)
+  if (!x || x.role !== 'dimension' || split.role !== 'dimension' || split.key === x.key) {
+    throw new ChartSpecError(`A split table needs two dimensions of ${spec.result}, x and split.`)
+  }
+  const measures = (spec.y ?? result.columns.filter((c) => c.role === 'measure').map((c) => c.key))
+    .map(column)
+    .filter((c) => c.role === 'measure')
+  if (measures.length !== 1) throw new ChartSpecError('With split, y takes one measure.')
+  const y = measures[0]!
+  const names = [...new Set(result.rows.map((r) => String(r[split.key] ?? '')))]
+  const byX = new Map<string, Row>()
+  for (const r of result.rows) {
+    const at = String(r[x.key] ?? '')
+    const row = byX.get(at) ?? {
+      [x.key]: r[x.key] ?? null,
+      ...Object.fromEntries(names.map((n) => [n, null])),
+    }
+    row[String(r[split.key] ?? '')] = r[y.key] ?? null
+    byX.set(at, row)
+  }
+  return {
+    kind: 'table',
+    title: spec.title,
+    columns: [x, ...names.map((name) => ({ ...y, key: name, label: name }))],
+    rows: [...byX.values()].slice(0, TABLE_ROWS),
+  }
+}
+
 export function planChart(spec: ChartSpec, result: MetricResult): ChartPlan {
   const column = (key: string) => {
     const found = result.columns.find((c) => c.key === key)
@@ -170,10 +209,12 @@ export function planChart(spec: ChartSpec, result: MetricResult): ChartPlan {
   const dimensions = result.columns.filter((c) => c.role === 'dimension')
   if (result.rows.length === 0) throw new ChartSpecError(`${spec.result} has no rows to draw.`)
 
+  if (spec.kind === 'table' && spec.split) return pivotTable(spec, result, column)
   if (spec.kind === 'table') {
     const keys = spec.y ?? result.columns.map((c) => c.key)
-    // Without x, the dimensions come first: a row of numbers with no week or name means nothing.
-    const leading = spec.x ? [spec.x] : dimensions.map((d) => d.key)
+    // The dimensions come first, x leading when given: a row of numbers with no week or name means
+    // nothing, and dropping one dimension leaves rows that look like duplicates.
+    const leading = [...(spec.x ? [spec.x] : []), ...dimensions.map((d) => d.key)]
     const columns = [...new Set([...leading, ...keys])].map(column)
     return { kind: 'table', title: spec.title, columns, rows: result.rows.slice(0, TABLE_ROWS) }
   }

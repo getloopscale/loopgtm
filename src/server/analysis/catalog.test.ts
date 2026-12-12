@@ -174,3 +174,23 @@ describe('a metric outside the catalog', () => {
     expect(JSON.stringify(parsed.error?.issues)).toContain('traffic')
   })
 })
+
+describe('sample analytics', () => {
+  it('names every analytics source as sample data, so a citation never passes for a real reading', async () => {
+    const sample: AnalysisSources = {
+      ...world.sources,
+      analytics: async (span) => ({
+        ...(await world.sources.analytics(span)),
+        sample: 'sample data',
+      }),
+    }
+    for (const metric of ['traffic', 'signups_by_source', 'search'] as const) {
+      const result = await read({ metric, weeks: 4 }, sample)
+      expect(result.source, metric).toMatch(/, sample data$/)
+      expect(result.sample, metric).toBe(true)
+    }
+    const published = await read({ metric: 'published', weeks: 4 }, sample)
+    expect(published.source).not.toMatch(/sample data/)
+    expect(published.sample).toBeUndefined()
+  })
+})

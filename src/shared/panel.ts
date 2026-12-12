@@ -450,6 +450,8 @@ export type AnalyticsView = {
     | { state: 'no_property' }
     | { state: 'failed'; error: string }
   published: PublishedWeekView[]
+  /** Set when the numbers are sample data, never a real reading; citations carry it. */
+  sample?: string
 }
 
 /** A tracked keyword with its Google position per day, oldest first. */
