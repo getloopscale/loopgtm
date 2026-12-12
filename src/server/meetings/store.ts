@@ -6,7 +6,6 @@ import {
   type MeetingActionCardView,
   type MeetingActionView,
   type MeetingListItem,
-  type MeetingRound,
   type MeetingView,
 } from '../../shared/meetings'
 import { panelAnswer } from '../analysis/citations'
@@ -15,6 +14,7 @@ import {
   meetingActionReadings,
   meetingActions,
   meetingFacts,
+  meetingMessages,
   meetingParticipants,
   meetingResults,
   meetings,
@@ -22,6 +22,7 @@ import {
 } from '../db/schema'
 import { packBench } from './pack/build'
 import type { PackEntry, PackFact } from './pack/facts'
+import { buildThread, citedFacts, liveOf, shapingIdeas, type ThreadInput } from './thread'
 
 /** What a write inside a transaction needs: a database or the transaction itself. */
 export type Writer = Pick<Database, 'insert' | 'update' | 'select'>
@@ -121,7 +122,7 @@ export async function readMeeting(
     .from(meetings)
     .where(and(eq(meetings.id, meetingId), eq(meetings.projectId, projectId)))
   if (!row) return null
-  const [pack, seats, turns, actions] = await Promise.all([
+  const [pack, seats, turns, actions, messages] = await Promise.all([
     loadPack(db, meetingId),
     db
       .select()
@@ -138,6 +139,11 @@ export async function readMeeting(
       .from(meetingActions)
       .where(eq(meetingActions.meetingId, meetingId))
       .orderBy(asc(meetingActions.rank)),
+    db
+      .select()
+      .from(meetingMessages)
+      .where(eq(meetingMessages.meetingId, meetingId))
+      .orderBy(asc(meetingMessages.createdAt)),
   ])
   const readings = actions.length
     ? await db
@@ -164,22 +170,6 @@ export async function readMeeting(
       })),
     }
   }
-  const names = new Map(seats.map((s) => [s.handle, s.name]))
-  const rounds = ([1, 2, 3, 4] as const)
-    .map((round: MeetingRound) => ({
-      round,
-      turns: turns
-        .filter((t) => t.round === round)
-        .map((t) => ({
-          handle: t.handle,
-          name: names.get(t.handle) ?? t.handle,
-          state: t.state,
-          payload: t.payload ?? null,
-          error: t.error,
-          ...cited(t.template),
-        })),
-    }))
-    .filter((r) => r.turns.length > 0)
   const actionViews: MeetingActionView[] = actions.map((a) => ({
     id: a.id,
     rank: a.rank,
@@ -208,6 +198,16 @@ export async function readMeeting(
     outcome: a.outcome,
     outcomeReason: a.outcomeReason,
   }))
+  const threadInput: ThreadInput = {
+    meeting: row,
+    seats,
+    turns,
+    messages,
+    actions: actionViews,
+    facts: new Map(pack.facts.map((f) => [f.id, f])),
+    cite: cited,
+  }
+  const thread = buildThread(threadInput)
   return {
     meeting: {
       ...listItem(row, actions.length),
@@ -247,7 +247,10 @@ export async function readMeeting(
         })),
       missing: row.packMissing,
     },
-    rounds,
+    thread,
+    live: liveOf(threadInput),
+    cited: citedFacts(thread),
+    shaping: shapingIdeas(thread),
     actions: actionViews,
   }
 }

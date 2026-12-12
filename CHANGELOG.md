@@ -8,6 +8,25 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-12
+
+### Added
+
+- You can write to the bots while a meeting runs. Every later turn reads your message, and a number
+  you typed may be repeated but never cited or used as a baseline (#111)
+- Naming a bot with @handle in a meeting asks it a question it answers at once, up to 3 per
+  meeting, without taking calls from the meeting's budget (#111)
+- A Dismiss button on each idea of a running meeting keeps that idea out of the closing actions (#111)
+- An End now button closes a meeting early: the rounds not started are skipped and the convener
+  still closes with at least one action (#111)
+
+### Changed
+
+- A meeting is now shown as a live chat with a stage bar, typing indicators, idea cards with their
+  support and challenge, and action cards with Approve and Skip, beside a rail with the numbers
+  cited, the ideas taking shape and the call meter. Bots now write short messages of at most 3
+  sentences and address each other by @handle (#111)
+
 ## [0.26.0] - 2026-12-12
 
 ### Added
@@ -724,7 +743,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.26.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.27.0...develop
+[0.27.0]: https://github.com/getloopscale/loopgtm/compare/v0.26.0...v0.27.0
 [0.26.0]: https://github.com/getloopscale/loopgtm/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/getloopscale/loopgtm/compare/v0.24.1...v0.25.0
 [0.24.1]: https://github.com/getloopscale/loopgtm/compare/v0.24.0...v0.24.1

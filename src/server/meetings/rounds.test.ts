@@ -7,7 +7,10 @@ import { seriesStats } from '../analysis/catalog'
 import { MeetingValidator } from './citations'
 import { packFacts, type PackEntry } from './pack/facts'
 import {
+  answerSchema,
   critiqueSchema,
+  MESSAGE_MAX,
+  sentenceCount,
   ideasSchema,
   iceOf,
   rankActions,
@@ -75,7 +78,7 @@ const PROSE = 'Visits rose to [[q1.last.visits]] from [[q1.previous.visits]] in 
 describe('a reading', () => {
   it('refuses a fact id the pack does not hold, naming it and the usable ids', () => {
     const message = refusal(readingSchema(validator()), {
-      statement: 'Visits rose to [[q9.last.visits]] last week, which is what matters most.',
+      message: 'Visits rose to [[q9.last.visits]] last week, which is what matters most.',
     })
     expect(message).toContain('[[q9.last.visits]] is not in the pack')
     expect(message).toContain('q1.last.visits')
@@ -83,7 +86,7 @@ describe('a reading', () => {
 
   it('refuses a number no fact holds, naming it', () => {
     const message = refusal(readingSchema(validator()), {
-      statement: `${PROSE} The target should be 1200 visits by the end of the month.`,
+      message: `${PROSE} The target should be 1200 visits by the end of the month.`,
     })
     expect(message).toContain('1200')
     expect(message).toContain('no fact holds')
@@ -92,7 +95,7 @@ describe('a reading', () => {
   it("accepts a fact's own value typed in English", () => {
     expect(
       refusal(readingSchema(validator()), {
-        statement: `${PROSE} So 812 visits, and q2 had 1,812 before it went stale.`,
+        message: `${PROSE} So 812 visits, and q2 had 1,812 before it went stale.`,
       }),
     ).toBe('')
   })
@@ -100,16 +103,48 @@ describe('a reading', () => {
   it("accepts a fact's own value typed the Portuguese way", () => {
     expect(
       refusal(readingSchema(validator('pt-BR')), {
-        statement: `${PROSE} Antes eram 1.812 visitas, segundo o pacote de dados.`,
+        message: `${PROSE} Antes eram 1.812 visitas, segundo o pacote de dados.`,
       }),
     ).toBe('')
   })
 
-  it('refuses a statement that cites no fact', () => {
+  it('refuses a message that cites no fact', () => {
     const message = refusal(readingSchema(validator()), {
-      statement: 'Traffic looks healthy overall and nothing needs to change this week.',
+      message: 'Traffic looks healthy overall and nothing needs to change this week.',
     })
     expect(message).toContain('cites no fact')
+  })
+
+  it('refuses a message of 4 sentences, naming the limit of 3', () => {
+    const message = refusal(readingSchema(validator()), {
+      message: `${PROSE} That is a good week. @atlas, what moved in Google? I think it was the blog.`,
+    })
+    expect(message).toMatch(/message: .*4 sentences.*at most 3/)
+  })
+
+  it('accepts a message of 3 sentences addressed to a teammate', () => {
+    expect(
+      refusal(readingSchema(validator()), {
+        message: `${PROSE} @atlas, did Google move too? I think the blog did it.`,
+      }),
+    ).toBe('')
+  })
+
+  it(`refuses a message longer than ${MESSAGE_MAX} characters`, () => {
+    const message = refusal(readingSchema(validator()), {
+      message: `Visits rose to [[q1.last.visits]] ${'and kept rising '.repeat(40)}.`,
+    })
+    expect(message).toContain(String(MESSAGE_MAX))
+  })
+})
+
+describe('counting the sentences of a message', () => {
+  it('reads a cited token and a decimal number as part of their sentence', () => {
+    expect(sentenceCount('Position went from 8.3 to [[q1.last.position]]. Bad.')).toBe(2)
+  })
+
+  it('counts a last sentence with no full stop', () => {
+    expect(sentenceCount('One. Two! Three? four')).toBe(4)
   })
 })
 
@@ -121,13 +156,29 @@ const idea = (over: Record<string, unknown> = {}) => ({
   ...over,
 })
 
+const ideas = (list: unknown[], message = 'My proposal, @gauge:') => ({ message, ideas: list })
+
 describe('an idea', () => {
   it('passes with a trackable baseline of the right value and a better target', () => {
-    expect(refusal(ideasSchema(validator()), { ideas: [idea()] })).toBe('')
+    expect(refusal(ideasSchema(validator()), ideas([idea()]))).toBe('')
+  })
+
+  it('refuses a pitch of 4 sentences', () => {
+    const message = refusal(
+      ideasSchema(validator()),
+      ideas([idea({ pitch: `${PROSE} One. Two. Three.` })]),
+    )
+    expect(message).toMatch(/ideas\.0\.pitch: .*at most 3/)
+  })
+
+  it('refuses a message that types a number no fact holds', () => {
+    const message = refusal(ideasSchema(validator()), ideas([idea()], 'We can reach 5000 visits.'))
+    expect(message).toMatch(/message: types 5000/)
   })
 
   it('refuses a baseline value that is not the fact value, naming both numbers', () => {
     const message = refusal(ideasSchema(validator()), {
+      message: 'Mine:',
       ideas: [idea({ baseline: { fact: 'q1.last.visits', value: 900 } })],
     })
     expect(message).toContain('812')
@@ -136,29 +187,32 @@ describe('an idea', () => {
 
   it('refuses a pitch that cites no fact', () => {
     const message = refusal(ideasSchema(validator()), {
+      message: 'Mine:',
       ideas: [idea({ pitch: 'A clearer title wins the clicks back from the competitors.' })],
     })
     expect(message).toMatch(/ideas\.0\.pitch: .*cites no fact/)
   })
 
   it('refuses a target equal to the baseline', () => {
-    expect(refusal(ideasSchema(validator()), { ideas: [idea({ target: 812 })] })).toMatch(/target/)
+    expect(refusal(ideasSchema(validator()), ideas([idea({ target: 812 })]))).toMatch(/target/)
   })
 
   it('refuses a Google position target worse than the baseline', () => {
     const message = refusal(ideasSchema(validator()), {
+      message: 'Mine:',
       ideas: [idea({ baseline: { fact: 'q1.last.position', value: 8 }, target: 12 })],
     })
     expect(message).toContain('lower is better')
   })
 
   it('refuses a target more than 3 times the baseline', () => {
-    const message = refusal(ideasSchema(validator()), { ideas: [idea({ target: 3000 })] })
+    const message = refusal(ideasSchema(validator()), ideas([idea({ target: 3000 })]))
     expect(message).toContain('3 times')
   })
 
   it('refuses a baseline on a single row, listing the trackable ids', () => {
     const message = refusal(ideasSchema(validator()), {
+      message: 'Mine:',
       ideas: [idea({ baseline: { fact: 'q1.2.visits', value: 812 } })],
     })
     expect(message).toContain('cannot be a baseline')
@@ -167,6 +221,7 @@ describe('an idea', () => {
 
   it('refuses a baseline on a stale fact', () => {
     const message = refusal(ideasSchema(validator()), {
+      message: 'Mine:',
       ideas: [idea({ baseline: { fact: 'q2.last.visits', value: 1812 }, target: 2000 })],
     })
     expect(message).toContain('stale')
@@ -180,14 +235,14 @@ const IDEAS = [
 const critique = (over: Record<string, unknown> = {}) => ({
   idea: 'atlas-1',
   verdict: 'challenge',
-  argument: `Position moved to [[q1.last.position]], so the title is not the cause.`,
+  message: `@atlas, position moved to [[q1.last.position]], so the title is not the cause.`,
   ...over,
 })
 
 describe('a critique', () => {
   const schema = () => critiqueSchema(validator(), { critic: 'gauge', ideas: IDEAS })
 
-  it("passes on a teammate's idea with a cited argument", () => {
+  it("passes on a teammate's idea with a cited reply", () => {
     expect(refusal(schema(), { critiques: [critique()] })).toBe('')
   })
 
@@ -197,20 +252,31 @@ describe('a critique', () => {
     )
   })
 
-  it('refuses an idea id that does not exist', () => {
-    expect(refusal(schema(), { critiques: [critique({ idea: 'quill-7' })] })).toContain('atlas-1')
+  it('refuses a reply to an idea that does not exist, naming the ideas there are', () => {
+    const message = refusal(schema(), { critiques: [critique({ idea: 'quill-7' })] })
+    expect(message).toMatch(/critiques\.0\.idea: there is no idea quill-7.*atlas-1/)
   })
 
   it('refuses a third critique', () => {
     expect(refusal(schema(), { critiques: [critique(), critique(), critique()] })).not.toBe('')
   })
 
-  it('refuses an argument that cites no fact', () => {
+  it('refuses a reply that cites no fact', () => {
     expect(
       refusal(schema(), {
-        critiques: [critique({ argument: 'The title is not what keeps people away.' })],
+        critiques: [critique({ message: 'The title is not what keeps people away.' })],
       }),
     ).toContain('cites no fact')
+  })
+
+  it('refuses a reply that types a number no fact holds', () => {
+    expect(
+      refusal(schema(), {
+        critiques: [
+          critique({ message: 'Position [[q1.last.position]] is not 4000, it is better.' }),
+        ],
+      }),
+    ).toContain('types 4000')
   })
 })
 
@@ -233,7 +299,7 @@ const action = (over: Record<string, unknown> = {}) => ({
   ...over,
 })
 const synthesis = (actions: unknown[], summary = `We read ${'[[q1.last.visits]]'} visits.`) => ({
-  summary: `${summary} The team agreed on what to do first this week.`,
+  message: `${summary} The team agreed on what to do first this week.`,
   actions,
 })
 
@@ -270,9 +336,30 @@ describe('a synthesis', () => {
     expect(message).toMatch(/actions\.0\.rationale: .*cites no fact/)
   })
 
-  it('refuses a summary that cites no fact', () => {
+  it('refuses a closing message that cites no fact', () => {
     const message = refusal(schema(), synthesis([action()], 'We read the numbers.'))
-    expect(message).toMatch(/summary: .*cites no fact/)
+    expect(message).toMatch(/message: .*cites no fact/)
+  })
+
+  it('refuses an action built only from ideas the owner dismissed', () => {
+    const dismissedSchema = synthesisSchema(validator(), {
+      team: TEAM,
+      ideas: IDEAS,
+      dismissed: ['atlas-1'],
+    })
+    const message = refusal(dismissedSchema, synthesis([action()]))
+    expect(message).toMatch(/actions\.0\.from_ideas: .*atlas-1.*dismissed/)
+  })
+
+  it('accepts an action that carries a dismissed idea with one that stands', () => {
+    const dismissedSchema = synthesisSchema(validator(), {
+      team: TEAM,
+      ideas: IDEAS,
+      dismissed: ['atlas-1'],
+    })
+    expect(
+      refusal(dismissedSchema, synthesis([action({ from_ideas: ['atlas-1', 'gauge-1'] })])),
+    ).toBe('')
   })
 
   it('refuses an idea carried out by two actions, since each direction is one action', () => {
@@ -309,6 +396,24 @@ describe('a synthesis', () => {
   })
 })
 
+describe("an answer to the owner's question", () => {
+  it('passes a short cited answer', () => {
+    expect(
+      refusal(answerSchema(validator()), {
+        message: 'The pack has no page detail, only [[q1.last.visits]] visits in total.',
+      }),
+    ).toBe('')
+  })
+
+  it('refuses an answer that types a number no fact holds', () => {
+    expect(
+      refusal(answerSchema(validator()), {
+        message: 'About 300 of the [[q1.last.visits]] visits came from the blog.',
+      }),
+    ).toContain('types 300')
+  })
+})
+
 describe('ranking the actions', () => {
   it('gives ICE as the mean of the three scores to one decimal', () => {
     expect(iceOf({ impact: 7, confidence: 6, ease: 8 })).toBe(7)
@@ -335,6 +440,7 @@ describe('every round schema', () => {
   it('converts to an object schema the result capture takes', () => {
     const v = validator()
     expect(() => createResultCapture(readingSchema(v))).not.toThrow()
+    expect(() => createResultCapture(answerSchema(v))).not.toThrow()
     expect(() => createResultCapture(ideasSchema(v))).not.toThrow()
     expect(() =>
       createResultCapture(critiqueSchema(v, { critic: 'gauge', ideas: IDEAS })),
