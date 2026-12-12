@@ -439,7 +439,8 @@ export const ptBR: Copy = {
       measure: (metric: string, baseline: string, target: string, days: number) =>
         `${metric}: ${baseline} → ${target} em até ${days} dias após a sua aprovação`,
       owner: 'Dono',
-      ice: (ice: string) => `ICE ${ice}`,
+      iceLabel: 'ICE',
+      measureLabel: 'Medida',
       open: 'Abrir a reunião',
       approveNote:
         'Aprovar coloca o bot dono para trabalhar nesta ação; o que ele escrever volta para cá. Não dá para editar; pule e chame outra reunião.',

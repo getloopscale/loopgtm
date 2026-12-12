@@ -440,7 +440,8 @@ export const en = {
       measure: (metric: string, baseline: string, target: string, days: number) =>
         `${metric}: ${baseline} → ${target} within ${days} days of your approval`,
       owner: 'Owner',
-      ice: (ice: string) => `ICE ${ice}`,
+      iceLabel: 'ICE',
+      measureLabel: 'Measure',
       open: 'Open the meeting',
       approveNote:
         'Approving starts the owner bot on this action; what it writes still comes back here. It cannot be edited; skip it and call another meeting.',

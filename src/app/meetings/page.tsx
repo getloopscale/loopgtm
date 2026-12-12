@@ -248,7 +248,7 @@ function ActionsTable({ actions }: { actions: MeetingActionView[] }) {
         <tbody>
           {actions.map((a) => (
             <tr key={a.id} id={`action-${a.id}`} className={`${TABLE.row} align-top`}>
-              <td className={TABLE.td}>
+              <td className={`${TABLE.td} min-w-56`}>
                 <span className="block font-medium">{a.title}</span>
                 <span className="block text-xs text-muted-foreground">{a.metricLabel}</span>
               </td>

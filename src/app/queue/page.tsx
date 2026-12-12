@@ -247,7 +247,9 @@ function MeetingActionCard({ entry }: { entry: QueueEntry }) {
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
         <dt className="text-muted-foreground">{c.owner}</dt>
         <dd className="font-mono text-xs leading-5">@{action.owner}</dd>
-        <dt className="text-muted-foreground">{c.ice(action.ice.toFixed(1))}</dt>
+        <dt className="text-muted-foreground">{c.iceLabel}</dt>
+        <dd className="font-mono text-xs leading-5">{action.ice.toFixed(1)}</dd>
+        <dt className="text-muted-foreground">{c.measureLabel}</dt>
         <dd>
           {c.measure(
             action.metricLabel,
