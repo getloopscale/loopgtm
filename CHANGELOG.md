@@ -12,15 +12,15 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 - A meeting called from a Slack conversation, or one that started on its own and goes to the
   owner's Slack, now happens in a Slack thread: the convener opens it with the agenda, who sits in
-  and the panel link, and each bot posts its turns there under its own name and face (#PR)
+  and the panel link, and each bot posts its turns there under its own name and face (#120)
 - In that thread, numbers show in bold, each idea is a short block with its metric from the
-  baseline to the target, and each critique quotes the title of the idea it answers (#PR)
+  baseline to the target, and each critique quotes the title of the idea it answers (#120)
 - The meeting closes the thread with its actions and a link to the queue, where they are approved
-  as before. A failed meeting posts its reason there (#PR)
+  as before. A failed meeting posts its reason there (#120)
 - The owner's replies in a running meeting's thread reach the meeting as if written on the panel,
   with the same limits. An @handle asks that bot, and its answer is posted back in the thread.
   Replies from anyone else stay out of the meeting, and once it ends the thread is a team chat
-  again (#PR)
+  again (#120)
 
 ## [0.29.0] - 2026-12-12
 
