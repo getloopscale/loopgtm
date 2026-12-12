@@ -11,7 +11,7 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 ### Added
 
 - Bots can propose a new hand drawn cover symbol, shown on the approval card before it joins the
-  kit (#PR)
+  kit (#89)
 
 ## [0.21.0] - 2026-12-12
 
