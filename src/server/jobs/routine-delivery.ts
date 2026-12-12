@@ -3,7 +3,12 @@ import { deliverQueued, DeliveryRouter } from 'loopzero-gateway'
 import { SlackWorkspaceAdapter } from 'loopzero-gateway-slack/workspace'
 import { z } from 'zod'
 
-import { ROUTINE_DELIVERY_JOB, RoutineDeliveryError, slackTargetOf } from '../bots/routine-delivery'
+import {
+  ROUTINE_DELIVERY_JOB,
+  RoutineDeliveryError,
+  slackPersonaSchema,
+  slackTargetOf,
+} from '../bots/routine-delivery'
 import { getDb } from '../db'
 import { findWorkspace, readBotToken, slackTokenStore } from '../slack/workspaces'
 import { sharedTransport } from '../telegram/transport'
@@ -45,16 +50,22 @@ export default defineJob(ROUTINE_DELIVERY_JOB, {
         new SlackWorkspaceAdapter({ botToken: token, botUserId: workspace.botUserId }),
       )
       const blocks = z.array(z.object({ type: z.string() }).loose()).safeParse(input.slackBlocks)
-      if (blocks.success && blocks.data.length > 0) {
-        // The pieces of an answer: images Slack fetches from their signed addresses. The adapter
-        // posts text and buttons only, so blocks go through the Web API with the same target.
+      const persona = slackPersonaSchema.safeParse(input.slackMrkdwn)
+      const withBlocks = blocks.success && blocks.data.length > 0
+      if (withBlocks || persona.success) {
+        // The pieces of an answer (images Slack fetches from their signed addresses), or text in
+        // Slack's own mrkdwn under a bot's name and face. The adapter posts plain text and buttons
+        // only, so these go through the Web API with the same target.
         const queued = slackQueued.parse(input)
+        const as = persona.success ? persona.data : {}
         const { WebClient } = await import('@slack/web-api')
         await new WebClient(token).chat.postMessage({
           channel: channelId,
           ...(queued.channel.topicId ? { thread_ts: queued.channel.topicId } : {}),
           text: queued.text,
-          blocks: blocks.data,
+          ...(withBlocks ? { blocks: blocks.data } : {}),
+          ...(as.username ? { username: as.username } : {}),
+          ...(as.iconUrl ? { icon_url: as.iconUrl } : {}),
         })
         return
       }

@@ -8,6 +8,22 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-12
+
+### Added
+
+- A meeting called from a Slack conversation, or one that started on its own and goes to the
+  owner's Slack, now happens in a Slack thread: the convener opens it with the agenda, who sits in
+  and the panel link, and each bot posts its turns there under its own name and face (#120)
+- In that thread, numbers show in bold, each idea is a short block with its metric from the
+  baseline to the target, and each critique quotes the title of the idea it answers (#120)
+- The meeting closes the thread with its actions and a link to the queue, where they are approved
+  as before. A failed meeting posts its reason there (#120)
+- The owner's replies in a running meeting's thread reach the meeting as if written on the panel,
+  with the same limits. An @handle asks that bot, and its answer is posted back in the thread.
+  Replies from anyone else stay out of the meeting, and once it ends the thread is a team chat
+  again (#120)
+
 ## [0.29.0] - 2026-12-12
 
 ### Added
@@ -793,7 +809,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.29.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.30.0...develop
+[0.30.0]: https://github.com/getloopscale/loopgtm/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/getloopscale/loopgtm/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/getloopscale/loopgtm/compare/v0.27.0...v0.28.0
 [0.27.0]: https://github.com/getloopscale/loopgtm/compare/v0.26.0...v0.27.0
