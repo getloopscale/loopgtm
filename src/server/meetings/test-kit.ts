@@ -69,8 +69,11 @@ export function testPackDeps(over: Partial<PackDeps> = {}): PackDeps {
 /** One model call of a meeting as the fake sees it. */
 export type FakeCall = { round: number; handle: string; message: string; system: string }
 
-/** What a bot submits in one call, in order; an Error is thrown as the run's own failure. */
-export type Script = (call: FakeCall) => readonly unknown[]
+/**
+ * What a bot submits in one call, in order; an Error is thrown as the run's own failure. Round 0 is
+ * an answer to the owner. A script may wait, to act while its call is in flight.
+ */
+export type Script = (call: FakeCall) => readonly unknown[] | Promise<readonly unknown[]>
 
 /**
  * A stand-in for `runForResult`. Each submission goes through the round's schema: a refused one is
@@ -89,7 +92,7 @@ export function fakeRun(script: Script) {
       system: input.system,
     }
     calls.push(call)
-    const submissions = script(call)
+    const submissions = await script(call)
     for (const submission of submissions) {
       if (submission instanceof Error) throw submission
       const parsed = input.schema.safeParse(submission)
@@ -157,13 +160,16 @@ export function fiveActions() {
 export function validScript(actions: readonly unknown[] = [testAction()]): Script {
   return ({ round, handle }) => {
     switch (round) {
+      case 0:
+        return [{ message: `The pack has no page detail, only [[q1.last.visits]] visits.` }]
       case 1:
         return [
-          { statement: `Visits were [[q1.last.visits]] against [[q1.previous.visits]] before.` },
+          { message: `Visits were [[q1.last.visits]] against [[q1.previous.visits]] before.` },
         ]
       case 2:
         return [
           {
+            message: 'My proposal:',
             ideas: [
               {
                 title: `The idea of ${handle}`,
@@ -181,7 +187,7 @@ export function validScript(actions: readonly unknown[] = [testAction()]): Scrip
               {
                 idea: firstIdea(handle === 'gauge' ? 'atlas' : 'gauge'),
                 verdict: 'support',
-                argument: 'Visits at [[q1.last.visits]] back this idea.',
+                message: 'Visits at [[q1.last.visits]] back this idea.',
               },
             ],
           },
@@ -189,7 +195,7 @@ export function validScript(actions: readonly unknown[] = [testAction()]): Scrip
       default:
         return [
           {
-            summary: 'Visits fell to [[q1.last.visits]]; the team picked what to do first.',
+            message: 'Visits fell to [[q1.last.visits]]; the team picked what to do first.',
             actions,
           },
         ]

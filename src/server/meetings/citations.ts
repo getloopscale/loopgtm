@@ -30,6 +30,7 @@ export class MeetingValidator {
   private readonly entries: readonly PackEntry[]
   private readonly known: string
   private readonly factValues: string
+  private readonly input: ConstructorParameters<typeof MeetingValidator>[0]
 
   constructor(input: {
     entries: readonly PackEntry[]
@@ -38,6 +39,7 @@ export class MeetingValidator {
     known: string
     language: string
   }) {
+    this.input = input
     this.bench = packBench(input.entries)
     this.entries = input.entries
     this.language = input.language
@@ -53,6 +55,15 @@ export class MeetingValidator {
         ].join(' '),
       )
       .join('\n')
+  }
+
+  /**
+   * The same checks, where the numbers of `text` may also be written: what the owner said in the
+   * meeting. They are never facts, so they never become a citation or a baseline.
+   */
+  withKnown(text: string): MeetingValidator {
+    if (!text) return this
+    return new MeetingValidator({ ...this.input, known: `${this.input.known}\n${text}` })
   }
 
   /** How the result behind a ref is read again. */

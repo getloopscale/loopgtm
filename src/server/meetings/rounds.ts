@@ -20,6 +20,48 @@ export const MAX_ACTIONS = 5
 /** The days an action's target may take, counted from its approval. */
 export const DEADLINE_DAYS = { min: 7, max: 90 } as const
 
+/** A meeting is a chat: every message, pitch and rationale says it in this many sentences at most. */
+export const MESSAGE_SENTENCES = 3
+/**
+ * The characters of one message at most. Three plain sentences fit in about 300; the rest is room
+ * for the number tokens, which are long (`[[q1.change_pct.visits]]` is 25) and print short.
+ */
+export const MESSAGE_MAX = 480
+/** A pitch on an idea card: shorter than a message, it sits under a title. */
+const PITCH_MAX = 320
+
+/**
+ * The sentences of a text, as a reader counts them. A number token and a decimal number are part of
+ * their sentence, and a last sentence with no full stop still counts.
+ */
+export function sentenceCount(text: string): number {
+  const plain = text
+    .replace(/\[\[[^\]]*\]\]/g, 'N')
+    .replace(/(\d)[.,](?=\d)/g, '$1')
+    .replace(/https?:\/\/\S+/g, 'URL')
+    .replace(/\b(e\.g|i\.e|etc|vs|p\.ex)\./gi, '$1')
+  return plain.split(/[.!?\u2026]+(?=\s|$)|\n+/).filter((s) => /[\p{L}\p{N}]/u.test(s)).length
+}
+
+/** What is wrong with the length of a chat text: more sentences than a message holds. */
+function chatIssues(text: string): string[] {
+  const n = sentenceCount(text)
+  return n > MESSAGE_SENTENCES
+    ? [
+        `has ${n} sentences; a chat message has at most ${MESSAGE_SENTENCES}: say it shorter, as you would in a team chat.`,
+      ]
+    : []
+}
+
+/** A chat message: short, capped in characters here and in sentences by `chatIssues`. */
+const chatText = (max: number, description: string) =>
+  z
+    .string()
+    .trim()
+    .min(2)
+    .max(max, `at most ${max} characters: a chat message is ${MESSAGE_SENTENCES} short sentences.`)
+    .describe(`${description} At most ${MESSAGE_SENTENCES} sentences.`)
+
 const baseline = z
   .object({
     fact: z.string().describe('The id of a trackable fact of the pack, such as q1.last.visits.'),
@@ -38,6 +80,11 @@ function addAll(ctx: Ctx, path: Path, messages: readonly string[]) {
   for (const message of messages) ctx.addIssue({ code: 'custom', path, message })
 }
 
+/** A chat field: its length in sentences, and every number in it cited from the pack. */
+function checkChat(v: MeetingValidator, ctx: Ctx, path: Path, text: string, minCites = 1) {
+  addAll(ctx, path, [...chatIssues(text), ...v.proseIssues(text, minCites)])
+}
+
 function checkBaseline(
   v: MeetingValidator,
   ctx: Ctx,
@@ -50,33 +97,45 @@ function checkBaseline(
     addAll(ctx, [...path, 'target'], v.targetIssues(value.target, value.baseline.fact))
 }
 
-/** Round 1: what the bot reads in its part of the pack. */
+/** Round 1: what the bot reads in its part of the pack, said to the table. */
 export function readingSchema(v: MeetingValidator) {
   return z
     .object({
-      statement: z
-        .string()
-        .min(40)
-        .max(1200)
-        .describe('What the numbers of your domain say, every number as its token.'),
+      message: chatText(
+        MESSAGE_MAX,
+        'What the numbers of your domain say, to your teammates, every number as its token.',
+      ),
     })
-    .superRefine((value, ctx) => addAll(ctx, ['statement'], v.proseIssues(value.statement)))
+    .superRefine((value, ctx) => checkChat(v, ctx, ['message'], value.message))
 }
 export type Reading = z.infer<ReturnType<typeof readingSchema>>
 
-/** Round 2: up to three ideas, each aimed at one trackable number. */
+/** A bot's answer to a question the owner asked it by @handle. */
+export function answerSchema(v: MeetingValidator) {
+  return z
+    .object({
+      message: chatText(
+        MESSAGE_MAX,
+        "Your answer to the owner's question, every number as its token.",
+      ),
+    })
+    .superRefine((value, ctx) => checkChat(v, ctx, ['message'], value.message))
+}
+export type Answer = z.infer<ReturnType<typeof answerSchema>>
+
+/** Round 2: a message to the table and up to three idea cards, each aimed at one trackable number. */
 export function ideasSchema(v: MeetingValidator) {
   return z
     .object({
+      message: chatText(
+        MESSAGE_MAX,
+        'What you say as you put your ideas on the table, such as "My proposal, @gauge:".',
+      ),
       ideas: z
         .array(
           z.object({
-            title: z.string().min(5).max(120),
-            pitch: z
-              .string()
-              .min(40)
-              .max(800)
-              .describe('Why it moves the number, citing at least one fact.'),
+            title: z.string().trim().min(5).max(90).describe('The idea in a few words.'),
+            pitch: chatText(PITCH_MAX, 'Why it moves the number, citing at least one fact.'),
             baseline,
             target,
           }),
@@ -85,8 +144,9 @@ export function ideasSchema(v: MeetingValidator) {
         .max(MAX_IDEAS),
     })
     .superRefine((value, ctx) => {
+      checkChat(v, ctx, ['message'], value.message, 0)
       value.ideas.forEach((idea, i) => {
-        addAll(ctx, ['ideas', i, 'pitch'], v.proseIssues(idea.pitch))
+        checkChat(v, ctx, ['ideas', i, 'pitch'], idea.pitch)
         checkBaseline(v, ctx, ['ideas', i], idea)
       })
     })
@@ -96,7 +156,7 @@ export type Ideas = z.infer<ReturnType<typeof ideasSchema>>
 /** An idea of the meeting under the id the server gave it, and the bot that brought it. */
 export type IdeaRef = { id: string; by: string }
 
-/** Round 3: support or challenge up to two of the teammates' ideas. */
+/** Round 3: reply to one or two of the teammates' ideas, supporting or challenging each. */
 export function critiqueSchema(
   v: MeetingValidator,
   opts: { critic: string; ideas: readonly IdeaRef[] },
@@ -107,9 +167,14 @@ export function critiqueSchema(
       critiques: z
         .array(
           z.object({
-            idea: z.string().describe("The id of a teammate's idea, such as atlas-1."),
+            idea: z
+              .string()
+              .describe("The id of the teammate's idea you reply to, such as atlas-1."),
             verdict: z.enum(['support', 'challenge']),
-            argument: z.string().min(20).max(800).describe('Why, citing at least one fact.'),
+            message: chatText(
+              MESSAGE_MAX,
+              'Your reply to the idea, to its author by @handle, citing at least one fact.',
+            ),
           }),
         )
         .min(1)
@@ -135,7 +200,7 @@ export function critiqueSchema(
             ],
           )
         }
-        addAll(ctx, ['critiques', i, 'argument'], v.proseIssues(c.argument))
+        checkChat(v, ctx, ['critiques', i, 'message'], c.message)
       })
     })
 }
@@ -164,19 +229,22 @@ const kickoff = z
 
 const score = z.number().int().min(1).max(10)
 
-/** Round 4, the convener only: the summary and the ranked actions, each cited and measurable. */
+/**
+ * Round 4, the convener only: the closing message and the ranked actions, each cited and
+ * measurable. An action may not rest only on ideas the owner dismissed.
+ */
 export function synthesisSchema(
   v: MeetingValidator,
-  opts: { team: readonly Teammate[]; ideas: readonly IdeaRef[] },
+  opts: { team: readonly Teammate[]; ideas: readonly IdeaRef[]; dismissed?: readonly string[] },
 ) {
   const owners = opts.team.map((t) => `@${t.handle}`).join(', ')
+  const dismissed = new Set(opts.dismissed ?? [])
   return z
     .object({
-      summary: z
-        .string()
-        .min(40)
-        .max(2000)
-        .describe('What the meeting found and decided, citing at least one fact.'),
+      message: chatText(
+        MESSAGE_MAX,
+        'How you close the meeting, to the team: what it decided, citing at least one fact.',
+      ),
       actions: z
         .array(
           z.object({
@@ -189,7 +257,7 @@ export function synthesisSchema(
             confidence: score,
             ease: score,
             kickoff,
-            rationale: z.string().min(40).max(1200).describe('Why, citing at least one fact.'),
+            rationale: chatText(MESSAGE_MAX, 'Why, citing at least one fact.'),
             from_ideas: z
               .array(z.string())
               .max(MAX_IDEAS * 4)
@@ -202,7 +270,7 @@ export function synthesisSchema(
         .max(MAX_ACTIONS),
     })
     .superRefine((value, ctx) => {
-      addAll(ctx, ['summary'], v.proseIssues(value.summary))
+      checkChat(v, ctx, ['message'], value.message)
       const carried = new Map<string, number>()
       value.actions.forEach((action, i) => {
         for (const id of new Set(action.from_ideas)) {
@@ -248,7 +316,20 @@ export function synthesisSchema(
             ],
           )
         }
-        addAll(ctx, [...path, 'rationale'], v.proseIssues(action.rationale))
+        if (
+          unknown.length === 0 &&
+          action.from_ideas.length > 0 &&
+          action.from_ideas.every((id) => dismissed.has(id))
+        ) {
+          addAll(
+            ctx,
+            [...path, 'from_ideas'],
+            [
+              `${action.from_ideas.join(', ')} ${action.from_ideas.length === 1 ? 'was' : 'were'} dismissed by the owner: drop this action, or base it on an idea that stands.`,
+            ],
+          )
+        }
+        checkChat(v, ctx, [...path, 'rationale'], action.rationale)
         checkBaseline(v, ctx, path, action)
       })
     })
