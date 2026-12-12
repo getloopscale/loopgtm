@@ -4,12 +4,15 @@
 // works inside one folder shared with the app (VIDEOS_DIR). Two calls:
 //   POST /shots  { folder, url, count }  phone sized screenshots of a page, section by section
 //   POST /render { folder, ratio }       renders <folder>/<ratio>/index.html to <folder>/<ratio>.mp4
+//   POST /frame  { folder, ratio, at }   one still of <folder>/<ratio>/index.html at `at` seconds,
+//                                        written to <folder>/<ratio>-frame.png (brand previews)
 // One job runs at a time; a second call waits for the first.
 import { execFile } from 'node:child_process'
 import { copyFile, mkdir, stat, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
 import { join, resolve, sep } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 
 import puppeteer from 'puppeteer-core'
@@ -29,6 +32,10 @@ const quiet = {
   CI: '1',
 }
 const MAX_SHOTS = 6
+// The pixel size of each ratio folder, as the app's compositions declare it.
+const SIZES = { '9x16': [1080, 1920], '1x1': [1080, 1080], '16x9': [1920, 1080] }
+// No composition is longer than this, so a later time is a mistake.
+const MAX_FRAME_SECONDS = 60
 // A phone screen: 432 by 768 CSS pixels at 2.5x is a 1080 by 1920 image.
 const PHONE = { width: 432, height: 768, deviceScaleFactor: 2.5, isMobile: true, hasTouch: true }
 
@@ -140,7 +147,52 @@ async function render({ folder, ratio }) {
   }
 }
 
-const routes = { '/shots': shots, '/render': render }
+async function frame({ folder, ratio, at }) {
+  const dir = folderOf(folder)
+  if (!RATIOS.has(ratio)) throw new HttpError(400, `ratio must be one of ${[...RATIOS].join(', ')}`)
+  const seconds = Number(at)
+  if (!Number.isFinite(seconds) || seconds < 0 || seconds > MAX_FRAME_SECONDS)
+    throw new HttpError(400, `at must be a time from 0 to ${MAX_FRAME_SECONDS} seconds`)
+  const project = join(dir, ratio)
+  const index = join(project, 'index.html')
+  await stat(index).catch(() => {
+    throw new HttpError(404, `${ratio}/index.html is missing`)
+  })
+  await copyFile(require.resolve('gsap/dist/gsap.min.js'), join(project, 'gsap.min.js'))
+  const [width, height] = SIZES[ratio]
+  const browser = await puppeteer.launch({
+    executablePath: await chromePath(),
+    args: ['--no-sandbox', '--disable-dev-shm-usage', '--allow-file-access-from-files'],
+  })
+  try {
+    const page = await browser.newPage()
+    await page.setViewport({ width, height, deviceScaleFactor: 1 })
+    // HyperFrames gives a composition this registry; a plain page has to have it before the script runs.
+    await page.evaluateOnNewDocument(() => {
+      window.__timelines = {}
+    })
+    await page.goto(pathToFileURL(index).href, { waitUntil: 'load', timeout: 30_000 })
+    await page.evaluate(() => document.fonts.ready)
+    await page.evaluate((t) => {
+      const timeline = window.__timelines.main
+      if (!timeline) throw new Error('the composition registered no main timeline')
+      // HyperFrames shows a clip only inside its time window; a plain page has to do it here.
+      for (const el of document.querySelectorAll('.clip[data-start]')) {
+        const start = Number(el.dataset.start)
+        const end = start + Number(el.dataset.duration)
+        el.style.visibility = t >= start && t < end ? 'visible' : 'hidden'
+      }
+      timeline.seek(t, false)
+    }, seconds)
+    const file = `${ratio}-frame.png`
+    await page.screenshot({ path: join(dir, file), type: 'png' })
+    return { file }
+  } finally {
+    await browser.close()
+  }
+}
+
+const routes = { '/shots': shots, '/render': render, '/frame': frame }
 
 createServer(async (req, res) => {
   const send = (status, body) => {

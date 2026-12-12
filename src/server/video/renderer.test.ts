@@ -59,4 +59,24 @@ describe('the client of the render service', () => {
       /The render service at http:\/\/renderer:8090 is unreachable \(fetch failed\)/,
     )
   })
+
+  it('asks for one still of a composition and returns the file it wrote', async () => {
+    const fetch = vi.fn(async () => json(200, { file: '1x1-frame.png' }))
+    const client = rendererClient({ baseUrl: 'http://renderer:8090', fetch })
+    expect(await client.frame('a-video', '1:1', 1.5)).toBe('1x1-frame.png')
+    expect(fetch).toHaveBeenCalledWith(
+      'http://renderer:8090/frame',
+      expect.objectContaining({
+        body: JSON.stringify({ folder: 'a-video', ratio: '1x1', at: 1.5 }),
+      }),
+    )
+  })
+
+  it('refuses a frame file name that could leave the folder', async () => {
+    const client = rendererClient({
+      baseUrl: 'http://renderer:8090',
+      fetch: async () => json(200, { file: '../../etc/passwd' }),
+    })
+    await expect(client.frame('a-video', '1:1', 1.5)).rejects.toThrow(RendererError)
+  })
 })

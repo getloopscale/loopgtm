@@ -1,5 +1,6 @@
-import { and, eq, gte, sql } from 'drizzle-orm'
+import { and, eq, gte, ne, sql } from 'drizzle-orm'
 
+import { BRAND_CHANNEL } from '../../shared/brand'
 import type { PublishedWeekView } from '../../shared/panel'
 import type { Database } from '../db'
 import { drafts } from '../db/schema'
@@ -28,6 +29,8 @@ export async function publishedByWeek(
       and(
         eq(drafts.projectId, projectId),
         eq(drafts.status, 'published'),
+        // An approved brand kit change is "published" in the queue, but nothing went out.
+        ne(drafts.channel, BRAND_CHANNEL),
         gte(drafts.publishedAt, new Date(`${from}T00:00:00Z`)),
       ),
     )

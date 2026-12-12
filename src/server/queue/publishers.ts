@@ -1,3 +1,4 @@
+import { brandPublisher } from '../brand/publisher'
 import { blogPublisher } from '../publishers/blog'
 import { linkedinPublisher } from '../social/linkedin'
 import { xPublisher } from '../social/x'
@@ -9,6 +10,8 @@ import type { Publisher } from './publish'
  */
 const PUBLISHERS: Record<string, Publisher> = {
   blog: blogPublisher,
+  // Approving a brand kit proposal activates it; only a person approves one (`AUTOPILOT_CHANNELS`).
+  brand: brandPublisher(),
   linkedin: linkedinPublisher(),
   x: xPublisher(),
 }

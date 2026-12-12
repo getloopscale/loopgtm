@@ -316,6 +316,13 @@
       "when": 1797018739302,
       "tag": "0044_brand",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1797041731751,
+      "tag": "0045_pixel_brand_tools",
+      "breakpoints": true
     }
   ]
 }

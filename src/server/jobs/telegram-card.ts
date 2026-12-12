@@ -3,6 +3,7 @@ import { deliverQueued, DeliveryRouter } from 'loopzero-gateway'
 import { z } from 'zod'
 
 import { getDb } from '../db'
+import { publicOrigin } from '../oauth-state'
 import { ownerIdFrom } from '../telegram/bot'
 import { CARD_DELIVERY_JOB, cardMessage, deliverCard } from '../telegram/cards'
 import { sharedTransport } from '../telegram/transport'
@@ -31,7 +32,9 @@ export default defineJob(CARD_DELIVERY_JOB, {
     const router = new DeliveryRouter()
     router.register(transport.adapter)
     await deliverCard(getDb(), input.cardId, async (card) => {
-      const { text, buttons } = cardMessage(card)
+      const { text, buttons } = cardMessage(card, {
+        queueUrl: `${publicOrigin(process.env)}/queue`,
+      })
       // A private chat's id is the user's id, so the owner's chat is their user id.
       await deliverQueued(
         router,

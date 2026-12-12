@@ -1,6 +1,7 @@
 import { and, asc, eq, isNotNull, isNull, lte, notInArray, sql } from 'drizzle-orm'
 import { z } from 'zod'
 
+import { BRAND_CHANNEL } from '../../shared/brand'
 import type { Database } from '../db'
 import { bots, drafts, projects, slackWorkspaces } from '../db/schema'
 import { AUTOPILOT_CHANNELS } from '../queue/rules'
@@ -60,10 +61,19 @@ export function slackCardMessage(
   card: SlackCard,
   opts: { sender: string; queueUrl: string; reminder?: boolean },
 ): { text: string; blocks: CardBlock[] } {
-  const what = card.title ? `*${card.title}*` : `A ${card.channel} post`
-  const head = opts.reminder
-    ? `*${opts.sender}*: still waiting for you, ${what.charAt(0).toLowerCase()}${what.slice(1)} for ${card.projectName} on ${card.channel}.`
-    : `*${opts.sender}*: ${what} for ${card.projectName} is ready for ${card.channel}. It goes out only when you tap Publish.`
+  const brand = card.channel === BRAND_CHANNEL
+  const what = card.title
+    ? `*${card.title}*`
+    : brand
+      ? 'A brand kit change'
+      : `A ${card.channel} post`
+  const head = brand
+    ? opts.reminder
+      ? `*${opts.sender}*: still waiting for you, a brand kit change for ${card.projectName}.`
+      : `*${opts.sender}*: ${what} for ${card.projectName}. The kit changes only when you tap Publish; the previews are in the queue.`
+    : opts.reminder
+      ? `*${opts.sender}*: still waiting for you, ${what.charAt(0).toLowerCase()}${what.slice(1)} for ${card.projectName} on ${card.channel}.`
+      : `*${opts.sender}*: ${what} for ${card.projectName} is ready for ${card.channel}. It goes out only when you tap Publish.`
   const blocks: CardBlock[] = [{ type: 'section', text: { type: 'mrkdwn', text: head } }]
   if (card.article) {
     blocks.push({
@@ -93,7 +103,8 @@ export function slackCardMessage(
       { type: 'button', text: { type: 'plain_text', text: 'Skip' }, value: `card:skip:${card.id}` },
       {
         type: 'button',
-        text: { type: 'plain_text', text: 'Adjust' },
+        // A brand change cannot be edited; the queue shows its before and after previews.
+        text: { type: 'plain_text', text: brand ? 'See previews' : 'Adjust' },
         url: opts.queueUrl,
         value: `card:adjust:${card.id}`,
       },

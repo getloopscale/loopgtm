@@ -187,6 +187,8 @@ describe('every agent task over MCP', () => {
   // group that became a supergroup, or sum up on X a blog article the owner just approved.
   const NOT_AGENT_TASKS = [
     'bot-approval',
+    // Queued by propose_brand_change and generate-brand, after a proposal is stored.
+    'brand-preview',
     'bot-handoff',
     'bot-reminder',
     'discord-reply',

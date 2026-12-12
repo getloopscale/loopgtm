@@ -2,8 +2,8 @@
  * What the server answers and the interface reads, typed once for both. Dates travel as ISO 8601 strings,
  * because that is what JSON carries.
  */
-
 import type { ChartSpec, MetricResult } from './analysis'
+import type { BrandProposalView } from './brand'
 import type { BotLook } from './bot-look'
 import type { MmmCurve } from './mmm'
 
@@ -211,6 +211,8 @@ export type QueueEntry = {
   projectName: string
   /** For a blog card, where the site serves its article in each language once it is deployed. */
   articleUrls?: string[]
+  /** For a brand card, the kit change it proposes and its renders before and after. */
+  brand?: BrandProposalView
 }
 
 /** What the owner can do to a waiting card, as `POST /api/queue/:id` takes it. */

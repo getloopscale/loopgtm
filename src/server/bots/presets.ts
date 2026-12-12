@@ -44,12 +44,22 @@ export const BOT_TOOLS = [
   'browser',
   // Puts an X post the bot wrote itself in the approval queue, under the bot's handle.
   'queue_x_post',
+  // Reads the project's brand kit, and proposes a change to it as an approval card: the kit
+  // changes only when the owner approves it.
+  'read_brand',
+  'propose_brand_change',
 ] as const
 
 export type BotTool = (typeof BOT_TOOLS)[number]
 
 /** Names on a bot's list that stand for tools its turn builds, rather than one chat agent tool. */
-export const TURN_BUILT_TOOLS: readonly BotTool[] = ['browser', 'queue_x_post']
+export const TURN_BUILT_TOOLS: readonly BotTool[] = [
+  'browser',
+  'queue_x_post',
+  // The chat has these too, with a project argument; a bot's are bound to its own project.
+  'read_brand',
+  'propose_brand_change',
+]
 
 export type PresetBot = {
   handle: string
@@ -131,8 +141,8 @@ export const PRESET_BOTS: readonly PresetBot[] = [
     role: 'Makes the images and short videos',
     voice: 'Visual and concrete. Describes what the viewer sees.',
     instructions:
-      'Make short videos for TikTok and Reels from the project site, following the design guide. Nothing is posted; the video shows on the Videos page.',
-    tools: [...ALWAYS, 'read_document', 'make_video'],
+      'Make short videos for TikTok and Reels from the project site, in the project brand kit. Nothing is posted; the video shows on the Videos page. Read the kit with read_brand; when the owner asks for a change to it, propose it with propose_brand_change, and say that it waits for approval in the queue.',
+    tools: [...ALWAYS, 'read_document', 'make_video', 'read_brand', 'propose_brand_change'],
     tasks: [],
   },
   {

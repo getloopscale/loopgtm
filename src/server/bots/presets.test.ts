@@ -53,6 +53,12 @@ describe('the preset team', () => {
     }
   })
 
+  it('lets @pixel read the brand kit and propose changes to it, and nobody else', () => {
+    const withBrand = PRESET_BOTS.filter((b) => b.tools.includes('propose_brand_change'))
+    expect(withBrand.map((b) => b.handle)).toEqual(['pixel'])
+    expect(withBrand[0]!.tools).toContain('read_brand')
+  })
+
   it('writes a voice and instructions for every bot', () => {
     for (const bot of PRESET_BOTS) {
       expect(bot.name.trim()).not.toBe('')

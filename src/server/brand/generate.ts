@@ -12,6 +12,7 @@ import {
   type FontFaceSource,
   type LogoCandidate,
 } from './sources'
+import type { QueuePreview } from './propose'
 import { activate, activeKit, createVersion, storeAsset, type BrandVersion } from './store'
 import { checkSvg, SVG_MAX_BYTES, UnsafeSvgError } from './svg'
 
@@ -471,7 +472,7 @@ export type GenerateResult = {
  * chooses colours, fonts and logos from what the site serves; a draft the checks refuse is asked
  * for again once with the error, and a second refusal throws `BrandGenerationError`. The server
  * then downloads the fonts and the logo itself. With no active kit the version is activated at
- * once; otherwise it stays `proposed`, built on the active version.
+ * once; otherwise it stays `proposed`, built on the active version, and goes to the approval queue.
  */
 export async function generateBrand(
   db: Database,
@@ -482,6 +483,11 @@ export async function generateBrand(
     author?: string
     /** Called before each model call, so a job can extend its lease. */
     beforeModel?: () => Promise<void>
+    /**
+     * Queues the previews and the approval card of a proposal, so a kit generated while another
+     * is active reaches the owner. Called only for a proposal.
+     */
+    queuePreview: QueuePreview
   },
 ): Promise<GenerateResult> {
   const [project] = await db.select().from(projects).where(eq(projects.id, projectId))
@@ -558,6 +564,11 @@ export async function generateBrand(
     baseVersionId: active?.id ?? null,
   })
   const final = active ? version : await activate(db, version.id)
+  if (active) {
+    // The job input caps a rationale at 400 characters, as the tools do.
+    const why = `Generated from ${project.siteUrl}: ${draft.summary}`.slice(0, 400)
+    await deps.queuePreview(version.id, why)
+  }
   return { version: final.number, versionId: final.id, state: final.state, notes }
 }
 

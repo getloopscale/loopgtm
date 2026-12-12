@@ -206,6 +206,25 @@ describe('the tool that queues an X post a bot wrote', () => {
   })
 })
 
+describe('the brand tools of a bot', () => {
+  it('gives @pixel read_brand and propose_brand_change bound to its own project', () => {
+    const tools = turnTools(bot('pixel'), 'app', 0).filter((t) =>
+      ['read_brand', 'propose_brand_change'].includes(t.name),
+    )
+    expect(tools.map((t) => t.name).sort()).toEqual(['propose_brand_change', 'read_brand'])
+    // Bound: the model cannot name another project.
+    for (const t of tools) {
+      expect(JSON.stringify(t.inputSchema)).not.toContain('projectId')
+    }
+  })
+
+  it('leaves them out of a bot that does not have them', () => {
+    const names = turnTools(bot('quill'), 'app', 0).map((t) => t.name)
+    expect(names).not.toContain('read_brand')
+    expect(names).not.toContain('propose_brand_change')
+  })
+})
+
 describe('the prompt of an analyst', () => {
   it('tells @gauge and @atlas to cite every number and to draw with make_chart', () => {
     for (const handle of ['gauge', 'atlas']) {

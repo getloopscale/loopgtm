@@ -116,6 +116,13 @@ describe('decide', () => {
       decide(draft({ status: 'needs_check', approvedBy: 'owner' }), { action: 'approve' }, now),
     ).toThrow(/not waiting for a decision/)
   })
+
+  it('refuses to edit a brand kit proposal, whose text is the list of its changes', () => {
+    const proposal = draft({ channel: 'brand', agent: 'pixel' })
+    expect(() =>
+      decide(proposal, { action: 'edit', body: 'Accent (light): #556B00 → #000000' }, now),
+    ).toThrow(DecisionError)
+  })
 })
 
 describe('the publish gate', () => {
@@ -152,6 +159,15 @@ describe('the publish gate', () => {
     expect(() => autopilotApproval(draft({ channel: 'blog', status: 'skipped' }), now)).toThrow(
       DecisionError,
     )
+  })
+
+  it('never lets the autopilot activate a brand kit, even when it approved the card', () => {
+    expect(() => autopilotApproval(draft({ channel: 'brand', agent: 'pixel' }), now)).toThrow(
+      DecisionError,
+    )
+    expect(
+      publishGate(draft({ status: 'approved', channel: 'brand', approvedBy: 'autopilot:pixel' })),
+    ).toEqual({ allowed: false, reason: 'only a person can approve a brand card' })
   })
 
   it('never lets a skipped or published card through', () => {

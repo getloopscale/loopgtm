@@ -22,6 +22,9 @@ export function contrast(a: string, b: string) {
 
 const hex = z.string().regex(HEX_COLOR, 'Expected a colour written as # and six hex digits')
 
+/** The approval queue channel of a brand kit proposal: approving it activates the version. */
+export const BRAND_CHANNEL = 'brand'
+
 const palette = z.object({
   background: hex,
   surface: hex,
@@ -42,6 +45,11 @@ const fontFile = z.object({
   weight: z.string().regex(/^\d{3}( \d{3})?$/),
   style: z.enum(['normal', 'italic']),
 })
+
+/** The colours of one mode, for a proposal that changes some of them. */
+export const brandPaletteSchema = palette
+export const brandFontFileSchema = fontFile
+export const brandHexSchema = hex
 
 const font = z.object({
   family: z.string().regex(/^[A-Za-z0-9 ]{2,40}$/),
@@ -215,4 +223,32 @@ export type BrandVersionView = {
 export type BrandView = {
   active: (BrandVersionView & { kit: BrandKit }) | null
   versions: BrandVersionView[]
+}
+
+/** One change a proposal makes, as the approval card lists it. `color` draws both values as swatches. */
+export type BrandChange = {
+  label: string
+  before: string | null
+  after: string | null
+  color: boolean
+}
+
+/** The sample renders of one version as the panel shows them: image addresses, or null when absent. */
+export type BrandPreviewView = {
+  cover: string | null
+  figure: string | null
+  videoFrame: string | null
+  /** Why the video frame could not be rendered, when it could not. */
+  videoFrameError?: string
+}
+
+/** A brand kit proposal on its approval card: what changes, and the renders before and after it. */
+export type BrandProposalView = {
+  version: number
+  /** The version it was built on; null when the project had no kit. */
+  baseVersion: number | null
+  state: BrandVersionState
+  changes: BrandChange[]
+  before: BrandPreviewView | null
+  after: BrandPreviewView | null
 }

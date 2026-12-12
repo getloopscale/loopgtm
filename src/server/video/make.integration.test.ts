@@ -48,7 +48,7 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
   const ctx = () => ({ db, signal: new AbortController().signal, extendLease: async () => {} })
 
   /** A render service that writes what the real one would, without Chrome. */
-  const fakeRenderer = (fail?: string): Renderer => ({
+  const fakeRenderer = (fail?: string): Pick<Renderer, 'shots' | 'render'> => ({
     shots: vi.fn(async (folder: string) => {
       for (const n of [1, 2]) await writeFile(join(dir, folder, `shot-${n}.png`), 'png')
       return [

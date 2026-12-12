@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm'
 import { resolveWebSearchAdapter, screenedFetch } from 'loopzero-agents/tools'
 
 import { generateBrand, modelDraft, queueBrandAfterDocuments } from '../brand/generate'
+import { backendQueuePreview } from '../brand/tools'
 import { crawlSite } from '../crawl/crawl'
 import { finishRun, postgresPageStore, startRun } from '../crawl/pg-store'
 import type { Database } from '../db'
@@ -108,6 +109,7 @@ export async function runGenerateBrand(
     generate: modelDraft(projectId, signal),
     author,
     beforeModel: () => extendLease(LEASE_PER_BRAND_CALL_SECONDS),
+    queuePreview: backendQueuePreview,
   })
   const notes = result.notes.length > 0 ? ` ${result.notes.join('; ')}.` : ''
   return `Brand kit version ${result.version} generated from the site, ${result.state}.${notes}`

@@ -128,6 +128,54 @@ describe('the queue page', () => {
     expect(card.getByText('The pricing page changed this week.')).toBeDefined()
   })
 
+  it('shows a brand proposal with swatches, before and after images, and no Edit', async () => {
+    const proposal: QueueEntry = {
+      ...entry(
+        draft('k1', 'draft', {
+          agent: 'pixel',
+          channel: 'brand',
+          title: 'Brand kit version 2',
+          body: 'Accent (light): #556B00 → #2C5E99',
+          rationale: 'The owner asked for blue',
+        }),
+      ),
+      brand: {
+        version: 2,
+        baseVersion: 1,
+        state: 'proposed',
+        changes: [{ label: 'Accent (light)', before: '#556B00', after: '#2C5E99', color: true }],
+        before: { cover: '/api/images/c1', figure: '/api/images/f1', videoFrame: '/api/images/v1' },
+        after: {
+          cover: '/api/images/c2',
+          figure: '/api/images/f2',
+          videoFrame: null,
+          videoFrameError: 'The render service at http://renderer:8090 is unreachable',
+        },
+      },
+    }
+    serve({ 'GET /api/queue': { body: [proposal] } })
+    mount()
+    const card = within(await section(en.queue.waiting))
+    expect(card.getByText('Brand kit')).toBeDefined()
+    const changes = within(card.getByRole('list', { name: en.queue.brand.changes }))
+    expect(changes.getByText('Accent (light)')).toBeDefined()
+    expect(changes.getByText('#556B00')).toBeDefined()
+    expect(changes.getByText('#2C5E99')).toBeDefined()
+    const image = (name: string) => card.getByRole('img', { name }).getAttribute('src')
+    expect(image(`${en.queue.brand.before}: ${en.queue.brand.cover}`)).toBe('/api/images/c1')
+    expect(image(`${en.queue.brand.after}: ${en.queue.brand.cover}`)).toBe('/api/images/c2')
+    expect(image(`${en.queue.brand.before}: ${en.queue.brand.figure}`)).toBe('/api/images/f1')
+    expect(image(`${en.queue.brand.after}: ${en.queue.brand.figure}`)).toBe('/api/images/f2')
+    expect(image(`${en.queue.brand.before}: ${en.queue.brand.videoFrame}`)).toBe('/api/images/v1')
+    expect(card.getByText(en.queue.brand.frameUnavailable)).toBeDefined()
+    expect(
+      card.getByText('The render service at http://renderer:8090 is unreachable'),
+    ).toBeDefined()
+    expect(card.getByRole('button', { name: en.queue.approve })).toBeDefined()
+    expect(card.getByRole('button', { name: en.queue.skip })).toBeDefined()
+    expect(card.queryByRole('button', { name: en.queue.edit })).toBeNull()
+  })
+
   it('renders a waiting blog article as Markdown, with headings and citation links', async () => {
     const article = entry(
       draft('b1', 'draft', {
