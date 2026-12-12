@@ -1,7 +1,13 @@
 import { RateLimitError } from 'loopzero-sdk/errors'
 import { describe, expect, it } from 'vitest'
 
-import { isModelLimitError, modelChoices, withModelFallback, type ModelChoice } from './fallback'
+import {
+  isModelLimitError,
+  isProviderBusyError,
+  modelChoices,
+  withModelFallback,
+  type ModelChoice,
+} from './fallback'
 
 const primary: ModelChoice = { model: 'openai-chatgpt/gpt-6.2-sol' }
 const reserve: ModelChoice = { model: 'google/gemini-flash-latest', apiKey: 'g-key' }
@@ -29,6 +35,27 @@ describe('telling a usage limit from other failures', () => {
     expect(isModelLimitError(new Error('google API error: invalid_request (HTTP 400)'))).toBe(false)
     expect(isModelLimitError(new Error('@scout cannot start "geo"'))).toBe(false)
     expect(isModelLimitError(new Error('failed', { cause: 'unknown (HTTP 404)' }))).toBe(false)
+  })
+})
+
+describe('telling a provider that is too busy from other failures', () => {
+  it('knows an overloaded or unavailable provider, also as the cause of a wrapped error', () => {
+    expect(
+      isProviderBusyError(
+        new Error(
+          'Delegation to agent "x" failed: Our servers are currently overloaded. Please try again later. (server_is_overloaded)',
+        ),
+      ),
+    ).toBe(true)
+    expect(
+      isProviderBusyError(new Error('failed', { cause: 'service_unavailable (HTTP 503)' })),
+    ).toBe(true)
+  })
+
+  it('leaves a usage limit, a refusal and a crash to their own handling', () => {
+    expect(isProviderBusyError(new RateLimitError('slow down'))).toBe(false)
+    expect(isProviderBusyError(new Error('Invalid input for submit_result: summary'))).toBe(false)
+    expect(isProviderBusyError(new Error('worker killed'))).toBe(false)
   })
 })
 

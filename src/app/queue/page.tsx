@@ -2,10 +2,12 @@ import { Alert, Button, Input, Textarea } from '@getloopscale/ui'
 import { Markdown } from 'loopzero-ui/markdown'
 import { CheckCheck, CircleAlert, ExternalLink, Inbox } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
+import { Link } from 'react-router'
 
 import { BRAND_CHANNEL, type BrandChange, type BrandPreviewView } from '../../shared/brand'
 import { BRAVE_SUBMIT_URL } from '../../shared/brave'
 import { postIssues } from '../../shared/limits'
+import { MEETING_CHANNEL } from '../../shared/meetings'
 import type { DraftView, QueueDecision, QueueEntry } from '../../shared/panel'
 import { ChannelTag, StatusBadge } from '../components/drafts'
 import { PageHeader, Quiet, READABLE, STACK, Surface } from '../components/ui/Surface'
@@ -231,6 +233,46 @@ function BrandProposal({ entry }: { entry: QueueEntry }) {
   )
 }
 
+/**
+ * A meeting action: who does it, the number it moves and by when, and the meeting it came from.
+ * Approving starts the owner bot; the card itself is never edited.
+ */
+function MeetingActionCard({ entry }: { entry: QueueEntry }) {
+  const { t } = useCopy()
+  const c = t.queue.meeting
+  const action = entry.meeting!
+  return (
+    <div className={`space-y-2 ${READABLE}`}>
+      {entry.draft.title ? <h3 className="text-sm font-semibold">{entry.draft.title}</h3> : null}
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+        <dt className="text-muted-foreground">{c.owner}</dt>
+        <dd className="font-mono text-xs leading-5">@{action.owner}</dd>
+        <dt className="text-muted-foreground">{c.iceLabel}</dt>
+        <dd className="font-mono text-xs leading-5">{action.ice.toFixed(1)}</dd>
+        <dt className="text-muted-foreground">{c.measureLabel}</dt>
+        <dd>
+          {c.measure(
+            action.metricLabel,
+            action.baselineText,
+            action.targetText,
+            action.deadlineDays,
+          )}
+        </dd>
+      </dl>
+      {entry.draft.rationale ? (
+        <p className="text-sm text-muted-foreground">{entry.draft.rationale}</p>
+      ) : null}
+      <Link
+        to={`/meetings?project=${entry.draft.projectId}&meeting=${action.meetingId}`}
+        className="inline-block text-sm underline underline-offset-2"
+      >
+        {c.open}
+      </Link>
+      <p className="text-xs text-muted-foreground">{c.approveNote}</p>
+    </div>
+  )
+}
+
 /** A card waiting for the owner: approve it, edit its text in place, or skip it with a reason. */
 function WaitingCard({
   entry,
@@ -243,6 +285,8 @@ function WaitingCard({
   const { draft } = entry
   // A brand proposal's text is its change list: it is approved or skipped, never edited.
   const brand = draft.channel === BRAND_CHANNEL && entry.brand !== undefined
+  // A meeting action is the action the meeting agreed on: approved or skipped, never edited.
+  const meeting = draft.channel === MEETING_CHANNEL && entry.meeting !== undefined
   const [mode, setMode] = useState<'read' | 'edit' | 'skip'>('read')
   const [body, setBody] = useState(draft.body)
   const [reason, setReason] = useState('')
@@ -300,7 +344,13 @@ function WaitingCard({
         <StatusBadge status={draft.status} />
       </div>
       <Meta entry={entry} />
-      {brand ? <BrandProposal entry={entry} /> : <Content draft={draft} editor={editor} />}
+      {brand ? (
+        <BrandProposal entry={entry} />
+      ) : meeting ? (
+        <MeetingActionCard entry={entry} />
+      ) : (
+        <Content draft={draft} editor={editor} />
+      )}
 
       {mode === 'skip' ? (
         <form onSubmit={skip} className={`flex flex-wrap items-end gap-2 ${READABLE}`}>
@@ -345,7 +395,7 @@ function WaitingCard({
           <Button size="sm" disabled={busy} onClick={() => void act({ action: 'approve' })}>
             {t.queue.approve}
           </Button>
-          {draft.channel === BRAND_CHANNEL ? null : (
+          {draft.channel === BRAND_CHANNEL || draft.channel === MEETING_CHANNEL ? null : (
             <Button
               size="sm"
               variant="secondary"

@@ -1,6 +1,6 @@
-import { and, eq, gte, lt, ne, sql } from 'drizzle-orm'
+import { and, eq, gte, lt, notInArray, sql } from 'drizzle-orm'
 
-import { BRAND_CHANNEL } from '../../shared/brand'
+import { NOT_PUBLISHED_CHANNELS } from '../../shared/meetings'
 import type { PublishedWeekView } from '../../shared/panel'
 import type { Database } from '../db'
 import { drafts } from '../db/schema'
@@ -29,8 +29,9 @@ export async function publishedByWeek(
       and(
         eq(drafts.projectId, projectId),
         eq(drafts.status, 'published'),
-        // An approved brand kit change is "published" in the queue, but nothing went out.
-        ne(drafts.channel, BRAND_CHANNEL),
+        // An approved brand kit change or meeting action is "published" in the queue, but nothing
+        // went out.
+        notInArray(drafts.channel, [...NOT_PUBLISHED_CHANNELS]),
         gte(drafts.publishedAt, new Date(`${from}T00:00:00Z`)),
       ),
     )
@@ -59,7 +60,7 @@ export async function publishedByDay(
       and(
         eq(drafts.projectId, projectId),
         eq(drafts.status, 'published'),
-        ne(drafts.channel, BRAND_CHANNEL),
+        notInArray(drafts.channel, [...NOT_PUBLISHED_CHANNELS]),
         gte(drafts.publishedAt, new Date(`${from}T00:00:00Z`)),
         lt(drafts.publishedAt, new Date(Date.parse(`${to}T00:00:00Z`) + 86_400_000)),
       ),

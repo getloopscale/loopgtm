@@ -10,6 +10,7 @@ describe('what the palette offers', () => {
       overview,
       first,
       bots,
+      meetings,
       second,
       queue,
       calendar,
@@ -28,6 +29,11 @@ describe('what the palette offers', () => {
     expect(overview).toMatchObject({ id: 'go:/', label: en.places.overview, hint: 'G then H' })
     expect(first).toMatchObject({ id: 'go:/projects', label: en.places.projects, hint: 'G then P' })
     expect(bots).toMatchObject({ id: 'go:/bots', label: en.places.bots, hint: 'G then B' })
+    expect(meetings).toMatchObject({
+      id: 'go:/meetings',
+      label: en.places.meetings,
+      hint: 'G then M',
+    })
     expect(second).toMatchObject({
       id: 'go:/strategy',
       label: en.places.strategy,
@@ -78,6 +84,7 @@ describe('what the palette offers', () => {
       '/chat',
       '/geo',
       '/influencers',
+      '/meetings',
       '/projects',
       '/queue',
       '/seo',

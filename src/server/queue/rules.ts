@@ -1,5 +1,15 @@
 import { BRAND_CHANNEL } from '../../shared/brand'
 import { postIssues } from '../../shared/limits'
+import { MEETING_CHANNEL } from '../../shared/meetings'
+
+/**
+ * Cards that are approved or skipped as they are, with why an edit is refused: a brand proposal's
+ * text is its change list, and a meeting action's is the action the meeting agreed on.
+ */
+const NOT_EDITABLE: ReadonlyMap<string, string> = new Map([
+  [BRAND_CHANNEL, 'A brand kit proposal cannot be edited; skip it and ask the bot for another'],
+  [MEETING_CHANNEL, 'An action card cannot be edited; skip it and call another meeting'],
+])
 
 /** Where a card is. `needs_check` means a publish may or may not have reached the platform. */
 export type DraftStatus =
@@ -125,11 +135,8 @@ export function decide(
       }
     }
     case 'edit': {
-      if (draft.channel === BRAND_CHANNEL) {
-        throw new DecisionError(
-          'A brand kit proposal cannot be edited; skip it and ask the bot for another',
-        )
-      }
+      const refusal = NOT_EDITABLE.get(draft.channel)
+      if (refusal) throw new DecisionError(refusal)
       const issues = postIssues(draft.channel, decision.body)
       if (issues.length) {
         throw new DoesNotFitError(`The edit does not fit ${draft.channel}: ${issues.join('; ')}`)

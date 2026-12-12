@@ -1,6 +1,6 @@
 import { tool } from 'loopzero/server/define'
 
-import { ChartSpecError, chartSpec, planChart } from '../../shared/analysis'
+import { ChartSpecError, chartSpec, planChart, type MetricResult } from '../../shared/analysis'
 import {
   METRIC_GUIDE,
   METRIC_NAMES,
@@ -19,7 +19,7 @@ const CITE_RULE =
   'Write every number of your answer as its cite token, exactly as given, such as [[q1.last.visits]]: the server replaces it with the value. Never type a number yourself, not even a rounded or computed one; if you need a figure that is not here, say you do not have it.'
 
 /** The tool output for one result: its rows and figures, each value with the token that cites it. */
-export function describeResult(ref: string, result: Awaited<ReturnType<typeof runMetric>>) {
+export function describeResult(ref: string, result: MetricResult) {
   const measures = result.columns.filter((c) => c.role === 'measure')
   return JSON.stringify({
     result: ref,

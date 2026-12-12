@@ -330,6 +330,13 @@
       "when": 1797045331751,
       "tag": "0046_pixel_symbol_tool",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1797083951896,
+      "tag": "0047_meetings",
+      "breakpoints": true
     }
   ]
 }
