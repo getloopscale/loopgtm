@@ -18,6 +18,7 @@ import {
   IGNORED_VARIABLES,
   siteHosts,
 } from './cloudflare'
+import { demoAnalytics, demoDaily, demoDataEnabled, warnDemoData } from './demo'
 import { publishedByWeek } from './published'
 import { analyticsReport } from './report'
 
@@ -47,6 +48,14 @@ export async function projectAnalytics(projectId: string, weeks: number): Promis
     .from(projects)
     .where(eq(projects.id, projectId))
   if (!project) throw new Error(`Project ${projectId} does not exist`)
+  if (demoDataEnabled()) {
+    warnDemoData()
+    return demoAnalytics({
+      weeks,
+      today: new Date().toISOString().slice(0, 10),
+      published: (from) => publishedByWeek(getDb(), projectId, from),
+    })
+  }
   const cloudflare = cloudflareConfig()
   const hosts = siteHosts(project.siteUrl)
   const databaseId = project.signupsDatabaseId
@@ -99,6 +108,10 @@ export async function projectDaily(
     .from(projects)
     .where(eq(projects.id, projectId))
   if (!project) throw new Error(`Project ${projectId} does not exist`)
+  if (demoDataEnabled()) {
+    warnDemoData()
+    return demoDaily(range, new Date().toISOString().slice(0, 10))
+  }
   const cloudflare = cloudflareConfig()
   const databaseId = project.signupsDatabaseId
   const visits = async (): Promise<DailySources['visits']> => {

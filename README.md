@@ -143,6 +143,9 @@ every other integration), connect the ChatGPT subscription the agents run on, an
 [`.env.example`](./.env.example) describes every variable. [`AGENTS.md`](./AGENTS.md) has the commands and
 conventions for changing the code.
 
+To try the analyst and the charts before connecting Cloudflare or Google, set `LOOPGTM_DEMO_DATA=1`:
+every project then shows the sample analytics of a made up shop, and each citation says so.
+
 The agents use LoopZero's Codex device login, so there is no model API key. The credential is kept
 with mode 0600 in `~/.loopgtm`, apart from `~/.loopzero`: a refresh token changes on every refresh,
 so two apps that share one login sign each other out.
