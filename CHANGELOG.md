@@ -13,7 +13,7 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Bots can hold a meeting: the one who calls it brings teammates, they read the project's numbers,
   propose and challenge ideas, and close with ranked actions that each cite a number and land in
   the approval queue. The owner calls one from the new Meetings page, with a weekly diagnosis or a
-  search and AI answers agenda (#PR)
+  search and AI answers agenda (#105)
 
 ## [0.24.1] - 2026-12-12
 
