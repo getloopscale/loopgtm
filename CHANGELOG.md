@@ -13,6 +13,11 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - LoopGTM generates a project's brand kit from its site after the first strategy run, and on
   demand from the Brand page (#82)
 
+### Changed
+
+- Videos use the brand kit's light palette unless the kit sets videos to dark, which the Brand
+  page shows (#83)
+
 ## [0.19.0] - 2026-12-11
 
 ### Changed

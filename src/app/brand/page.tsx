@@ -289,6 +289,12 @@ function Imagery({ kit }: { kit: BrandKit }) {
       </div>
       <RuleList title={t.brand.imageryRules} rules={kit.imagery.rules} />
       <RuleList title={t.brand.motionRules} rules={kit.motion.rules} />
+      <div className="space-y-1">
+        <h3 className="text-xs font-medium text-muted-foreground">{t.brand.videoMode}</h3>
+        <p className="text-sm">
+          {kit.video?.mode === 'dark' ? t.brand.videoDark : t.brand.videoLight}
+        </p>
+      </div>
     </Surface>
   )
 }
