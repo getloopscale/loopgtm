@@ -17,6 +17,7 @@ import { jobBackend } from '../../db/job-backend'
 import { GoogleAdsScopeMissingError } from '../../google/keyword-planner'
 import { GoogleNotConnectedError } from '../../google/oauth'
 import { KeywordPlannerNotConfiguredError, researchKeywords } from '../../keywords/research'
+import { chatMeetingTool } from '../../meetings/tools'
 import { DOCUMENT_KINDS, type DocumentKind } from '../../strategy/kinds'
 import { runXSearch, xSearchConfig } from '../../xsearch/search'
 
@@ -316,4 +317,5 @@ export const CMO_TOOLS = [
   makeVideoTool,
   fixTool,
   ...brandChatTools(),
+  chatMeetingTool(),
 ]
