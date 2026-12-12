@@ -190,7 +190,12 @@ export function synthesisSchema(
             ease: score,
             kickoff,
             rationale: z.string().min(40).max(1200).describe('Why, citing at least one fact.'),
-            from_ideas: z.array(z.string()).max(MAX_IDEAS * 4),
+            from_ideas: z
+              .array(z.string())
+              .max(MAX_IDEAS * 4)
+              .describe(
+                'The ids of the ideas this action carries out, all of one direction. An idea belongs to one action only.',
+              ),
           }),
         )
         .min(1)
@@ -198,6 +203,21 @@ export function synthesisSchema(
     })
     .superRefine((value, ctx) => {
       addAll(ctx, ['summary'], v.proseIssues(value.summary))
+      const carried = new Map<string, number>()
+      value.actions.forEach((action, i) => {
+        for (const id of new Set(action.from_ideas)) {
+          const earlier = carried.get(id)
+          if (earlier === undefined) carried.set(id, i + 1)
+          else
+            addAll(
+              ctx,
+              ['actions', i, 'from_ideas'],
+              [
+                `${id} is already carried out by action ${earlier}: one direction is one action, so fold them together or drop ${id} here.`,
+              ],
+            )
+        }
+      })
       value.actions.forEach((action, i) => {
         const path: Path = ['actions', i]
         const owner = opts.team.find((t) => t.handle === action.owner.replace(/^@/, ''))

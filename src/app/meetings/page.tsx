@@ -229,7 +229,147 @@ function MeetingList({
   )
 }
 
-function ActionsTable({ actions }: { actions: MeetingActionView[] }) {
+/** The daily reads of a tracked metric as a line, oldest first; nothing below two reads. */
+function Sparkline({
+  label,
+  readings,
+}: {
+  label: string
+  readings: MeetingActionView['readings']
+}) {
+  const { t } = useCopy()
+  if (readings.length < 2) return null
+  const values = readings.map((r) => r.value)
+  const min = Math.min(...values)
+  const span = Math.max(...values) - min || 1
+  const [w, h] = [64, 18]
+  const points = values
+    .map((v, i) => `${(i / (values.length - 1)) * w},${h - 1 - ((v - min) / span) * (h - 2)}`)
+    .join(' ')
+  return (
+    <svg
+      role="img"
+      aria-label={t.meetings.trend(label)}
+      viewBox={`0 0 ${w} ${h}`}
+      className="mt-1 h-[18px] w-16 overflow-visible text-primary"
+    >
+      <polyline
+        points={points}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
+  )
+}
+
+const OUTCOME_TONE: Record<NonNullable<MeetingActionView['outcome']>, string> = {
+  hit: 'border-success/40 text-success',
+  miss: 'border-destructive/40 text-destructive',
+  unknown: 'border-border text-muted-foreground',
+}
+
+/** Where the action's number stands: its last read, the reads so far and, past the deadline, the outcome. */
+function Tracked({ action }: { action: MeetingActionView }) {
+  const { t } = useCopy()
+  const c = t.meetings
+  if (action.state !== 'started') return null
+  return (
+    <>
+      <span className="block font-mono tabular-nums">{action.currentText ?? c.notRead}</span>
+      <Sparkline label={action.metricLabel} readings={action.readings} />
+      {action.outcome ? (
+        <span
+          className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-[11px] font-medium ${OUTCOME_TONE[action.outcome]}`}
+        >
+          {c.outcomes[action.outcome]}
+        </span>
+      ) : null}
+      {action.outcomeReason ? (
+        <span className="block text-xs text-muted-foreground">{action.outcomeReason}</span>
+      ) : null}
+    </>
+  )
+}
+
+/** Files a held action's card in the queue. */
+function FileButton({ path, onFiled }: { path: string; onFiled: () => void }) {
+  const { t } = useCopy()
+  const c = t.meetings
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
+  return (
+    <>
+      <Button
+        size="sm"
+        variant="secondary"
+        className="mt-1"
+        disabled={busy}
+        onClick={() => {
+          setBusy(true)
+          setError(undefined)
+          void post(path).then(
+            () => {
+              setBusy(false)
+              onFiled()
+            },
+            (e: unknown) => {
+              setBusy(false)
+              setError(e instanceof Error ? e.message : String(e))
+            },
+          )
+        }}
+      >
+        {busy ? c.filing : c.file}
+      </Button>
+      {error ? (
+        <span role="alert" className="block text-xs text-destructive">
+          {error}
+        </span>
+      ) : null}
+    </>
+  )
+}
+
+/** Columns a phone leaves out: the action's own cell repeats them there. */
+const WIDE_ONLY = 'hidden md:table-cell'
+
+/** The action's state, why, and the button that files it when it is held. */
+function Status({
+  action,
+  actionPath,
+  onFiled,
+}: {
+  action: MeetingActionView
+  actionPath: (actionId: string) => string
+  onFiled: () => void
+}) {
+  const { t } = useCopy()
+  const c = t.meetings
+  return (
+    <>
+      <span className="block text-xs font-medium">{c.actionStates[action.state]}</span>
+      {action.stateReason ? (
+        <span className="block text-xs text-muted-foreground">{action.stateReason}</span>
+      ) : null}
+      {action.state === 'held' ? (
+        <FileButton path={`${actionPath(action.id)}/file`} onFiled={onFiled} />
+      ) : null}
+    </>
+  )
+}
+
+function ActionsTable({
+  actions,
+  actionPath,
+  onFiled,
+}: {
+  actions: MeetingActionView[]
+  /** The address of an action of this meeting. */
+  actionPath: (actionId: string) => string
+  onFiled: () => void
+}) {
   const { t } = useCopy()
   const c = t.meetings
   return (
@@ -242,7 +382,8 @@ function ActionsTable({ actions }: { actions: MeetingActionView[] }) {
             <th className={TABLE.th}>{c.measureHead}</th>
             <th className={`${TABLE.th} text-right`}>{c.deadline}</th>
             <th className={`${TABLE.th} text-right`}>{c.ice}</th>
-            <th className={TABLE.th}>{c.status}</th>
+            <th className={`${TABLE.th} ${WIDE_ONLY}`}>{c.status}</th>
+            <th className={`${TABLE.th} ${WIDE_ONLY}`}>{c.tracked}</th>
           </tr>
         </thead>
         <tbody>
@@ -251,6 +392,11 @@ function ActionsTable({ actions }: { actions: MeetingActionView[] }) {
               <td className={`${TABLE.td} min-w-56`}>
                 <span className="block font-medium">{a.title}</span>
                 <span className="block text-xs text-muted-foreground">{a.metricLabel}</span>
+                {/* On a phone the last columns are off the screen, so the row says it here. */}
+                <div className="mt-2 space-y-1 md:hidden">
+                  <Status action={a} actionPath={actionPath} onFiled={onFiled} />
+                  <Tracked action={a} />
+                </div>
               </td>
               <td className={`${TABLE.td} font-mono text-xs`}>@{a.owner}</td>
               <td className={`${TABLE.td} whitespace-nowrap font-mono tabular-nums`}>
@@ -258,11 +404,11 @@ function ActionsTable({ actions }: { actions: MeetingActionView[] }) {
               </td>
               <td className={TABLE.number}>{a.deadlineDays}</td>
               <td className={TABLE.number}>{a.ice.toFixed(1)}</td>
-              <td className={TABLE.td}>
-                <span className="block text-xs font-medium">{c.actionStates[a.state]}</span>
-                {a.stateReason ? (
-                  <span className="block text-xs text-muted-foreground">{a.stateReason}</span>
-                ) : null}
+              <td className={`${TABLE.td} ${WIDE_ONLY}`}>
+                <Status action={a} actionPath={actionPath} onFiled={onFiled} />
+              </td>
+              <td className={`${TABLE.td} min-w-36 ${WIDE_ONLY}`}>
+                <Tracked action={a} />
               </td>
             </tr>
           ))}
@@ -393,7 +539,11 @@ function MeetingDetail({ projectId, meetingId }: { projectId: string; meetingId:
 
       {view.actions.length > 0 ? (
         <Surface title={c.actions}>
-          <ActionsTable actions={view.actions} />
+          <ActionsTable
+            actions={view.actions}
+            actionPath={(id) => `/api/projects/${projectId}/meetings/${meetingId}/actions/${id}`}
+            onFiled={() => void read.reload()}
+          />
         </Surface>
       ) : null}
 

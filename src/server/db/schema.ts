@@ -27,6 +27,7 @@ import type { MmmResultView } from '../../shared/panel'
 import type { WeekStep, WeekSummary } from '../../shared/week'
 import type {
   ActionKickoff,
+  ActionOutcome,
   ActionState,
   MeetingAgenda,
   MeetingOrigin,
@@ -1385,7 +1386,9 @@ export const meetingActions = pgTable(
     tracker: jsonb('tracker').$type<{ origin: PackOrigin; at: string; column: string }>(),
     currentValue: doublePrecision('current_value'),
     currentReadAt: timestamp('current_read_at', { withTimezone: true }),
-    outcome: text('outcome').$type<'hit' | 'miss' | 'unknown'>(),
+    outcome: text('outcome').$type<ActionOutcome>(),
+    /** Why the outcome is unknown: the source that could not be read after the grace days. */
+    outcomeReason: text('outcome_reason'),
     outcomeAt: timestamp('outcome_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -1395,4 +1398,21 @@ export const meetingActions = pgTable(
     index('meeting_actions_deadline_idx').on(t.state, t.deadlineAt),
     uniqueIndex('meeting_actions_draft_idx').on(t.draftId),
   ],
+)
+
+/**
+ * The tracked value of a started action, one per UTC day: the sparkline on the meeting page, and
+ * what makes the daily read idempotent.
+ */
+export const meetingActionReadings = pgTable(
+  'meeting_action_readings',
+  {
+    actionId: uuid('action_id')
+      .notNull()
+      .references(() => meetingActions.id, { onDelete: 'cascade' }),
+    day: date('day', { mode: 'string' }).notNull(),
+    value: doublePrecision('value').notNull(),
+    readAt: timestamp('read_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.actionId, t.day] })],
 )

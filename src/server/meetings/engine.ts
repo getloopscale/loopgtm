@@ -42,14 +42,19 @@ import { notifyMeeting } from './notify'
 import { buildPack } from './pack/build'
 import type { PackEntry } from './pack/facts'
 import type { PackDeps } from './pack/sources'
-import { meetingSystemPrompt, roundMessage, type SaidTurn, type Speaker } from './prompts'
+import {
+  meetingSystemPrompt,
+  roundMessage,
+  type IdeaOnTable,
+  type SaidTurn,
+  type Speaker,
+} from './prompts'
 import {
   critiqueSchema,
   ideasSchema,
   rankActions,
   readingSchema,
   synthesisSchema,
-  type IdeaRef,
   type Synthesis,
   type Teammate,
 } from './rounds'
@@ -113,10 +118,10 @@ export class MeetingNoActionError extends MeetingFailure {
   }
 }
 
-/** The meeting spent the calls this round may use. */
+/** The meeting spent the calls this call may use; a retry names the try it could not repeat. */
 class BudgetSpentError extends Error {
-  constructor() {
-    super('call budget spent')
+  constructor(retryOf?: string) {
+    super(retryOf ? `call budget spent before a retry of: ${retryOf}` : 'call budget spent')
     this.name = 'BudgetSpentError'
   }
 }
@@ -138,10 +143,19 @@ type Room = {
   validator: MeetingValidator
   seats: Seat[]
   team: TeamBot[]
+  /**
+   * The turns of rounds 1 to 3 that have not taken their first call yet, as `<round>:<handle>`. A
+   * retry keeps a call for each of them, so it can never leave a planned turn without one.
+   */
+  planned: Set<string>
+  /** Calls are taken one at a time, so a retry reads `planned` and the count as one. */
+  callQueue: Promise<unknown>
 }
 
-/** Takes one call from the budget, keeping `reserved` calls for the synthesis. */
-async function takeCall(db: Database, meetingId: string, reserved: number) {
+const turnKey = (round: MeetingRound, handle: string) => `${round}:${handle}`
+
+/** Takes one call from the budget, keeping `reserved` calls for the calls still planned. */
+async function takeCall(db: Database, meetingId: string, reserved: number, retryOf?: string) {
   const [row] = await db
     .update(meetings)
     .set({ callsUsed: sql`${meetings.callsUsed} + 1`, updatedAt: new Date() })
@@ -152,7 +166,33 @@ async function takeCall(db: Database, meetingId: string, reserved: number) {
       ),
     )
     .returning({ id: meetings.id })
-  if (!row) throw new BudgetSpentError()
+  if (!row) throw new BudgetSpentError(retryOf)
+}
+
+/**
+ * Takes the call of one try of a turn. A turn's first call in rounds 1 to 3 keeps the synthesis's
+ * calls; a retry also keeps one for every planned turn still waiting for its first, so only the
+ * spare calls pay for it. The synthesis comes last and keeps nothing.
+ */
+async function takeTurnCall(
+  room: Room,
+  round: MeetingRound,
+  handle: string,
+  retryOf: string | undefined,
+) {
+  const take = async () => {
+    const key = turnKey(round, handle)
+    const first = room.planned.has(key)
+    const reserved = round === 4 ? 0 : first ? SYNTHESIS_CALLS : SYNTHESIS_CALLS + room.planned.size
+    try {
+      await takeCall(room.db, room.meeting.id, reserved, first ? undefined : retryOf)
+    } finally {
+      room.planned.delete(key)
+    }
+  }
+  const turn = room.callQueue.then(take, take)
+  room.callQueue = turn.catch(() => undefined)
+  return turn
 }
 
 type CallOutcome<T> =
@@ -172,31 +212,38 @@ async function callOnce<T>(
     schema: z.ZodType<T>
     system: string
     message: string
-    reserved: number
   },
+  /** What the try before this one ended with, when this call is a retry. */
+  retryOf?: string,
 ): Promise<CallOutcome<T>> {
   const { db, deps, meeting } = room
   const ms = deps.turnTimeoutMs ?? TURN_TIMEOUT_MS
   const timeout = AbortSignal.timeout(ms)
   let lastRefusal: string | null = null
+  let previous = retryOf
   try {
     const out = await retryOnNoResult(
       async () => {
-        await takeCall(db, meeting.id, input.reserved)
-        return deps.run({
-          name: `meeting-r${input.round}-${input.handle}`,
-          system: input.system,
-          message: input.message,
-          schema: input.schema,
-          ledger: { agent: `meeting:${input.handle}`, projectId: meeting.projectId },
-          budgetUsd: CALL_BUDGET_USD,
-          maxIterations: CALL_MAX_ITERATIONS,
-          signal: AbortSignal.any([deps.signal, timeout]),
-          onRefused: (m) => {
-            lastRefusal = m
-          },
-          ...(deps.choices ? { choices: deps.choices } : {}),
-        })
+        await takeTurnCall(room, input.round, input.handle, previous)
+        return deps
+          .run({
+            name: `meeting-r${input.round}-${input.handle}`,
+            system: input.system,
+            message: input.message,
+            schema: input.schema,
+            ledger: { agent: `meeting:${input.handle}`, projectId: meeting.projectId },
+            budgetUsd: CALL_BUDGET_USD,
+            maxIterations: CALL_MAX_ITERATIONS,
+            signal: AbortSignal.any([deps.signal, timeout]),
+            onRefused: (m) => {
+              lastRefusal = m
+            },
+            ...(deps.choices ? { choices: deps.choices } : {}),
+          })
+          .catch((error: unknown) => {
+            previous = message(error)
+            throw error
+          })
       },
       { signal: deps.signal, ...(deps.retryDelaysMs ? { delaysMs: deps.retryDelaysMs } : {}) },
     )
@@ -229,9 +276,10 @@ async function callOnce<T>(
 async function callModel<T>(room: Room, input: Parameters<typeof callOnce<T>>[1]) {
   const { deps, meeting } = room
   const delays = deps.busyDelaysMs ?? BUSY_RETRY_DELAYS_MS
+  let retryOf: string | undefined
   for (let attempt = 0; ; attempt++) {
     try {
-      return await callOnce(room, input)
+      return await callOnce(room, input, retryOf)
     } catch (error) {
       const wait = delays[attempt]
       if (wait === undefined || deps.signal.aborted || !isProviderBusyError(error)) throw error
@@ -245,6 +293,7 @@ async function callModel<T>(room: Room, input: Parameters<typeof callOnce<T>>[1]
           message: message(error),
         }),
       )
+      retryOf = message(error)
       await sleep(wait, undefined, { signal: deps.signal })
     }
   }
@@ -264,6 +313,7 @@ async function storeTurn(
   },
 ) {
   const { db, meeting, validator } = room
+  room.planned.delete(turnKey(turn.round, turn.handle))
   await db
     .insert(meetingTurns)
     .values({
@@ -317,6 +367,33 @@ function ideasOf(turns: Awaited<ReturnType<typeof turnsOf>>) {
     })
 }
 
+const storedCritiques = z.object({
+  critiques: z.array(z.object({ idea: z.string(), verdict: z.enum(['support', 'challenge']) })),
+})
+
+/** The ideas with who supported and who challenged each in round 3, for the synthesis to sort. */
+function withVerdicts(
+  ideas: ReturnType<typeof ideasOf>,
+  turns: Awaited<ReturnType<typeof turnsOf>>,
+): IdeaOnTable[] {
+  const critiques = turns
+    .filter((t) => t.round === 3 && t.state === 'done')
+    .flatMap((t) => {
+      const parsed = storedCritiques.safeParse(t.payload)
+      return parsed.success ? parsed.data.critiques.map((c) => ({ ...c, by: t.handle })) : []
+    })
+  return ideas.map((idea) => {
+    const on = critiques.filter((c) => c.idea === idea.id)
+    return {
+      ...idea,
+      verdicts: {
+        support: on.filter((c) => c.verdict === 'support').map((c) => c.by),
+        challenge: on.filter((c) => c.verdict === 'challenge').map((c) => c.by),
+      },
+    }
+  })
+}
+
 function said(turns: Awaited<ReturnType<typeof turnsOf>>, before: MeetingRound): SaidTurn[] {
   return turns
     .filter((t) => t.round < before && t.state === 'done' && t.template)
@@ -337,7 +414,7 @@ function messageFor(
   seat: Seat,
   round: MeetingRound,
   turns: Awaited<ReturnType<typeof turnsOf>>,
-  extra: { ideas?: (IdeaRef & { title: string })[]; team?: Teammate[]; refused?: string } = {},
+  extra: { ideas?: IdeaOnTable[]; team?: Teammate[]; refused?: string } = {},
 ) {
   const { agenda, validator, meeting } = room
   const stage = room.team.find((t) => t.handle === seat.handle)?.stage
@@ -377,13 +454,11 @@ async function runTurn(
 ) {
   const { validator, meeting } = room
   const base = { round, handle: seat.handle, system: systemFor(room, seat, round) }
-  const reserved = SYNTHESIS_CALLS
   if (round === 1) {
     const out = await callModel(room, {
       ...base,
       schema: readingSchema(validator),
       message: messageFor(room, seat, round, turns),
-      reserved,
     })
     return out.ok
       ? storeTurn(room, {
@@ -402,7 +477,6 @@ async function runTurn(
       ...base,
       schema: ideasSchema(validator),
       message: messageFor(room, seat, round, turns),
-      reserved,
     })
     if (!out.ok)
       return storeTurn(room, { round, handle: seat.handle, state: out.state, error: out.error })
@@ -438,7 +512,6 @@ async function runTurn(
     ...base,
     schema: critiqueSchema(validator, { critic: seat.handle, ideas }),
     message: messageFor(room, seat, round, turns, { ideas }),
-    reserved,
   })
   if (!out.ok)
     return storeTurn(room, { round, handle: seat.handle, state: out.state, error: out.error })
@@ -499,8 +572,11 @@ async function synthesize(room: Room): Promise<Synthesis> {
       handle: convener.handle,
       schema,
       system,
-      message: messageFor(room, convener, 4, turns, { ideas, team: room.team, refused }),
-      reserved: 0,
+      message: messageFor(room, convener, 4, turns, {
+        ideas: withVerdicts(ideas, turns),
+        team: room.team,
+        refused,
+      }),
     })
     if (out.ok) {
       await storeTurn(room, {
@@ -616,6 +692,11 @@ export async function runMeeting(db: Database, meetingId: string, deps: EngineDe
         tasks: b.tasks,
         stage: BOT_STAGES.find((s) => s === b.stage),
       }))
+    const seats = await seatsOf(db, meetingId)
+    const stored = await db
+      .select({ round: meetingTurns.round, handle: meetingTurns.handle })
+      .from(meetingTurns)
+      .where(eq(meetingTurns.meetingId, meetingId))
     const room: Room = {
       db,
       deps,
@@ -629,8 +710,18 @@ export async function runMeeting(db: Database, meetingId: string, deps: EngineDe
         known: [...agenda.questions, meeting.context ?? ''].join('\n'),
         language: meeting.language,
       }),
-      seats: await seatsOf(db, meetingId),
+      seats,
       team,
+      planned: new Set(
+        meeting.state === 'running'
+          ? ([1, 2, 3] as const).flatMap((round) =>
+              seats
+                .filter((s) => !stored.some((t) => t.round === round && t.handle === s.handle))
+                .map((s) => turnKey(round, s.handle)),
+            )
+          : [],
+      ),
+      callQueue: Promise.resolve(),
     }
     if (meeting.state === 'running') {
       for (const round of [1, 2, 3] as const) await runRound(room, round)

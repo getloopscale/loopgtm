@@ -17,13 +17,16 @@ const DAYS = Array.from({ length: 28 }, (_, i) =>
   new Date(Date.UTC(2026, 10, 14 + i)).toISOString().slice(0, 10),
 )
 
-/** 28 days: 70 visits in the 7 days before the last 7, then 49 in the last 7. */
-export function testOverview(): OverviewView {
+/**
+ * 28 days: 70 visits in the 7 days before the last 7, then 49 in the last 7, or 7 times
+ * `lastDaily` when given.
+ */
+export function testOverview(lastDaily = 7): OverviewView {
   const base = {
     days: DAYS,
     visits: {
       state: 'ok' as const,
-      value: { daily: DAYS.map((_, i) => (i >= 21 ? 7 : i >= 14 ? 10 : 3)) },
+      value: { daily: DAYS.map((_, i) => (i >= 21 ? lastDaily : i >= 14 ? 10 : 3)) },
     },
     signups: { state: 'ok' as const, value: { daily: DAYS.map(() => 1) } },
     search: { state: 'missing' as const, reason: 'not_connected' },

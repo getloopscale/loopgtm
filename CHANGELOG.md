@@ -8,6 +8,26 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-12
+
+### Added
+
+- The meeting page follows each started action: its number is read again every day, drawn as a
+  small trend line, and after the deadline it says whether the metric reached the target (#108)
+- A meeting holds its actions while 6 meeting cards already wait in the queue, and a held action
+  has a File button that puts its card in the queue. A meeting card left waiting for 7 days is
+  skipped, with the reason on the card and on its action (#108)
+
+### Changed
+
+- A meeting now closes with one action for each direction its ideas took that survived the
+  critique, instead of folding them into one action, and an idea can back only one action (#108)
+
+### Fixed
+
+- A meeting turn that runs again, because the provider was busy or gave an empty answer, now uses
+  one of two spare calls and can no longer leave a teammate's turn with no call (#108)
+
 ## [0.25.0] - 2026-12-12
 
 ### Added
@@ -704,7 +724,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.25.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.26.0...develop
+[0.26.0]: https://github.com/getloopscale/loopgtm/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/getloopscale/loopgtm/compare/v0.24.1...v0.25.0
 [0.24.1]: https://github.com/getloopscale/loopgtm/compare/v0.24.0...v0.24.1
 [0.24.0]: https://github.com/getloopscale/loopgtm/compare/v0.23.1...v0.24.0
