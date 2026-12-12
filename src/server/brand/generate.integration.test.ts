@@ -65,6 +65,7 @@ describe.skipIf(!url)('generating a brand kit from the site', () => {
   let pool: pg.Pool
   let db: Database
   const projectIds: string[] = []
+  const queuePreview = vi.fn(async (_versionId: string, _rationale: string | null) => undefined)
 
   async function newProject(name: string) {
     const origin = `https://${name}-${Date.now()}-${Math.floor(Math.random() * 1e6)}.test`
@@ -90,8 +91,13 @@ describe.skipIf(!url)('generating a brand kit from the site', () => {
   it('makes version 1 the active kit when the project has none', async () => {
     const project = await newProject('first')
     const { fetch } = site(project.origin)
-    const result = await generateBrand(db, project.id, { fetch, generate: async () => DRAFT })
+    const result = await generateBrand(db, project.id, {
+      fetch,
+      generate: async () => DRAFT,
+      queuePreview,
+    })
     expect(result).toMatchObject({ version: 1, state: 'active' })
+    expect(queuePreview).not.toHaveBeenCalledWith(result.versionId, expect.anything())
     const active = await activeKit(db, project.id)
     expect(active).toMatchObject({ number: 1, origin: 'site', baseVersionId: null })
     const kit = brandKitSchema.parse(active!.kit)
@@ -103,7 +109,7 @@ describe.skipIf(!url)('generating a brand kit from the site', () => {
   it('stores the site font with the licence served next to it, and the logo', async () => {
     const project = await newProject('assets')
     const { fetch, fetched } = site(project.origin)
-    await generateBrand(db, project.id, { fetch, generate: async () => DRAFT })
+    await generateBrand(db, project.id, { fetch, generate: async () => DRAFT, queuePreview })
     const kit = brandKitSchema.parse((await activeKit(db, project.id))!.kit)
     expect(kit.fonts.sans).toMatchObject({ family: 'Hanken Grotesk', licence: 'OFL-1.1' })
     expect(kit.fonts.sans.files).toHaveLength(1)
@@ -125,9 +131,17 @@ describe.skipIf(!url)('generating a brand kit from the site', () => {
     })
     await activate(db, existing.id)
     const { fetch } = site(project.origin)
-    const result = await generateBrand(db, project.id, { fetch, generate: async () => DRAFT })
+    const result = await generateBrand(db, project.id, {
+      fetch,
+      generate: async () => DRAFT,
+      queuePreview,
+    })
     expect(result).toMatchObject({ version: 2, state: 'proposed' })
     expect((await activeKit(db, project.id))!.id).toBe(existing.id)
+    expect(queuePreview).toHaveBeenCalledWith(
+      result.versionId,
+      expect.stringContaining('Generated from'),
+    )
     const [proposed] = await listVersions(db, project.id)
     expect(proposed).toMatchObject({ number: 2, state: 'proposed', baseVersionId: existing.id })
   })
@@ -140,7 +154,7 @@ describe.skipIf(!url)('generating a brand kit from the site', () => {
       colors: { ...KIT.colors, light: { ...KIT.colors.light, accent: '#123456' } },
     }
     const generate = vi.fn(async () => invented)
-    const run = generateBrand(db, project.id, { fetch, generate })
+    const run = generateBrand(db, project.id, { fetch, generate, queuePreview })
     await expect(run).rejects.toBeInstanceOf(BrandGenerationError)
     await expect(run).rejects.toThrow(/colors\.light\.accent #123456 is not a colour of the site/)
     expect(generate).toHaveBeenCalledTimes(2)
@@ -156,7 +170,7 @@ describe.skipIf(!url)('generating a brand kit from the site', () => {
       .fn<() => Promise<unknown>>()
       .mockResolvedValueOnce({ ...DRAFT, coverBackground: 'lime' })
       .mockResolvedValueOnce(DRAFT)
-    const result = await generateBrand(db, project.id, { fetch, generate })
+    const result = await generateBrand(db, project.id, { fetch, generate, queuePreview })
     expect(result).toMatchObject({ version: 1, state: 'active' })
   })
 

@@ -3,6 +3,7 @@ import { Markdown } from 'loopzero-ui/markdown'
 import { CheckCheck, CircleAlert, ExternalLink, Inbox } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 
+import { BRAND_CHANNEL, type BrandChange, type BrandPreviewView } from '../../shared/brand'
 import { BRAVE_SUBMIT_URL } from '../../shared/brave'
 import { postIssues } from '../../shared/limits'
 import type { DraftView, QueueDecision, QueueEntry } from '../../shared/panel'
@@ -99,6 +100,137 @@ function Content({ draft, editor }: { draft: DraftView; editor?: ReactNode }) {
   )
 }
 
+/** One colour of a brand change: a swatch and its hex value. */
+function Swatch({ value }: { value: string | null }) {
+  const { t } = useCopy()
+  if (!value) return <span className="text-muted-foreground">{t.queue.brand.notDrawn}</span>
+  return (
+    <span className="inline-flex items-center gap-1.5 font-mono text-xs">
+      <span
+        aria-hidden
+        className="inline-block size-4 rounded border border-border"
+        style={{ backgroundColor: value }}
+      />
+      {value}
+    </span>
+  )
+}
+
+/** The changes of a proposal, colours as swatch pairs and everything else as text. */
+function BrandChanges({ changes }: { changes: BrandChange[] }) {
+  const { t } = useCopy()
+  return (
+    <ul aria-label={t.queue.brand.changes} className="space-y-1 text-sm">
+      {changes.map((c) => (
+        <li key={c.label} className="flex flex-wrap items-center gap-2">
+          <span className="font-medium">{c.label}</span>
+          {c.color ? <Swatch value={c.before} /> : <span>{c.before ?? '·'}</span>}
+          <span aria-hidden>→</span>
+          {c.color ? <Swatch value={c.after} /> : <span>{c.after ?? '·'}</span>}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+const PREVIEW_KINDS = ['cover', 'figure', 'videoFrame'] as const
+
+/** One sample render of one side, or what stands in its place: no symbol, or the frame's error. */
+function PreviewCell({
+  preview,
+  kind,
+  side,
+}: {
+  preview: BrandPreviewView | null
+  kind: (typeof PREVIEW_KINDS)[number]
+  side: string
+}) {
+  const { t } = useCopy()
+  const src = preview?.[kind] ?? null
+  if (src) {
+    return (
+      <img
+        src={src}
+        alt={`${side}: ${t.queue.brand[kind]}`}
+        loading="lazy"
+        className="w-full rounded-md border border-border object-contain"
+      />
+    )
+  }
+  if (kind === 'videoFrame' && preview?.videoFrameError) {
+    return (
+      <p role="note" className="text-xs text-destructive">
+        <span className="block font-medium">{t.queue.brand.frameUnavailable}</span>
+        <span className="block font-mono">{preview.videoFrameError}</span>
+      </p>
+    )
+  }
+  return (
+    <p className="text-xs text-muted-foreground">
+      {preview && kind === 'cover' ? t.queue.brand.noCover : t.queue.brand.notDrawn}
+    </p>
+  )
+}
+
+/**
+ * A brand kit proposal: what changes, as swatch pairs, and the sample cover, diagram and video
+ * frame side by side, before and after. Its text is the change list, so it has no editor.
+ */
+function BrandProposal({ entry }: { entry: QueueEntry }) {
+  const { t } = useCopy()
+  const proposal = entry.brand!
+  const { draft } = entry
+  return (
+    <div className="space-y-3">
+      <h3 className="text-sm font-semibold">
+        {t.queue.brand.version(proposal.version)}
+        {proposal.baseVersion !== null ? (
+          <span className="font-normal text-muted-foreground">
+            {' '}
+            · {t.queue.brand.builtOn(proposal.baseVersion)}
+          </span>
+        ) : null}
+      </h3>
+      {proposal.changes.length > 0 ? (
+        <BrandChanges changes={proposal.changes} />
+      ) : (
+        <Body draft={draft} />
+      )}
+      <table className="w-full table-fixed text-sm">
+        <thead>
+          <tr className="text-left text-xs text-muted-foreground">
+            <th className="w-28 font-normal" />
+            <th className="font-normal">{t.queue.brand.before}</th>
+            <th className="font-normal">{t.queue.brand.after}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {PREVIEW_KINDS.map((kind) => (
+            <tr key={kind} className="align-top">
+              <th scope="row" className="py-1 pr-2 text-left text-xs font-normal">
+                {t.queue.brand[kind]}
+              </th>
+              <td className="p-1">
+                <PreviewCell preview={proposal.before} kind={kind} side={t.queue.brand.before} />
+              </td>
+              <td className="p-1">
+                <PreviewCell preview={proposal.after} kind={kind} side={t.queue.brand.after} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {draft.rationale ? (
+        <p className={`text-[13px] text-muted-foreground ${READABLE}`}>
+          <span className="font-medium text-foreground/80">{t.queue.rationale}: </span>
+          {draft.rationale}
+        </p>
+      ) : null}
+      <p className={`text-xs text-muted-foreground ${READABLE}`}>{t.queue.brand.approveNote}</p>
+    </div>
+  )
+}
+
 /** A card waiting for the owner: approve it, edit its text in place, or skip it with a reason. */
 function WaitingCard({
   entry,
@@ -109,6 +241,8 @@ function WaitingCard({
 }) {
   const { t } = useCopy()
   const { draft } = entry
+  // A brand proposal's text is its change list: it is approved or skipped, never edited.
+  const brand = draft.channel === BRAND_CHANNEL && entry.brand !== undefined
   const [mode, setMode] = useState<'read' | 'edit' | 'skip'>('read')
   const [body, setBody] = useState(draft.body)
   const [reason, setReason] = useState('')
@@ -166,7 +300,7 @@ function WaitingCard({
         <StatusBadge status={draft.status} />
       </div>
       <Meta entry={entry} />
-      <Content draft={draft} editor={editor} />
+      {brand ? <BrandProposal entry={entry} /> : <Content draft={draft} editor={editor} />}
 
       {mode === 'skip' ? (
         <form onSubmit={skip} className={`flex flex-wrap items-end gap-2 ${READABLE}`}>
@@ -211,17 +345,19 @@ function WaitingCard({
           <Button size="sm" disabled={busy} onClick={() => void act({ action: 'approve' })}>
             {t.queue.approve}
           </Button>
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={busy}
-            onClick={() => {
-              setBody(draft.body)
-              setMode('edit')
-            }}
-          >
-            {t.queue.edit}
-          </Button>
+          {draft.channel === BRAND_CHANNEL ? null : (
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={busy}
+              onClick={() => {
+                setBody(draft.body)
+                setMode('edit')
+              }}
+            >
+              {t.queue.edit}
+            </Button>
+          )}
           <Button size="sm" variant="ghost" disabled={busy} onClick={() => setMode('skip')}>
             {t.queue.skip}
           </Button>
@@ -289,7 +425,7 @@ function AttentionCard({
         </span>
       </div>
       <Meta entry={entry} />
-      <Content draft={draft} />
+      {entry.brand ? <BrandProposal entry={entry} /> : <Content draft={draft} />}
       {check ? (
         <div className={`flex flex-wrap items-end gap-2 ${READABLE}`}>
           <label className="min-w-56 flex-1 text-sm">

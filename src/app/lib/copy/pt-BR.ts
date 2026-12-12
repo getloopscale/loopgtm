@@ -340,6 +340,7 @@ export const ptBR: Copy = {
     linkedin: 'LinkedIn',
     blog: 'Blog',
     reddit: 'Reddit',
+    brand: 'Kit de marca',
   },
   draftStatus: {
     draft: 'esperando',
@@ -395,6 +396,21 @@ export const ptBR: Copy = {
     failedTitle: 'A publicação falhou',
     attempts: (n: number) => (n === 1 ? '1 tentativa' : `${n} tentativas`),
     conflict: 'Este card mudou enquanto isso',
+    brand: {
+      version: (n: number) => `Versão ${n}`,
+      builtOn: (n: number) => `feita sobre a versão ${n}`,
+      changes: 'O que muda',
+      before: 'Antes',
+      after: 'Depois',
+      cover: 'Capa',
+      figure: 'Diagrama',
+      videoFrame: 'Quadro de vídeo',
+      noCover: 'Este kit não tem símbolo de capa',
+      notDrawn: 'Ainda não desenhado',
+      frameUnavailable: 'O quadro de vídeo não está disponível',
+      approveNote:
+        'Aprovar torna esta versão o kit ativo. Ela não pode ser editada; pule para pedir outra.',
+    },
   },
   calendar: {
     heading: 'Calendário',

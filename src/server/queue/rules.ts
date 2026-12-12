@@ -1,3 +1,4 @@
+import { BRAND_CHANNEL } from '../../shared/brand'
 import { postIssues } from '../../shared/limits'
 
 /** Where a card is. `needs_check` means a publish may or may not have reached the platform. */
@@ -124,6 +125,11 @@ export function decide(
       }
     }
     case 'edit': {
+      if (draft.channel === BRAND_CHANNEL) {
+        throw new DecisionError(
+          'A brand kit proposal cannot be edited; skip it and ask the bot for another',
+        )
+      }
       const issues = postIssues(draft.channel, decision.body)
       if (issues.length) {
         throw new DoesNotFitError(`The edit does not fit ${draft.channel}: ${issues.join('; ')}`)

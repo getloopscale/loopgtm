@@ -1,6 +1,7 @@
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import type { OutboundButtonRows } from 'loopzero-gateway'
 
+import { BRAND_CHANNEL } from '../../shared/brand'
 import type { Database } from '../db'
 import { drafts, projects } from '../db/schema'
 import { DecisionError, DoesNotFitError } from '../queue/store'
@@ -25,12 +26,25 @@ const MAX_TOAST_CHARS = 200
 
 const CUT = '\n[cut here: the full text is in the queue]'
 
-/** The message for one card: what it is, the text, why the agent wrote it, and its two buttons. */
-export function cardMessage(card: CardToSend): { text: string; buttons: OutboundButtonRows } {
-  const head = [`New card for ${card.channel} · ${card.projectName}`, card.title ?? '']
+/**
+ * The message for one card: what it is, the text, why the agent wrote it, and its two buttons. A
+ * brand kit change says so, and points to the queue, where its before and after previews are.
+ */
+export function cardMessage(
+  card: CardToSend,
+  opts: { queueUrl?: string } = {},
+): { text: string; buttons: OutboundButtonRows } {
+  const brand = card.channel === BRAND_CHANNEL
+  const head = [
+    brand
+      ? `Brand kit change · ${card.projectName}`
+      : `New card for ${card.channel} · ${card.projectName}`,
+    card.title ?? '',
+  ]
     .filter(Boolean)
     .join('\n')
-  const why = card.rationale ? `\n\nWhy: ${card.rationale}` : ''
+  const previews = brand && opts.queueUrl ? `\n\nPreviews: ${opts.queueUrl}` : ''
+  const why = `${card.rationale ? `\n\nWhy: ${card.rationale}` : ''}${previews}`
   const room = MAX_MESSAGE_CHARS - head.length - why.length - 2
   const body = card.body.length <= room ? card.body : card.body.slice(0, room - CUT.length) + CUT
   return {

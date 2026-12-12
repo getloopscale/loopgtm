@@ -25,6 +25,21 @@ describe('a queue card on Telegram', () => {
     expect(text).toContain('Answers the top question of the week')
   })
 
+  it('names a brand kit change as one and points to its previews in the queue', () => {
+    const { text } = cardMessage(
+      {
+        ...card,
+        channel: 'brand',
+        title: 'Brand kit version 2',
+        body: 'Video palette: light → dark',
+      },
+      { queueUrl: 'https://gtm.example/queue' },
+    )
+    expect(text).toMatch(/^Brand kit change · LoopScale\nBrand kit version 2\n/)
+    expect(text).toContain('Video palette: light → dark')
+    expect(text).toContain('Previews: https://gtm.example/queue')
+  })
+
   it('has an Approve and a Skip button that name the card', () => {
     const { buttons } = cardMessage(card)
     expect(buttons).toEqual([
