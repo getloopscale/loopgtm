@@ -47,8 +47,7 @@ export function cardBody(input: {
   const { action } = input
   return [
     `Owner: @${action.owner}`,
-    `Baseline: ${input.metricLabel}, ${input.baseline}`,
-    `Target: ${input.target}, ${action.deadline_days} days after you approve`,
+    `Measure: ${input.metricLabel}, ${input.baseline} → ${input.target} within ${action.deadline_days} days of your approval`,
     `ICE: ${action.ice.toFixed(1)} (impact ${action.impact}, confidence ${action.confidence}, ease ${action.ease})`,
     `On approval: ${kickoffLine(action.kickoff)}`,
     `Why: ${input.rationale}`,
