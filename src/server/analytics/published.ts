@@ -1,4 +1,4 @@
-import { and, eq, gte, ne, sql } from 'drizzle-orm'
+import { and, eq, gte, lt, ne, sql } from 'drizzle-orm'
 
 import { BRAND_CHANNEL } from '../../shared/brand'
 import type { PublishedWeekView } from '../../shared/panel'
@@ -37,4 +37,33 @@ export async function publishedByWeek(
     .groupBy(week, drafts.agent, drafts.channel)
     .orderBy(week, drafts.agent, drafts.channel)
   return rows
+}
+
+export type DayPublished = { day: string; channel: string; published: number }
+
+/**
+ * Items published per day (UTC) and channel, from `from` to `to` inclusive, so the overview can
+ * mark the days something went out on the visits chart.
+ */
+export async function publishedByDay(
+  db: Database,
+  projectId: string,
+  from: string,
+  to: string,
+): Promise<DayPublished[]> {
+  const day = sql<string>`to_char(${drafts.publishedAt} at time zone 'UTC', 'YYYY-MM-DD')`
+  return db
+    .select({ day, channel: drafts.channel, published: sql<number>`count(*)`.mapWith(Number) })
+    .from(drafts)
+    .where(
+      and(
+        eq(drafts.projectId, projectId),
+        eq(drafts.status, 'published'),
+        ne(drafts.channel, BRAND_CHANNEL),
+        gte(drafts.publishedAt, new Date(`${from}T00:00:00Z`)),
+        lt(drafts.publishedAt, new Date(Date.parse(`${to}T00:00:00Z`) + 86_400_000)),
+      ),
+    )
+    .groupBy(day, drafts.channel)
+    .orderBy(day, drafts.channel)
 }

@@ -8,6 +8,11 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Changed
+
+- The Overview is now a dashboard: a diagnosis with the three actions that matter most, health per
+  area, and daily charts for visits, Google, AI answers, site health and publishing (#PR)
+
 ## [0.23.1] - 2026-12-12
 
 ### Fixed

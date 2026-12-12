@@ -145,15 +145,21 @@ export function searchConsoleWeeks(days: SearchDay[]): SearchWeekView[] {
     }))
 }
 
-/** The Search Console part of the analytics page, with the reason when there is no data. */
-export async function searchConsoleState(opts: {
+type SearchConsoleState = AnalyticsView['searchConsole']
+
+/** Search Console's days for a site, or the reason it has none: what the overview charts per day. */
+export type SearchConsoleDayState =
+  { state: 'ok'; site: string; days: SearchDay[] } | Exclude<SearchConsoleState, { state: 'ok' }>
+
+/** Clicks, impressions and position per day for a site, with the reason when there is no data. */
+export async function searchConsoleDayState(opts: {
   siteUrl: string
   from: string
   to: string
   env?: NodeJS.ProcessEnv
   token?: () => Promise<string>
   fetch?: Fetch
-}): Promise<AnalyticsView['searchConsole']> {
+}): Promise<SearchConsoleDayState> {
   const found = googleConfig(opts.env ?? process.env)
   if ('missing' in found) return { state: 'not_configured', missing: found.missing }
   try {
@@ -167,7 +173,7 @@ export async function searchConsoleState(opts: {
       to: opts.to,
       fetch: opts.fetch,
     })
-    return { state: 'ok', site, weeks: searchConsoleWeeks(days) }
+    return { state: 'ok', site, days }
   } catch (error) {
     if (error instanceof GoogleNotConnectedError) return { state: 'not_connected' }
     const message = error instanceof Error ? error.message : String(error)
@@ -176,4 +182,14 @@ export async function searchConsoleState(opts: {
     )
     return { state: 'failed', error: message }
   }
+}
+
+/** The Search Console part of the analytics page, with the reason when there is no data. */
+export async function searchConsoleState(
+  opts: Parameters<typeof searchConsoleDayState>[0],
+): Promise<SearchConsoleState> {
+  const found = await searchConsoleDayState(opts)
+  return found.state === 'ok'
+    ? { state: 'ok', site: found.site, weeks: searchConsoleWeeks(found.days) }
+    : found
 }
