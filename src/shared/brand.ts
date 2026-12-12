@@ -150,6 +150,8 @@ export const brandKitSchema = z
       rules: z.array(z.string().min(5).max(300)).max(20),
     }),
     motion: z.object({ rules: z.array(z.string().min(5).max(300)).max(20) }),
+    /** Which palette videos are drawn in. A kit without it draws videos light. */
+    video: z.object({ mode: z.enum(['light', 'dark']) }).optional(),
   })
   .superRefine((kit, ctx) => {
     for (const mode of ['light', 'dark'] as const) {

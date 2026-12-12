@@ -245,6 +245,13 @@ describe('the brand page', () => {
     }
   })
 
+  it('says videos use the light palette when the kit does not choose', async () => {
+    serve({ 'GET /api/projects': { body: [PROJECT] }, [`GET ${BRAND}`]: { body: TWO_VERSIONS } })
+    mount()
+    const imagery = await section(en.brand.imagery)
+    expect(within(imagery).getByText(en.brand.videoLight)).toBeDefined()
+  })
+
   it('says previews come with proposals instead of showing any', async () => {
     serve({ 'GET /api/projects': { body: [PROJECT] }, [`GET ${BRAND}`]: { body: TWO_VERSIONS } })
     mount()

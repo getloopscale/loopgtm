@@ -197,7 +197,7 @@ describe('a project with a brand kit', () => {
     expect(scriptSchema(['S1', 'S2'], { kit: true }).safeParse(kitScript).success).toBe(true)
   })
 
-  it("takes its colours from the kit's dark palette and its font from the kit's file", () => {
+  it("takes its colours from the kit's light palette by default and its font from the kit's file", () => {
     const brand = kitVideoBrand(kitWithFont('OFL-1.1'), bytes)
     for (const ratio of Object.keys(RATIOS) as Ratio[]) {
       const html = buildComposition({
@@ -207,7 +207,7 @@ describe('a project with a brand kit', () => {
         siteHost: 'getloopscale.com',
         brand,
       })
-      expect(html).toContain('--ground: #111415; --ink: #E7E6E0; --accent: #C4E34F;')
+      expect(html).toContain('--ground: #F4F3EF; --ink: #16191A; --accent: #556B00;')
       expect(html).toContain("src: url('brand-sans.woff2') format('woff2')")
       expect(html).toContain("font-family: 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif;")
       expect(html).not.toContain('fonts.googleapis.com')
@@ -217,10 +217,16 @@ describe('a project with a brand kit', () => {
     ])
   })
 
+  it("takes its colours from the kit's dark palette when the kit sets videos to dark", () => {
+    const brand = kitVideoBrand({ ...testKit(), video: { mode: 'dark' } }, new Map())
+    expect(brand.palette).toEqual({ ground: '#111415', ink: '#E7E6E0', accent: '#C4E34F' })
+  })
+
   it('uses the accent for text when the accent fill does not read on the ground', () => {
     const kit = testKit()
     const dim = {
       ...kit,
+      video: { mode: 'dark' as const },
       colors: {
         ...kit.colors,
         dark: { ...kit.colors.dark, accentFill: '#2A3032', accent: '#8FB3FF' },
