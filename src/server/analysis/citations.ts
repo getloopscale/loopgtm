@@ -1,4 +1,10 @@
-import { formatValue, type ChartSpec, type Stat, type Unit } from '../../shared/analysis'
+import {
+  formatValue,
+  type ChartSpec,
+  type MetricResult as SharedResult,
+  type Stat,
+  type Unit,
+} from '../../shared/analysis'
 import type { MetricQuery, MetricResult } from './catalog'
 
 /** A metric read in one turn, under the reference the model cites it by (`q1`, `q2`...). */
@@ -49,6 +55,15 @@ export class Workbench {
   }
 }
 
+/**
+ * What a cited number is looked up in: results by ref, and the charts placed. A turn's
+ * `Workbench` is one; a meeting's pack, built before any model call, is another.
+ */
+export type CitationBench = {
+  result(ref: string): { result: Pick<SharedResult, 'columns' | 'rows' | 'stats'> } | undefined
+  readonly charts: readonly { ref: string }[]
+}
+
 /** `[[q1.3.visits]]` (row 3) or `[[q1.last.visits]]` (a figure); `[[c1]]` places a chart. */
 const NUMBER_TOKEN = /\[\[(q\d+)\.([a-z0-9_]+)\.([a-z0-9_]+)\]\]/g
 const CHART_TOKEN = /\[\[(c\d+)\]\]/g
@@ -94,8 +109,9 @@ function withoutEmptyTables(answer: string): string {
 export const cellToken = (ref: string, at: string | number, column: string) =>
   `[[${ref}.${at}.${column}]]`
 
-function lookup(
-  bench: Workbench,
+/** The value a token names (`ref`, row or figure, column), or null when the bench holds none. */
+export function lookupCitation(
+  bench: CitationBench,
   ref: string,
   at: string,
   column: string,
@@ -132,7 +148,11 @@ export type ResolvedAnswer = {
 }
 
 /** Replaces each cited value with its formatted number, in the project's language. */
-export function resolveAnswer(draft: string, bench: Workbench, language: string): ResolvedAnswer {
+export function resolveAnswer(
+  draft: string,
+  bench: CitationBench,
+  language: string,
+): ResolvedAnswer {
   const answer = withoutEmptyTables(draft.replace(CHART_LABEL, ''))
   const citations: Citation[] = []
   const unknownTokens: string[] = []
@@ -140,7 +160,7 @@ export function resolveAnswer(draft: string, bench: Workbench, language: string)
   const withNumbers = answer.replace(
     NUMBER_TOKEN,
     (token, ref: string, at: string, column: string) => {
-      const found = lookup(bench, ref, at, column)
+      const found = lookupCitation(bench, ref, at, column)
       if (!found) {
         unknownTokens.push(token)
         return token
@@ -245,14 +265,14 @@ export const citeHref = (index: number) => `#cite-${index}`
  */
 export function panelAnswer(
   template: string,
-  bench: Workbench,
+  bench: CitationBench,
   language: string,
 ): { parts: AnswerPart[]; citations: Citation[] } {
   const citations: Citation[] = []
   const linked = template.replace(
     NUMBER_TOKEN,
     (token, ref: string, at: string, column: string) => {
-      const found = lookup(bench, ref, at, column)
+      const found = lookupCitation(bench, ref, at, column)
       if (!found) return ''
       const text = formatValue(found.value, found.unit, language, found.signed)
       citations.push({ token, text, ...found })

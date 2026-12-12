@@ -22,6 +22,15 @@ import { loadEcharts } from '../lib/echarts'
 
 type Result = AnswerView['results'][number]
 
+/**
+ * What drawing an answer needs: its parts, what they cite and the results behind them. An analyst
+ * answer is one; a meeting turn, cited against the meeting's pack, is another.
+ */
+export type CitedText = Pick<
+  AnswerView,
+  'parts' | 'citations' | 'results' | 'charts' | 'unverified' | 'language'
+>
+
 /** A chart a bot drew, interactive: hover for each value, the legend turns a series off. */
 function ChartView({
   plan,
@@ -304,7 +313,7 @@ function CitationDetail({
 }
 
 /** One placed chart or table of an answer, drawn from its stored result. */
-function PlacedChart({ answer, chartRef }: { answer: AnswerView; chartRef: string }) {
+function PlacedChart({ answer, chartRef }: { answer: CitedText; chartRef: string }) {
   const { t } = useCopy()
   const chart = answer.charts.find((c) => c.ref === chartRef)
   const entry = answer.results.find((r) => r.ref === chart?.spec.result)
@@ -341,7 +350,7 @@ function PlacedChart({ answer, chartRef }: { answer: AnswerView; chartRef: strin
  * An analyst answer as stored: its text with each number a link to where it came from, its charts
  * in place, and the warning for any number that was sent unverified.
  */
-export function AnalyzedAnswerView({ answer }: { answer: AnswerView }) {
+export function AnalyzedAnswerView({ answer }: { answer: CitedText }) {
   const { t } = useCopy()
   const [open, setOpen] = useState<number>()
   const citation = open === undefined ? undefined : answer.citations[open]

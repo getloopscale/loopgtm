@@ -50,6 +50,22 @@ export function isModelLimitError(error: unknown): boolean {
   return false
 }
 
+const BUSY_TEXT = /\boverloaded\b|service[_ ]unavailable|\bHTTP 50[23]\b/i
+
+/**
+ * Whether a run failed because its provider was too busy to answer (overloaded, HTTP 503). Unlike a
+ * usage limit, the same model is worth a second try a few seconds later.
+ */
+export function isProviderBusyError(error: unknown): boolean {
+  for (let e: unknown = error, depth = 0; e && depth < 5; depth++) {
+    if (typeof e === 'string') return BUSY_TEXT.test(e)
+    if (!(e instanceof Error)) return false
+    if (BUSY_TEXT.test(e.message)) return true
+    e = e.cause
+  }
+  return false
+}
+
 /**
  * Runs a turn on the first model, and again from the start on the next one when it hit a usage
  * limit. A turn that already called a tool is not run again, so nothing it did happens twice.

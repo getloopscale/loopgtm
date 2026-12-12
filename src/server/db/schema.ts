@@ -21,9 +21,20 @@ import type { ChartSpec } from '../../shared/analysis'
 import type { BrandKit, BrandOrigin, BrandVersionState } from '../../shared/brand'
 import type { BotLook } from '../../shared/bot-look'
 import type { MetricQuery, MetricResult } from '../analysis/catalog'
+import type { MetricResult as AnyResult } from '../../shared/analysis'
 import type { RoutineDestination } from '../bots/routine-delivery'
 import type { MmmResultView } from '../../shared/panel'
 import type { WeekStep, WeekSummary } from '../../shared/week'
+import type {
+  ActionKickoff,
+  ActionState,
+  MeetingAgenda,
+  MeetingOrigin,
+  MeetingState,
+  MeetingTrigger,
+  TurnState,
+} from '../../shared/meetings'
+import type { PackOrigin } from '../meetings/pack/sources'
 
 /** A site LoopGTM works on. A workspace holds several; every other table hangs from one. */
 export const projects = pgTable(
@@ -1174,4 +1185,214 @@ export const brandAssets = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('brand_assets_sha256_idx').on(t.projectId, t.sha256)],
+)
+
+/**
+ * A meeting of bots on one project: the pack of numbers read before any model call, a round of
+ * turns per stage, and the ranked actions the convener closed with. At most one is active per
+ * project, which the partial unique index answers, as `week_runs` does.
+ */
+export const meetings = pgTable(
+  'meetings',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    agenda: text('agenda').$type<MeetingAgenda>().notNull(),
+    /** The handle of the bot that leads it and writes the synthesis. */
+    convener: text('convener').notNull(),
+    trigger: text('trigger').$type<MeetingTrigger>().notNull(),
+    /** `diagnosis:<day>` or `week:<YYYY-Www>`: an automatic trigger starts one meeting per key. */
+    triggerKey: text('trigger_key'),
+    /** `owner`, `bot:<handle>` or `cron`. */
+    requestedBy: text('requested_by').notNull(),
+    /** What the owner added for the meeting; numbers in it may be written, never cited. */
+    context: text('context'),
+    origin: jsonb('origin').$type<MeetingOrigin>().notNull(),
+    /** The project's language when it was called: the transcript is written in it. */
+    language: text('language').notNull(),
+    state: text('state').$type<MeetingState>().notNull().default('queued'),
+    /** 0 while the pack is read, then the round in progress (1 to 4). */
+    round: integer('round').notNull().default(0),
+    /** Model calls the meeting may make, and the ones it made; a retried job never doubles them. */
+    callBudget: integer('call_budget').notNull(),
+    callsUsed: integer('calls_used').notNull().default(0),
+    costUsd: doublePrecision('cost_usd').notNull().default(0),
+    /** True once a call reported no price, as the subscription does. */
+    costUnknown: boolean('cost_unknown').notNull().default(false),
+    /** The synthesis, with its number tokens. */
+    summaryTemplate: text('summary_template'),
+    /** Sources the pack could not read, with the reason. */
+    packMissing: jsonb('pack_missing')
+      .$type<{ source: string; reason: string }[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    error: text('error'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    /** Every turn moves it, so a meeting that stopped moving can be told apart. */
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('meetings_project_idx').on(t.projectId, t.createdAt),
+    uniqueIndex('meetings_active_idx')
+      .on(t.projectId)
+      .where(sql`${t.state} in ('queued', 'preparing', 'running', 'synthesizing')`),
+    uniqueIndex('meetings_trigger_idx')
+      .on(t.projectId, t.triggerKey)
+      .where(sql`${t.triggerKey} is not null`),
+    index('meetings_cap_idx').on(t.projectId, t.trigger, t.createdAt),
+  ],
+)
+
+/** Who sits in a meeting, with the name the bot had then. */
+export const meetingParticipants = pgTable(
+  'meeting_participants',
+  {
+    meetingId: uuid('meeting_id')
+      .notNull()
+      .references(() => meetings.id, { onDelete: 'cascade' }),
+    handle: text('handle').notNull(),
+    botId: uuid('bot_id').references(() => bots.id, { onDelete: 'set null' }),
+    name: text('name').notNull(),
+    role: text('role').$type<'convener' | 'guest'>().notNull(),
+    position: integer('position').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.meetingId, t.handle] })],
+)
+
+/** One result of a meeting's pack, kept as it was read, as `analysis_results` keeps a turn's. */
+export const meetingResults = pgTable(
+  'meeting_results',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    meetingId: uuid('meeting_id')
+      .notNull()
+      .references(() => meetings.id, { onDelete: 'cascade' }),
+    /** `q1`, `q2`... in the agenda's order. */
+    ref: text('ref').notNull(),
+    /** How the result is read again, for the targets. */
+    origin: jsonb('origin').$type<PackOrigin>().notNull(),
+    result: jsonb('result').$type<AnyResult>().notNull(),
+    readAt: timestamp('read_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [uniqueIndex('meeting_results_ref_idx').on(t.meetingId, t.ref)],
+)
+
+/** One citable number of a pack: a figure or a cell of a result, under its token body. */
+export const meetingFacts = pgTable(
+  'meeting_facts',
+  {
+    meetingId: uuid('meeting_id')
+      .notNull()
+      .references(() => meetings.id, { onDelete: 'cascade' }),
+    /** The token body, such as `q1.last.visits`. */
+    id: text('id').notNull(),
+    ref: text('ref').notNull(),
+    /** A row number from 1, or the figure's key. */
+    at: text('at').notNull(),
+    column: text('column').notNull(),
+    label: text('label').notNull(),
+    value: doublePrecision('value').notNull(),
+    unit: text('unit').notNull(),
+    signed: boolean('signed').notNull(),
+    lowerIsBetter: boolean('lower_is_better').notNull(),
+    periodFrom: date('period_from').notNull(),
+    periodTo: date('period_to').notNull(),
+    source: text('source').notNull(),
+    readAt: timestamp('read_at', { withTimezone: true }).notNull(),
+    /** The source's own date is older than the agenda allows: it cannot be a baseline. */
+    stale: boolean('stale').notNull(),
+    /** It can be read again later and compared with a target. */
+    trackable: boolean('trackable').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.meetingId, t.id] })],
+)
+
+/** One bot's turn in one round. The unique index is what lets a retried job skip stored turns. */
+export const meetingTurns = pgTable(
+  'meeting_turns',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    meetingId: uuid('meeting_id')
+      .notNull()
+      .references(() => meetings.id, { onDelete: 'cascade' }),
+    round: integer('round').notNull(),
+    handle: text('handle').notNull(),
+    state: text('state').$type<TurnState>().notNull(),
+    /** The turn's prose with its number tokens. */
+    template: text('template'),
+    payload: jsonb('payload').$type<unknown>(),
+    cited: jsonb('cited')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    /** The last refusal, or why the turn did not run. */
+    error: text('error'),
+    model: text('model'),
+    cost: doublePrecision('cost'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('meeting_turns_round_idx').on(t.meetingId, t.round, t.handle)],
+)
+
+/** One action a meeting closed with, ranked by ICE, and its card in the approval queue. */
+export const meetingActions = pgTable(
+  'meeting_actions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    meetingId: uuid('meeting_id')
+      .notNull()
+      .references(() => meetings.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    rank: integer('rank').notNull(),
+    title: text('title').notNull(),
+    ownerHandle: text('owner_handle').notNull(),
+    baselineFact: text('baseline_fact').notNull(),
+    /** Copied from the fact, never from the model. */
+    baselineValue: doublePrecision('baseline_value').notNull(),
+    metricLabel: text('metric_label').notNull(),
+    unit: text('unit').notNull(),
+    lowerIsBetter: boolean('lower_is_better').notNull(),
+    targetValue: doublePrecision('target_value').notNull(),
+    /** Days from the approval, when `deadline_at` is set. */
+    deadlineDays: integer('deadline_days').notNull(),
+    deadlineAt: timestamp('deadline_at', { withTimezone: true }),
+    impact: integer('impact').notNull(),
+    confidence: integer('confidence').notNull(),
+    ease: integer('ease').notNull(),
+    ice: real('ice').notNull(),
+    kickoff: jsonb('kickoff').$type<ActionKickoff>().notNull(),
+    rationaleTemplate: text('rationale_template').notNull(),
+    cited: jsonb('cited')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    fromIdeas: jsonb('from_ideas')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    draftId: uuid('draft_id').references(() => drafts.id, { onDelete: 'set null' }),
+    state: text('state').$type<ActionState>().notNull(),
+    stateReason: text('state_reason'),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    jobId: text('job_id'),
+    /** Where the target is read again: the result's origin and the cell. */
+    tracker: jsonb('tracker').$type<{ origin: PackOrigin; at: string; column: string }>(),
+    currentValue: doublePrecision('current_value'),
+    currentReadAt: timestamp('current_read_at', { withTimezone: true }),
+    outcome: text('outcome').$type<'hit' | 'miss' | 'unknown'>(),
+    outcomeAt: timestamp('outcome_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('meeting_actions_rank_idx').on(t.meetingId, t.rank),
+    index('meeting_actions_project_idx').on(t.projectId, t.state),
+    index('meeting_actions_deadline_idx').on(t.state, t.deadlineAt),
+    uniqueIndex('meeting_actions_draft_idx').on(t.draftId),
+  ],
 )

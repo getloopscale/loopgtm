@@ -1,4 +1,10 @@
 // Adapted from getloopscale/aifactory (Apache-2.0), src/app/lib/copy/en.ts. See NOTICE.
+import type {
+  ActionState,
+  MeetingAgenda,
+  MeetingRound,
+  MeetingState,
+} from '../../../shared/meetings'
 import { WEEKLY_REPORT_INSTRUCTION } from '../../../shared/report'
 
 /** LoopGTM's text in English. `pt-BR.ts` is typed against this one, so the two always have the same keys. */
@@ -12,6 +18,7 @@ export const en = {
     overview: 'Overview',
     projects: 'Projects',
     bots: 'Bots',
+    meetings: 'Meetings',
     strategy: 'Strategy',
     brand: 'Brand',
     queue: 'Approval queue',
@@ -358,6 +365,7 @@ export const en = {
     blog: 'Blog',
     reddit: 'Reddit',
     brand: 'Brand kit',
+    meeting: 'Meeting action',
   } as Record<string, string>,
   draftStatus: {
     draft: 'waiting',
@@ -427,6 +435,16 @@ export const en = {
       frameUnavailable: 'The video frame is unavailable',
       approveNote:
         'Approving makes this version the active kit. It cannot be edited; skip it to ask again.',
+    },
+    meeting: {
+      measure: (metric: string, baseline: string, target: string, days: number) =>
+        `${metric}: ${baseline} → ${target} within ${days} days of your approval`,
+      owner: 'Owner',
+      iceLabel: 'ICE',
+      measureLabel: 'Measure',
+      open: 'Open the meeting',
+      approveNote:
+        'Approving starts the owner bot on this action; what it writes still comes back here. It cannot be edited; skip it and call another meeting.',
     },
   },
   calendar: {
@@ -1330,6 +1348,88 @@ export const en = {
     unread: (count: number) => (count === 1 ? '1 unread reply' : `${count} unread replies`),
     you: 'You',
     asleep: (name: string) => `${name} is off and does not answer.`,
+  },
+  meetings: {
+    heading: 'Meetings',
+    lede: 'Bots meet over the project numbers: they read them, propose and challenge ideas, and close with ranked actions. Each action cites a number and waits for you in the approval queue.',
+    summaryLabel: 'Meetings of the project',
+    noProject: 'Add a project to call its first meeting.',
+    loading: 'Loading the meetings…',
+    loadError: 'The meetings could not be read',
+    none: 'No meeting yet. Call one to have the bots read the numbers and agree on what to do.',
+    list: 'Meetings',
+    call: 'Call a meeting',
+    callLede:
+      'The bot that leads the agenda brings two teammates. The meeting makes about 11 model calls and takes a few minutes.',
+    agenda: 'Agenda',
+    agendas: {
+      'weekly-diagnosis': 'Weekly diagnosis',
+      'search-and-ai': 'Search and AI answers',
+    } satisfies Record<MeetingAgenda, string>,
+    agendaLedes: {
+      'weekly-diagnosis':
+        'What moved this week, what is blind, and the one action that fixes the worst number. Led by the measurement bot.',
+      'search-and-ai':
+        'Where the site shows up in Google and in AI assistants, and how to climb. Led by the research bot.',
+    } satisfies Record<MeetingAgenda, string>,
+    context: 'Anything the bots should know (optional)',
+    start: 'Start the meeting',
+    starting: 'Starting…',
+    close: 'Close',
+    back: 'All meetings',
+    states: {
+      queued: 'queued',
+      preparing: 'reading the numbers',
+      running: 'in session',
+      synthesizing: 'closing',
+      closed: 'closed',
+      failed: 'failed',
+    } satisfies Record<MeetingState, string>,
+    ledBy: (handle: string, when: string) => `Led by @${handle}, ${when}`,
+    actionCount: (n: number) => (n === 1 ? '1 action' : `${n} actions`),
+    failedTitle: 'The meeting failed',
+    inSession: 'The bots are in session. This page follows them.',
+    participants: 'At the table',
+    convener: 'leads',
+    calls: (used: number, budget: number) => `${used} of ${budget} model calls`,
+    cost: (usd: string) => `${usd} spent`,
+    costUnknown: 'cost unknown',
+    summary: 'Summary',
+    actions: 'Actions, by ICE',
+    action: 'Action',
+    owner: 'Owner',
+    measureHead: 'Baseline to target',
+    measure: (baseline: string, target: string) => `${baseline} → ${target}`,
+    deadline: 'Days',
+    ice: 'ICE',
+    status: 'Status',
+    actionStates: {
+      proposed: 'in the queue',
+      held: 'held',
+      skipped: 'skipped',
+      starting: 'starting',
+      started: 'started',
+      failed: 'failed',
+    } satisfies Record<ActionState, string>,
+    rounds: {
+      1: 'Round 1: reading the numbers',
+      2: 'Round 2: ideas',
+      3: 'Round 3: critique',
+      4: 'Round 4: synthesis',
+    } satisfies Record<MeetingRound, string>,
+    turnStates: {
+      refused: (why: string) => `Gave no valid turn: ${why}`,
+      timedOut: (why: string) => `Ran out of time: ${why}`,
+    },
+    pack: 'The numbers on the table',
+    fact: 'Number',
+    value: 'Value',
+    period: 'Period',
+    source: 'Source',
+    trackable: 'can be a target',
+    stale: 'stale',
+    missing: (source: string, reason: string) => `${source}: ${reason}`,
+    missingTitle: 'Not on the table',
   },
   videos: {
     heading: 'Videos',

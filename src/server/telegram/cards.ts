@@ -2,6 +2,7 @@ import { and, eq, isNull, sql } from 'drizzle-orm'
 import type { OutboundButtonRows } from 'loopzero-gateway'
 
 import { BRAND_CHANNEL } from '../../shared/brand'
+import { AGENDA_NAMES, cardAgenda } from '../../shared/meetings'
 import type { Database } from '../db'
 import { drafts, projects } from '../db/schema'
 import { DecisionError, DoesNotFitError } from '../queue/store'
@@ -19,6 +20,8 @@ export type CardToSend = {
   body: string
   rationale: string | null
   projectName: string
+  /** What the channel's publisher reads; a meeting card names its agenda here. */
+  payload?: Record<string, unknown> | null
 }
 
 /** Telegram shows at most this much of a toast after a button press. */
@@ -35,10 +38,13 @@ export function cardMessage(
   opts: { queueUrl?: string } = {},
 ): { text: string; buttons: OutboundButtonRows } {
   const brand = card.channel === BRAND_CHANNEL
+  const agenda = cardAgenda(card)
   const head = [
     brand
       ? `Brand kit change · ${card.projectName}`
-      : `New card for ${card.channel} · ${card.projectName}`,
+      : agenda
+        ? `Action from the ${AGENDA_NAMES[agenda]} meeting · ${card.projectName}`
+        : `New card for ${card.channel} · ${card.projectName}`,
     card.title ?? '',
   ]
     .filter(Boolean)
@@ -168,6 +174,7 @@ export async function deliverCard(
       title: drafts.title,
       body: drafts.body,
       rationale: drafts.rationale,
+      payload: drafts.payload,
       projectName: projects.name,
     })
     .from(drafts)

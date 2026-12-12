@@ -2,6 +2,7 @@ import { and, asc, eq, isNotNull, isNull, lte, notInArray, sql } from 'drizzle-o
 import { z } from 'zod'
 
 import { BRAND_CHANNEL } from '../../shared/brand'
+import { AGENDA_NAMES, cardAgenda } from '../../shared/meetings'
 import type { Database } from '../db'
 import { bots, drafts, projects, slackWorkspaces } from '../db/schema'
 import { AUTOPILOT_CHANNELS } from '../queue/rules'
@@ -16,6 +17,8 @@ export type SlackCard = {
   projectName: string
   /** The blog article the post points to, when it sums one up. */
   article: string | null
+  /** What the channel's publisher reads; a meeting card names its agenda here. */
+  payload?: Record<string, unknown> | null
 }
 
 type TextObject = { type: 'mrkdwn'; text: string }
@@ -62,18 +65,23 @@ export function slackCardMessage(
   opts: { sender: string; queueUrl: string; reminder?: boolean },
 ): { text: string; blocks: CardBlock[] } {
   const brand = card.channel === BRAND_CHANNEL
+  const agenda = cardAgenda(card)
   const what = card.title
     ? `*${card.title}*`
     : brand
       ? 'A brand kit change'
       : `A ${card.channel} post`
-  const head = brand
+  const head = agenda
     ? opts.reminder
-      ? `*${opts.sender}*: still waiting for you, a brand kit change for ${card.projectName}.`
-      : `*${opts.sender}*: ${what} for ${card.projectName}. The kit changes only when you tap Publish; the previews are in the queue.`
-    : opts.reminder
-      ? `*${opts.sender}*: still waiting for you, ${what.charAt(0).toLowerCase()}${what.slice(1)} for ${card.projectName} on ${card.channel}.`
-      : `*${opts.sender}*: ${what} for ${card.projectName} is ready for ${card.channel}. It goes out only when you tap Publish.`
+      ? `*${opts.sender}*: still waiting for you, an action from the ${AGENDA_NAMES[agenda]} meeting for ${card.projectName}.`
+      : `*${opts.sender}*: Action from the ${AGENDA_NAMES[agenda]} meeting for ${card.projectName}: ${what}. It starts only when you tap Publish.`
+    : brand
+      ? opts.reminder
+        ? `*${opts.sender}*: still waiting for you, a brand kit change for ${card.projectName}.`
+        : `*${opts.sender}*: ${what} for ${card.projectName}. The kit changes only when you tap Publish; the previews are in the queue.`
+      : opts.reminder
+        ? `*${opts.sender}*: still waiting for you, ${what.charAt(0).toLowerCase()}${what.slice(1)} for ${card.projectName} on ${card.channel}.`
+        : `*${opts.sender}*: ${what} for ${card.projectName} is ready for ${card.channel}. It goes out only when you tap Publish.`
   const blocks: CardBlock[] = [{ type: 'section', text: { type: 'mrkdwn', text: head } }]
   if (card.article) {
     blocks.push({
@@ -103,8 +111,11 @@ export function slackCardMessage(
       { type: 'button', text: { type: 'plain_text', text: 'Skip' }, value: `card:skip:${card.id}` },
       {
         type: 'button',
-        // A brand change cannot be edited; the queue shows its before and after previews.
-        text: { type: 'plain_text', text: brand ? 'See previews' : 'Adjust' },
+        // A brand change or a meeting action cannot be edited; the queue shows what it is.
+        text: {
+          type: 'plain_text',
+          text: brand ? 'See previews' : agenda ? 'Open the queue' : 'Adjust',
+        },
         url: opts.queueUrl,
         value: `card:adjust:${card.id}`,
       },
@@ -245,6 +256,7 @@ export async function deliverSlackCard(
       rationale: row.rationale,
       projectName: row.projectName,
       article: typeof article === 'string' ? article : null,
+      payload: row.payload,
     },
     await leadBotName(db, row.projectId),
   )

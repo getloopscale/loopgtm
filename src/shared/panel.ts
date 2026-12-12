@@ -5,6 +5,7 @@
 import type { ChartSpec, MetricResult } from './analysis'
 import type { BrandProposalView } from './brand'
 import type { BotLook } from './bot-look'
+import type { MeetingActionCardView } from './meetings'
 import type { MmmCurve } from './mmm'
 
 /** A site LoopGTM works on, as `GET /api/projects` lists it. */
@@ -213,6 +214,8 @@ export type QueueEntry = {
   articleUrls?: string[]
   /** For a brand card, the kit change it proposes and its renders before and after. */
   brand?: BrandProposalView
+  /** For a meeting card, the action behind it. */
+  meeting?: MeetingActionCardView
 }
 
 /** What the owner can do to a waiting card, as `POST /api/queue/:id` takes it. */

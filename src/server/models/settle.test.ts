@@ -19,6 +19,19 @@ describe('a structured model call', () => {
     expect(capture.result()).toEqual({ answer: 'hi' })
   })
 
+  it('hands each refusal to the caller with the reasons the model read', async () => {
+    const capture = createResultCapture(schema)
+    const refusals: string[] = []
+    const tool = stoppingCapture(
+      capture,
+      () => {},
+      (error) => refusals.push(error.message),
+    )
+    await expect(Promise.resolve(tool.handler({ answer: 'x' }))).rejects.toThrow()
+    expect(refusals).toHaveLength(1)
+    expect(refusals[0]).toContain('answer:')
+  })
+
   // Seen in production on 2026-12-04: gpt-6.2-sol kept calling submit_result after "ok" until the
   // iteration limit, or until the stream failed, and every agent run failed with a valid answer.
   it('keeps a valid result when the run then fails', async () => {

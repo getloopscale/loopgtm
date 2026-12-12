@@ -176,6 +176,44 @@ describe('the queue page', () => {
     expect(card.queryByRole('button', { name: en.queue.edit })).toBeNull()
   })
 
+  it('shows a meeting action with its owner, measure and meeting link, and no Edit', async () => {
+    const action = {
+      ...entry(
+        draft('m1', 'draft', {
+          agent: 'atlas',
+          channel: 'meeting',
+          title: 'Run an SEO audit of the pricing page',
+          body: 'Owner: @atlas',
+          rationale: 'From the weekly diagnosis meeting led by @gauge',
+        }),
+      ),
+      meeting: {
+        meetingId: 'mt1',
+        agenda: 'weekly-diagnosis' as const,
+        convener: 'gauge',
+        owner: 'atlas',
+        metricLabel: 'latest visits',
+        baselineText: '49',
+        targetText: '60',
+        deadlineDays: 14,
+        ice: 7.3,
+        state: 'proposed' as const,
+      },
+    }
+    serve({ 'GET /api/queue': { body: [action] } })
+    mount()
+    const card = within(await section(en.queue.waiting))
+    expect(card.getByText(en.channels.meeting!)).toBeDefined()
+    expect(card.getByText(en.queue.meeting.measure('latest visits', '49', '60', 14))).toBeDefined()
+    expect(card.getByText('@atlas')).toBeDefined()
+    expect(card.getByRole('link', { name: en.queue.meeting.open }).getAttribute('href')).toBe(
+      '/meetings?project=p1&meeting=mt1',
+    )
+    expect(card.getByText(en.queue.meeting.approveNote)).toBeDefined()
+    expect(card.getByRole('button', { name: en.queue.approve })).toBeDefined()
+    expect(card.queryByRole('button', { name: en.queue.edit })).toBeNull()
+  })
+
   it('renders a waiting blog article as Markdown, with headings and citation links', async () => {
     const article = entry(
       draft('b1', 'draft', {

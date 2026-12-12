@@ -1,4 +1,5 @@
 import { brandPublisher } from '../brand/publisher'
+import { meetingPublisher } from '../meetings/publisher'
 import { blogPublisher } from '../publishers/blog'
 import { linkedinPublisher } from '../social/linkedin'
 import { xPublisher } from '../social/x'
@@ -12,6 +13,8 @@ const PUBLISHERS: Record<string, Publisher> = {
   blog: blogPublisher,
   // Approving a brand kit proposal activates it; only a person approves one (`AUTOPILOT_CHANNELS`).
   brand: brandPublisher(),
+  // Approving a meeting action starts its owner bot's work; only a person approves one.
+  meeting: meetingPublisher(),
   linkedin: linkedinPublisher(),
   x: xPublisher(),
 }

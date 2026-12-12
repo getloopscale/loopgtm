@@ -13,6 +13,7 @@ import {
   MessageSquareQuote,
   SearchCheck,
   Workflow,
+  UsersRound,
   MoreHorizontal,
   PanelLeft,
   Search,
@@ -232,6 +233,7 @@ export function Sidebar({
             <Place id="overview" to="/" icon={LayoutDashboard} label={t.places.overview} />
             <Place id="projects" to="/projects" icon={FolderKanban} label={t.places.projects} />
             <Place id="bots" to="/bots" icon={BotIcon} label={t.places.bots} />
+            <Place id="meetings" to="/meetings" icon={UsersRound} label={t.places.meetings} />
             <Place id="strategy" to="/strategy" icon={BookOpenText} label={t.places.strategy} />
             <Place id="brand" to="/brand" icon={SwatchBook} label={t.places.brand} />
             <Place id="queue" to="/queue" icon={Inbox} label={t.places.queue} />

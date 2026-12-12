@@ -3,6 +3,7 @@ import { z } from 'zod'
 
 import { projectAnalytics } from '../../analytics/project'
 import { latestAudit } from '../../audit/run'
+import { enqueueStartTask } from '../../automations/start-task'
 import { geoHistory } from '../../geo/store'
 import { topNews } from '../../news/store'
 import { rankHistory } from '../../ranks/store'
@@ -243,56 +244,7 @@ export const startTaskTool = tool('start_task')
     }),
   )
   .execute(async ({ projectId, task, kinds }) => {
-    const { jobId } =
-      task === 'crawl'
-        ? await jobBackend().enqueue({ name: 'crawl-site', input: { projectId } })
-        : task === 'seo-audit'
-          ? await jobBackend().enqueue({ name: 'audit-site', input: { projectId } })
-          : task === 'geo'
-            ? await jobBackend().enqueue({ name: 'geo-run', input: { projectId } })
-            : task === 'track-ranks'
-              ? await jobBackend().enqueue({ name: 'track-ranks', input: { projectId } })
-              : task === 'marketing-mix'
-                ? await jobBackend().enqueue({ name: 'fit-marketing-mix', input: { projectId } })
-                : task === 'news'
-                  ? await jobBackend().enqueue({ name: 'read-news', input: { projectId } })
-                  : task === 'post-metrics'
-                    ? await jobBackend().enqueue({
-                        name: 'read-metrics',
-                        input: { day: new Date().toISOString().slice(0, 10) },
-                      })
-                    : task === 'github-metrics'
-                      ? await jobBackend().enqueue({
-                          name: 'read-github',
-                          input: { day: new Date().toISOString().slice(0, 10) },
-                        })
-                      : task === 'find-creators'
-                        ? await jobBackend().enqueue({
-                            name: 'find-creators',
-                            input: { projectId },
-                          })
-                        : task === 'reddit-replies'
-                          ? await jobBackend().enqueue({
-                              name: 'reddit-replies',
-                              input: { projectId },
-                            })
-                          : task === 'brand'
-                            ? await jobBackend().enqueue({
-                                name: 'generate-brand',
-                                input: { projectId },
-                              })
-                            : task === 'x-posts' || task === 'linkedin-posts'
-                              ? await jobBackend().enqueue({
-                                  name: 'draft-social',
-                                  input: {
-                                    projectId,
-                                    channel: task === 'x-posts' ? 'x' : 'linkedin',
-                                  },
-                                })
-                              : await jobBackend().enqueue({
-                                  name: 'write-documents',
-                                  input: { projectId, kinds },
-                                })
+    const { jobId } = await enqueueStartTask(projectId, task, kinds)
     return `Started ${task} (job ${jobId}). It runs in the background; the result shows in the panel.`
   })
   .build()

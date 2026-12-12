@@ -101,14 +101,15 @@ export const FINDING_RANK: readonly OverviewFinding['code'][] = [
   'all_clear',
 ]
 
-const WINDOW = 7
+/** The days of each rolling window: the last 7 complete days, and the 7 before them. */
+export const WINDOW = 7
 /** Reasons a source is missing that a connection on Setup fixes, as opposed to a failure. */
 const CONNECTABLE = new Set(['not_configured', 'not_connected', 'no_property'])
 
 const sum = (values: readonly (number | null)[]) => values.reduce<number>((a, v) => a + (v ?? 0), 0)
 
 /** The last 7 values ending at `end` (inclusive), and the 7 before them. */
-function rolling<T>(values: readonly T[], end = values.length - 1) {
+export function rolling<T>(values: readonly T[], end = values.length - 1) {
   return {
     recent: values.slice(Math.max(0, end - WINDOW + 1), end + 1),
     previous: values.slice(Math.max(0, end - 2 * WINDOW + 1), Math.max(0, end - WINDOW + 1)),
@@ -175,7 +176,7 @@ function signupsArea(input: DiagnosisInput, visits: number): AreaResult<'signups
 }
 
 /** The average position of some days, weighted by their impressions; null without impressions. */
-function weightedPosition(impressions: (number | null)[], position: (number | null)[]) {
+export function weightedPosition(impressions: (number | null)[], position: (number | null)[]) {
   let weight = 0
   let total = 0
   impressions.forEach((count, i) => {

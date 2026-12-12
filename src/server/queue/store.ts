@@ -1,8 +1,9 @@
-import { and, asc, desc, eq, gte, inArray, lt, lte, ne, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, lt, lte, ne, notInArray, or, sql } from 'drizzle-orm'
 
 import type { Database } from '../db'
-import { articles, brandVersions, drafts, projects } from '../db/schema'
+import { articles, brandVersions, drafts, meetingActions, projects } from '../db/schema'
 import { BRAND_CHANNEL } from '../../shared/brand'
+import { MEETING_CHANNEL, NOT_PUBLISHED_CHANNELS } from '../../shared/meetings'
 import { postIssues } from '../../shared/limits'
 import { classifyPublishError } from './publish'
 import { tagLinks } from './utm'
@@ -45,7 +46,7 @@ const asState = (row: typeof drafts.$inferSelect): DraftState => ({
 
 /** Puts an agent's draft in the queue, where it waits for the owner to approve, edit or skip it. */
 export async function addDraft(
-  db: Database,
+  db: Pick<Database, 'insert'>,
   input: {
     projectId: string
     agent: string
@@ -67,12 +68,12 @@ export async function addDraft(
 }
 
 /** Channels whose cards are not posts in a feed: no slot gap, no tagged links, no calendar. */
-const NOT_A_FEED: readonly string[] = ['blog', BRAND_CHANNEL]
+const NOT_A_FEED: readonly string[] = ['blog', BRAND_CHANNEL, MEETING_CHANNEL]
 
 /**
- * When the other posts of the card's channel go out or went out, within a gap of `now`. The blog
- * and brand changes are left out: an article opens a pull request on the site and a brand change
- * switches the project's kit, neither is a post in a feed. A transaction
+ * When the other posts of the card's channel go out or went out, within a gap of `now`. The blog,
+ * brand changes and meeting actions are left out: an article opens a pull request on the site, a
+ * brand change switches the project's kit and an action starts a bot's work, none is a post in a feed. A transaction
  * lock on the project and channel makes two approvals at once take turns, so they cannot both
  * take the same free time.
  */
@@ -149,6 +150,13 @@ export async function decideDraft(
         .update(brandVersions)
         .set({ state: 'rejected' })
         .where(and(eq(brandVersions.draftId, draftId), eq(brandVersions.state, 'proposed')))
+    }
+    if (row.channel === MEETING_CHANNEL && result.status === 'skipped') {
+      // A skipped action card drops the action, with the owner's reason.
+      await tx
+        .update(meetingActions)
+        .set({ state: 'skipped', stateReason: result.skipReason })
+        .where(and(eq(meetingActions.draftId, draftId), eq(meetingActions.state, 'proposed')))
     }
     return { row: next!, publishAt: 'publishAt' in result ? result.publishAt : undefined }
   })
@@ -325,7 +333,8 @@ export async function rescheduleDraft(
 
 /**
  * The cards of a period for the calendar: each at its publish time if it was published, else at its
- * scheduled time. Skipped cards are left out, and so are brand changes, which are not posts.
+ * scheduled time. Skipped cards are left out, and so are brand changes and meeting actions, which
+ * are not posts.
  */
 export async function calendarItems(db: Database, from: Date, to: Date) {
   const at = sql<Date>`coalesce(${drafts.publishedAt}, ${drafts.scheduledFor})`.mapWith(
@@ -347,7 +356,7 @@ export async function calendarItems(db: Database, from: Date, to: Date) {
     .where(
       and(
         sql`${drafts.status} <> 'skipped'`,
-        ne(drafts.channel, BRAND_CHANNEL),
+        notInArray(drafts.channel, [...NOT_PUBLISHED_CHANNELS]),
         gte(sql`coalesce(${drafts.publishedAt}, ${drafts.scheduledFor})`, from),
         lt(sql`coalesce(${drafts.publishedAt}, ${drafts.scheduledFor})`, to),
       ),

@@ -8,6 +8,15 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-12
+
+### Added
+
+- Bots can hold a meeting: the one who calls it brings teammates, they read the project's numbers,
+  propose and challenge ideas, and close with ranked actions that each cite a number and land in
+  the approval queue. The owner calls one from the new Meetings page, with a weekly diagnosis or a
+  search and AI answers agenda (#105)
+
 ## [0.24.1] - 2026-12-12
 
 ### Fixed
@@ -695,7 +704,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.24.1...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.25.0...develop
+[0.25.0]: https://github.com/getloopscale/loopgtm/compare/v0.24.1...v0.25.0
 [0.24.1]: https://github.com/getloopscale/loopgtm/compare/v0.24.0...v0.24.1
 [0.24.0]: https://github.com/getloopscale/loopgtm/compare/v0.23.1...v0.24.0
 [0.23.1]: https://github.com/getloopscale/loopgtm/compare/v0.23.0...v0.23.1
