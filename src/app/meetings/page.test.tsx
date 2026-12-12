@@ -421,7 +421,11 @@ describe('the meetings page', () => {
     expect(await chat.findByText(/what moved in Google/)).toBeDefined()
     expect(chat.getAllByRole('link', { name: '49' }).length).toBeGreaterThan(0)
     expect(chat.getByText(t.missed.refused('Atlas', 'cites no fact'))).toBeDefined()
-    expect(chat.getByText('The peak was the launch. @atlas which pages?')).toBeDefined()
+    const owner = chat.getByText(
+      (_, el) =>
+        el?.tagName === 'P' && el.textContent === 'The peak was the launch. @atlas which pages?',
+    )
+    expect(within(owner).getByText('@atlas').tagName).toBe('B')
     expect(
       chat.getByText(
         `${t.answering} · ${new Intl.DateTimeFormat('en', { timeStyle: 'short' }).format(new Date(at(2)))}`,

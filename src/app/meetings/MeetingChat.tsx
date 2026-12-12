@@ -556,6 +556,22 @@ function Separator({ children, faded }: { children: React.ReactNode; faded?: boo
   )
 }
 
+/** The owner's text with each bot it names in bold, as the bots' own messages show them. */
+function Mentioned({ text, handles }: { text: string; handles: readonly string[] }) {
+  const pieces = text.split(/(@[a-z][a-z0-9-]{1,23})/gi)
+  return (
+    <>
+      {pieces.map((piece, i) =>
+        handles.includes(piece.slice(1).toLowerCase()) && piece.startsWith('@') ? (
+          <b key={i}>{piece}</b>
+        ) : (
+          piece
+        ),
+      )}
+    </>
+  )
+}
+
 function ThreadEntry({
   item,
   view,
@@ -593,7 +609,7 @@ function ThreadEntry({
               </span>
             </p>
             <p className="mt-1 rounded-[14px_4px_14px_14px] bg-foreground px-3 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap text-background">
-              {item.text}
+              <Mentioned text={item.text} handles={item.mentions} />
             </p>
           </div>
         </li>
