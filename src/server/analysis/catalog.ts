@@ -403,6 +403,30 @@ async function published(sources: AnalysisSources, q: MetricQuery): Promise<Metr
       signed: false,
     })),
   ]
+  // The cadence: every channel of the newest week shown, and of the week before. A plan to publish
+  // more is measured against `last`.
+  const weekItems = (w: string | undefined) =>
+    rows.filter((r) => r.week === w).reduce((sum, r) => sum + Number(r.items), 0)
+  if (wanted.length >= 2) {
+    stats.push(
+      {
+        key: 'last',
+        column: 'items',
+        label: `items published in the week of ${wanted[wanted.length - 1]}`,
+        value: weekItems(wanted[wanted.length - 1]),
+        unit: 'count',
+        signed: false,
+      },
+      {
+        key: 'previous',
+        column: 'items',
+        label: `items published in the week of ${wanted[wanted.length - 2]}`,
+        value: weekItems(wanted[wanted.length - 2]),
+        unit: 'count',
+        signed: false,
+      },
+    )
+  }
   return {
     metric: 'published',
     title: 'Items published per week and channel',
