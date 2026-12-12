@@ -61,6 +61,10 @@ const OWNER_WRITES = [
   'POST projects/[id]/meetings.ts',
   // Files a held meeting action in the queue, where approving it starts a bot's work.
   'POST projects/[id]/meetings/[meetingId]/actions/[actionId]/file.ts',
+  // The owner's word in a running meeting: a question spends a model call on their subscription.
+  'POST projects/[id]/meetings/[meetingId]/messages.ts',
+  'POST projects/[id]/meetings/[meetingId]/ideas/[ideaId]/dismiss.ts',
+  'POST projects/[id]/meetings/[meetingId]/end.ts',
   'PUT projects/[id]/members.ts',
   'DELETE projects/[id]/members/[login].ts',
   'PUT projects/[id]/language.ts',

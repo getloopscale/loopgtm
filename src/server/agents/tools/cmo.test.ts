@@ -197,6 +197,8 @@ describe('every agent task over MCP', () => {
     'meeting-action',
     // Queued by POST /api/projects/:id/meetings; a chat tool to call one comes later.
     'meeting-run',
+    // Queued by the owner's question in a running meeting, keyed by the message.
+    'meeting-answer',
     'publish-draft',
     'remember-owner-message',
     'routine-delivery',
