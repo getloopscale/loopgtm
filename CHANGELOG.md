@@ -8,6 +8,23 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-12
+
+### Added
+
+- `LOOPGTM_DEMO_DATA=1` serves sample analytics of a made up shop, `brewline.example`, in place of
+  Cloudflare and Google Search Console, so the analyst bot, its charts and its citations can be
+  tried without connecting an account. Every citation of visits, sign ups or Google search says
+  the numbers are sample data (#123)
+- An analyst answer that cites sample data shows a "Sample data" chip above it, set by the panel and
+  not by the bot's wording (#123)
+
+### Fixed
+
+- A table drawn along the week no longer drops its other columns: sign ups by source showed the
+  same week four times with no source. A table split by a dimension now has one row per week and
+  one column per source (#123)
+
 ## [0.30.0] - 2026-12-12
 
 ### Added
@@ -809,7 +826,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.30.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.31.0...develop
+[0.31.0]: https://github.com/getloopscale/loopgtm/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/getloopscale/loopgtm/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/getloopscale/loopgtm/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/getloopscale/loopgtm/compare/v0.27.0...v0.28.0
