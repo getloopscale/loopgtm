@@ -52,6 +52,8 @@ describe('the opening round of a meeting', () => {
 
   it('asks each bot to open with the one number of its domain that matters most, and why', () => {
     expect(system).toMatch(/the ONE number in your domain that matters most/)
+    expect(system).toMatch(/in your own words/)
+    expect(system).toMatch(/never start with a set phrase/)
     expect(system).toMatch(/why it matters/)
   })
 
