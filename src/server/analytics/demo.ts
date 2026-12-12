@@ -16,7 +16,8 @@ import { analyticsReport } from './report'
 
 export const DEMO_DATA_VARIABLE = 'LOOPGTM_DEMO_DATA'
 export const DEMO_HOST = 'brewline.example'
-export const DEMO_SITE = `${DEMO_HOST} (sample data)`
+export const DEMO_SAMPLE_LABEL = 'sample data'
+export const DEMO_SITE = `${DEMO_HOST} (${DEMO_SAMPLE_LABEL})`
 
 /** Days Google Search Console runs behind, as the real property does. */
 export const DEMO_SEARCH_LAG_DAYS = 2
@@ -132,13 +133,13 @@ export function demoDays(range: { from: string; to: string }, today: string) {
 }
 
 /** The analytics view of the last `weeks` weeks on sample data, built like the real one. */
-export function demoAnalytics(deps: {
+export async function demoAnalytics(deps: {
   weeks: number
   today: string
   published: (from: string) => Promise<WeekPublished[]>
 }): Promise<AnalyticsView> {
   const { today } = deps
-  return analyticsReport({
+  const report = await analyticsReport({
     weeks: deps.weeks,
     today,
     cloudflare: { config: { token: 'sample', accountId: 'sample' } },
@@ -148,10 +149,11 @@ export function demoAnalytics(deps: {
     published: deps.published,
     searchConsole: async (range) => ({
       state: 'ok',
-      site: DEMO_SITE,
+      site: DEMO_HOST,
       weeks: searchConsoleWeeks(demoDays(range, today).search),
     }),
   })
+  return { ...report, sample: DEMO_SAMPLE_LABEL }
 }
 
 /** The daily sources of the overview on sample data. */

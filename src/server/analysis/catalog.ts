@@ -181,6 +181,10 @@ export function seriesStats(columns: Column[], rows: Row[]): Stat[] {
 
 const week = (): Column => ({ key: 'week', label: 'week', role: 'dimension', unit: 'date' })
 
+/** A source label that says so when the numbers behind it are sample data. */
+const withSample = (source: string, view: AnalyticsView) =>
+  view.sample ? `${source}, ${view.sample}` : source
+
 async function traffic(sources: AnalysisSources, q: MetricQuery): Promise<MetricResult> {
   const today = sources.today()
   const span = q.weeks ?? DEFAULT_WEEKS
@@ -230,7 +234,7 @@ async function traffic(sources: AnalysisSources, q: MetricQuery): Promise<Metric
     metric: 'traffic',
     title: 'Visits and sign ups per week',
     definition: 'Weeks run Monday to Sunday, UTC. Conversion is sign ups divided by visits.',
-    source: 'Cloudflare Web Analytics and the waiting list',
+    source: withSample('Cloudflare Web Analytics and the waiting list', view),
     from: wanted[0]!,
     to: addDays(wanted[wanted.length - 1]!, 6),
     columns,
@@ -289,7 +293,7 @@ async function signupsBySource(sources: AnalysisSources, q: MetricQuery): Promis
     metric: 'signups_by_source',
     title: 'Sign ups per week and source',
     definition: 'Weeks run Monday to Sunday, UTC. The source is what the waiting list recorded.',
-    source: 'the waiting list (Cloudflare D1)',
+    source: withSample('the waiting list (Cloudflare D1)', view),
     from: wanted[0]!,
     to: addDays(wanted[wanted.length - 1]!, 6),
     columns: [
@@ -353,7 +357,7 @@ async function search(sources: AnalysisSources, q: MetricQuery): Promise<MetricR
     title: 'Google search per week',
     definition:
       'Weeks run Monday to Sunday, UTC. Position is the average of each impression, weighted by impressions; 1 is the top.',
-    source: `Google Search Console (${sc.site})`,
+    source: withSample(`Google Search Console (${sc.site})`, view),
     from: wanted[0]!,
     to: addDays(wanted[wanted.length - 1]!, 6),
     columns,

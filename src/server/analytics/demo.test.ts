@@ -45,8 +45,8 @@ describe('the sample analytics', () => {
     const view = await demoAnalytics({ weeks: 12, today, published: noPublished })
     if (view.cloudflare.state !== 'ok') throw new Error(`cloudflare is ${view.cloudflare.state}`)
     if (view.searchConsole.state !== 'ok') throw new Error(`search is ${view.searchConsole.state}`)
-    expect(view.searchConsole.site).toBe(DEMO_SITE)
-    expect(view.searchConsole.site).toMatch(/sample data/)
+    expect(view.searchConsole.site).toBe('brewline.example')
+    expect(view.sample).toBe('sample data')
 
     const weeks = view.cloudflare.weeks
     expect(weeks).toHaveLength(12)
@@ -91,6 +91,6 @@ describe('the sample analytics', () => {
       '2026-12-11',
       '2026-12-12',
     ])
-    expect(daily.search.state).toBe('ok')
+    expect(daily.search).toMatchObject({ state: 'ok', site: DEMO_SITE })
   })
 })
