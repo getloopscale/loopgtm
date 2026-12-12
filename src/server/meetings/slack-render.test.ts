@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { asSpeaker, closingText, turnText, type TurnContext } from './slack-render'
+import { asSpeaker, closingText, postsAsBotIn, turnText, type TurnContext } from './slack-render'
 import type { StoredTurn } from './turns'
 
 function turn(over: Partial<StoredTurn>): StoredTurn {
@@ -94,6 +94,14 @@ describe('a meeting turn in Slack', () => {
 })
 
 describe('who a meeting message is posted as', () => {
+  it("posts as the bot in a channel and as the app in a person's direct messages", () => {
+    expect(postsAsBotIn('C0123')).toBe(true)
+    expect(postsAsBotIn('G0123')).toBe(true)
+    expect(postsAsBotIn('U0123')).toBe(false)
+    expect(postsAsBotIn('W0123')).toBe(false)
+    expect(postsAsBotIn('D0123')).toBe(false)
+  })
+
   it("uses the bot's own name and face when the app may post as the bot", () => {
     const post = asSpeaker({ name: 'Atlas', iconUrl: 'https://p.example/a.png' }, 'Hi.', true)
 
