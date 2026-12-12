@@ -85,6 +85,11 @@ export type EngineDeps = {
   choices?: readonly ModelChoice[]
   /** The panel's address, for the links on the cards. */
   origin?: string
+  /**
+   * Tells the place the meeting came from how it ended. Keyed per meeting, so calling it again
+   * sends nothing new; unset, the end shows on the panel only.
+   */
+  deliver?: (meeting: MeetingRow) => Promise<void>
 }
 
 /** A meeting that cannot go on, whatever the attempt: it is failed with this message. */
@@ -706,13 +711,15 @@ async function preparePack(
   })
 }
 
-async function fail(db: Database, meetingId: string, reason: string) {
+async function fail(db: Database, meetingId: string, reason: string, deps: EngineDeps) {
   const [failed] = await db
     .update(meetings)
     .set({ state: 'failed', error: reason, finishedAt: new Date(), updatedAt: new Date() })
     .where(and(eq(meetings.id, meetingId), inArray(meetings.state, [...ACTIVE_MEETING_STATES])))
     .returning()
-  if (failed) notifyMeeting(failed)
+  if (!failed) return
+  notifyMeeting(failed)
+  await deps.deliver?.(failed)
 }
 
 /** The bots at the table, with the voice and instructions of their rows. */
@@ -802,7 +809,13 @@ export async function runMeeting(db: Database, meetingId: string, deps: EngineDe
     })
     .where(and(eq(meetings.id, meetingId), inArray(meetings.state, [...ACTIVE_MEETING_STATES])))
     .returning()
-  if (!claimed) return
+  if (!claimed) {
+    // An attempt that closed the meeting and died before its delivery went out: deliver it now.
+    // The outbox keys each message by the meeting, so one already sent is not sent again.
+    const [ended] = await db.select().from(meetings).where(eq(meetings.id, meetingId))
+    if (ended) await deps.deliver?.(ended)
+    return
+  }
   try {
     const agenda = AGENDAS[claimed.agenda]
     const meeting =
@@ -838,10 +851,13 @@ export async function runMeeting(db: Database, meetingId: string, deps: EngineDe
       })
       return row
     })
-    if (closed) notifyMeeting(closed)
+    if (closed) {
+      notifyMeeting(closed)
+      await deps.deliver?.(closed)
+    }
   } catch (error) {
     if (error instanceof MeetingFailure || deps.finalAttempt)
-      await fail(db, meetingId, message(error))
+      await fail(db, meetingId, message(error), deps)
     throw error
   }
 }
