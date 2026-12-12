@@ -739,19 +739,22 @@ function Composer({
     act('send', `${base}/messages`, { text: said })
   }
   return (
-    <form onSubmit={send} className="sticky bottom-0 border-t border-border bg-card px-4 pt-3 pb-3">
+    <form
+      onSubmit={send}
+      className="border-t border-border bg-card px-4 pt-3 pb-3 lg:sticky lg:bottom-0"
+    >
       <div className="flex items-end gap-2">
         <Textarea
           aria-label={c.composer}
           placeholder={c.composerHint}
           value={text}
           maxLength={OWNER_MESSAGE_MAX}
-          rows={2}
+          rows={1}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) send(e)
           }}
-          className="min-w-0 flex-1"
+          className="max-h-40 min-h-10 min-w-0 flex-1 resize-y"
         />
         <Button type="submit" disabled={!text.trim() || busy !== null || blocked}>
           {busy === 'send' ? c.sending : c.send}
@@ -980,7 +983,7 @@ export function MeetingChat({ projectId, meetingId }: { projectId: string; meeti
             </div>
             <StageBar view={view} />
             <div className="ml-auto flex items-center gap-1.5">
-              <StateTag state={meeting.state} />
+              {active ? null : <StateTag state={meeting.state} />}
               {view.participants.map((p) => (
                 <span key={p.handle} title={`${p.name} @${p.handle}`} className="relative">
                   <Face handle={p.handle} view={view} />
