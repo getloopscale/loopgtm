@@ -19,6 +19,7 @@ import { activeKitFonts } from '../brand/style'
 import type { Database } from '../db'
 import { documents, projects, videos, type VideoVariant } from '../db/schema'
 import { runForResult } from '../models/run'
+import { retryOnNoResult } from '../models/settle'
 import {
   GENERATED,
   RATIOS,
@@ -172,13 +173,17 @@ export async function runMakeVideo(
     const write =
       deps.write ??
       (async (prompt, shotRefs, opts) => {
-        const run = await runForResult({
-          name: 'video-script',
-          ledger: { agent: 'video', projectId: project.id },
-          ...prompt,
-          schema: scriptSchema(shotRefs, opts),
-          signal,
-        })
+        const run = await retryOnNoResult(
+          () =>
+            runForResult({
+              name: 'video-script',
+              ledger: { agent: 'video', projectId: project.id },
+              ...prompt,
+              schema: scriptSchema(shotRefs, opts),
+              signal,
+            }),
+          { signal },
+        )
         return run.result
       })
     const opts = { generated, kit: Boolean(kit) }

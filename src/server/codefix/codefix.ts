@@ -1,3 +1,4 @@
+import { retryOnNoResult } from '../models/settle'
 import type { RepoFile } from '../publishers/github'
 import { slugify } from '../writer/article'
 
@@ -88,7 +89,13 @@ export async function runCodeFix(input: {
     title: string
     body: string
   }) => Promise<string>
+  /** Cuts short the wait before another model attempt. */
+  signal?: AbortSignal
 }): Promise<FixOutcome> {
+  // Both model steps only read: a step that ended with no result runs again, and the pull request,
+  // the one thing anybody sees, is opened once at the end (#66).
+  const retry = <T>(step: () => Promise<T>) =>
+    retryOnNoResult(step, input.signal ? { signal: input.signal } : {})
   const paths = (await input.listFiles()).filter((p) => !SKIP.test(p))
   const guides: string[] = []
   for (const guide of GUIDES) {
@@ -101,13 +108,15 @@ export async function runCodeFix(input: {
     `Detail: ${input.task.detail}`,
     `Suggested fix: ${input.task.fix}`,
   ].join('\n')
-  const picked = await input.pickFiles({
-    system: PICK_SYSTEM,
-    message: [problem, '', "The repository's rules:", '', ...guides, '', 'Files:', ...paths].join(
-      '\n',
-    ),
-    allowed: new Set(paths),
-  })
+  const picked = await retry(() =>
+    input.pickFiles({
+      system: PICK_SYSTEM,
+      message: [problem, '', "The repository's rules:", '', ...guides, '', 'Files:', ...paths].join(
+        '\n',
+      ),
+      allowed: new Set(paths),
+    }),
+  )
   const files = new Map<string, string>()
   for (const path of picked.slice(0, MAX_FILES_READ)) {
     const text = await input.readFile(path)
@@ -121,7 +130,7 @@ export async function runCodeFix(input: {
       return [error instanceof Error ? error.message : String(error)]
     }
   }
-  const written = await input.writeEdits({
+  const editPrompt = {
     system: EDIT_SYSTEM,
     message: [
       problem,
@@ -135,7 +144,8 @@ export async function runCodeFix(input: {
       ...[...files].map(([path, text]) => `### ${path}\n\n\`\`\`\n${text}\n\`\`\``),
     ].join('\n'),
     check,
-  })
+  }
+  const written = await retry(() => input.writeEdits(editPrompt))
   const changed = applyEdits(files, written.edits)
   if (changed.length === 0) return { state: 'no_change', summary: written.summary }
   const title = `Fix: ${input.task.title}`

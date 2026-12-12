@@ -11,6 +11,7 @@ import { renderFigure } from '../images/figure'
 import { saveImage } from '../images/library'
 import { agentModel } from '../models/model'
 import { runForResult } from '../models/run'
+import { retryOnNoResult } from '../models/settle'
 import { projectSiteRepo } from '../publishers/project-repo'
 import { addDraft } from '../queue/store'
 import { recordUsage } from '../usage/ledger'
@@ -57,15 +58,19 @@ export async function runWriteArticle(articleId: string, { db, signal, extendLea
       generate: async ({ system, message, refs, sourceBodies, topics: offered, symbols }) => {
         await extendLease(900)
         const schema = articleResultSchema({ refs, sourceBodies, topics: offered, symbols })
-        const run = await runForResult({
-          name: 'writer',
-          ledger: { agent: 'writer', projectId: article.projectId },
-          system,
-          message,
-          schema,
-          signal,
-          maxIterations: 8,
-        })
+        const run = await retryOnNoResult(
+          () =>
+            runForResult({
+              name: 'writer',
+              ledger: { agent: 'writer', projectId: article.projectId },
+              system,
+              message,
+              schema,
+              signal,
+              maxIterations: 8,
+            }),
+          { signal },
+        )
         return run.result
       },
       translate: async (draft) => {

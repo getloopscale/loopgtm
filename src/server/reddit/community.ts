@@ -11,6 +11,7 @@ import type { TaskContext } from '../automations/tasks'
 import type { Database } from '../db'
 import { documents, drafts, projects } from '../db/schema'
 import { runForResult } from '../models/run'
+import { retryOnNoResult } from '../models/settle'
 import { addDraft } from '../queue/store'
 import { languageName } from '../team/language'
 import type { ProjectLanguage } from '../team/store'
@@ -91,14 +92,18 @@ export async function runCommunity(
   const queries =
     deps.queries ??
     (async ({ system, message }) => {
-      const run = await runForResult({
-        name: 'reddit-queries',
-        ledger: { agent: 'reddit', projectId },
-        system,
-        message,
-        schema: z.object({ queries: z.array(z.string().min(3).max(80)).min(1).max(4) }),
-        signal,
-      })
+      const run = await retryOnNoResult(
+        () =>
+          runForResult({
+            name: 'reddit-queries',
+            ledger: { agent: 'reddit', projectId },
+            system,
+            message,
+            schema: z.object({ queries: z.array(z.string().min(3).max(80)).min(1).max(4) }),
+            signal,
+          }),
+        { signal },
+      )
       return run.result.queries
     })
   const phrases = await queries({
@@ -213,14 +218,18 @@ export async function runCommunity(
             }
           })
         })
-      const run = await runForResult({
-        name: 'reddit-replies',
-        ledger: { agent: 'reddit', projectId },
-        ...prompt,
-        schema,
-        signal,
-        maxIterations: 8,
-      })
+      const run = await retryOnNoResult(
+        () =>
+          runForResult({
+            name: 'reddit-replies',
+            ledger: { agent: 'reddit', projectId },
+            ...prompt,
+            schema,
+            signal,
+            maxIterations: 8,
+          }),
+        { signal },
+      )
       return run.result.replies
     })
   const chosen = await replies({ system, message }, candidates)
