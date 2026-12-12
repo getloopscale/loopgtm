@@ -49,6 +49,7 @@ declare module 'loopzero/server/jobs' {
     'telegram-migrate': import('../src/server/telegram/updates').ChatMigration
     'generate-brand': { projectId: string; author?: string }
     'brand-preview': { versionId: string; rationale: string | null }
+    'meeting-answer': { messageId: string; projectId: string }
     'write-documents': {
       projectId: string
       kinds?: import('../src/server/strategy/kinds').DocumentKind[]
