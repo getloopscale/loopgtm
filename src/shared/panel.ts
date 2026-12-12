@@ -340,6 +340,21 @@ export type AuditFindingView = {
   pullRequestUrl: string | null
 }
 
+/** One request to the coding agent for a fix, as `GET /api/projects/:id/fixes` lists it. */
+export type CodeFixView = {
+  id: string
+  source: 'audit' | 'geo'
+  /** The audit finding or the GEO answer the fix is for. */
+  sourceId: string
+  state: 'working' | 'opened' | 'no_change' | 'failed'
+  summary: string | null
+  pullRequestUrl: string | null
+  /** Why the attempt failed, as the job wrote it. */
+  error: string | null
+  createdAt: string
+  finishedAt: string | null
+}
+
 /** PageSpeed Insights scores of one page, from 0 to 100, or why they are missing. */
 export type PageSpeedView = {
   id: string

@@ -587,6 +587,11 @@ export const ptBR: Copy = {
     asked:
       'O agente de código está trabalhando. O link do pull request aparece aqui quando ele abrir, em alguns minutos.',
     view: 'Abrir o pull request',
+    failed: 'A última tentativa falhou:',
+    noChange: 'A última tentativa não encontrou o que mudar:',
+    reasons: {
+      noAnswer: 'o modelo não respondeu três vezes seguidas. Tentar de novo costuma resolver.',
+    },
   },
   findingKinds: {
     bad_status: 'Página não responde 200',
