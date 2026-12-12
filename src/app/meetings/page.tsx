@@ -332,6 +332,34 @@ function FileButton({ path, onFiled }: { path: string; onFiled: () => void }) {
   )
 }
 
+/** Columns a phone leaves out: the action's own cell repeats them there. */
+const WIDE_ONLY = 'hidden md:table-cell'
+
+/** The action's state, why, and the button that files it when it is held. */
+function Status({
+  action,
+  actionPath,
+  onFiled,
+}: {
+  action: MeetingActionView
+  actionPath: (actionId: string) => string
+  onFiled: () => void
+}) {
+  const { t } = useCopy()
+  const c = t.meetings
+  return (
+    <>
+      <span className="block text-xs font-medium">{c.actionStates[action.state]}</span>
+      {action.stateReason ? (
+        <span className="block text-xs text-muted-foreground">{action.stateReason}</span>
+      ) : null}
+      {action.state === 'held' ? (
+        <FileButton path={`${actionPath(action.id)}/file`} onFiled={onFiled} />
+      ) : null}
+    </>
+  )
+}
+
 function ActionsTable({
   actions,
   actionPath,
@@ -354,8 +382,8 @@ function ActionsTable({
             <th className={TABLE.th}>{c.measureHead}</th>
             <th className={`${TABLE.th} text-right`}>{c.deadline}</th>
             <th className={`${TABLE.th} text-right`}>{c.ice}</th>
-            <th className={TABLE.th}>{c.status}</th>
-            <th className={TABLE.th}>{c.tracked}</th>
+            <th className={`${TABLE.th} ${WIDE_ONLY}`}>{c.status}</th>
+            <th className={`${TABLE.th} ${WIDE_ONLY}`}>{c.tracked}</th>
           </tr>
         </thead>
         <tbody>
@@ -364,6 +392,11 @@ function ActionsTable({
               <td className={`${TABLE.td} min-w-56`}>
                 <span className="block font-medium">{a.title}</span>
                 <span className="block text-xs text-muted-foreground">{a.metricLabel}</span>
+                {/* On a phone the last columns are off the screen, so the row says it here. */}
+                <div className="mt-2 space-y-1 md:hidden">
+                  <Status action={a} actionPath={actionPath} onFiled={onFiled} />
+                  <Tracked action={a} />
+                </div>
               </td>
               <td className={`${TABLE.td} font-mono text-xs`}>@{a.owner}</td>
               <td className={`${TABLE.td} whitespace-nowrap font-mono tabular-nums`}>
@@ -371,16 +404,10 @@ function ActionsTable({
               </td>
               <td className={TABLE.number}>{a.deadlineDays}</td>
               <td className={TABLE.number}>{a.ice.toFixed(1)}</td>
-              <td className={TABLE.td}>
-                <span className="block text-xs font-medium">{c.actionStates[a.state]}</span>
-                {a.stateReason ? (
-                  <span className="block text-xs text-muted-foreground">{a.stateReason}</span>
-                ) : null}
-                {a.state === 'held' ? (
-                  <FileButton path={`${actionPath(a.id)}/file`} onFiled={onFiled} />
-                ) : null}
+              <td className={`${TABLE.td} ${WIDE_ONLY}`}>
+                <Status action={a} actionPath={actionPath} onFiled={onFiled} />
               </td>
-              <td className={`${TABLE.td} min-w-36`}>
+              <td className={`${TABLE.td} min-w-36 ${WIDE_ONLY}`}>
                 <Tracked action={a} />
               </td>
             </tr>

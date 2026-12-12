@@ -300,9 +300,10 @@ describe('the meetings page', () => {
     expect(rows.map((r) => r.id)).toEqual(['action-a1', 'action-a2'])
     expect(within(rows[0]!).getByText('Run an SEO audit of the pricing page')).toBeDefined()
     expect(within(rows[0]!).getByText(t.measure('49', '60'))).toBeDefined()
-    expect(within(rows[0]!).getByText(t.actionStates.started)).toBeDefined()
-    expect(within(rows[1]!).getByText(t.actionStates.held)).toBeDefined()
-    expect(within(rows[1]!).getByText('below the top 3 by ICE')).toBeDefined()
+    // Each row says its state twice: in its column, and under the title for a phone.
+    expect(within(rows[0]!).getAllByText(t.actionStates.started)).toHaveLength(2)
+    expect(within(rows[1]!).getAllByText(t.actionStates.held)).toHaveLength(2)
+    expect(within(rows[1]!).getAllByText('below the top 3 by ICE')).toHaveLength(2)
 
     const summary = within(screen.getByRole('region', { name: t.summary }))
     expect(await summary.findByText(/Visits fell to/)).toBeDefined()
@@ -326,9 +327,9 @@ describe('the meetings page', () => {
     mount('/meetings?project=p1&meeting=m1')
     const actions = within(await screen.findByRole('table', { name: t.actions }))
     const started = within(actions.getAllByRole('row')[1]!)
-    expect(started.getByText('63')).toBeDefined()
-    expect(started.getByRole('img', { name: t.trend('latest visits') })).toBeDefined()
-    expect(started.getByText(t.outcomes.hit)).toBeDefined()
+    expect(started.getAllByText('63')).toHaveLength(2)
+    expect(started.getAllByRole('img', { name: t.trend('latest visits') })).toHaveLength(2)
+    expect(started.getAllByText(t.outcomes.hit)).toHaveLength(2)
     expect(t.outcomes.hit).toBe('the metric reached the target')
   })
 
@@ -355,9 +356,9 @@ describe('the meetings page', () => {
     mount('/meetings?project=p1&meeting=m1')
     const actions = within(await screen.findByRole('table', { name: t.actions }))
     const [unknown, waiting] = actions.getAllByRole('row').slice(1)
-    expect(within(unknown!).getByText(t.outcomes.unknown)).toBeDefined()
-    expect(within(unknown!).getByText(/Search Console is not connected/)).toBeDefined()
-    expect(within(waiting!).getByText(t.notRead)).toBeDefined()
+    expect(within(unknown!).getAllByText(t.outcomes.unknown)).toHaveLength(2)
+    expect(within(unknown!).getAllByText(/Search Console is not connected/)).toHaveLength(2)
+    expect(within(waiting!).getAllByText(t.notRead)).toHaveLength(2)
   })
 
   it('files a held action from its row', async () => {
@@ -372,8 +373,8 @@ describe('the meetings page', () => {
     mount('/meetings?project=p1&meeting=m1')
     const actions = within(await screen.findByRole('table', { name: t.actions }))
     const [started, held] = actions.getAllByRole('row').slice(1)
-    expect(within(started!).queryByRole('button', { name: t.file })).toBeNull()
-    fireEvent.click(within(held!).getByRole('button', { name: t.file }))
+    expect(within(started!).queryAllByRole('button', { name: t.file })).toEqual([])
+    fireEvent.click(within(held!).getAllByRole('button', { name: t.file })[0]!)
     await waitFor(() =>
       expect(fetch).toHaveBeenCalledWith(
         '/api/projects/p1/meetings/m1/actions/a2/file',
@@ -393,7 +394,7 @@ describe('the meetings page', () => {
     })
     mount('/meetings?project=p1&meeting=m1')
     const actions = within(await screen.findByRole('table', { name: t.actions }))
-    fireEvent.click(actions.getByRole('button', { name: t.file }))
+    fireEvent.click(actions.getAllByRole('button', { name: t.file })[0]!)
     expect((await actions.findByRole('alert')).textContent).toContain('more than 7 days old')
   })
 
