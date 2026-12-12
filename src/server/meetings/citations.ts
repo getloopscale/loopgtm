@@ -27,17 +27,19 @@ export class MeetingValidator {
   readonly bench: CitationBench
   readonly language: string
   private readonly facts: Map<string, PackFact>
+  private readonly entries: readonly PackEntry[]
   private readonly known: string
   private readonly factValues: string
 
   constructor(input: {
-    entries: readonly Pick<PackEntry, 'ref' | 'result'>[]
+    entries: readonly PackEntry[]
     facts: readonly PackFact[]
     /** Text whose numbers have a source: the agenda's questions and the owner's context. */
     known: string
     language: string
   }) {
     this.bench = packBench(input.entries)
+    this.entries = input.entries
     this.language = input.language
     this.facts = new Map(input.facts.map((f) => [f.id, f]))
     this.known = input.known
@@ -51,6 +53,11 @@ export class MeetingValidator {
         ].join(' '),
       )
       .join('\n')
+  }
+
+  /** How the result behind a ref is read again. */
+  originOf(ref: string) {
+    return this.entries.find((e) => e.ref === ref)?.origin
   }
 
   fact(id: string): PackFact | undefined {

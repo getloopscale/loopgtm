@@ -45,7 +45,7 @@ const asState = (row: typeof drafts.$inferSelect): DraftState => ({
 
 /** Puts an agent's draft in the queue, where it waits for the owner to approve, edit or skip it. */
 export async function addDraft(
-  db: Database,
+  db: Pick<Database, 'insert'>,
   input: {
     projectId: string
     agent: string

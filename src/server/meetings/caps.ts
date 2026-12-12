@@ -1,0 +1,31 @@
+/**
+ * The limits of the meeting room. A meeting calls a model once per bot per round, so these bound
+ * what one costs and how often one may run.
+ */
+
+/** Owner meetings per project and UTC day (the panel, the chat, the owner in a group). */
+export const OWNER_MEETINGS_PER_DAY = 10
+/** Meetings a bot calls on its own, per project and UTC day. */
+export const BOT_MEETINGS_PER_DAY = 2
+
+/** Cards one meeting files; the actions below them are held. */
+export const MAX_CARDS_PER_MEETING = 3
+
+/** A meeting that has not moved for this long stopped, most likely with the server under it. */
+export const STALE_AFTER_MS = 30 * 60_000
+
+/** Model calls the synthesis keeps for itself: its attempt and its one retry. */
+export const SYNTHESIS_CALLS = 2
+/** The most calls a meeting may make, whatever its size. */
+export const MAX_CALL_BUDGET = 17
+
+/** One call per bot in each of rounds 1 to 3, plus the synthesis's two. */
+export function callBudget(participants: number): number {
+  return Math.min(participants * 3 + SYNTHESIS_CALLS, MAX_CALL_BUDGET)
+}
+
+/** The longest one model call of a meeting may take. */
+export const TURN_TIMEOUT_MS = 120_000
+/** USD ceiling of one call, and the model rounds it may take to submit a valid answer. */
+export const CALL_BUDGET_USD = 0.5
+export const CALL_MAX_ITERATIONS = 4
