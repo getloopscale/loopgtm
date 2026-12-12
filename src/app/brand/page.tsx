@@ -1,4 +1,4 @@
-import { Alert, Badge, Button } from '@getloopscale/ui'
+import { Alert, Badge, Button, Input } from '@getloopscale/ui'
 import {
   Ban,
   History,
@@ -9,8 +9,9 @@ import {
   Shapes,
   Sparkles,
   Type,
+  Upload,
 } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 
 import {
   CONTRAST_PAIRS,
@@ -18,6 +19,7 @@ import {
   formatRatio,
   type BrandKit,
   type BrandPalette,
+  type BrandUpload,
   type BrandVersionState,
   type BrandVersionView,
   type BrandView,
@@ -60,6 +62,224 @@ const BADGE: Record<
 }
 
 const FORMAT = { woff2: 'woff2', ttf: 'truetype', otf: 'opentype' } as const
+
+const SELECT =
+  'h-8 rounded-md border border-border bg-background px-2 text-sm text-foreground disabled:opacity-50'
+
+const LICENCES: Font['licence'][] = ['OFL-1.1', 'Apache-2.0', 'owner-confirmed', 'unknown']
+
+/** The declared format of a font file, from its extension, or null for any other file. */
+function fontFormat(name: string): keyof typeof FORMAT | null {
+  const extension = name.split('.').pop()?.toLowerCase()
+  return extension === 'woff2' || extension === 'ttf' || extension === 'otf' ? extension : null
+}
+
+/** A file's bytes as base64, without the `data:` prefix the reader puts in front. */
+function readBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      const url = String(reader.result)
+      resolve(url.slice(url.indexOf(',') + 1))
+    }
+    reader.onerror = () => reject(reader.error ?? new Error(`Could not read ${file.name}`))
+    reader.readAsDataURL(file)
+  })
+}
+
+/** Where an upload goes, and what to do once the new version exists. */
+type UploadTarget = { path: string; onUploaded: () => Promise<unknown> }
+
+/** Sends one upload, with its busy state and the error to show beside the form. */
+function useUpload({ path, onUploaded }: UploadTarget) {
+  const { t } = useCopy()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
+  async function send(build: () => Promise<BrandUpload>): Promise<boolean> {
+    setBusy(true)
+    setError(undefined)
+    try {
+      await post(`${path}/uploads`, await build())
+      await onUploaded()
+      return true
+    } catch (e) {
+      setError(`${t.brand.uploadError}: ${e instanceof Error ? e.message : String(e)}`)
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+  return { busy, error, setError, send }
+}
+
+function FileField({ accept, onFile }: { accept: string; onFile: (file: File | null) => void }) {
+  const { t } = useCopy()
+  return (
+    <label className="text-sm">
+      <span className="block">{t.brand.file}</span>
+      <input
+        type="file"
+        aria-label={t.brand.file}
+        accept={accept}
+        onChange={(e) => onFile(e.target.files?.[0] ?? null)}
+        className="mt-1 block max-w-full text-sm"
+      />
+    </label>
+  )
+}
+
+function UploadFooter({ busy, error, help }: { busy: boolean; error?: string; help: string }) {
+  const { t } = useCopy()
+  return (
+    <>
+      <div className="flex w-full flex-wrap items-center gap-2">
+        <Button type="submit" size="sm" variant="secondary" disabled={busy}>
+          <Upload aria-hidden className="size-3.5" />
+          {busy ? t.brand.uploading : t.brand.upload}
+        </Button>
+        <p className="text-xs text-muted-foreground">{help}</p>
+      </div>
+      {error ? (
+        <p role="alert" className="w-full text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
+    </>
+  )
+}
+
+/** A font file for the sans family: same family adds or replaces a weight, another replaces it. */
+function FontUpload({ kit, target }: { kit: BrandKit; target: UploadTarget }) {
+  const { t } = useCopy()
+  const upload = useUpload(target)
+  const [file, setFile] = useState<File | null>(null)
+  const [inputKey, setInputKey] = useState(0)
+  const [family, setFamily] = useState(kit.fonts.sans.family)
+  const [weight, setWeight] = useState('400')
+  const [style, setStyle] = useState<'normal' | 'italic'>('normal')
+  const [licence, setLicence] = useState<Font['licence']>(kit.fonts.sans.licence)
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (!file) return upload.setError(t.brand.noFile)
+    const format = fontFormat(file.name)
+    if (!format) return upload.setError(t.brand.fontFormat)
+    const sent = await upload.send(async () => ({
+      kind: 'font',
+      family: family.trim(),
+      weight: weight.trim(),
+      style,
+      licence,
+      format,
+      data: await readBase64(file),
+    }))
+    if (sent) {
+      setFile(null)
+      setInputKey((k) => k + 1)
+    }
+  }
+
+  return (
+    <form
+      onSubmit={(e) => void submit(e)}
+      className="flex flex-wrap items-end gap-2 border-t border-border p-4"
+    >
+      <FileField key={inputKey} accept=".woff2,.ttf,.otf" onFile={setFile} />
+      <label className="text-sm">
+        <span className="block">{t.brand.family}</span>
+        <Input
+          aria-label={t.brand.family}
+          value={family}
+          onChange={(e) => setFamily(e.target.value)}
+          className="mt-1 w-44"
+        />
+      </label>
+      <label className="text-sm">
+        <span className="block">{t.brand.weight}</span>
+        <Input
+          aria-label={t.brand.weight}
+          value={weight}
+          onChange={(e) => setWeight(e.target.value)}
+          placeholder="400"
+          className="mt-1 w-24"
+        />
+      </label>
+      <label className="text-sm">
+        <span className="block">{t.brand.fontStyle}</span>
+        <select
+          aria-label={t.brand.fontStyle}
+          value={style}
+          onChange={(e) => setStyle(e.target.value === 'italic' ? 'italic' : 'normal')}
+          className={`${SELECT} mt-1`}
+        >
+          <option value="normal">{t.brand.fontStyles.normal}</option>
+          <option value="italic">{t.brand.fontStyles.italic}</option>
+        </select>
+      </label>
+      <label className="text-sm">
+        <span className="block">{t.brand.licence}</span>
+        <select
+          aria-label={t.brand.licence}
+          value={licence}
+          onChange={(e) => setLicence(LICENCES.find((l) => l === e.target.value) ?? 'unknown')}
+          className={`${SELECT} mt-1`}
+        >
+          {LICENCES.map((l) => (
+            <option key={l} value={l}>
+              {t.brand.licences[l]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <UploadFooter busy={upload.busy} error={upload.error} help={t.brand.fontUploadHelp} />
+    </form>
+  )
+}
+
+/** A logo for one background; the other background keeps its logo. */
+function LogoUpload({ target }: { target: UploadTarget }) {
+  const { t } = useCopy()
+  const upload = useUpload(target)
+  const [file, setFile] = useState<File | null>(null)
+  const [inputKey, setInputKey] = useState(0)
+  const [mode, setMode] = useState<'onLight' | 'onDark'>('onLight')
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (!file) return upload.setError(t.brand.noFile)
+    const sent = await upload.send(async () => ({
+      kind: 'logo',
+      mode,
+      data: await readBase64(file),
+    }))
+    if (sent) {
+      setFile(null)
+      setInputKey((k) => k + 1)
+    }
+  }
+
+  return (
+    <form
+      onSubmit={(e) => void submit(e)}
+      className="flex flex-wrap items-end gap-2 border-t border-border p-4"
+    >
+      <FileField key={inputKey} accept=".svg,.png,.webp" onFile={setFile} />
+      <label className="text-sm">
+        <span className="block">{t.brand.logoMode}</span>
+        <select
+          aria-label={t.brand.logoMode}
+          value={mode}
+          onChange={(e) => setMode(e.target.value === 'onDark' ? 'onDark' : 'onLight')}
+          className={`${SELECT} mt-1`}
+        >
+          <option value="onLight">{t.brand.logoModes.onLight}</option>
+          <option value="onDark">{t.brand.logoModes.onDark}</option>
+        </select>
+      </label>
+      <UploadFooter busy={upload.busy} error={upload.error} help={t.brand.logoUploadHelp} />
+    </form>
+  )
+}
 
 const assetUrl = (id: string) => `/api/brand-assets/${id}`
 
@@ -176,7 +396,7 @@ function Specimen({ role, font }: { role: FontRole; font: Font }) {
   )
 }
 
-function Fonts({ kit }: { kit: BrandKit }) {
+function Fonts({ kit, upload }: { kit: BrandKit; upload?: UploadTarget }) {
   const { t } = useCopy()
   return (
     <Surface title={t.brand.fonts} icon={Type}>
@@ -185,11 +405,12 @@ function Fonts({ kit }: { kit: BrandKit }) {
         <Specimen role="sans" font={kit.fonts.sans} />
         {kit.fonts.mono ? <Specimen role="mono" font={kit.fonts.mono} /> : null}
       </ul>
+      {upload ? <FontUpload kit={kit} target={upload} /> : null}
     </Surface>
   )
 }
 
-function Logos({ kit }: { kit: BrandKit }) {
+function Logos({ kit, upload }: { kit: BrandKit; upload?: UploadTarget }) {
   const { t } = useCopy()
   const ids: Record<Mode, string | undefined> = { light: kit.logos.onLight, dark: kit.logos.onDark }
   return (
@@ -216,6 +437,7 @@ function Logos({ kit }: { kit: BrandKit }) {
           )
         })}
       </div>
+      {upload ? <LogoUpload target={upload} /> : null}
     </Surface>
   )
 }
@@ -340,6 +562,9 @@ function ProjectBrand({ project, choice }: { project: ProjectView; choice: React
   const [message, setMessage] = useState<string>()
   const [generation, setGeneration] = useState<'idle' | 'starting' | 'queued'>('idle')
   const canEdit = project.role === 'owner' || project.role === 'editor'
+  const upload: UploadTarget | undefined = canEdit
+    ? { path, onUploaded: () => brand.refresh() }
+    : undefined
 
   async function restore(version: BrandVersionView) {
     if (!window.confirm(t.brand.restoreConfirm(version.number))) return
@@ -383,8 +608,8 @@ function ProjectBrand({ project, choice }: { project: ProjectView; choice: React
         ) : (
           <>
             <Colours kit={active.kit} />
-            <Fonts kit={active.kit} />
-            <Logos kit={active.kit} />
+            <Fonts kit={active.kit} upload={upload} />
+            <Logos kit={active.kit} upload={upload} />
             <Symbols kit={active.kit} projectId={project.id} />
             <Imagery kit={active.kit} />
             <Surface title={t.brand.previews} icon={Images}>

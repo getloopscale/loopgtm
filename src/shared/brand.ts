@@ -202,6 +202,34 @@ export const brandKitSchema = z
   })
 
 export type BrandKit = z.infer<typeof brandKitSchema>
+
+const base64 = z
+  .string()
+  .min(1)
+  .regex(/^[A-Za-z0-9+/]*={0,2}$/, 'Expected the file as base64, without a data: prefix')
+
+/**
+ * `POST /api/projects/:id/brand/uploads`: a font file for the sans family, or a logo for one mode.
+ * The file travels as base64; its type is checked from its bytes on the server.
+ */
+export const brandUploadSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('font'),
+    family: font.shape.family,
+    weight: fontFile.shape.weight,
+    style: fontFile.shape.style,
+    licence: font.shape.licence,
+    format: fontFile.shape.format,
+    data: base64,
+  }),
+  z.object({
+    kind: z.literal('logo'),
+    mode: z.enum(['onLight', 'onDark']),
+    data: base64,
+  }),
+])
+
+export type BrandUpload = z.infer<typeof brandUploadSchema>
 export type BrandPalette = Palette
 export type BrandSymbol = BrandKit['symbols'][number]
 export type BrandShape = BrandSymbol['shapes'][number]
