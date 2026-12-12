@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-12
+
 ### Added
 
 - Four more meeting agendas: a content brainstorm led by Compass with Scout, Quill and Pixel, a
@@ -770,7 +772,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.27.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.28.0...develop
+[0.28.0]: https://github.com/getloopscale/loopgtm/compare/v0.27.0...v0.28.0
 [0.27.0]: https://github.com/getloopscale/loopgtm/compare/v0.26.0...v0.27.0
 [0.26.0]: https://github.com/getloopscale/loopgtm/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/getloopscale/loopgtm/compare/v0.24.1...v0.25.0
