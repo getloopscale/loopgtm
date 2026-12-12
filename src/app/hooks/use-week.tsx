@@ -20,6 +20,7 @@ export const WEEK_STEP_PLACE: Record<WeekStepKey, Place> = {
   x: 'queue',
   linkedin: 'queue',
   writer: 'queue',
+  meeting: 'meetings',
 }
 
 export type Week = {

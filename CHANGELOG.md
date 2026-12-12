@@ -8,6 +8,25 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- Any preset bot can call a meeting it leads with the new `call_meeting` tool, from the app, a
+  Slack or Telegram chat, or a routine. A routine, or someone other than the owner in a group,
+  counts against the bots' cap of 2 meetings a day; a hand-off never calls one (#117)
+- The web chat can call a meeting too, and answers with its link. A meeting in progress, the day's
+  cap or an agenda that cannot seat its bots comes back as an answer the bot can act on (#117)
+- A chat message that opens with a teammate's name or handle and a comma or colon, such as "Gauge,
+  call Atlas and Quill about the traffic drop", goes to that teammate without the router (#117)
+- A meeting called from a Slack thread or a Telegram topic posts its summary there, with each action,
+  its owner, baseline, target and ICE, and the meeting link. A failed meeting posts its reason (#117)
+- The daily meetings run calls one weekly diagnosis meeting per project and day when visits fell
+  30% or more, no AI answer cites the site, or the Google position got worse by 3 or more. Failed
+  runs or cards and ChatGPT not connected start none (#117)
+- Run the week ends with a step that queues a weekly diagnosis meeting, once per ISO week, and
+  links it (#117)
+- The summary of a meeting that started on its own goes to the owner's Slack messages in the
+  project's workspace, where approval cards go, and stays on the panel when there is none (#117)
+
 ## [0.28.0] - 2026-12-12
 
 ### Added

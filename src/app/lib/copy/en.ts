@@ -704,6 +704,7 @@ export const en = {
       x: 'Writes the X posts',
       linkedin: 'Writes the LinkedIn posts',
       writer: 'Writes the blog article',
+      meeting: 'Calls the weekly diagnosis meeting',
     },
     state: { waiting: 'Waiting', running: 'Working', done: 'Done', failed: 'Failed' },
     ready: 'Your week is ready',

@@ -455,3 +455,32 @@ describe('the browser tools in a turn', () => {
     expect(names(scout, 'handoff')).toEqual([])
   })
 })
+
+describe('the tool that calls a meeting', () => {
+  it('is on every preset bot', () => {
+    for (const preset of PRESET_BOTS) expect(preset.tools, preset.handle).toContain('call_meeting')
+  })
+
+  it('is in the turn of a bot that has it, bound to its project, wherever people or routines ask', () => {
+    for (const channel of ['app', 'telegram', 'group', 'routine'] as const) {
+      const meeting = turnTools(bot('gauge'), channel, 0).find((t) => t.name === 'call_meeting')
+      expect(meeting, channel).toBeDefined()
+      expect(JSON.stringify(meeting!.inputSchema)).not.toContain('projectId')
+    }
+  })
+
+  it('stays out of a hand-off turn, so a chain of hand-offs or an action never calls one', () => {
+    expect(turnTools(bot('gauge'), 'handoff', 1).map((t) => t.name)).not.toContain('call_meeting')
+  })
+
+  it('stays out of the turn of a bot without it', () => {
+    const plain = bot('gauge', { tools: bot('gauge').tools.filter((t) => t !== 'call_meeting') })
+    expect(turnTools(plain, 'app', 0).map((t) => t.name)).not.toContain('call_meeting')
+  })
+
+  it('tells every bot to call one when the owner asks, and on its own only for a moved number', () => {
+    const prompt = botSystemPrompt(bot('gauge'), project)
+    expect(prompt).toContain('call_meeting when the owner asks for one')
+    expect(prompt).toContain('only when a number in your domain moved')
+  })
+})

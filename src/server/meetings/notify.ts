@@ -1,9 +1,8 @@
 import type { meetings } from '../db/schema'
 
 /**
- * Tells where a meeting ended. In this version the summary stays on the panel: a meeting called
- * from a chat app or by a trigger has no delivery yet, which is logged rather than dropped
- * silently. Every end is logged with what it cost, to read the real numbers after the first week.
+ * Logs every end of a meeting with what it cost, to read the real numbers after the first week.
+ * Telling the place it came from is `deliverMeeting`'s.
  */
 export function notifyMeeting(meeting: typeof meetings.$inferSelect): void {
   const ms =
@@ -23,14 +22,4 @@ export function notifyMeeting(meeting: typeof meetings.$inferSelect): void {
       ...(meeting.state === 'failed' ? { error: meeting.error } : {}),
     }),
   )
-  if (meeting.origin.channel !== 'panel' && meeting.origin.channel !== 'app') {
-    console.warn(
-      JSON.stringify({
-        event: 'meeting_summary_not_delivered',
-        meetingId: meeting.id,
-        channel: meeting.origin.channel,
-        reason: 'delivery to chat apps is not built yet; the summary is on the panel',
-      }),
-    )
-  }
 }

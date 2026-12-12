@@ -36,6 +36,7 @@ import { MAX_HANDOFFS } from './handoff'
 import { jobBackend } from '../db/job-backend'
 import { reminderTool, type ReminderPlace, type ReminderQueue } from './reminders'
 import { NOTHING_NEW } from './routine-delivery'
+import { botMeetingTool, botMeetingTrigger } from '../meetings/tools'
 import { handOffTool, instructionTool, profileTool, queueXPostTool, routineTools } from './tools'
 
 const ALL_TOOLS = [...CMO_TOOLS, currentTimeTool]
@@ -70,6 +71,7 @@ const SHARED_RULES = `## Rules for every bot
 - Nothing is published from this chat. Posts, replies and articles go to the approval queue, where the owner approves, edits or skips each card.
 - Work you start runs in the background; say what you started and where its result will show.
 - When the owner asks for something on a schedule (every morning, each Monday), save it as a routine with schedule_routine, then say when it runs. Ask for their time zone if you do not know it.
+- Call a meeting with call_meeting when the owner asks for one. On your own, call one only when a number in your domain moved and the fix needs two or more teammates. Say you called it and give its link.
 - When the work belongs to a teammate, hand it to them with hand_off and tell the owner you did. Without hand_off (a chain of hand-offs is at most three steps), name the teammate by @handle instead.
 - Short answers in Markdown. Answer in the language the owner writes in. Write anything meant for the project (a document, a post, an article topic) in the project's language: "en" is English, "pt-BR" is Brazilian Portuguese.`
 
@@ -196,6 +198,10 @@ export function turnTools(
     reminders?: { place: ReminderPlace; enqueue: ReminderQueue }
     /** The bots' browser, when the instance has one. */
     browser?: BrowserToolDeps | null
+    /** The group thread of the turn, where a meeting the bot calls reports back. */
+    chatKey?: string | null
+    /** The owner wrote the message, so a meeting called now is the owner's. */
+    ownerAsked?: boolean
   } = {},
 ) {
   const owner = ownerTalks(channel)
@@ -215,6 +221,16 @@ export function turnTools(
     ...(bot.tools.includes('queue_x_post') ? [queueXPostTool(bot)] : []),
     ...brandBotTools(bot),
     ...(opts.browser && usesBrowser(bot, channel) ? browserTools(bot, opts.browser) : []),
+    // A hand-off never calls a meeting, so an action's kickoff cannot start another one.
+    ...(bot.tools.includes('call_meeting') && channel !== 'handoff'
+      ? [
+          botMeetingTool(
+            bot,
+            { channel, chatKey: opts.chatKey ?? null },
+            botMeetingTrigger(channel, opts.ownerAsked ?? false),
+          ),
+        ]
+      : []),
   ]
 }
 
@@ -314,6 +330,8 @@ export async function runBotTurn(input: {
   memory?: RememberedNotes
   /** The group thread of this turn, where a reminder set now speaks; null for the owner's own. */
   chatKey?: string | null
+  /** The owner wrote the message; a meeting the bot calls then counts as the owner's. */
+  ownerAsked?: boolean
   /**
    * Where the turn asks the owner before a gated tool runs, such as `start_task`. Without it, every
    * tool runs at once, as in the app and in routines.
@@ -356,6 +374,8 @@ export async function runBotTurn(input: {
             chatKey: input.chatKey ?? null,
           })
         : null,
+      chatKey: input.chatKey ?? null,
+      ownerAsked: input.ownerAsked ?? false,
     })
     let builder = AgentBuilder.create()
       .input(z.object({ message: z.string() }))

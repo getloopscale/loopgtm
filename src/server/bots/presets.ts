@@ -50,6 +50,8 @@ export const BOT_TOOLS = [
   'propose_brand_change',
   // Proposes a new hand drawn cover symbol, as shapes; it joins the kit when the owner approves it.
   'propose_symbol',
+  // Calls a meeting the bot leads; its actions wait in the approval queue as cards.
+  'call_meeting',
 ] as const
 
 export type BotTool = (typeof BOT_TOOLS)[number]
@@ -62,6 +64,8 @@ export const TURN_BUILT_TOOLS: readonly BotTool[] = [
   'read_brand',
   'propose_brand_change',
   'propose_symbol',
+  // The chat's names the project; a bot's leads with the bot, from its own conversation.
+  'call_meeting',
 ]
 
 export type PresetBot = {
@@ -79,8 +83,9 @@ export type PresetBot = {
   tasks: readonly StartTask[]
 }
 
-// Every bot has its own browser by default; the owner turns it off on the bot's Computer tab.
-const ALWAYS: readonly BotTool[] = ['list_projects', 'current_time', 'browser']
+// Every bot has its own browser by default; the owner turns it off on the bot's Computer tab. Every
+// bot can call a meeting when a number in its domain needs teammates.
+const ALWAYS: readonly BotTool[] = ['list_projects', 'current_time', 'browser', 'call_meeting']
 
 /** The team every project starts with. The owner can rename them and change their voice. */
 export const PRESET_BOTS: readonly PresetBot[] = [

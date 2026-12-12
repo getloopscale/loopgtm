@@ -184,3 +184,45 @@ describe('an analyst answer in a chat', () => {
     expect(said[0]!.text).toBe('quill answer')
   })
 })
+
+describe('a request that starts with a teammate name', () => {
+  const noRouter = {
+    choose: async (): Promise<string> => {
+      throw new Error('the router must not be called')
+    },
+  }
+
+  it('goes to the teammate named before a comma, without a router call', async () => {
+    const asked: { handle: string; text: string }[] = []
+    const w = world({
+      ...noRouter,
+      ask: async (input) => {
+        asked.push({ handle: input.handle, text: input.text })
+        return { reply: 'ok', replyId: 'r1', bot: team[0]! }
+      },
+    })
+    await answerInChat(turn('Gauge, call Atlas and Quill about the traffic drop'), w.deps)
+    expect(asked).toEqual([
+      { handle: 'gauge', text: 'call Atlas and Quill about the traffic drop' },
+    ])
+  })
+
+  it('goes to the teammate whose handle comes before a colon', async () => {
+    const w = world(noRouter)
+    await answerInChat(turn('quill: a post on the launch'), w.deps)
+    expect(w.said[0]!.as).toBe('quill')
+  })
+
+  it('wins over the teammate whose answer it replies to', async () => {
+    const w = world(noRouter)
+    await answerInChat(turn('Gauge, what do you make of this?', '1712345678.000100'), w.deps)
+    expect(w.said[0]!.as).toBe('gauge')
+  })
+
+  it('goes to the router when the name before the comma is no teammate', async () => {
+    let routed = ''
+    const w = world({ choose: async (_p, text) => ((routed = text), 'quill') })
+    await answerInChat(turn('Ana, can you check the numbers?'), w.deps)
+    expect(routed).toBe('Ana, can you check the numbers?')
+  })
+})
