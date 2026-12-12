@@ -8,6 +8,11 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Fixed
+
+- A meeting turn that runs again, because the provider was busy or gave an empty answer, now uses
+  one of two spare calls and can no longer leave a teammate's turn with no call (#PR)
+
 ## [0.25.0] - 2026-12-12
 
 ### Added

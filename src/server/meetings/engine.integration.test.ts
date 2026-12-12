@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { MetricUnavailableError } from '../analysis/catalog'
 import { listBots } from '../bots/store'
+import { NoResultError } from '../models/settle'
 import type { Database } from '../db'
 import * as schema from '../db/schema'
 import { MEETING_CHANNEL } from '../../shared/meetings'
@@ -228,11 +229,75 @@ describe.skipIf(!url)('a meeting of bots, in Postgres', () => {
     expect(relayIdeas).toHaveLength(2)
     const meeting = await meetingOf(id)
     expect(meeting.state).toBe('closed')
-    // The second try took a call, so one critique found the budget spent: 11 calls, 2 kept for the
-    // synthesis, and 1 of those left unused.
-    expect(meeting.callsUsed).toBe(10)
+    expect(meeting.callsUsed).toBe(11)
     const relay = (await turnsOf(id)).find((t) => t.round === 2 && t.handle === 'relay')
     expect(relay?.state).toBe('done')
+  })
+
+  it("never lets a retried turn take the call of a teammate's planned turn", async () => {
+    const projectId = await newProject('retry keeps planned turns')
+    const id = await called(projectId)
+    const valid = validScript()
+    let busy = true
+    // The first real meeting: one retry in round 2 left Relay's critique with no call.
+    const fake = fakeRun((call) => {
+      if (call.round === 2 && call.handle === 'gauge' && busy) {
+        busy = false
+        return [new Error('Our servers are currently overloaded. (server_is_overloaded)')]
+      }
+      return valid(call)
+    })
+    await runMeeting(db, id, deps(fake.run))
+    const planned = (await turnsOf(id)).filter((t) => t.round <= 3)
+    expect(planned.map((t) => [t.round, t.handle, t.state, t.error])).toEqual(
+      [1, 2, 3].flatMap((round) =>
+        ['atlas', 'gauge', 'relay'].map((handle) => [round, handle, 'done', null]),
+      ),
+    )
+    expect((await meetingOf(id)).state).toBe('closed')
+  })
+
+  it('runs a turn again after an empty answer and still gives every planned turn its call', async () => {
+    const projectId = await newProject('empty answer retry')
+    const id = await called(projectId)
+    const valid = validScript()
+    let empty = true
+    const fake = fakeRun((call) => {
+      if (call.round === 1 && call.handle === 'atlas' && empty) {
+        empty = false
+        return [new NoResultError({ cost: 0, tokens: 0, finishReason: 'stop' })]
+      }
+      return valid(call)
+    })
+    await runMeeting(db, id, deps(fake.run, { retryDelaysMs: [0] }))
+    const turns = await turnsOf(id)
+    expect(turns.filter((t) => t.state !== 'done')).toEqual([])
+    expect(turns).toHaveLength(10)
+    expect((await meetingOf(id)).callsUsed).toBe(11)
+  })
+
+  it('refuses a retry once the spare calls are gone, and only the turn that needed it', async () => {
+    const projectId = await newProject('spare calls gone')
+    const id = await called(projectId)
+    const valid = validScript()
+    const tries = new Map<string, number>()
+    const overloaded = new Error('Our servers are currently overloaded. (server_is_overloaded)')
+    const fake = fakeRun((call) => {
+      const key = `${call.round}:${call.handle}`
+      const n = (tries.get(key) ?? 0) + 1
+      tries.set(key, n)
+      // Two retries in round 1 spend the spare calls; the third retry has none left.
+      const busy = ['1:atlas', '1:relay', '2:relay'].includes(key) && n === 1
+      return busy ? [overloaded] : valid(call)
+    })
+    await runMeeting(db, id, deps(fake.run))
+    const notDone = (await turnsOf(id)).filter((t) => t.state !== 'done')
+    expect(notDone.map((t) => [t.round, t.handle, t.state])).toEqual([[2, 'relay', 'refused']])
+    expect(notDone[0]?.error).toContain('call budget spent')
+    expect(notDone[0]?.error).toContain('server_is_overloaded')
+    const meeting = await meetingOf(id)
+    expect(meeting.state).toBe('closed')
+    expect(meeting.callsUsed).toBe(12)
   })
 
   it('gives up on a provider that stays too busy and leaves the meeting to the next attempt', async () => {
@@ -266,10 +331,13 @@ describe.skipIf(!url)('a meeting of bots, in Postgres', () => {
 
     const second = fakeRun(valid)
     await runMeeting(db, id, deps(second.run))
-    // Relay's critique already spent its call; the budget keeps the synthesis's two.
-    expect(second.calls.map((c) => [c.round, c.handle])).toEqual([[4, 'gauge']])
+    // Relay's critique died with its call spent; the spare calls give it one more.
+    expect(second.calls.map((c) => [c.round, c.handle])).toEqual([
+      [3, 'relay'],
+      [4, 'gauge'],
+    ])
     const meeting = await meetingOf(id)
-    expect(meeting.callsUsed).toBe(10)
+    expect(meeting.callsUsed).toBe(11)
     expect(meeting.state).toBe('closed')
     expect(await turnsOf(id)).toHaveLength(10)
   })
