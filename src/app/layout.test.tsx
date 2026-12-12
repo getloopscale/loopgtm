@@ -114,6 +114,7 @@ describe('the layout', () => {
       [t.places.overview, '/'],
       [t.places.projects, '/projects'],
       [t.places.bots, '/bots'],
+      [t.places.meetings, '/meetings'],
       [t.places.strategy, '/strategy'],
       [t.places.brand, '/brand'],
       [t.places.queue, '/queue'],
