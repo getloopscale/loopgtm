@@ -153,7 +153,7 @@ export function botMeetingTool(
 ) {
   return tool('call_meeting')
     .describe(
-      `Call a meeting you lead with your teammates on one agenda. The server reads the project's numbers, everyone discusses them in rounds, and you close with ranked actions that wait in the approval queue as cards. It runs in the background for a few minutes, and its summary comes back here. Answer with the link it gives. Agendas: ${AGENDA_LIST}.`,
+      `Call a meeting you lead with your teammates on one agenda. The server reads the project's numbers, everyone discusses them in rounds, and you close with ranked actions that wait in the approval queue as cards. It runs in the background for a few minutes. Its summary shows on the meeting page, and in a Slack thread or Telegram chat it is posted back there too. Answer with the link it gives. Agendas: ${AGENDA_LIST}.`,
     )
     .input(z.object(meetingInput))
     .execute(async (input) =>
