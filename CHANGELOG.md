@@ -8,6 +8,11 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Fixed
+
+- On a phone, a long card title on the Overview and the other pages now wraps to a second line
+  instead of pushing the link at its right out of the card (#PR)
+
 ## [0.24.0] - 2026-12-12
 
 ### Changed

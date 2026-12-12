@@ -131,12 +131,16 @@ export function SurfaceHeading({
         <span aria-hidden className={`size-2.5 shrink-0 rounded-full ${TONE_DOT[tone]}`} />
       ) : null}
       {Icon ? <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" /> : null}
-      <Tag className="shrink-0 text-sm font-semibold">{title}</Tag>
+      {/* On a phone a long name wraps, so the action keeps its full width and the gap stays between them. */}
+      <Tag className="min-w-0 text-sm font-semibold break-words">{title}</Tag>
       {count !== undefined ? (
-        <span className="font-mono text-xs tabular-nums text-muted-foreground">{count}</span>
+        <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
+          {count}
+        </span>
       ) : null}
+      {/* The lede takes only the room the name leaves, and is cut there. */}
       {lede ? (
-        <span className="ml-1 min-w-0 truncate text-xs text-muted-foreground">{lede}</span>
+        <span className="ml-1 min-w-0 flex-1 truncate text-xs text-muted-foreground">{lede}</span>
       ) : null}
       {action ? (
         <span className="ml-auto flex shrink-0 items-center gap-2 text-xs">{action}</span>
