@@ -51,6 +51,10 @@ export class BrandGenerationError extends Error {
 
 const megabytes = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 const limitText = (limit: number) => `${limit / (1024 * 1024)} MB`
+
+/** Why a file of `size` bytes is refused under `limit`: its size in bytes and megabytes, and the limit. */
+export const tooLargeReason = (size: number, limit: number, more = false) =>
+  `it is ${more ? 'more than ' : ''}${size} bytes (${megabytes(size)}); the limit is ${limitText(limit)}`
 /** How far past its limit a body is read to report its size; beyond this it is "more than". */
 const MEASURE_FACTOR = 16
 
@@ -64,10 +68,7 @@ async function readCapped(
   limit: number,
   refuse: (reason: string) => Error,
 ): Promise<Buffer> {
-  const tooLarge = (size: number, more = false) =>
-    refuse(
-      `it is ${more ? 'more than ' : ''}${size} bytes (${megabytes(size)}); the limit is ${limitText(limit)}`,
-    )
+  const tooLarge = (size: number, more = false) => refuse(tooLargeReason(size, limit, more))
   const declared = Number(res.headers.get('content-length'))
   if (declared > limit) {
     await res.body?.cancel()
@@ -113,11 +114,20 @@ export async function downloadFont(
   const res = await fetch(face.url)
   if (!res.ok) throw refuse(`the site answered ${res.status}`)
   const bytes = await readCapped(res, FONT_MAX_BYTES, refuse)
-  const signature = SIGNATURES[face.format]
+  checkFontSignature(bytes, face.format, refuse)
+  return { bytes }
+}
+
+/** Throws `refuse(reason)` unless the bytes start with the signature of the declared font format. */
+export function checkFontSignature(
+  bytes: Buffer,
+  format: FontFaceSource['format'],
+  refuse: (reason: string) => Error,
+): void {
+  const signature = SIGNATURES[format]
   if (!signature.bytes.some((s) => bytes.subarray(0, 4).equals(s))) {
     throw refuse(`it does not start with the ${signature.name} signature`)
   }
-  return { bytes }
 }
 
 /**
@@ -186,6 +196,9 @@ async function licenceBeside(
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 
+/** The largest logo file of any type: a raster cap, since an SVG is checked against its own. */
+export const LOGO_MAX_BYTES = Math.max(SVG_MAX_BYTES, RASTER_LOGO_MAX_BYTES)
+
 /** A logo's bytes and type: an SVG that passes `checkSvg`, or a PNG or WebP under the size cap. */
 export async function downloadLogo(
   candidate: LogoCandidate,
@@ -193,19 +206,30 @@ export async function downloadLogo(
 ): Promise<{ bytes: Buffer; mimeType: string; fileName: string }> {
   const what = candidate.url ?? `inline svg (${candidate.id})`
   const refuse = (reason: string) => new LogoRefusedError(what, reason)
-  const svgOf = (bytes: Buffer) => {
-    try {
-      checkSvg(bytes)
-    } catch (error) {
-      if (error instanceof UnsafeSvgError) throw refuse(error.message)
-      throw error
-    }
-    return { bytes, mimeType: 'image/svg+xml', fileName: 'logo.svg' }
-  }
-  if (candidate.svg) return svgOf(Buffer.from(candidate.svg))
+  if (candidate.svg) return svgLogo(Buffer.from(candidate.svg), refuse)
   const res = await fetch(candidate.url!)
   if (!res.ok) throw refuse(`the site answered ${res.status}`)
-  const bytes = await readCapped(res, Math.max(SVG_MAX_BYTES, RASTER_LOGO_MAX_BYTES), refuse)
+  return logoFromBytes(await readCapped(res, LOGO_MAX_BYTES, refuse), refuse)
+}
+
+function svgLogo(bytes: Buffer, refuse: (reason: string) => Error) {
+  try {
+    checkSvg(bytes)
+  } catch (error) {
+    if (error instanceof UnsafeSvgError) throw refuse(error.message)
+    throw error
+  }
+  return { bytes, mimeType: 'image/svg+xml', fileName: 'logo.svg' }
+}
+
+/**
+ * A logo's type from its bytes: a PNG or WebP by its signature, or an SVG that passes `checkSvg`.
+ * Anything else throws `refuse(reason)`. The caller has already capped the size.
+ */
+export function logoFromBytes(
+  bytes: Buffer,
+  refuse: (reason: string) => Error,
+): { bytes: Buffer; mimeType: string; fileName: string } {
   if (bytes.subarray(0, 8).equals(PNG) || isWebp(bytes)) {
     const png = bytes.subarray(0, 8).equals(PNG)
     return {
@@ -215,7 +239,7 @@ export async function downloadLogo(
     }
   }
   const head = bytes.subarray(0, 256).toString('utf8').trimStart()
-  if (head.startsWith('<svg') || head.startsWith('<?xml')) return svgOf(bytes)
+  if (head.startsWith('<svg') || head.startsWith('<?xml')) return svgLogo(bytes, refuse)
   throw refuse('it is not an SVG, PNG or WebP file')
 }
 

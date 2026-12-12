@@ -41,6 +41,16 @@ export class BrandVersionError extends Error {
   }
 }
 
+/** Raised when a change needs the project's active kit and the project has none yet. */
+export class NoActiveKitError extends Error {
+  constructor(projectId: string) {
+    super(
+      `Project ${projectId} has no brand kit yet; generate one first with Generate from site on the Brand page`,
+    )
+    this.name = 'NoActiveKitError'
+  }
+}
+
 /** Activation, version numbering and restore take turns per project. */
 async function lockBrand(tx: Transaction, projectId: string) {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`brand:${projectId}`}))`)
@@ -204,6 +214,44 @@ export async function restore(
     return activateIn(tx, copy.id, now)
   })
   // The lock is held from reading the active version to activating the copy, so it cannot go stale.
+  if ('stale' in result) throw result.stale
+  return result.activated
+}
+
+/**
+ * Applies `change` to the active kit, stores the result as the project's next version and
+ * activates it at once, because the owner made the change. Throws `NoActiveKitError` when the
+ * project has no kit, and `InvalidBrandKitError` when the changed kit breaks the schema.
+ */
+export async function reviseActive(
+  db: Database,
+  input: {
+    projectId: string
+    origin: BrandOrigin
+    author: string
+    summary: string
+    change: (kit: BrandKit) => BrandKit
+  },
+  now = new Date(),
+): Promise<BrandVersion> {
+  const result = await db.transaction(async (tx) => {
+    await lockBrand(tx, input.projectId)
+    const [active] = await tx
+      .select()
+      .from(brandVersions)
+      .where(and(eq(brandVersions.projectId, input.projectId), eq(brandVersions.state, 'active')))
+    if (!active) throw new NoActiveKitError(input.projectId)
+    const next = await insertVersion(tx, {
+      projectId: input.projectId,
+      kit: input.change(active.kit),
+      origin: input.origin,
+      author: input.author,
+      summary: input.summary,
+      baseVersionId: active.id,
+    })
+    return activateIn(tx, next.id, now)
+  })
+  // The lock is held from reading the active version to activating the new one.
   if ('stale' in result) throw result.stale
   return result.activated
 }

@@ -4,9 +4,9 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { brandKitSchema } from '../../../../shared/brand'
+import { brandKitSchema, type BrandUpload, type BrandView } from '../../../../shared/brand'
 import loopscaleSymbols from '../../../brand/loopscale-symbols.json'
-import { activate, createVersion, storeAsset } from '../../../brand/store'
+import { activate, createVersion, listVersions, readAsset, storeAsset } from '../../../brand/store'
 import { SVG_CSP } from '../../../brand/svg'
 import { testKit } from '../../../brand/test-kit'
 import type { Database } from '../../../db'
@@ -15,6 +15,7 @@ import { brandAssetResponse } from '../../brand-assets/[id]'
 import { projectBrand } from './brand'
 import { startGeneration } from './brand/generate'
 import { symbolResponse } from './brand/symbols/[name]'
+import { uploadResponse } from './brand/uploads'
 import { restoreVersion } from './brand/versions/[vid]/restore'
 
 /** Real Postgres. Skipped without `DATABASE_URL`, as the other integration tests are. */
@@ -200,6 +201,161 @@ describe.skipIf(!url)('the brand routes', () => {
       )
       expect(res.status).toBe(404)
       expect(queued).toEqual([])
+    })
+  })
+
+  describe('POST /api/projects/:id/brand/uploads', () => {
+    const WOFF2 = Buffer.concat([Buffer.from('wOF2'), Buffer.alloc(64, 7)])
+    const PNG = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      Buffer.alloc(64, 3),
+    ])
+    const SVG =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>'
+    const LIGHT_LOGO = '55555555-5555-4555-8555-555555555555'
+    const DARK_LOGO = '66666666-6666-4666-8666-666666666666'
+
+    const font = (over: Partial<Extract<BrandUpload, { kind: 'font' }>> = {}): BrandUpload => ({
+      kind: 'font',
+      family: 'Hanken Grotesk',
+      weight: '700',
+      style: 'normal',
+      licence: 'OFL-1.1',
+      format: 'woff2',
+      data: WOFF2.toString('base64'),
+      ...over,
+    })
+    const logo = (mode: 'onLight' | 'onDark', bytes: Buffer | string): BrandUpload => ({
+      kind: 'logo',
+      mode,
+      data: Buffer.from(bytes).toString('base64'),
+    })
+    const states = async (projectId: string) =>
+      (await listVersions(db, projectId)).map((v) => [v.number, v.state])
+
+    it('stores a font as version N+1, active at once, and supersedes the old version', async () => {
+      const projectId = await newProject('upload-font')
+      await withKit(projectId)
+      const res = await uploadResponse(db, projectId, font(), 'github:paulo')
+      expect(res.status).toBe(201)
+      const view = (await res.json()) as BrandView
+      expect(view.active?.number).toBe(2)
+      expect(view.active?.origin).toBe('upload')
+      expect(view.active?.author).toBe('github:paulo')
+      const [file] = view.active!.kit.fonts.sans.files
+      expect(file).toMatchObject({ format: 'woff2', weight: '700', style: 'normal' })
+      const asset = await readAsset(db, file!.assetId)
+      expect(asset?.bytes.equals(WOFF2)).toBe(true)
+      expect(asset?.mimeType).toBe('font/woff2')
+      expect(await states(projectId)).toEqual([
+        [2, 'active'],
+        [1, 'superseded'],
+      ])
+    })
+
+    it('adds a weight to a family of the same name, and replaces a weight it already has', async () => {
+      const projectId = await newProject('upload-weight')
+      await withKit(projectId)
+      await uploadResponse(db, projectId, font({ weight: '400' }), 'owner')
+      await uploadResponse(db, projectId, font({ family: 'hanken grotesk' }), 'owner')
+      const bolder = Buffer.concat([Buffer.from('wOF2'), Buffer.alloc(64, 9)])
+      const res = await uploadResponse(
+        db,
+        projectId,
+        font({ data: bolder.toString('base64') }),
+        'owner',
+      )
+      const sans = ((await res.json()) as BrandView).active!.kit.fonts.sans
+      expect(sans.family).toBe('Hanken Grotesk')
+      expect(sans.files.map((f) => f.weight).sort()).toEqual(['400', '700'])
+      const bold = sans.files.find((f) => f.weight === '700')!
+      expect((await readAsset(db, bold.assetId))?.bytes.equals(bolder)).toBe(true)
+    })
+
+    it('replaces the sans family when the upload names another one', async () => {
+      const projectId = await newProject('upload-family')
+      await withKit(projectId)
+      await uploadResponse(db, projectId, font({ weight: '400' }), 'owner')
+      const res = await uploadResponse(
+        db,
+        projectId,
+        font({ family: 'Inter', weight: '400', licence: 'unknown' }),
+        'owner',
+      )
+      const sans = ((await res.json()) as BrandView).active!.kit.fonts.sans
+      expect(sans.family).toBe('Inter')
+      expect(sans.licence).toBe('unknown')
+      expect(sans.files.map((f) => f.weight)).toEqual(['400'])
+      expect(sans.fallback).toBe('ui-sans-serif, system-ui, sans-serif')
+    })
+
+    it('refuses a 3 MB font with its size, before storing anything', async () => {
+      const projectId = await newProject('upload-large')
+      await withKit(projectId)
+      const large = Buffer.concat([Buffer.from('wOF2'), Buffer.alloc(3 * 1024 * 1024 - 4)])
+      const res = await uploadResponse(
+        db,
+        projectId,
+        font({ data: large.toString('base64') }),
+        'owner',
+      )
+      expect(res.status).toBe(413)
+      const { message } = (await res.json()) as { message: string }
+      expect(message).toContain('3145728 bytes (3.0 MB)')
+      expect(message).toContain('2 MB')
+      expect(await states(projectId)).toEqual([[1, 'active']])
+    })
+
+    it('refuses a file whose bytes are not a font', async () => {
+      const projectId = await newProject('upload-not-font')
+      await withKit(projectId)
+      const res = await uploadResponse(
+        db,
+        projectId,
+        font({ data: PNG.toString('base64') }),
+        'owner',
+      )
+      expect(res.status).toBe(400)
+      expect(((await res.json()) as { message: string }).message).toMatch(/WOFF2 signature/)
+      expect(await states(projectId)).toEqual([[1, 'active']])
+    })
+
+    it('refuses an SVG logo with a script, with the reason checkSvg gives', async () => {
+      const projectId = await newProject('upload-script')
+      await withKit(projectId)
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
+      const res = await uploadResponse(db, projectId, logo('onLight', svg), 'owner')
+      expect(res.status).toBe(400)
+      expect(((await res.json()) as { message: string }).message).toContain(
+        'element <script> is not allowed',
+      )
+      expect(await states(projectId)).toEqual([[1, 'active']])
+    })
+
+    it('replaces only the logo of the chosen mode', async () => {
+      const projectId = await newProject('upload-logo')
+      await withKit(projectId, testKit({ logos: { onLight: LIGHT_LOGO, onDark: DARK_LOGO } }))
+      const res = await uploadResponse(db, projectId, logo('onDark', SVG), 'owner')
+      expect(res.status).toBe(201)
+      const { logos } = ((await res.json()) as BrandView).active!.kit
+      expect(logos.onLight).toBe(LIGHT_LOGO)
+      expect(logos.onDark).not.toBe(DARK_LOGO)
+      const asset = await readAsset(db, logos.onDark!)
+      expect(asset?.mimeType).toBe('image/svg+xml')
+      expect(asset?.bytes.toString('utf8')).toBe(SVG)
+
+      const png = await uploadResponse(db, projectId, logo('onLight', PNG), 'owner')
+      const after = ((await png.json()) as BrandView).active!.kit.logos
+      expect((await readAsset(db, after.onLight!))?.mimeType).toBe('image/png')
+      expect(after.onDark).toBe(logos.onDark)
+    })
+
+    it('refuses the upload when the project has no kit, and says to generate one first', async () => {
+      const projectId = await newProject('upload-no-kit')
+      const res = await uploadResponse(db, projectId, font(), 'owner')
+      expect(res.status).toBe(409)
+      expect(((await res.json()) as { message: string }).message).toMatch(/Generate from site/)
+      expect(await states(projectId)).toEqual([])
     })
   })
 })

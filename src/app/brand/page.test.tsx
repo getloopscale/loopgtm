@@ -138,7 +138,7 @@ const RESTORED: BrandView = {
   ],
 }
 
-type Call = { url: string; method: string }
+type Call = { url: string; method: string; body?: unknown }
 type Answer = { status?: number; body: unknown }
 
 /** Answers the routes the page reads, and records every call. A route may answer differently each time. */
@@ -148,7 +148,11 @@ function serve(routes: Record<string, Answer | (() => Answer)>) {
     'fetch',
     vi.fn(async (url: string, init: RequestInit = {}) => {
       const method = init.method ?? 'GET'
-      calls.push({ url, method })
+      calls.push({
+        url,
+        method,
+        ...(typeof init.body === 'string' ? { body: JSON.parse(init.body) as unknown } : {}),
+      })
       const route = routes[`${method} ${url}`]
       const answer = typeof route === 'function' ? route() : route
       return answer
@@ -346,5 +350,138 @@ describe('the brand page', () => {
     const row = (await within(history).findByText(en.brand.version(3))).closest('li')
     expect(row?.textContent).toContain(en.brand.state.proposed)
     expect(row?.textContent).toContain(en.brand.origin.site)
+  })
+
+  it('offers an upload in the type and logo sections to an editor', async () => {
+    serve({
+      'GET /api/projects': { body: [{ ...PROJECT, role: 'editor' }] },
+      [`GET ${BRAND}`]: { body: TWO_VERSIONS },
+    })
+    mount()
+    for (const name of [en.brand.fonts, en.brand.logos]) {
+      const region = await section(name)
+      expect(within(region).getByRole('button', { name: en.brand.upload }), name).toBeDefined()
+      expect(within(region).getByLabelText(en.brand.file), name).toBeDefined()
+    }
+  })
+
+  it('offers no upload to someone who may only view the project', async () => {
+    serve({
+      'GET /api/projects': { body: [{ ...PROJECT, role: 'viewer' }] },
+      [`GET ${BRAND}`]: { body: TWO_VERSIONS },
+    })
+    mount()
+    for (const name of [en.brand.fonts, en.brand.logos]) {
+      const region = await section(name)
+      expect(within(region).queryByRole('button', { name: en.brand.upload }), name).toBeNull()
+      expect(within(region).queryByLabelText(en.brand.file), name).toBeNull()
+    }
+  })
+
+  it('uploads a logo for the chosen mode and shows the new version in the history', async () => {
+    const uploaded = version({ id: 'v3', number: 3, state: 'active', origin: 'upload' })
+    const AFTER: BrandView = {
+      active: { ...uploaded, kit: KIT },
+      versions: [uploaded, { ...V2, state: 'superseded' }, V1],
+    }
+    let done = false
+    const calls = serve({
+      'GET /api/projects': { body: [{ ...PROJECT, role: 'editor' }] },
+      [`GET ${BRAND}`]: () => ({ body: done ? AFTER : TWO_VERSIONS }),
+      [`POST ${BRAND}/uploads`]: () => {
+        done = true
+        return { status: 201, body: AFTER }
+      },
+    })
+    mount()
+    const logos = await section(en.brand.logos)
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg"/>'
+    fireEvent.change(within(logos).getByLabelText(en.brand.logoMode), {
+      target: { value: 'onDark' },
+    })
+    fireEvent.change(within(logos).getByLabelText(en.brand.file), {
+      target: { files: [new File([svg], 'logo.svg', { type: 'image/svg+xml' })] },
+    })
+    fireEvent.click(within(logos).getByRole('button', { name: en.brand.upload }))
+    const history = await section(en.brand.history)
+    await waitFor(() =>
+      expect(within(history).getByText(en.brand.version(3)).closest('li')?.textContent).toContain(
+        en.brand.state.active,
+      ),
+    )
+    expect(calls.filter((c) => c.method === 'POST')).toEqual([
+      {
+        url: `${BRAND}/uploads`,
+        method: 'POST',
+        body: { kind: 'logo', mode: 'onDark', data: Buffer.from(svg).toString('base64') },
+      },
+    ])
+  })
+
+  it('sends a font with its family, weight, style, licence and format', async () => {
+    const calls = serve({
+      'GET /api/projects': { body: [PROJECT] },
+      [`GET ${BRAND}`]: { body: TWO_VERSIONS },
+      [`POST ${BRAND}/uploads`]: { status: 201, body: TWO_VERSIONS },
+    })
+    mount()
+    const fonts = await section(en.brand.fonts)
+    fireEvent.change(within(fonts).getByLabelText(en.brand.weight), { target: { value: '700' } })
+    fireEvent.change(within(fonts).getByLabelText(en.brand.fontStyle), {
+      target: { value: 'italic' },
+    })
+    fireEvent.change(within(fonts).getByLabelText(en.brand.licence), {
+      target: { value: 'owner-confirmed' },
+    })
+    fireEvent.change(within(fonts).getByLabelText(en.brand.file), {
+      target: { files: [new File(['wOF2abcd'], 'Hanken-Bold.woff2')] },
+    })
+    fireEvent.click(within(fonts).getByRole('button', { name: en.brand.upload }))
+    await waitFor(() => expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1))
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+      kind: 'font',
+      family: 'Hanken Grotesk',
+      weight: '700',
+      style: 'italic',
+      licence: 'owner-confirmed',
+      format: 'woff2',
+      data: Buffer.from('wOF2abcd').toString('base64'),
+    })
+  })
+
+  it('shows why the server refused an upload, inside the section', async () => {
+    serve({
+      'GET /api/projects': { body: [PROJECT] },
+      [`GET ${BRAND}`]: { body: TWO_VERSIONS },
+      [`POST ${BRAND}/uploads`]: {
+        status: 413,
+        body: {
+          error: 'too_large',
+          message: 'The font is 3145728 bytes (3.0 MB); the limit is 2 MB',
+        },
+      },
+    })
+    mount()
+    const fonts = await section(en.brand.fonts)
+    fireEvent.change(within(fonts).getByLabelText(en.brand.file), {
+      target: { files: [new File(['wOF2'], 'big.woff2')] },
+    })
+    fireEvent.click(within(fonts).getByRole('button', { name: en.brand.upload }))
+    expect((await within(fonts).findByRole('alert')).textContent).toContain('3145728 bytes')
+  })
+
+  it('refuses a font file whose name is not woff2, ttf or otf without sending it', async () => {
+    const calls = serve({
+      'GET /api/projects': { body: [PROJECT] },
+      [`GET ${BRAND}`]: { body: TWO_VERSIONS },
+    })
+    mount()
+    const fonts = await section(en.brand.fonts)
+    fireEvent.change(within(fonts).getByLabelText(en.brand.file), {
+      target: { files: [new File(['x'], 'font.zip')] },
+    })
+    fireEvent.click(within(fonts).getByRole('button', { name: en.brand.upload }))
+    expect((await within(fonts).findByRole('alert')).textContent).toContain(en.brand.fontFormat)
+    expect(calls.filter((c) => c.method === 'POST')).toEqual([])
   })
 })
