@@ -1362,19 +1362,34 @@ export const en = {
     list: 'Meetings',
     call: 'Call a meeting',
     callLede:
-      'The bot that leads the agenda brings two teammates. The meeting makes about 11 model calls and takes a few minutes.',
+      'The bot that leads the agenda brings two or three teammates. The meeting makes 11 to 16 model calls and takes a few minutes.',
     agenda: 'Agenda',
     agendas: {
       'weekly-diagnosis': 'Weekly diagnosis',
       'search-and-ai': 'Search and AI answers',
+      'content-brainstorm': 'Content brainstorm',
+      'published-review': 'Published review',
+      launch: 'Launch',
+      competition: 'Competition',
     } satisfies Record<MeetingAgenda, string>,
     agendaLedes: {
       'weekly-diagnosis':
         'What moved this week, what is blind, and the one action that fixes the worst number. Led by the measurement bot.',
       'search-and-ai':
         'Where the site shows up in Google and in AI assistants, and how to climb. Led by the research bot.',
+      'content-brainstorm':
+        'What to publish next, from what worked, the news of the week and the content strategy. Led by the strategy bot.',
+      'published-review':
+        'What went out in the last 4 weeks and what it brought. Needs something published in that time. Led by the measurement bot.',
+      launch:
+        'How the team announces what you launch. Tell it what launches, when and where. Led by the strategy bot.',
+      competition:
+        'Who the AI assistants cite instead of the site. Needs the competitors document and the competitors on the GEO screen. Led by the strategy bot.',
     } satisfies Record<MeetingAgenda, string>,
     context: 'Anything the bots should know (optional)',
+    contextLaunch: 'What launches, when and where (required, at least 40 characters)',
+    launchDate: 'Launch day (optional)',
+    launchDateHint: 'Every action is judged within two weeks after it.',
     start: 'Start the meeting',
     starting: 'Starting…',
     close: 'Close',
