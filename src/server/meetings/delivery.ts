@@ -20,7 +20,7 @@ import type { Database } from '../db'
 import { bots, meetingActions, meetingParticipants, meetings, slackWorkspaces } from '../db/schema'
 import { meetingLink } from './actions'
 import { packBench } from './pack/build'
-import { asSpeaker, closingText, slackCited } from './slack-render'
+import { asSpeaker, closingText, postsAsBotIn, slackCited } from './slack-render'
 import { loadPack, written } from './store'
 
 type MeetingRow = typeof meetings.$inferSelect
@@ -177,7 +177,8 @@ async function threadEnding(
     name: convener?.seat.name ?? `@${meeting.convener}`,
     iconUrl: convener?.bot && deps.slackAs ? deps.slackAs.avatarUrl(convener.bot) : null,
   }
-  const post = asSpeaker(speaker, text, deps.slackAs?.customize ?? false)
+  const customize = (deps.slackAs?.customize ?? false) && postsAsBotIn(thread.channelId)
+  const post = asSpeaker(speaker, text, customize)
   return {
     platform: 'slack',
     channel: deliveryChannel({ platform: 'slack', ...thread }),

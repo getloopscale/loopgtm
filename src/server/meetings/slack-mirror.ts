@@ -30,6 +30,7 @@ import { meetingLink } from './actions'
 import {
   asSpeaker,
   headerText,
+  postsAsBotIn,
   turnText,
   type SlackFact,
   type SlackMeetingPost,
@@ -166,7 +167,11 @@ export async function openSlackThread(
     link: meetingLink(deps.origin, meeting.projectId, meeting.id),
   })
   const post = convener
-    ? asSpeaker({ name: convener.name, iconUrl: convener.iconUrl }, text, deps.customize)
+    ? asSpeaker(
+        { name: convener.name, iconUrl: convener.iconUrl },
+        text,
+        deps.customize && postsAsBotIn(place.channelId),
+      )
     : { text }
   const landed = await postOnce(
     db,
@@ -246,7 +251,10 @@ export async function mirrorSlackTurns(
       db,
       meeting,
       key,
-      { ...thread, ...asSpeaker(speaker, text, deps.customize) },
+      {
+        ...thread,
+        ...asSpeaker(speaker, text, deps.customize && postsAsBotIn(thread.channelId)),
+      },
       deps,
     )
     if (out === 'failed') return
