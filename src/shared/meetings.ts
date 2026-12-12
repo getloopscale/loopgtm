@@ -34,6 +34,14 @@ export function agendaOf(value: unknown): MeetingAgenda | null {
   return MEETING_AGENDAS.find((a) => a === value) ?? null
 }
 
+/** The agenda of the meeting a queue card came from, or null for any other card. */
+export function cardAgenda(card: {
+  channel: string
+  payload?: Record<string, unknown> | null
+}): MeetingAgenda | null {
+  return card.channel === MEETING_CHANNEL ? agendaOf(card.payload?.agenda) : null
+}
+
 /** Who started a meeting: the owner, a bot on its own, the daily diagnosis or "Run the week". */
 export const MEETING_TRIGGERS = ['owner', 'bot', 'diagnosis', 'week'] as const
 export type MeetingTrigger = (typeof MEETING_TRIGGERS)[number]

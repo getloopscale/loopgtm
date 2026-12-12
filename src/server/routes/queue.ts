@@ -2,8 +2,10 @@ import { route } from 'loopzero/server/define'
 
 import { BRAND_CHANNEL } from '../../shared/brand'
 import { blogArticleUrls } from '../../shared/brave'
+import { MEETING_CHANNEL } from '../../shared/meetings'
 import { brandProposalViews } from '../brand/queue-view'
 import { getDb } from '../db'
+import { meetingActionViews } from '../meetings/store'
 import { signedIn, visibleProjects } from '../panel/policy'
 import { listQueue } from '../queue/store'
 
@@ -17,17 +19,21 @@ export const GET = route()
     const rows = await listQueue(db, new Date(Date.now() - DAY_MS))
     const visible = await visibleProjects(ctx.subject)
     const shown = rows.filter((r) => !visible || visible.includes(r.draft.projectId))
-    const brand = await brandProposalViews(
-      db,
-      shown.filter((r) => r.draft.channel === BRAND_CHANNEL).map((r) => r.draft.id),
-    )
+    const of = (channel: string) =>
+      shown.filter((r) => r.draft.channel === channel).map((r) => r.draft.id)
+    const [brand, meeting] = await Promise.all([
+      brandProposalViews(db, of(BRAND_CHANNEL)),
+      meetingActionViews(db, of(MEETING_CHANNEL)),
+    ])
     return shown.map(({ draft, projectName, siteUrl, articleSlug }) => {
       const proposal = brand.get(draft.id)
+      const action = meeting.get(draft.id)
       return {
         draft,
         projectName,
         ...(articleSlug ? { articleUrls: blogArticleUrls(siteUrl, articleSlug) } : {}),
         ...(proposal ? { brand: proposal } : {}),
+        ...(action ? { meeting: action } : {}),
       }
     })
   })
