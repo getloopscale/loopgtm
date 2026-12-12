@@ -62,6 +62,8 @@ export type BotRun = (input: {
   memory: RememberedNotes
   /** The group thread of this turn, or null for the owner's own conversation. */
   chatKey: string | null
+  /** The owner wrote the message: in their own chat always, in a group when the platform says so. */
+  ownerAsked: boolean
 }) => Promise<string | BotAnswer>
 
 /** Options of one question to a bot. */
@@ -226,6 +228,7 @@ export async function askBotForReply(
     ...(opts.chat ? { author: opts.chat.author } : {}),
     memory: remembered,
     chatKey,
+    ownerAsked: ownerWrote(opts),
   })
   const answer: BotAnswer = typeof ran === 'string' ? { text: ran, analysis: null } : ran
   const replyId = await storeAnswer(db, {

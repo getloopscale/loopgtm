@@ -455,3 +455,30 @@ describe('the browser tools in a turn', () => {
     expect(names(scout, 'handoff')).toEqual([])
   })
 })
+
+describe('the tool that calls a meeting', () => {
+  it('is on every preset bot', () => {
+    for (const preset of PRESET_BOTS) expect(preset.tools, preset.handle).toContain('call_meeting')
+  })
+
+  it('is in the turn of a bot that has it, bound to its project, wherever people or routines ask', () => {
+    for (const channel of ['app', 'telegram', 'group', 'routine'] as const) {
+      const meeting = turnTools(bot('gauge'), channel, 0).find((t) => t.name === 'call_meeting')
+      expect(meeting, channel).toBeDefined()
+      expect(JSON.stringify(meeting!.inputSchema)).not.toContain('projectId')
+    }
+  })
+
+  it('stays out of a hand-off turn, so a chain of hand-offs or an action never calls one', () => {
+    expect(turnTools(bot('gauge'), 'handoff', 1).map((t) => t.name)).not.toContain('call_meeting')
+  })
+
+  it('stays out of the turn of a bot without it', () => {
+    const plain = bot('gauge', { tools: bot('gauge').tools.filter((t) => t !== 'call_meeting') })
+    expect(turnTools(plain, 'app', 0).map((t) => t.name)).not.toContain('call_meeting')
+  })
+
+  it('tells every bot when to call one', () => {
+    expect(botSystemPrompt(bot('gauge'), project)).toContain('call_meeting')
+  })
+})
