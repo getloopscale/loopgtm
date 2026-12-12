@@ -8,6 +8,11 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- Bots can propose a brand kit change; the owner sees before and after previews on an approval
+  card and the kit changes only after approval (#86)
+
 ## [0.20.0] - 2026-12-11
 
 ### Added

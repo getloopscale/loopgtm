@@ -335,6 +335,7 @@ export const en = {
     linkedin: 'LinkedIn',
     blog: 'Blog',
     reddit: 'Reddit',
+    brand: 'Brand kit',
   } as Record<string, string>,
   draftStatus: {
     draft: 'waiting',
@@ -390,6 +391,21 @@ export const en = {
     failedTitle: 'The publish failed',
     attempts: (n: number) => (n === 1 ? '1 attempt' : `${n} attempts`),
     conflict: 'This card changed in the meantime',
+    brand: {
+      version: (n: number) => `Version ${n}`,
+      builtOn: (n: number) => `built on version ${n}`,
+      changes: 'What changes',
+      before: 'Before',
+      after: 'After',
+      cover: 'Cover',
+      figure: 'Diagram',
+      videoFrame: 'Video frame',
+      noCover: 'No cover symbol in this kit',
+      notDrawn: 'Not drawn yet',
+      frameUnavailable: 'The video frame is unavailable',
+      approveNote:
+        'Approving makes this version the active kit. It cannot be edited; skip it to ask again.',
+    },
   },
   calendar: {
     heading: 'Calendar',

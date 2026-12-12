@@ -57,7 +57,7 @@ export async function queueVideo(
 }
 
 type Deps = {
-  renderer?: Renderer
+  renderer?: Pick<Renderer, 'shots' | 'render'>
   write?: (
     prompt: { system: string; message: string },
     shotRefs: string[],

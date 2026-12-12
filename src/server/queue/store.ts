@@ -1,7 +1,8 @@
 import { and, asc, desc, eq, gte, inArray, lt, lte, ne, or, sql } from 'drizzle-orm'
 
 import type { Database } from '../db'
-import { articles, drafts, projects } from '../db/schema'
+import { articles, brandVersions, drafts, projects } from '../db/schema'
+import { BRAND_CHANNEL } from '../../shared/brand'
 import { postIssues } from '../../shared/limits'
 import { classifyPublishError } from './publish'
 import { tagLinks } from './utm'
@@ -65,9 +66,13 @@ export async function addDraft(
   return row
 }
 
+/** Channels whose cards are not posts in a feed: no slot gap, no tagged links, no calendar. */
+const NOT_A_FEED: readonly string[] = ['blog', BRAND_CHANNEL]
+
 /**
  * When the other posts of the card's channel go out or went out, within a gap of `now`. The blog
- * is left out: an article opens a pull request on the site, not a post in a feed. A transaction
+ * and brand changes are left out: an article opens a pull request on the site and a brand change
+ * switches the project's kit, neither is a post in a feed. A transaction
  * lock on the project and channel makes two approvals at once take turns, so they cannot both
  * take the same free time.
  */
@@ -76,7 +81,7 @@ async function takenTimes(
   card: { id: string; projectId: string; channel: string },
   now: Date,
 ): Promise<Date[]> {
-  if (card.channel === 'blog') return []
+  if (NOT_A_FEED.includes(card.channel)) return []
   await tx.execute(
     sql`select pg_advisory_xact_lock(hashtext(${`publish-slot:${card.projectId}:${card.channel}`}))`,
   )
@@ -138,6 +143,13 @@ export async function decideDraft(
                   ...(result.status === 'scheduled' ? { scheduledFor: result.publishAt } : {}),
                 }
     const [next] = await tx.update(drafts).set(set).where(eq(drafts.id, draftId)).returning()
+    if (row.channel === BRAND_CHANNEL && result.status === 'skipped') {
+      // A skipped proposal is rejected, so it shows as such in the kit's history.
+      await tx
+        .update(brandVersions)
+        .set({ state: 'rejected' })
+        .where(and(eq(brandVersions.draftId, draftId), eq(brandVersions.state, 'proposed')))
+    }
     return { row: next!, publishAt: 'publishAt' in result ? result.publishAt : undefined }
   })
   if (!updated) return undefined
@@ -232,13 +244,13 @@ export async function publishDraft(
     const gate = publishGate(asState(row))
     if (!gate.allowed) return { done: { state: 'refused', reason: gate.reason } as const }
     // A social post carries links to the site tagged with its channel; the card keeps the text
-    // as written. The blog is the site itself, so its article goes untouched.
+    // as written. The blog is the site itself and a brand change is no post, so they go untouched.
     const [project] = await tx
       .select({ siteUrl: projects.siteUrl })
       .from(projects)
       .where(eq(projects.id, row.projectId))
     const body =
-      row.channel === 'blog' || !project
+      NOT_A_FEED.includes(row.channel) || !project
         ? row.body
         : tagLinks(row.body, { site: project.siteUrl, channel: row.channel, cardId: row.id })
     // Checked again here, on the text the platform gets: text that does not fit never reaches it.
@@ -313,7 +325,7 @@ export async function rescheduleDraft(
 
 /**
  * The cards of a period for the calendar: each at its publish time if it was published, else at its
- * scheduled time. Skipped cards are left out.
+ * scheduled time. Skipped cards are left out, and so are brand changes, which are not posts.
  */
 export async function calendarItems(db: Database, from: Date, to: Date) {
   const at = sql<Date>`coalesce(${drafts.publishedAt}, ${drafts.scheduledFor})`.mapWith(
@@ -335,6 +347,7 @@ export async function calendarItems(db: Database, from: Date, to: Date) {
     .where(
       and(
         sql`${drafts.status} <> 'skipped'`,
+        ne(drafts.channel, BRAND_CHANNEL),
         gte(sql`coalesce(${drafts.publishedAt}, ${drafts.scheduledFor})`, from),
         lt(sql`coalesce(${drafts.publishedAt}, ${drafts.scheduledFor})`, to),
       ),

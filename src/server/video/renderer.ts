@@ -50,6 +50,23 @@ export function rendererClient({
     async shots(folder: string, url: string, count: number): Promise<Shot[]> {
       return (await call<{ shots: Shot[] }>('/shots', { folder, url, count })).shots
     },
+    /**
+     * One still of `<folder>/<ratio>/index.html` at `at` seconds, as a PNG written next to the
+     * ratio folder; the answer names the file inside `<folder>`.
+     */
+    async frame(folder: string, ratio: Ratio, at: number): Promise<string> {
+      const { file } = await call<{ file: string }>('/frame', {
+        folder,
+        ratio: ratioFolder(ratio),
+        at,
+      })
+      if (typeof file !== 'string' || !/^[0-9a-z-]+\.png$/.test(file)) {
+        throw new RendererError(
+          `The render service named an unexpected frame file: ${String(file)}`,
+        )
+      }
+      return file
+    },
     /** Renders `<folder>/<ratio>/index.html` to `<folder>/<ratio>.mp4`. */
     render(folder: string, ratio: Ratio) {
       return call<RenderedFile>('/render', { folder, ratio: ratioFolder(ratio) })

@@ -32,6 +32,32 @@ describe('a social card sent to the owner in Slack', () => {
     })
   })
 
+  it('says a brand card changes the kit on Publish, and links its previews', () => {
+    const brand: SlackCard = {
+      ...card,
+      channel: 'brand',
+      title: 'Brand kit version 2',
+      body: 'Accent (light): #556B00 → #2C5E99',
+      article: null,
+    }
+    const message = slackCardMessage(brand, {
+      sender: 'Luis',
+      queueUrl: 'https://gtm.example/queue',
+    })
+
+    expect(message.text).toBe(
+      '*Luis*: *Brand kit version 2* for LoopScale. The kit changes only when you tap Publish; the previews are in the queue.',
+    )
+    const actions = message.blocks.find((b) => b.type === 'actions')
+    expect(actions).toMatchObject({
+      elements: [
+        { value: `card:publish:${CARD}` },
+        { value: `card:skip:${CARD}` },
+        { text: { text: 'See previews' }, url: 'https://gtm.example/queue' },
+      ],
+    })
+  })
+
   it('says it is a reminder when the card still waits', () => {
     const message = slackCardMessage(card, {
       sender: 'Luis',

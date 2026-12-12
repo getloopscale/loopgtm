@@ -6,6 +6,7 @@ import { latestAudit } from '../../audit/run'
 import { geoHistory } from '../../geo/store'
 import { topNews } from '../../news/store'
 import { rankHistory } from '../../ranks/store'
+import { brandChatTools } from '../../brand/tools'
 import { queueVideo } from '../../video/make'
 import { queueArticle } from '../../writer/run'
 import { CodeFixError, queueCodeFix } from '../../codefix/store'
@@ -362,4 +363,5 @@ export const CMO_TOOLS = [
   writeArticleTool,
   makeVideoTool,
   fixTool,
+  ...brandChatTools(),
 ]

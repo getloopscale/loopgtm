@@ -7,6 +7,7 @@ import { resolveProvider } from 'loopzero/server/agent'
 import { z } from 'zod'
 
 import { toolAuditHooks } from '../agents/hooks/tool-audit'
+import { brandBotTools } from '../brand/tools'
 import type { AnalysisSources } from '../analysis/catalog'
 import { Workbench } from '../analysis/citations'
 import { projectSources } from '../analysis/sources'
@@ -26,6 +27,7 @@ import { recordModelRun, type Ledger } from '../models/run'
 import { NO_MEMORY, type RememberedNotes } from '../memory/bot-memory'
 import { botMemory } from '../memory/default'
 import { GATED_TOOLS } from './approvals'
+import { TURN_BUILT_TOOLS } from './presets'
 import { browserDeps, browserTools, type BrowserToolDeps } from './browser-tools'
 import { runOnRuntime, type DeferredCall, type ToolDecision } from './runtime-turn'
 import type { BotChannel, HistoryMessage } from './conversation'
@@ -169,7 +171,11 @@ function ownerTalks(channel: BotChannel): boolean {
 export function botTools(bot: Bot) {
   const analyst = isAnalyst(bot)
   return ALL_TOOLS.filter(
-    (t) => bot.tools.includes(t.name) && !(analyst && REPLACED_TOOLS.includes(t.name)),
+    (t) =>
+      bot.tools.includes(t.name) &&
+      // A tool the turn builds for the bot replaces the chat's version of it.
+      !(TURN_BUILT_TOOLS as readonly string[]).includes(t.name) &&
+      !(analyst && REPLACED_TOOLS.includes(t.name)),
   )
 }
 
@@ -207,6 +213,7 @@ export function turnTools(
       : []),
     ...(depth < MAX_HANDOFFS ? [handOffTool(bot, depth)] : []),
     ...(bot.tools.includes('queue_x_post') ? [queueXPostTool(bot)] : []),
+    ...brandBotTools(bot),
     ...(opts.browser && usesBrowser(bot, channel) ? browserTools(bot, opts.browser) : []),
   ]
 }
