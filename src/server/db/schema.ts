@@ -1103,6 +1103,8 @@ const bytea = customType<{ data: Buffer; driverData: Buffer }>({
 /** The sample renders of one kit version, as `images` ids, shown beside a proposal. */
 export type BrandPreviews = {
   cover: string | null
+  /** The symbol the cover draws; absent on covers drawn before it was kept, which draw the first. */
+  coverSymbol?: string
   figure: string | null
   videoFrame: string | null
   /** Why the video frame could not be rendered, when it could not. */

@@ -104,6 +104,7 @@ async function drawPreviews(
   db: Database,
   version: BrandVersion,
   deps: PreviewDeps,
+  coverSymbol: string | undefined,
 ): Promise<BrandPreviews> {
   const kit = version.kit
   const dir = deps.imagesDir ?? storageDir()
@@ -111,14 +112,15 @@ async function drawPreviews(
   const save = async (bytes: Uint8Array, alt: string) =>
     (await saveImage(db, { projectId: version.projectId, origin: 'generated', bytes, alt }, dir)).id
 
-  const symbol = kit.symbols[0]
+  const symbol = coverSymbol ?? kit.symbols[0]?.name
   const background = Object.values(kit.cover.topicColors)[0] ?? kit.cover.background
   const cover = symbol
     ? await save(
-        await coverWebp(kitCoverSvg(kit, symbol.name, background)),
+        await coverWebp(kitCoverSvg(kit, symbol, background)),
         `Sample cover of brand kit version ${version.number}`,
       )
     : null
+  const drawn = cover && symbol ? { coverSymbol: symbol } : {}
   const figure = await save(
     await renderFigure(SAMPLE_FIGURE, kitStyle(kit, fontBytes)),
     `Sample diagram of brand kit version ${version.number}`,
@@ -129,7 +131,7 @@ async function drawPreviews(
       frame,
       `Sample video frame of brand kit version ${version.number}`,
     )
-    return { cover, figure, videoFrame }
+    return { cover, ...drawn, figure, videoFrame }
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error)
     console.warn(
@@ -140,18 +142,22 @@ async function drawPreviews(
         reason,
       }),
     )
-    return { cover, figure, videoFrame: null, videoFrameError: reason }
+    return { cover, ...drawn, figure, videoFrame: null, videoFrameError: reason }
   }
 }
 
-/** A version's samples: the cached ones, or drawn now and kept for the next proposal. */
+/**
+ * A version's samples: the cached ones, or drawn now and kept for the next proposal. The cover
+ * draws `coverSymbol`, or the kit's first symbol without it.
+ */
 export async function versionPreviews(
   db: Database,
   version: BrandVersion,
   deps: PreviewDeps,
+  coverSymbol?: string,
 ): Promise<BrandPreviews> {
   if (version.previews) return version.previews
-  const previews = await drawPreviews(db, version, deps)
+  const previews = await drawPreviews(db, version, deps, coverSymbol)
   await db.update(brandVersions).set({ previews }).where(eq(brandVersions.id, version.id))
   return previews
 }
@@ -177,15 +183,36 @@ function media(previews: BrandPreviews | null, side: 'Before' | 'After') {
 }
 
 /**
+ * The symbol the "after" cover draws: the one asked for (a new symbol shows itself), else the one
+ * the "before" cover drew while the kit still has it, so both covers differ only by the kit.
+ */
+function afterCoverSymbol(
+  kit: BrandKit,
+  asked: string | undefined,
+  before: BrandPreviews | null,
+): string | undefined {
+  if (asked) {
+    if (!kit.symbols.some((s) => s.name === asked)) {
+      throw new BrandVersionError(`The kit has no cover symbol "${asked}" to draw`)
+    }
+    return asked
+  }
+  const shown = before?.coverSymbol
+  return shown && kit.symbols.some((s) => s.name === shown) ? shown : undefined
+}
+
+/**
  * Draws the previews of a proposed version and puts it in the approval queue as a `brand` card.
  * A version that is no longer proposed, or that already has its card, gets nothing. Returns the
- * card, and how long the renders took, for the job's log.
+ * card, and how long the renders took, for the job's log. `coverSymbol` names the symbol the
+ * "after" cover draws, for a proposal that adds one.
  */
 export async function queueProposalCard(
   db: Database,
   versionId: string,
   rationale: string | null,
   deps: PreviewDeps,
+  coverSymbol?: string,
 ): Promise<{ draftId: string; ms: number } | { skipped: string }> {
   const started = Date.now()
   const [version] = await db.select().from(brandVersions).where(eq(brandVersions.id, versionId))
@@ -198,7 +225,12 @@ export async function queueProposalCard(
     ? await db.select().from(brandVersions).where(eq(brandVersions.id, version.baseVersionId))
     : []
   const before = base ? await versionPreviews(db, base, deps) : null
-  const after = await versionPreviews(db, version, deps)
+  const after = await versionPreviews(
+    db,
+    version,
+    deps,
+    afterCoverSymbol(version.kit, coverSymbol, before),
+  )
   const changes = base ? kitChanges(base.kit, version.kit) : []
   const card = await addDraft(db, {
     projectId: version.projectId,

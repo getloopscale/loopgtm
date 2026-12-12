@@ -57,6 +57,8 @@ describe('the preset team', () => {
     const withBrand = PRESET_BOTS.filter((b) => b.tools.includes('propose_brand_change'))
     expect(withBrand.map((b) => b.handle)).toEqual(['pixel'])
     expect(withBrand[0]!.tools).toContain('read_brand')
+    const drawing = PRESET_BOTS.filter((b) => b.tools.includes('propose_symbol'))
+    expect(drawing.map((b) => b.handle)).toEqual(['pixel'])
   })
 
   it('writes a voice and instructions for every bot', () => {

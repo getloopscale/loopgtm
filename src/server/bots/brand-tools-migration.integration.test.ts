@@ -12,10 +12,10 @@ import * as schema from '../db/schema'
 /** Real Postgres. Skipped without `DATABASE_URL`, as the other integration tests are. */
 const url = process.env.DATABASE_URL
 
-const MIGRATION = readFileSync(
-  new URL('../../../drizzle/0045_pixel_brand_tools.sql', import.meta.url),
-  'utf8',
-)
+const migrationFile = (name: string) =>
+  readFileSync(new URL(`../../../drizzle/${name}`, import.meta.url), 'utf8')
+const BRAND_TOOLS = migrationFile('0045_pixel_brand_tools.sql')
+const SYMBOL_TOOL = migrationFile('0046_pixel_symbol_tool.sql')
 
 describe.skipIf(!url)('the migration that gives the preset visual bot the brand tools', () => {
   let pool: pg.Pool
@@ -46,8 +46,8 @@ describe.skipIf(!url)('the migration that gives the preset visual bot the brand 
       await db.select({ tools: schema.bots.tools }).from(schema.bots).where(eq(schema.bots.id, id))
     )[0]!.tools
 
-  const runMigration = async () => {
-    for (const statement of MIGRATION.split('--> statement-breakpoint')) {
+  const runMigration = async (migration = BRAND_TOOLS) => {
+    for (const statement of migration.split('--> statement-breakpoint')) {
       await db.execute(sql.raw(statement))
     }
   }
@@ -75,6 +75,17 @@ describe.skipIf(!url)('the migration that gives the preset visual bot the brand 
     await runMigration()
     await runMigration()
     expect(await toolsOf(pixel.id)).toEqual(['make_video', 'read_brand', 'propose_brand_change'])
+    expect(await toolsOf(quill.id)).toEqual(['write_article'])
+    expect(await toolsOf(custom.id)).toEqual(['make_video'])
+  })
+
+  it('adds propose_symbol to Pixel once, and to no other bot', async () => {
+    const pixel = await addBot('pixel-two', 'visual', true, ['make_video', 'read_brand'])
+    const quill = await addBot('quill-two', 'content', true, ['write_article'])
+    const custom = await addBot('painter-two', 'visual', false, ['make_video'])
+    await runMigration(SYMBOL_TOOL)
+    await runMigration(SYMBOL_TOOL)
+    expect(await toolsOf(pixel.id)).toEqual(['make_video', 'read_brand', 'propose_symbol'])
     expect(await toolsOf(quill.id)).toEqual(['write_article'])
     expect(await toolsOf(custom.id)).toEqual(['make_video'])
   })

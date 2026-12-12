@@ -48,6 +48,8 @@ export const BOT_TOOLS = [
   // changes only when the owner approves it.
   'read_brand',
   'propose_brand_change',
+  // Proposes a new hand drawn cover symbol, as shapes; it joins the kit when the owner approves it.
+  'propose_symbol',
 ] as const
 
 export type BotTool = (typeof BOT_TOOLS)[number]
@@ -59,6 +61,7 @@ export const TURN_BUILT_TOOLS: readonly BotTool[] = [
   // The chat has these too, with a project argument; a bot's are bound to its own project.
   'read_brand',
   'propose_brand_change',
+  'propose_symbol',
 ]
 
 export type PresetBot = {
@@ -141,8 +144,15 @@ export const PRESET_BOTS: readonly PresetBot[] = [
     role: 'Makes the images and short videos',
     voice: 'Visual and concrete. Describes what the viewer sees.',
     instructions:
-      'Make short videos for TikTok and Reels from the project site, in the project brand kit. Nothing is posted; the video shows on the Videos page. Read the kit with read_brand; when the owner asks for a change to it, propose it with propose_brand_change, and say that it waits for approval in the queue.',
-    tools: [...ALWAYS, 'read_document', 'make_video', 'read_brand', 'propose_brand_change'],
+      'Make short videos for TikTok and Reels from the project site, in the project brand kit. Nothing is posted; the video shows on the Videos page. Read the kit with read_brand; when the owner asks for a change to it, propose it with propose_brand_change; when a cover needs a symbol the kit lacks, draw one with propose_symbol. Say that a proposal waits for approval in the queue.',
+    tools: [
+      ...ALWAYS,
+      'read_document',
+      'make_video',
+      'read_brand',
+      'propose_brand_change',
+      'propose_symbol',
+    ],
     tasks: [],
   },
   {

@@ -13,10 +13,15 @@ import { brandKitSchema, type BrandKit } from '../../shared/brand'
 import { publishedByWeek } from '../analytics/published'
 import type { Database } from '../db'
 import * as schema from '../db/schema'
+import { readImage, saveImage } from '../images/library'
+import { coverWebp, symbolCoverSvg } from '../images/symbol-cover'
 import { calendarItems, decideDraft, publishDraft } from '../queue/store'
 import { RendererError } from '../video/renderer'
+import { symbolPalette } from '../writer/cover'
+import { writeArticle } from '../writer/write-article'
 import loopscaleSymbols from './loopscale-symbols.json'
 import { queueProposalCard, type VideoFrame } from './previews'
+import { shapesToSvg } from './symbols'
 import { brandProposalViews } from './queue-view'
 import { brandPublisher } from './publisher'
 import { activate, activeKit, createVersion, storeAsset } from './store'
@@ -40,9 +45,13 @@ describe.skipIf(!url)('a bot proposing a brand kit change', () => {
   let db: Database
   let imagesDir: string
   const projectIds: string[] = []
-  const queued: { versionId: string; rationale: string | null }[] = []
-  const queuePreview = async (versionId: string, rationale: string | null) => {
-    queued.push({ versionId, rationale })
+  const queued: { versionId: string; rationale: string | null; coverSymbol?: string }[] = []
+  const queuePreview = async (
+    versionId: string,
+    rationale: string | null,
+    coverSymbol?: string,
+  ) => {
+    queued.push({ versionId, rationale, coverSymbol })
   }
   const enqueued: { draftId: string; version: number; at: Date }[] = []
   const enqueue = (draftId: string, version: number, at: Date) => {
@@ -59,7 +68,7 @@ describe.skipIf(!url)('a bot proposing a brand kit change', () => {
     )
 
   /** A project whose kit version 1 is active. */
-  async function newProject() {
+  async function newProject(kit: BrandKit = KIT) {
     const [project] = await db
       .insert(schema.projects)
       .values({ name: 'brand proposals', siteUrl: `https://brand-${crypto.randomUUID()}.test/` })
@@ -67,7 +76,7 @@ describe.skipIf(!url)('a bot proposing a brand kit change', () => {
     projectIds.push(project!.id)
     const first = await createVersion(db, {
       projectId: project!.id,
-      kit: KIT,
+      kit,
       origin: 'import',
       author: 'import',
       summary: 'Imported',
@@ -78,7 +87,11 @@ describe.skipIf(!url)('a bot proposing a brand kit change', () => {
 
   const pixel = (projectId: string) =>
     brandBotTools(
-      { projectId, handle: 'pixel', tools: ['read_brand', 'propose_brand_change'] },
+      {
+        projectId,
+        handle: 'pixel',
+        tools: ['read_brand', 'propose_brand_change', 'propose_symbol'],
+      },
       { db: () => db, queuePreview },
     )
 
@@ -91,17 +104,32 @@ describe.skipIf(!url)('a bot proposing a brand kit change', () => {
     return String(await tool.handler({ patch, rationale }))
   }
 
-  /** Proposes a change and files its card, as the brand-preview job does. */
-  async function proposeCard(projectId: string, patch: unknown, videoFrame = frameOk) {
-    const answer = await propose(projectId, patch)
-    const { versionId, rationale } = queued.at(-1)!
-    const outcome = await queueProposalCard(db, versionId, rationale, { videoFrame, imagesDir })
+  async function proposeSymbol(projectId: string, input: Record<string, unknown>) {
+    const tool = pixel(projectId).find((t) => t.name === 'propose_symbol')!
+    return String(await tool.handler(input))
+  }
+
+  /** Files the card of the last queued proposal, as the brand-preview job does. */
+  async function fileLastCard(answer: string, videoFrame = frameOk) {
+    const { versionId, rationale, coverSymbol } = queued.at(-1)!
+    const outcome = await queueProposalCard(
+      db,
+      versionId,
+      rationale,
+      { videoFrame, imagesDir },
+      coverSymbol,
+    )
     if (!('draftId' in outcome)) throw new Error(`No card: ${outcome.skipped}; ${answer}`)
     const [card] = await db
       .select()
       .from(schema.drafts)
       .where(eq(schema.drafts.id, outcome.draftId))
     return { card: card!, versionId }
+  }
+
+  /** Proposes a change and files its card, as the brand-preview job does. */
+  async function proposeCard(projectId: string, patch: unknown, videoFrame = frameOk) {
+    return fileLastCard(await propose(projectId, patch), videoFrame)
   }
 
   const versionOf = async (id: string) =>
@@ -349,6 +377,163 @@ describe.skipIf(!url)('a bot proposing a brand kit change', () => {
     expect(await versionOf(queued.at(-1)!.versionId)).toMatchObject({
       author: 'chat',
       projectId,
+    })
+  })
+
+  describe('a new cover symbol', () => {
+    const KETTLE = {
+      name: 'kettle',
+      meaning: 'warming up, getting ready',
+      alt: 'A hand-drawn kettle with steam rising',
+      shapes: [
+        { kind: 'rect', x: 120, y: 180, w: 160, h: 130, fill: 'paper' },
+        { kind: 'path', d: 'M280 210 L330 190' },
+        { kind: 'line', x1: 170, y1: 150, x2: 170, y2: 90 },
+        { kind: 'circle', x: 230, y: 120, d: 30, fill: 'accent' },
+      ],
+    }
+    const twoSymbols = brandKitSchema.parse({
+      ...testKit(),
+      symbols: [loopscaleSymbols[2], loopscaleSymbols[6]],
+    })
+
+    it('refuses 41 shapes, and stores nothing', async () => {
+      const { projectId } = await newProject()
+      const line = { kind: 'line', x1: 10, y1: 10, x2: 390, y2: 390 }
+      const before = queued.length
+      const answer = await proposeSymbol(projectId, {
+        ...KETTLE,
+        shapes: Array.from({ length: 41 }, () => line),
+      })
+      expect(answer).toMatch(/^Not proposed: /)
+      expect(answer).toContain('40')
+      expect(queued.length).toBe(before)
+    })
+
+    it('refuses a name the kit already has', async () => {
+      const { projectId } = await newProject()
+      const answer = await proposeSymbol(projectId, { ...KETTLE, name: 'deploy' })
+      expect(answer).toMatch(/^Not proposed: the kit already has a symbol named "deploy"/)
+    })
+
+    it('gives the symbol the highest seed in the kit plus 1, on top of the active kit', async () => {
+      const { projectId, first } = await newProject(twoSymbols)
+      const answer = await proposeSymbol(projectId, KETTLE)
+      expect(answer).not.toMatch(/^Not proposed/)
+      const proposal = await versionOf(queued.at(-1)!.versionId)
+      expect(proposal).toMatchObject({
+        state: 'proposed',
+        origin: 'proposal',
+        author: 'bot:pixel',
+        baseVersionId: first.id,
+      })
+      expect(proposal.kit.symbols.map((s) => [s.name, s.seed])).toEqual([
+        ['memory', 3],
+        ['guides', 7],
+        ['kettle', 8],
+      ])
+      expect(proposal.kit.colors).toEqual(twoSymbols.colors)
+    })
+
+    it('gives the first symbol of a kit seed 1', async () => {
+      const { projectId } = await newProject(testKit())
+      await proposeSymbol(projectId, KETTLE)
+      const proposal = await versionOf(queued.at(-1)!.versionId)
+      expect(proposal.kit.symbols.map((s) => s.seed)).toEqual([1])
+    })
+
+    it('draws the new symbol on the after cover, and the first symbol on the before cover', async () => {
+      const { projectId, first } = await newProject()
+      const { versionId } = await fileLastCard(await proposeSymbol(projectId, KETTLE))
+      const proposal = await versionOf(versionId)
+      const kettle = proposal.kit.symbols.find((s) => s.name === 'kettle')!
+      const palette = symbolPalette(proposal.kit)
+      const expected = await saveImage(
+        db,
+        {
+          projectId,
+          origin: 'generated',
+          bytes: await coverWebp(
+            symbolCoverSvg({
+              symbolSvg: shapesToSvg(kettle, palette),
+              background: proposal.kit.cover.background,
+              accent: palette.accent,
+              paper: palette.paper,
+            }),
+          ),
+        },
+        imagesDir,
+      )
+      const after = await readImage(db, proposal.previews!.cover!, imagesDir)
+      const before = await readImage(db, (await versionOf(first.id)).previews!.cover!, imagesDir)
+      const kettleBytes = (await readImage(db, expected.id, imagesDir))!.file
+      expect(after!.file.equals(kettleBytes)).toBe(true)
+      expect(before!.file.equals(kettleBytes)).toBe(false)
+    })
+
+    it('keeps drawing the new symbol on both covers of the next proposal', async () => {
+      const { projectId } = await newProject()
+      const drawn = await fileLastCard(await proposeSymbol(projectId, KETTLE))
+      await approveAndPublish(drawn.card.id)
+      const { versionId } = await proposeCard(projectId, { video: { mode: 'dark' } })
+      const next = await versionOf(versionId)
+      expect((await versionOf(drawn.versionId)).previews!.coverSymbol).toBe('kettle')
+      expect(next.previews!.coverSymbol).toBe('kettle')
+    })
+
+    it('reaches the writer symbol list of the next article once approved', async () => {
+      const { projectId } = await newProject()
+      const { card } = await fileLastCard(await proposeSymbol(projectId, KETTLE))
+      await approveAndPublish(card.id)
+      const kit = (await activeKit(db, projectId))!.kit
+      const offered: string[] = []
+      let system = ''
+      await writeArticle({
+        topic: 'How do I get ready?',
+        plan: null,
+        pages: [],
+        voice: null,
+        topics: [],
+        kit,
+        search: async () => [{ url: 'https://docs.example/a', title: 'A', snippet: 'Get ready.' }],
+        readPage: async () => null,
+        generate: async (prompt) => {
+          system = prompt.system
+          offered.push(...prompt.symbols.map((s) => s.name))
+          return {
+            title: 'Getting ready',
+            description: 'How to get ready.',
+            markdown: '## Ready\n\nGet ready [S1].',
+            symbol: 'kettle',
+          }
+        },
+        translate: async (draft) => draft,
+        cover: async () => ({ bytes: new Uint8Array([1]), mimeType: 'image/webp' }),
+        drawFigure: async () => new Uint8Array(),
+      })
+      expect(offered).toEqual(['deploy', 'kettle'])
+      expect(system).toContain('- kettle: warming up, getting ready')
+    })
+
+    it('shows the shapes of at most 3 symbols in read_brand, and names every symbol', async () => {
+      const { projectId } = await newProject(
+        brandKitSchema.parse({ ...testKit(), symbols: loopscaleSymbols.slice(0, 5) }),
+      )
+      const read = pixel(projectId).find((t) => t.name === 'read_brand')!
+      const answer = JSON.parse(String(await read.handler({})))
+      const symbols: { name: string; shapes?: unknown[] }[] = answer.kit.symbols
+      expect(symbols.map((s) => s.name)).toEqual(loopscaleSymbols.slice(0, 5).map((s) => s.name))
+      expect(symbols.filter((s) => s.shapes).length).toBe(3)
+    })
+
+    it('proposes a symbol from the chat on the project it names', async () => {
+      const { projectId } = await newProject()
+      const tool = brandChatTools({ db: () => db, queuePreview }).find(
+        (t) => t.name === 'propose_symbol',
+      )!
+      await tool.handler({ projectId, ...KETTLE })
+      expect(await versionOf(queued.at(-1)!.versionId)).toMatchObject({ author: 'chat', projectId })
+      expect(queued.at(-1)!.coverSymbol).toBe('kettle')
     })
   })
 })
