@@ -136,9 +136,19 @@ const VIEW: MeetingView = {
       ice: 7,
       kickoff: { kind: 'task', task: 'seo-audit' },
       rationale: { parts: text('Visits fell.'), citations: [] },
-      state: 'proposed',
+      state: 'started',
       stateReason: null,
       draftId: 'd1',
+      deadlineAt: '2026-12-26T10:00:00Z',
+      currentText: '63',
+      currentReadAt: '2026-12-26T07:00:00Z',
+      readings: [
+        { day: '2026-12-24', value: 52 },
+        { day: '2026-12-25', value: 58 },
+        { day: '2026-12-26', value: 63 },
+      ],
+      outcome: 'hit',
+      outcomeReason: null,
     },
     {
       id: 'a2',
@@ -159,6 +169,12 @@ const VIEW: MeetingView = {
       state: 'held',
       stateReason: 'below the top 3 by ICE',
       draftId: null,
+      deadlineAt: null,
+      currentText: null,
+      currentReadAt: null,
+      readings: [],
+      outcome: null,
+      outcomeReason: null,
     },
   ],
 }
@@ -284,9 +300,10 @@ describe('the meetings page', () => {
     expect(rows.map((r) => r.id)).toEqual(['action-a1', 'action-a2'])
     expect(within(rows[0]!).getByText('Run an SEO audit of the pricing page')).toBeDefined()
     expect(within(rows[0]!).getByText(t.measure('49', '60'))).toBeDefined()
-    expect(within(rows[0]!).getByText(t.actionStates.proposed)).toBeDefined()
-    expect(within(rows[1]!).getByText(t.actionStates.held)).toBeDefined()
-    expect(within(rows[1]!).getByText('below the top 3 by ICE')).toBeDefined()
+    // Each row says its state twice: in its column, and under the title for a phone.
+    expect(within(rows[0]!).getAllByText(t.actionStates.started)).toHaveLength(2)
+    expect(within(rows[1]!).getAllByText(t.actionStates.held)).toHaveLength(2)
+    expect(within(rows[1]!).getAllByText('below the top 3 by ICE')).toHaveLength(2)
 
     const summary = within(screen.getByRole('region', { name: t.summary }))
     expect(await summary.findByText(/Visits fell to/)).toBeDefined()
@@ -300,6 +317,85 @@ describe('the meetings page', () => {
     expect(pack.getByText('latest visits')).toBeDefined()
     expect(screen.getByText(t.missing('search', 'Search Console is not connected.'))).toBeDefined()
     expect(screen.getByText(t.calls(10, 11))).toBeDefined()
+  })
+
+  it('shows the tracked value, its sparkline and that the metric reached the target', async () => {
+    serve({
+      'GET /api/projects/p1/meetings': { body: [ITEM] },
+      'GET /api/projects/p1/meetings/m1': { body: VIEW },
+    })
+    mount('/meetings?project=p1&meeting=m1')
+    const actions = within(await screen.findByRole('table', { name: t.actions }))
+    const started = within(actions.getAllByRole('row')[1]!)
+    expect(started.getAllByText('63')).toHaveLength(2)
+    expect(started.getAllByRole('img', { name: t.trend('latest visits') })).toHaveLength(2)
+    expect(started.getAllByText(t.outcomes.hit)).toHaveLength(2)
+    expect(t.outcomes.hit).toBe('the metric reached the target')
+  })
+
+  it('says why the outcome is unknown, and waits before the deadline', async () => {
+    const [first, second] = VIEW.actions
+    serve({
+      'GET /api/projects/p1/meetings': { body: [ITEM] },
+      'GET /api/projects/p1/meetings/m1': {
+        body: {
+          ...VIEW,
+          actions: [
+            {
+              ...first!,
+              currentText: null,
+              readings: [],
+              outcome: 'unknown',
+              outcomeReason: 'Search Console is not connected. (3 days after the deadline)',
+            },
+            { ...second!, state: 'started', stateReason: null, outcome: null, readings: [] },
+          ],
+        },
+      },
+    })
+    mount('/meetings?project=p1&meeting=m1')
+    const actions = within(await screen.findByRole('table', { name: t.actions }))
+    const [unknown, waiting] = actions.getAllByRole('row').slice(1)
+    expect(within(unknown!).getAllByText(t.outcomes.unknown)).toHaveLength(2)
+    expect(within(unknown!).getAllByText(/Search Console is not connected/)).toHaveLength(2)
+    expect(within(waiting!).getAllByText(t.notRead)).toHaveLength(2)
+  })
+
+  it('files a held action from its row', async () => {
+    const fetch = serve({
+      'GET /api/projects/p1/meetings': { body: [ITEM] },
+      'GET /api/projects/p1/meetings/m1': { body: VIEW },
+      'POST /api/projects/p1/meetings/m1/actions/a2/file': {
+        status: 201,
+        body: { created: true, draftId: 'd2' },
+      },
+    })
+    mount('/meetings?project=p1&meeting=m1')
+    const actions = within(await screen.findByRole('table', { name: t.actions }))
+    const [started, held] = actions.getAllByRole('row').slice(1)
+    expect(within(started!).queryAllByRole('button', { name: t.file })).toEqual([])
+    fireEvent.click(within(held!).getAllByRole('button', { name: t.file })[0]!)
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith(
+        '/api/projects/p1/meetings/m1/actions/a2/file',
+        expect.objectContaining({ method: 'POST' }),
+      ),
+    )
+  })
+
+  it('says why a held action could not be filed', async () => {
+    serve({
+      'GET /api/projects/p1/meetings': { body: [ITEM] },
+      'GET /api/projects/p1/meetings/m1': { body: VIEW },
+      'POST /api/projects/p1/meetings/m1/actions/a2/file': {
+        status: 409,
+        body: { error: 'not_fileable', message: "The meeting's numbers are more than 7 days old." },
+      },
+    })
+    mount('/meetings?project=p1&meeting=m1')
+    const actions = within(await screen.findByRole('table', { name: t.actions }))
+    fireEvent.click(actions.getAllByRole('button', { name: t.file })[0]!)
+    expect((await actions.findByRole('alert')).textContent).toContain('more than 7 days old')
   })
 
   it('says loud why a meeting failed', async () => {

@@ -12,6 +12,7 @@ import {
 import { panelAnswer } from '../analysis/citations'
 import type { Database } from '../db'
 import {
+  meetingActionReadings,
   meetingActions,
   meetingFacts,
   meetingParticipants,
@@ -138,6 +139,18 @@ export async function readMeeting(
       .where(eq(meetingActions.meetingId, meetingId))
       .orderBy(asc(meetingActions.rank)),
   ])
+  const readings = actions.length
+    ? await db
+        .select()
+        .from(meetingActionReadings)
+        .where(
+          inArray(
+            meetingActionReadings.actionId,
+            actions.map((a) => a.id),
+          ),
+        )
+        .orderBy(asc(meetingActionReadings.day))
+    : []
   const bench = packBench(pack.entries)
   const cited = (template: string | null) => {
     const { parts, citations } = panelAnswer(template ?? '', bench, row.language)
@@ -186,6 +199,14 @@ export async function readMeeting(
     state: a.state,
     stateReason: a.stateReason,
     draftId: a.draftId,
+    deadlineAt: a.deadlineAt?.toISOString() ?? null,
+    currentText: a.currentValue === null ? null : written(a.currentValue, a.unit, row.language),
+    currentReadAt: a.currentReadAt?.toISOString() ?? null,
+    readings: readings
+      .filter((r) => r.actionId === a.id)
+      .map((r) => ({ day: r.day, value: r.value })),
+    outcome: a.outcome,
+    outcomeReason: a.outcomeReason,
   }))
   return {
     meeting: {

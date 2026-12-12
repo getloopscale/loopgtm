@@ -59,6 +59,8 @@ const OWNER_WRITES = [
   'PUT projects/[id]/automations.ts',
   'POST projects/[id]/week.ts',
   'POST projects/[id]/meetings.ts',
+  // Files a held meeting action in the queue, where approving it starts a bot's work.
+  'POST projects/[id]/meetings/[meetingId]/actions/[actionId]/file.ts',
   'PUT projects/[id]/members.ts',
   'DELETE projects/[id]/members/[login].ts',
   'PUT projects/[id]/language.ts',
