@@ -10,6 +10,7 @@ import { z } from 'zod'
 
 import { getDb } from '../db'
 import { recordUsage, usageOfRun } from '../usage/ledger'
+import { withModelFallback, type ModelChoice } from './fallback'
 import { agentModel } from './model'
 import { NoResultError, settleRun, stoppingCapture } from './settle'
 
@@ -35,7 +36,11 @@ export async function recordModelRun(
 /**
  * Runs one agent turn that must end with a structured result, and returns that result. The model
  * finishes by calling `submit_result`; a submission the schema refuses goes back to it with the
- * reasons, so it can fix them, until it submits a valid one or runs out of rounds.
+ * reasons, so it can fix them, until it submits a valid one or runs out of rounds. `onRefused`
+ * hears each refusal, because the error a run of refusals ends with keeps only their count.
+ *
+ * With `choices`, a run that hit a model's usage limit runs again from the start on the next model.
+ * A submission has no side effect, so running it again is safe.
  */
 export async function runForResult<T>(input: {
   name: string
@@ -48,8 +53,20 @@ export async function runForResult<T>(input: {
   maxIterations?: number
   signal?: AbortSignal
   env?: NodeJS.ProcessEnv
+  onRefused?: (message: string) => void
+  /** The models to run on, the main one first; only the configured model unless given. */
+  choices?: readonly ModelChoice[]
 }): Promise<{ result: T; model: string; cost: number; costUnknown: boolean }> {
-  const model = agentModel(input.env)
+  const choices = input.choices ?? [{ model: agentModel(input.env) }]
+  const { value } = await withModelFallback(choices, (choice) => runOnce(input, choice))
+  return value
+}
+
+async function runOnce<T>(
+  input: Parameters<typeof runForResult<T>>[0],
+  choice: ModelChoice,
+): Promise<{ result: T; model: string; cost: number; costUnknown: boolean }> {
+  const { model } = choice
   const capture = createResultCapture(input.schema)
   const compiled = compileAgentDefinition(
     AgentBuilder.create()
@@ -64,7 +81,8 @@ export async function runForResult<T>(input: {
     compiled,
     maxIterations: input.maxIterations ?? 6,
   }).build()
-  const { apiKey } = resolveProvider(compiled.model, { plugins: compiled.plugins })
+  const apiKey =
+    choice.apiKey ?? resolveProvider(compiled.model, { plugins: compiled.plugins }).apiKey
   const done = new AbortController()
   let refused = 0
   const { result, run } = await settleRun(
@@ -78,7 +96,10 @@ export async function runForResult<T>(input: {
           stoppingCapture(
             capture,
             () => done.abort(),
-            () => (refused += 1),
+            (error) => {
+              refused += 1
+              input.onRefused?.(error.message)
+            },
           ),
         ],
       }),

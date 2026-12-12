@@ -89,19 +89,20 @@ export async function retryOnNoResult<T>(
 
 /**
  * The capture's tool, calling `stop` once a submission passes the schema and `refused` each time
- * the schema turns one down.
+ * the schema turns one down, with the error the model reads. The capture's own error at the end
+ * keeps only how many were refused, so a caller that needs the reasons keeps them from here.
  */
 export function stoppingCapture<T>(
   capture: ResultCapture<T>,
   stop: () => void,
-  refused: () => void = () => {},
+  refused: (error: Error) => void = () => {},
 ): ResultCapture<T>['tool'] {
   const { tool } = capture
   return {
     ...tool,
     handler: async (input, ctx) => {
       const reply = await Promise.resolve(tool.handler(input, ctx)).catch((error: unknown) => {
-        refused()
+        refused(error instanceof Error ? error : new Error(String(error)))
         throw error
       })
       if (capture.submitted()) stop()
