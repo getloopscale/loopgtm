@@ -36,7 +36,7 @@ const ROUND_TASK: Record<MeetingRound, string> = {
   1: 'Round 1, reading: say what the numbers of your domain show, in a few sentences. Start with the results named for you.',
   2: `Round 2, ideas: bring 1 to ${MAX_IDEAS} ideas, each aimed at one trackable number, with its baseline and a target in the right direction.`,
   3: `Round 3, critique: support or challenge 1 to ${MAX_CRITIQUES} of your teammates' ideas, by their id, with an argument from the pack. Never your own.`,
-  4: `Round 4, synthesis: you lead this meeting. Close it with a summary and 1 to ${MAX_ACTIONS} actions. Each action has an owner from the team, a trackable baseline and a target, a deadline of ${DEADLINE_DAYS.min} to ${DEADLINE_DAYS.max} days after the owner approves it, impact, confidence and ease from 1 to 10, and a kickoff: one of the owner's tasks, or a hand-off brief the owner bot answers.`,
+  4: `Round 4, synthesis: you lead this meeting. First sort the ideas into directions: ideas that do the same kind of work on the same number are one direction, such as two X posts, while fixing page titles is another. A direction survived the critique unless every critique of its ideas challenged it. Close with a summary and one action per direction that survived the critique, at most ${MAX_ACTIONS}. Never merge two directions into one action, and never split one direction into two actions; name its ideas in from_ideas. One action is right when only one direction survived; never add an action to reach a count. Each action has an owner from the team, a trackable baseline and a target, a deadline of ${DEADLINE_DAYS.min} to ${DEADLINE_DAYS.max} days after the owner approves it, impact, confidence and ease from 1 to 10, and a kickoff: one of the owner's tasks, or a hand-off brief the owner bot answers.`,
 }
 
 export function meetingSystemPrompt(input: {
@@ -68,6 +68,28 @@ export function annotate(template: string, bench: CitationBench, language: strin
   })
 }
 
+/** An idea by its id; in the synthesis, with the teammates who supported or challenged it. */
+export type IdeaOnTable = {
+  id: string
+  by: string
+  title: string
+  verdicts?: { support: readonly string[]; challenge: readonly string[] }
+}
+
+function ideaLine(idea: IdeaOnTable): string {
+  const line = `- ${idea.id} by @${idea.by}: ${idea.title}`
+  if (!idea.verdicts) return line
+  const said = [
+    idea.verdicts.support.length
+      ? `supported by ${idea.verdicts.support.map((h) => `@${h}`).join(', ')}`
+      : '',
+    idea.verdicts.challenge.length
+      ? `challenged by ${idea.verdicts.challenge.map((h) => `@${h}`).join(', ')}`
+      : '',
+  ].filter(Boolean)
+  return `${line} (${said.join('; ') || 'no critique'})`
+}
+
 /** One earlier turn as the next rounds read it. */
 export type SaidTurn = { round: MeetingRound; handle: string; template: string }
 
@@ -83,8 +105,8 @@ export function roundMessage(input: {
   said: readonly SaidTurn[]
   bench: CitationBench
   language: string
-  /** Round 3: the ideas by id. Round 4: the ideas and who may own an action. */
-  ideas?: readonly { id: string; by: string; title: string }[]
+  /** Round 3: the ideas by id. Round 4: the ideas, what the critique said of each, and who may own an action. */
+  ideas?: readonly IdeaOnTable[]
   team?: readonly Teammate[]
   /** The synthesis's retry: why the first one was refused. */
   refused?: string
@@ -107,9 +129,7 @@ export function roundMessage(input: {
           )
           .join('\n\n')}`
       : '',
-    input.ideas?.length
-      ? `## Ideas on the table\n${input.ideas.map((i) => `- ${i.id} by @${i.by}: ${i.title}`).join('\n')}`
-      : '',
+    input.ideas?.length ? `## Ideas on the table\n${input.ideas.map(ideaLine).join('\n')}` : '',
     input.team?.length
       ? `## Who can own an action, and the tasks each may start\n${input.team
           .map((t) => `- @${t.handle}: ${t.tasks.join(', ') || 'no tasks; use a handoff'}`)

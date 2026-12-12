@@ -114,6 +114,63 @@ describe.skipIf(!url)('a meeting of bots, in Postgres', () => {
     ])
   })
 
+  it('asks the synthesis for one action per direction that survived the critique', async () => {
+    // The first real meeting: Atlas proposed fixing titles, Gauge and Relay both an X post, and
+    // the synthesis merged it all into one action. Only the prompt can be checked here; whether a
+    // model follows it is not something a fake run can show.
+    const projectId = await newProject('two directions')
+    const id = await called(projectId)
+    const valid = validScript()
+    const idea = (title: string) => ({
+      ideas: [
+        {
+          title,
+          pitch: 'Visits at [[q1.last.visits]] can grow with this change this month.',
+          baseline: { fact: 'q1.last.visits', value: 49 },
+          target: 60,
+        },
+      ],
+    })
+    const critique = (target: string, verdict: 'support' | 'challenge') => ({
+      critiques: [{ idea: target, verdict, argument: 'Visits at [[q1.last.visits]] back this.' }],
+    })
+    const fake = fakeRun((call) => {
+      if (call.round === 2) {
+        return [
+          idea(
+            call.handle === 'atlas'
+              ? 'Fix the titles of pages that already get Google impressions'
+              : 'Post on X about the pricing page',
+          ),
+        ]
+      }
+      if (call.round === 3) {
+        return [
+          call.handle === 'atlas'
+            ? critique('gauge-1', 'support')
+            : call.handle === 'gauge'
+              ? critique('atlas-1', 'support')
+              : critique('gauge-1', 'challenge'),
+        ]
+      }
+      return valid(call)
+    })
+    await runMeeting(db, id, deps(fake.run))
+    const synthesis = fake.calls.find((c) => c.round === 4)!
+    expect(synthesis.system).toContain('one action per direction that survived the critique')
+    expect(synthesis.system).toContain('Never merge two directions into one action')
+    expect(synthesis.system).toContain('One action is right when only one direction survived')
+    expect(synthesis.message).toContain(
+      '- atlas-1 by @atlas: Fix the titles of pages that already get Google impressions (supported by @gauge)',
+    )
+    expect(synthesis.message).toContain(
+      '- gauge-1 by @gauge: Post on X about the pricing page (supported by @atlas; challenged by @relay)',
+    )
+    expect(synthesis.message).toContain(
+      '- relay-1 by @relay: Post on X about the pricing page (no critique)',
+    )
+  })
+
   it('lists a closed meeting with the number of actions it closed with', async () => {
     const projectId = await newProject('list count')
     const id = await called(projectId)

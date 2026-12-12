@@ -275,6 +275,26 @@ describe('a synthesis', () => {
     expect(message).toMatch(/summary: .*cites no fact/)
   })
 
+  it('refuses an idea carried out by two actions, since each direction is one action', () => {
+    const message = refusal(
+      schema(),
+      synthesis([action(), action({ title: 'Audit the blog titles', from_ideas: ['atlas-1'] })]),
+    )
+    expect(message).toMatch(/actions\.1\.from_ideas: atlas-1 is already carried out by action 1/)
+  })
+
+  it('accepts one action per direction, each from its own ideas', () => {
+    expect(
+      refusal(
+        schema(),
+        synthesis([
+          action(),
+          action({ title: 'Post the new pricing on X', from_ideas: ['gauge-1'] }),
+        ]),
+      ),
+    ).toBe('')
+  })
+
   it('accepts a hand-off kickoff with an instruction', () => {
     expect(
       refusal(

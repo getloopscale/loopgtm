@@ -8,6 +8,11 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Changed
+
+- A meeting now closes with one action for each direction its ideas took that survived the
+  critique, instead of folding them into one action, and an idea can back only one action (#PR)
+
 ### Fixed
 
 - A meeting turn that runs again, because the provider was busy or gave an empty answer, now uses

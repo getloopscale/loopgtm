@@ -42,14 +42,19 @@ import { notifyMeeting } from './notify'
 import { buildPack } from './pack/build'
 import type { PackEntry } from './pack/facts'
 import type { PackDeps } from './pack/sources'
-import { meetingSystemPrompt, roundMessage, type SaidTurn, type Speaker } from './prompts'
+import {
+  meetingSystemPrompt,
+  roundMessage,
+  type IdeaOnTable,
+  type SaidTurn,
+  type Speaker,
+} from './prompts'
 import {
   critiqueSchema,
   ideasSchema,
   rankActions,
   readingSchema,
   synthesisSchema,
-  type IdeaRef,
   type Synthesis,
   type Teammate,
 } from './rounds'
@@ -362,6 +367,33 @@ function ideasOf(turns: Awaited<ReturnType<typeof turnsOf>>) {
     })
 }
 
+const storedCritiques = z.object({
+  critiques: z.array(z.object({ idea: z.string(), verdict: z.enum(['support', 'challenge']) })),
+})
+
+/** The ideas with who supported and who challenged each in round 3, for the synthesis to sort. */
+function withVerdicts(
+  ideas: ReturnType<typeof ideasOf>,
+  turns: Awaited<ReturnType<typeof turnsOf>>,
+): IdeaOnTable[] {
+  const critiques = turns
+    .filter((t) => t.round === 3 && t.state === 'done')
+    .flatMap((t) => {
+      const parsed = storedCritiques.safeParse(t.payload)
+      return parsed.success ? parsed.data.critiques.map((c) => ({ ...c, by: t.handle })) : []
+    })
+  return ideas.map((idea) => {
+    const on = critiques.filter((c) => c.idea === idea.id)
+    return {
+      ...idea,
+      verdicts: {
+        support: on.filter((c) => c.verdict === 'support').map((c) => c.by),
+        challenge: on.filter((c) => c.verdict === 'challenge').map((c) => c.by),
+      },
+    }
+  })
+}
+
 function said(turns: Awaited<ReturnType<typeof turnsOf>>, before: MeetingRound): SaidTurn[] {
   return turns
     .filter((t) => t.round < before && t.state === 'done' && t.template)
@@ -382,7 +414,7 @@ function messageFor(
   seat: Seat,
   round: MeetingRound,
   turns: Awaited<ReturnType<typeof turnsOf>>,
-  extra: { ideas?: (IdeaRef & { title: string })[]; team?: Teammate[]; refused?: string } = {},
+  extra: { ideas?: IdeaOnTable[]; team?: Teammate[]; refused?: string } = {},
 ) {
   const { agenda, validator, meeting } = room
   const stage = room.team.find((t) => t.handle === seat.handle)?.stage
@@ -540,7 +572,11 @@ async function synthesize(room: Room): Promise<Synthesis> {
       handle: convener.handle,
       schema,
       system,
-      message: messageFor(room, convener, 4, turns, { ideas, team: room.team, refused }),
+      message: messageFor(room, convener, 4, turns, {
+        ideas: withVerdicts(ideas, turns),
+        team: room.team,
+        refused,
+      }),
     })
     if (out.ok) {
       await storeTurn(room, {
