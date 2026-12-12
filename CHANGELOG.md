@@ -12,7 +12,7 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 - `LOOPGTM_DEMO_DATA=1` serves sample analytics of a made up shop, `brewline.example`, in place of
   Cloudflare and Google Search Console, so the analyst bot, its charts and its citations can be
-  tried without connecting an account. Every citation names the site as sample data
+  tried without connecting an account. Every citation names the site as sample data (#123)
 
 ## [0.30.0] - 2026-12-12
 
