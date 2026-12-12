@@ -8,6 +8,13 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Fixed
+
+- A code fix no longer fails at once when the model returns an empty reply; it retries before
+  giving up (#66)
+- Writing an article, drafting Reddit replies, writing a video script and tracking GEO answers also
+  retry a model reply that brings no result, instead of failing the run (#66)
+
 ## [0.23.0] - 2026-12-12
 
 ### Added

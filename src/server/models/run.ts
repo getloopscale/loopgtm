@@ -11,7 +11,7 @@ import { z } from 'zod'
 import { getDb } from '../db'
 import { recordUsage, usageOfRun } from '../usage/ledger'
 import { agentModel } from './model'
-import { settleRun, stoppingCapture } from './settle'
+import { NoResultError, settleRun, stoppingCapture } from './settle'
 
 /** Who a model call is for, so the usage ledger can add it up per agent and project. */
 export type Ledger = { agent: string; projectId: string | null }
@@ -66,14 +66,43 @@ export async function runForResult<T>(input: {
   }).build()
   const { apiKey } = resolveProvider(compiled.model, { plugins: compiled.plugins })
   const done = new AbortController()
-  const { result, run } = await settleRun(capture, () =>
-    runner.run(input.message, {
-      apiKey,
-      budget: input.budgetUsd ?? 2,
-      signal: input.signal ? AbortSignal.any([input.signal, done.signal]) : done.signal,
-      sdkTools: [stoppingCapture(capture, () => done.abort())],
-    }),
-  )
+  let refused = 0
+  const { result, run } = await settleRun(
+    capture,
+    () =>
+      runner.run(input.message, {
+        apiKey,
+        budget: input.budgetUsd ?? 2,
+        signal: input.signal ? AbortSignal.any([input.signal, done.signal]) : done.signal,
+        sdkTools: [
+          stoppingCapture(
+            capture,
+            () => done.abort(),
+            () => (refused += 1),
+          ),
+        ],
+      }),
+    () => refused,
+  ).catch(async (error: unknown) => {
+    if (error instanceof NoResultError) {
+      // The run cost what it cost even with no answer, and its stop reason is the only clue (#66).
+      await recordModelRun(input.ledger, model, error.run)
+      console.warn(
+        JSON.stringify({
+          event: 'model_no_result',
+          agent: input.name,
+          model,
+          finishReason: error.run.finishReason ?? null,
+          rounds: error.run.rounds ?? null,
+          tokens: error.run.tokens,
+          tokensInput: error.run.tokensInput ?? null,
+          tokensOutput: error.run.tokensOutput ?? null,
+          responseChars: error.run.response?.length ?? 0,
+        }),
+      )
+    }
+    throw error
+  })
   // A run stopped or failed after a valid answer reports no usage: the call counts with no tokens.
   await recordModelRun(input.ledger, model, run ?? { cost: 0, costUnknown: true, tokens: 0 })
   return {

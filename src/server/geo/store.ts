@@ -5,6 +5,7 @@ import type { TaskContext } from '../automations/tasks'
 import type { Database } from '../db'
 import { documents, geoAnswers, geoProfiles, geoPrompts, pages, projects } from '../db/schema'
 import { runForResult } from '../models/run'
+import { retryOnNoResult } from '../models/settle'
 import { analyzeAnswer, competitorNames, domainOf, type BrandProfile } from './analyze'
 import { recordUsage } from '../usage/ledger'
 import { configuredEngines, type AnswerEngine } from './engines'
@@ -104,17 +105,21 @@ export async function modelProfile(
   if (!doc || doc.state !== 'ready') return { brandTerms, competitors: [] }
   const names = competitorNames(doc.content)
   if (names.length === 0) return { brandTerms, competitors: [] }
-  const { result } = await runForResult({
-    name: 'geo-profile',
-    ledger: { agent: 'geo', projectId },
-    system:
-      'You know the websites of software companies. Answer only with domains you are sure of.',
-    message: `Give the domain of each company's own website, for example render.com for Render. When its line links the company's own site, use that domain; a link to ${domainOf(project!.siteUrl)} is a comparison page, not the company's site. Leave out a company whose domain you are not sure of.\n\n${names.map((n) => `${n}: ${doc.content.split('\n').find((l) => l.includes(`**${n}`)) ?? ''}`).join('\n')}`,
-    schema: z.object({
-      competitors: z.array(z.object({ name: z.string().min(1), domain: z.string().min(3) })),
-    }),
-    signal,
-  })
+  const { result } = await retryOnNoResult(
+    () =>
+      runForResult({
+        name: 'geo-profile',
+        ledger: { agent: 'geo', projectId },
+        system:
+          'You know the websites of software companies. Answer only with domains you are sure of.',
+        message: `Give the domain of each company's own website, for example render.com for Render. When its line links the company's own site, use that domain; a link to ${domainOf(project!.siteUrl)} is a comparison page, not the company's site. Leave out a company whose domain you are not sure of.\n\n${names.map((n) => `${n}: ${doc.content.split('\n').find((l) => l.includes(`**${n}`)) ?? ''}`).join('\n')}`,
+        schema: z.object({
+          competitors: z.array(z.object({ name: z.string().min(1), domain: z.string().min(3) })),
+        }),
+        signal,
+      }),
+    { signal },
+  )
   const competitors = result.competitors
     .filter((c) => names.includes(c.name))
     .map((c) => ({ ...c, domain: domainOf(`https://${c.domain}`) }))
@@ -129,14 +134,18 @@ function modelFix(db: Database, projectId: string, language: ProjectLanguage) {
       .from(pages)
       .where(and(eq(pages.projectId, projectId), eq(pages.status, 200)))
       .limit(PAGES_FOR_FIX)
-    const { result } = await runForResult({
-      name: 'geo-fix',
-      ledger: { agent: 'geo', projectId },
-      system: geoFixSystem(language),
-      message: `Question: ${gap.prompt}\n\nThe assistant answered:\n${gap.answer.slice(0, 3000)}\n\nIt cited: ${gap.cited.join(', ') || 'nothing'}\n\nThe site's pages:\n${list.map((p) => `${p.url} ${p.title ?? ''}`).join('\n')}`,
-      schema: z.object({ fix: z.string().min(20).max(1200) }),
-      signal: gap.signal,
-    })
+    const { result } = await retryOnNoResult(
+      () =>
+        runForResult({
+          name: 'geo-fix',
+          ledger: { agent: 'geo', projectId },
+          system: geoFixSystem(language),
+          message: `Question: ${gap.prompt}\n\nThe assistant answered:\n${gap.answer.slice(0, 3000)}\n\nIt cited: ${gap.cited.join(', ') || 'nothing'}\n\nThe site's pages:\n${list.map((p) => `${p.url} ${p.title ?? ''}`).join('\n')}`,
+          schema: z.object({ fix: z.string().min(20).max(1200) }),
+          signal: gap.signal,
+        }),
+      { signal: gap.signal },
+    )
     return result.fix
   }
 }
