@@ -15,6 +15,12 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
   tried without connecting an account. Every citation of visits, sign ups or Google search says
   the numbers are sample data (#123)
 
+### Fixed
+
+- A table drawn along the week no longer drops its other columns: sign ups by source showed the
+  same week four times with no source. A table split by a dimension now has one row per week and
+  one column per source (#123)
+
 ## [0.30.0] - 2026-12-12
 
 ### Added
