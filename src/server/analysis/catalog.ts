@@ -412,7 +412,7 @@ async function published(sources: AnalysisSources, q: MetricQuery): Promise<Metr
       {
         key: 'last',
         column: 'items',
-        label: `items published in the week of ${wanted[wanted.length - 1]}`,
+        label: 'items published in the last complete week',
         value: weekItems(wanted[wanted.length - 1]),
         unit: 'count',
         signed: false,
@@ -420,7 +420,7 @@ async function published(sources: AnalysisSources, q: MetricQuery): Promise<Metr
       {
         key: 'previous',
         column: 'items',
-        label: `items published in the week of ${wanted[wanted.length - 2]}`,
+        label: 'items published in the week before the last',
         value: weekItems(wanted[wanted.length - 2]),
         unit: 'count',
         signed: false,
