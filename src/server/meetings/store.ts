@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray } from 'drizzle-orm'
 
 import { formatValue, type Unit } from '../../shared/analysis'
 import {
@@ -43,16 +43,14 @@ export function listItem(row: MeetingRow, actions: number): MeetingListItem {
 
 /** The project's meetings, newest first, with how many actions each closed with. */
 export async function listMeetings(db: Database, projectId: string): Promise<MeetingListItem[]> {
+  // A join, not a correlated subquery: Drizzle writes a column inside `sql` without its table, so
+  // `meetings.id` there would read as the actions' own id.
   const rows = await db
-    .select({
-      meeting: meetings,
-      actions:
-        sql<number>`(select count(*) from ${meetingActions} where ${meetingActions.meetingId} = ${meetings.id})`.mapWith(
-          Number,
-        ),
-    })
+    .select({ meeting: meetings, actions: count(meetingActions.id) })
     .from(meetings)
+    .leftJoin(meetingActions, eq(meetingActions.meetingId, meetings.id))
     .where(eq(meetings.projectId, projectId))
+    .groupBy(meetings.id)
     .orderBy(desc(meetings.createdAt))
     .limit(100)
   return rows.map((r) => listItem(r.meeting, r.actions))

@@ -11,6 +11,7 @@ import * as schema from '../db/schema'
 import { MEETING_CHANNEL } from '../../shared/meetings'
 import { runMeeting, type EngineDeps } from './engine'
 import { MeetingActiveError, startMeeting } from './start'
+import { listMeetings } from './store'
 import { fakeRun, fiveActions, testAction, testPackDeps, validScript } from './test-kit'
 
 const url = process.env.DATABASE_URL
@@ -110,6 +111,13 @@ describe.skipIf(!url)('a meeting of bots, in Postgres', () => {
       [4, 'Fourth by ICE', 5],
       [5, 'Fifth by ICE', 3],
     ])
+  })
+
+  it('lists a closed meeting with the number of actions it closed with', async () => {
+    const projectId = await newProject('list count')
+    const id = await called(projectId)
+    await runMeeting(db, id, deps(fakeRun(validScript(fiveActions())).run))
+    expect((await listMeetings(db, projectId)).map((m) => [m.id, m.actions])).toEqual([[id, 5]])
   })
 
   it('stores the pack with the source that was missing and why', async () => {
