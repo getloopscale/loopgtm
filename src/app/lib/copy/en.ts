@@ -1546,6 +1546,21 @@ export const en = {
     untitled: 'Video',
     persona: 'For',
     download: (ratio: string) => `Download ${ratio}`,
+    appHeading: 'Film your app',
+    appLede:
+      'Besides the site, the video agent can film your product signed in. It only opens pages and scrolls: it never clicks, types or saves anything.',
+    appUrl: 'App address (where it opens after sign-in)',
+    appProfile: 'Browser profile name',
+    appProfileHint:
+      'Lowercase letters, digits and dashes, such as app-acme. Sign in once with it; the password stays in the browser.',
+    appSave: 'Save',
+    appSaved: 'Saved.',
+    appOff: 'Stop filming the app',
+    appSignIn: 'Sign in to the app',
+    appWatch: 'Open the browser screen',
+    appDone: 'Done signing in',
+    appNoBrowser:
+      'This instance has no bots browser (LOOPGTM_BROWSER_URL), so it cannot film an app.',
     nothingPosted:
       'LoopGTM posts no video on its own. Download the file and post it, or send it to the approval queue once TikTok and Instagram are connected.',
   },

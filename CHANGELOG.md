@@ -8,6 +8,14 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- Videos can film your product signed in, besides the site. On the Videos page you set the app's address and a browser profile name, then sign in once on the live screen of the bots' browser; the password stays in that browser. The video agent only opens pages of the app and scrolls them: it never clicks, types or saves anything (#150).
+
+### Changed
+
+- A screen with a label that says its data is not real, such as "sample data" or "made-up data", is left out of the app's screens, and no scene of a video frames such a label on the site (#150).
+
 ## [0.33.1] - 2026-12-13
 
 ### Fixed
