@@ -645,6 +645,49 @@ describe('a label that says the data is made up', () => {
 })
 
 describe('the screen of each scene', () => {
+  it('cuts no line the page drew, even one no element holds', () => {
+    // Two elements far apart; between them, lines of text the capture kept but offered no one.
+    const lines = Array.from({ length: 120 }, (_, i) => ({
+      x: 48,
+      y: 600 + i * 60,
+      w: 1100,
+      h: 36,
+    }))
+    const page: Shot = {
+      ref: 'S1',
+      file: 'shot-1.png',
+      text: 'page',
+      width: 1296,
+      height: 9216,
+      elements: ['S1.1', 'S1.2', 'S1.3'].map((id, i) => ({
+        id,
+        text: `block ${i + 1}`,
+        box: { x: 48, y: 1200 + i * 2400, w: 1200, h: 150 },
+      })),
+      lines,
+    }
+    const run: VideoScript = {
+      ...script,
+      scenes: ['S1.1', 'S1.2', 'S1.3'].map((focus) => ({
+        shot: 'S1',
+        focus,
+        caption: 'A caption long enough.',
+      })),
+    }
+    for (const ratio of ['9:16', '1:1', '16:9'] as const) {
+      const { moves } = cameraMoves(run, [page], ratio)
+      for (const m of moves.slice(1)) {
+        const view = viewport(LAYOUTS[ratio], m.cam)
+        const cut = lines.filter(
+          (b) =>
+            (view.y > b.y && view.y < b.y + b.h) ||
+            (view.y + view.h > b.y && view.y + view.h < b.y + b.h),
+        )
+        expect(cut, `${ratio} scene ${m.scene}`).toEqual([])
+      }
+    }
+  })
+
   it('cuts no line of text at its top or bottom edge on a page with gaps to land in', () => {
     const page: Shot = {
       ref: 'S1',

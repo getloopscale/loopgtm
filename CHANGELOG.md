@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Fixed
+
+- A video's screen edges stay off every line of text the page draws, including lines that are not one of the elements a scene can frame. Before, a status line at the bottom of a card could show cut in half (#PRNUM).
+
 ## [0.37.0] - 2026-12-13
 
 ### Changed
