@@ -521,11 +521,11 @@ describe('a scene that taps or types on the app', () => {
     scenes: [
       script.scenes[0]!,
       { shot: 'A1', focus: 'A1.2', caption: 'Find the one that broke.', type: 'refund bot' },
-      { shot: 'A1', focus: 'A1.3', caption: 'Start a new one from here.', tap: true },
+      { shot: 'A1', focus: 'A1.3', caption: 'Start a new one from here.' },
     ],
   }
 
-  it('accepts typing into a field and a tap on a control', () => {
+  it('accepts typing into a field', () => {
     expect(scriptSchema(withApp).safeParse(typing).success).toBe(true)
   })
 
@@ -537,12 +537,31 @@ describe('a scene that taps or types on the app', () => {
     expect(scriptSchema(withApp).safeParse(wrong).success).toBe(false)
   })
 
-  it('taps only a control or a field, never plain text', () => {
-    const wrong = {
+  it('refuses a tap on its own: a read-only capture never shows what a tap did', () => {
+    const tapping = {
       ...typing,
-      scenes: [typing.scenes[0]!, typing.scenes[1]!, { ...typing.scenes[2]!, focus: 'A1.1' }],
+      scenes: [typing.scenes[0]!, typing.scenes[1]!, { ...typing.scenes[2]!, tap: true }],
     }
-    expect(scriptSchema(withApp).safeParse(wrong).success).toBe(false)
+    const parsed = scriptSchema(withApp).safeParse(tapping)
+    expect(parsed.success && 'tap' in parsed.data.scenes[2]!).toBe(false)
+  })
+
+  it('types a long input in two seconds at most', () => {
+    const long = 'a refund that went to the wrong card'
+    const t = timeline({
+      ...typing,
+      scenes: [typing.scenes[0]!, { ...typing.scenes[1]!, type: long }, typing.scenes[2]!],
+    })
+    const [typed] = interactions(
+      {
+        ...typing,
+        scenes: [typing.scenes[0]!, { ...typing.scenes[1]!, type: long }, typing.scenes[2]!],
+      },
+      withApp,
+      '9:16',
+      t,
+    )
+    expect(typed!.done - typed!.press).toBeLessThanOrEqual(0.25 + 2 + 0.05)
   })
 
   it('types no number the screens do not show', () => {
@@ -571,7 +590,7 @@ describe('a scene that taps or types on the app', () => {
     expect(html).toContain("font-family:'Inter Display', sans-serif")
     expect(html.match(/class="ch"/g)).toHaveLength('refund bot'.length)
     expect(html).toContain('id="touch-2"')
-    expect(html).toContain('id="touch-3"')
+    expect(html).not.toContain('id="touch-3"')
   })
 
   it('escapes typed text', () => {
@@ -586,28 +605,40 @@ describe('a scene that taps or types on the app', () => {
   })
 })
 
-describe('the touch after a tap', () => {
-  it('leaves soon after it presses, so it does not hide the words under it', () => {
-    const app: Shot = {
-      ...shots[1]!,
-      elements: [shots[1]!.elements[0]!, { ...shots[1]!.elements[1]!, kind: 'control' }],
-    }
-    const tapping: VideoScript = {
-      ...script,
-      scenes: [script.scenes[0]!, script.scenes[1]!, { ...script.scenes[2]!, tap: true }],
-    }
-    const [tap] = interactions(tapping, [shots[0]!, app], '9:16')
-    expect(tap!.leaves).toBeLessThanOrEqual(tap!.press + 0.6)
-    expect(
-      buildComposition({
-        script: tapping,
-        shots: [shots[0]!, app],
-        ratio: '9:16',
-        name: 'X',
-        siteHost: 'x.test',
-      }),
-    ).toContain(
-      `tl.to('#touch-3', { opacity: 0, duration: 0.2, ease: 'power2.in' }, ${tap!.leaves})`,
-    )
+describe('a label that says the data is made up', () => {
+  /** A tall page whose made-up label sits at y 6000, far from the first elements. */
+  const page: Shot = {
+    ref: 'S1',
+    file: 'shot-1.png',
+    text: 'page',
+    width: 1296,
+    height: 13824,
+    elements: Array.from({ length: 12 }, (_, i) => ({
+      id: `S1.${i + 1}`,
+      text: `block ${i + 1}`,
+      box: { x: 48, y: 400 + i * 1100, w: 1200, h: 160 },
+    })),
+    denied: [{ text: 'made-up data', box: { x: 48, y: 6000, w: 900, h: 60 } }],
+  }
+  const along = (focuses: string[]): VideoScript => ({
+    ...script,
+    scenes: focuses.map((focus) => ({ shot: 'S1', focus, caption: 'A caption long enough.' })),
+  })
+
+  it('lets a script through when no framing or pan shows the label', () => {
+    expect(scriptSchema([page]).safeParse(along(['S1.1', 'S1.2', 'S1.3'])).success).toBe(true)
+  })
+
+  it('refuses a scene that frames the label, in any ratio', () => {
+    const parsed = scriptSchema([page]).safeParse(along(['S1.1', 'S1.2', 'S1.6']))
+    expect(parsed.success).toBe(false)
+    expect(JSON.stringify(parsed.error?.issues)).toContain('made-up data')
+  })
+
+  it('refuses a pan that sweeps across the label on its way', () => {
+    const moves = cameraMoves(along(['S1.4', 'S1.5', 'S1.7']), [page], '9:16').moves
+    // From block 5 (y 4800) to block 7 (y 7000) the camera pans over y 6000, a cut would not.
+    expect(moves.some((m) => m.duration > 0 && m.cam.cy > 6000)).toBe(true)
+    expect(scriptSchema([page]).safeParse(along(['S1.4', 'S1.5', 'S1.7'])).success).toBe(false)
   })
 })
