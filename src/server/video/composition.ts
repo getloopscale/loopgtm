@@ -24,6 +24,7 @@ import {
   FRAME,
   LAYOUTS,
   focusCamera,
+  snapToGaps,
   textColumn,
   viewport,
   wideCamera,
@@ -100,6 +101,8 @@ export type ShotElement = {
   group?: Rect
   /** A field a scene may type into, or a control; plain text has no kind. */
   kind?: 'control' | 'field'
+  /** The font size the element's text is drawn at, in capture pixels. */
+  size?: number
   /** How a field is drawn, so typed text is drawn over it the same way (capture pixels). */
   field?: { background: string; color: string; font: string; fontPx: number; padPx: number }
 }
@@ -118,6 +121,11 @@ export type Shot = {
    * 2026-12-12): kept apart from the elements, with its box, so no framing or pan reaches it.
    */
   denied?: { text: string; box: Rect }[]
+  /**
+   * A competitor the capture's opening headline names. A video does not open on another brand's
+   * name, so such a capture is never the first scene's.
+   */
+  opensOn?: string
 }
 
 /** What the model chooses about the look of a video, only for a project without a brand kit. */
@@ -227,6 +235,15 @@ export function scriptSchema(shots: Shot[], opts: { generated?: boolean; kit?: b
   })
   const whole = opts.kit ? words : words.extend(scriptLook.shape)
   return whole.superRefine((script, ctx) => {
+    const brand = byRef.get(script.scenes[0]?.shot ?? '')?.opensOn
+    if (brand) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['scenes', 0, 'shot'],
+        message: `${script.scenes[0]!.shot} opens on a headline that names ${brand}, and a video never opens on another brand: start the first scene on another capture`,
+      })
+      return
+    }
     for (const ratio of Object.keys(FRAME) as Ratio[]) {
       const hit = labelInView(script, shots, ratio)
       if (!hit) continue
@@ -595,7 +612,14 @@ export function cameraMoves(
     }
     if (!element) return
     const framed = element.group ?? element.box
-    const cam = focusCamera(layout, framed, shot, textColumn(shot.elements.map((e) => e.box)))
+    const blocks = shot.elements.map((e) => e.box)
+    const cam = snapToGaps(
+      layout,
+      focusCamera(layout, framed, shot, textColumn(blocks)),
+      framed,
+      blocks,
+      shot,
+    )
     // The first scene holds wide under the hook and lands as its caption comes in; later ones
     // move from the element before, so the page scrolls under the viewer's eye.
     const at = i === 0 ? t.hook.end - 0.2 : seg.start
@@ -643,6 +667,20 @@ export function labelInView(
     before = move
   }
   return null
+}
+
+/**
+ * The largest text a capture's opening screen shows in any ratio: what the viewer reads first,
+ * under the hook. Undefined when no element there has a known size.
+ */
+export function openingHeadline(shot: Shot): ShotElement | undefined {
+  const views = (Object.keys(FRAME) as Ratio[]).map((ratio) =>
+    viewport(LAYOUTS[ratio], wideCamera(LAYOUTS[ratio], shot)),
+  )
+  const seen = shot.elements.filter(
+    (e) => e.size !== undefined && views.some((v) => overlaps(v, e.box)),
+  )
+  return seen.sort((a, b) => b.size! - a.size!)[0]
 }
 
 /** The film's last seconds: the kit's logo, or the project's name in the brand's face. */

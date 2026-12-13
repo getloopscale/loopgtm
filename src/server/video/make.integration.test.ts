@@ -267,6 +267,44 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
     return renderer
   }
 
+  it("fails a video whose every capture opens on a competitor's name, naming it", async () => {
+    const [rival] = await db
+      .insert(schema.projects)
+      .values({ name: 'Rival opening', siteUrl: `https://rival-${siteHost}/` })
+      .returning()
+    kitProjects.push(rival!.id)
+    await db.insert(schema.documents).values({
+      projectId: rival!.id,
+      kind: 'marketing-strategy',
+      state: 'ready',
+      content: '## Personas\nA developer.',
+    })
+    await db.insert(schema.geoProfiles).values({
+      projectId: rival!.id,
+      brandTerms: ['Rival'],
+      competitors: [{ name: 'Acme Labs', domain: 'acme.test' }],
+    })
+    const video = await queueVideo(db, { projectId: rival!.id }, async () => {})
+    const renderer = fakeRenderer()
+    renderer.shots = vi.fn(async (folder: string) => {
+      await writeFile(join(dir, folder, 'shot-1.png'), 'png')
+      return [
+        {
+          ...SHOTS[0]!,
+          elements: [
+            { ...SHOTS[0]!.elements[0]!, text: 'Build agents like Acme Labs', size: 120 },
+            { ...SHOTS[0]!.elements[1]!, size: 48 },
+          ],
+        },
+      ]
+    })
+    const write = vi.fn(async () => script)
+    await expect(runMakeVideo(video.id, ctx(), { renderer, write, dir })).rejects.toThrow(
+      /Acme Labs/,
+    )
+    expect(write).not.toHaveBeenCalled()
+  })
+
   it('never offers the script a site element that says its data is made up', async () => {
     const video = await queueVideo(db, { projectId: project }, async () => {})
     const write = vi.fn(async (prompt: { message: string }) => {
