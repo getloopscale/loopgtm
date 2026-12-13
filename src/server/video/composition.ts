@@ -25,6 +25,7 @@ import {
   LAYOUTS,
   focusCamera,
   textColumn,
+  viewport,
   wideCamera,
   type Camera,
   type Layout,
@@ -97,7 +98,7 @@ export type ShotElement = {
   text: string
   box: Rect
   group?: Rect
-  /** A field a scene may type into, or a control it may tap; plain text has no kind. */
+  /** A field a scene may type into, or a control; plain text has no kind. */
   kind?: 'control' | 'field'
   /** How a field is drawn, so typed text is drawn over it the same way (capture pixels). */
   field?: { background: string; color: string; font: string; fontPx: number; padPx: number }
@@ -112,6 +113,11 @@ export type Shot = {
   width: number
   height: number
   elements: ShotElement[]
+  /**
+   * Text on the page that says its data is made up, which no frame of a video may show (Paulo,
+   * 2026-12-12): kept apart from the elements, with its box, so no framing or pan reaches it.
+   */
+  denied?: { text: string; box: Rect }[]
 }
 
 /** What the model chooses about the look of a video, only for a project without a brand kit. */
@@ -175,17 +181,13 @@ export function scriptSchema(shots: Shot[], opts: { generated?: boolean; kit?: b
             highlight: z.string().min(2).max(40).optional(),
             /** What a generated clip shows; only for the GEN shot. */
             prompt: z.string().min(20).max(400).optional(),
-            /** A touch on the framed control or field, drawn over the capture. */
-            tap: z.boolean().optional(),
             /** Text typed into the framed field, drawn over the capture; the app never gets it. */
             type: z.string().min(2).max(40).refine(knownNumber, NUMBER_RULE).optional(),
           })
           .refine((s) => !s.type || elementOf(s)?.kind === 'field', {
             message: 'type goes only with a focus that is a field',
           })
-          .refine((s) => !s.tap || Boolean(elementOf(s)?.kind), {
-            message: 'tap goes only with a focus that is a control or a field',
-          })
+
           .refine((s) => !s.highlight || s.caption.includes(s.highlight), {
             message: 'The highlight is a part of its caption, copied exactly',
           })
@@ -223,7 +225,19 @@ export function scriptSchema(shots: Shot[], opts: { generated?: boolean; kit?: b
       }),
     close: z.string().min(3).max(48).refine(knownNumber, NUMBER_RULE),
   })
-  return opts.kit ? words : words.extend(scriptLook.shape)
+  const whole = opts.kit ? words : words.extend(scriptLook.shape)
+  return whole.superRefine((script, ctx) => {
+    for (const ratio of Object.keys(FRAME) as Ratio[]) {
+      const hit = labelInView(script, shots, ratio)
+      if (!hit) continue
+      ctx.addIssue({
+        code: 'custom',
+        path: ['scenes', hit.scene - 1],
+        message: `Scene ${hit.scene} would show "${hit.text}" on screen in ${ratio}, and a video never shows that label: frame elements farther from it, or move between them with a cut`,
+      })
+      return
+    }
+  })
 }
 
 /** A script; it has `palette`, and maybe `font`, only when the project had no brand kit. */
@@ -234,7 +248,6 @@ export type VideoScript = Omit<z.infer<ReturnType<typeof scriptSchema>>, 'scenes
     caption: string
     highlight?: string
     prompt?: string
-    tap?: boolean
     type?: string
   }[]
 } & Partial<z.infer<typeof scriptLook>>
@@ -453,24 +466,30 @@ export function timeline(script: VideoScript): Timeline {
 const LAND_PAUSE = 0.2
 /** The touch travels in, then presses. */
 const TOUCH_TRAVEL = 0.45
-/** Typing starts this long after the press, at this many characters a second. */
+/** Typing starts this long after the press, at 12 characters a second or faster, so it never takes more than 2 s. */
 const TYPE_AFTER_TAP = 0.25
 const TYPE_CPS = 12
+const TYPE_MAX_SECONDS = 2
+/** Seconds between two typed characters of a text. */
+const perChar = (text: string) => 1 / Math.max(TYPE_CPS, text.length / TYPE_MAX_SECONDS)
 /** Typed text stays whole this long before the scene's caption goes. */
 const TYPE_HOLD = 0.5
 
-/** How long a scene's tap or typing takes once its camera has landed. */
-function actingSeconds(scene: { tap?: boolean; type?: string }) {
-  if (scene.type)
-    return LAND_PAUSE + TOUCH_TRAVEL + TYPE_AFTER_TAP + scene.type.length / TYPE_CPS + TYPE_HOLD
-  if (scene.tap) return LAND_PAUSE + TOUCH_TRAVEL + 0.5
-  return 0
+/**
+ * How long a scene's typing takes once its camera has landed. There is no tap on its own: the
+ * capture is read-only, so a tap would never show what it did; the touch only comes before typing.
+ */
+function actingSeconds(scene: { type?: string }) {
+  if (!scene.type) return 0
+  return (
+    LAND_PAUSE + TOUCH_TRAVEL + TYPE_AFTER_TAP + scene.type.length * perChar(scene.type) + TYPE_HOLD
+  )
 }
 
-/** A tap or typing of a scene: when the touch comes in, presses, and the typing is done. */
+/** The typing of a scene: when the touch comes in, presses into the field, and the text is whole. */
 export type Interaction = {
   scene: number
-  kind: 'tap' | 'type'
+  kind: 'type'
   layer: string
   element: ShotElement
   at: number
@@ -480,7 +499,7 @@ export type Interaction = {
   done: number
 }
 
-/** The taps and typing of a script, timed from when each scene's camera lands. */
+/** The typing of a script, timed from when each scene's camera lands. */
 export function interactions(
   script: VideoScript,
   shots: Shot[],
@@ -490,20 +509,19 @@ export function interactions(
   const { marks } = cameraMoves(script, shots, ratio, t)
   const byRef = new Map(shots.map((s) => [s.ref, s]))
   return script.scenes.flatMap((scene, i) => {
-    if (!scene.tap && !scene.type) return []
+    if (!scene.type) return []
     const mark = marks.find((m) => m.scene === i + 1)
     const element = byRef.get(scene.shot)?.elements.find((e) => e.id === scene.focus)
     if (!mark || !element) return []
     const at = tenth(mark.at + LAND_PAUSE)
     const press = tenth(at + TOUCH_TRAVEL)
-    const leaves = tenth(press + (scene.type ? TYPE_AFTER_TAP : 0.4))
-    const done = scene.type
-      ? Math.round((press + TYPE_AFTER_TAP + scene.type.length / TYPE_CPS) * 100) / 100
-      : press
+    const leaves = tenth(press + TYPE_AFTER_TAP)
+    const done =
+      Math.round((press + TYPE_AFTER_TAP + scene.type.length * perChar(scene.type)) * 100) / 100
     return [
       {
         scene: i + 1,
-        kind: scene.type ? 'type' : 'tap',
+        kind: 'type' as const,
         layer: scene.shot,
         element,
         at,
@@ -541,7 +559,14 @@ export function hookSize(layout: Layout, lines: string[]) {
 }
 
 /** A camera keyframe of the composition: from `at`, the camera moves to `cam` over `duration`. */
-export type CameraMove = { at: number; duration: number; layer: string; cam: Camera }
+export type CameraMove = {
+  at: number
+  duration: number
+  layer: string
+  cam: Camera
+  /** The scene the move belongs to, from 1. */
+  scene: number
+}
 
 /**
  * The camera of each scene: it opens wide on the capture, then moves onto the element the scene
@@ -566,7 +591,7 @@ export function cameraMoves(
     const sameAsBefore = i > 0 && script.scenes[i - 1]!.shot === scene.shot
     if (!sameAsBefore) {
       last = wideCamera(layout, shot)
-      moves.push({ at: seg.start, duration: 0, layer: shot.ref, cam: last })
+      moves.push({ at: seg.start, duration: 0, layer: shot.ref, cam: last, scene: i + 1 })
     }
     if (!element) return
     const framed = element.group ?? element.box
@@ -575,11 +600,49 @@ export function cameraMoves(
     // move from the element before, so the page scrolls under the viewer's eye.
     const at = i === 0 ? t.hook.end - 0.2 : seg.start
     const duration = last ? panSeconds(last, cam, ratio) : 0
-    moves.push({ at: tenth(at), duration: tenth(duration), layer: shot.ref, cam })
+    moves.push({ at: tenth(at), duration: tenth(duration), layer: shot.ref, cam, scene: i + 1 })
     marks.push({ scene: i + 1, layer: shot.ref, box: framed, at: tenth(at + duration) })
     last = cam
   })
   return { moves, marks }
+}
+
+const overlaps = (a: Rect, b: Rect) =>
+  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+
+/** The smallest rect holding both. */
+const span = (a: Rect, b: Rect): Rect => {
+  const x = Math.min(a.x, b.x)
+  const y = Math.min(a.y, b.y)
+  return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y }
+}
+
+/**
+ * The first made-up label a script would show in a ratio: inside a framing, or swept past by a pan
+ * (everything between where a pan starts and ends passes through the card). A cut shows only its
+ * two ends.
+ */
+export function labelInView(
+  script: Pick<VideoScript, 'hook' | 'scenes' | 'close'>,
+  shots: Shot[],
+  ratio: Ratio,
+): { scene: number; text: string } | null {
+  const layout = LAYOUTS[ratio]
+  const byRef = new Map(shots.map((s) => [s.ref, s]))
+  const { moves } = cameraMoves(script as VideoScript, shots, ratio)
+  let before: CameraMove | undefined
+  for (const move of moves) {
+    const denied = byRef.get(move.layer)?.denied ?? []
+    const view = viewport(layout, move.cam)
+    const seen =
+      move.duration > 0 && before?.layer === move.layer
+        ? span(viewport(layout, before.cam), view)
+        : view
+    const hit = denied.find((d) => overlaps(seen, d.box))
+    if (hit) return { scene: move.scene, text: hit.text }
+    before = move
+  }
+  return null
 }
 
 /** The film's last seconds: the kit's logo, or the project's name in the brand's face. */
@@ -636,7 +699,7 @@ export function buildComposition(input: {
       const touch = `<div class="touch" id="touch-${a.scene}" style="${px({ x: box.x + box.w / 2 - TOUCH / 2, y: box.y + box.h / 2 - TOUCH / 2, w: TOUCH, h: TOUCH })}"><div class="ripple" id="ripple-${a.scene}"></div></div>`
       const scene = script.scenes[a.scene - 1]!
       const field = a.element.field
-      if (a.kind !== 'type' || !field || !scene.type) return touch
+      if (!field || !scene.type) return touch
       const inset = 4
       const typed = `<div class="typed" id="typed-${a.scene}" style="${px({ x: box.x + inset, y: box.y + inset, w: box.w - 2 * inset, h: box.h - 2 * inset })};background:${safeColor(field.background, 'rgb(255, 255, 255)')};color:${safeColor(field.color, 'rgb(17, 17, 17)')};font-family:${safeFontList(field.font.replace(/"/g, "'"))};font-size:${Math.round(field.fontPx)}px;padding-left:${Math.max(0, Math.round(field.padPx - inset))}px">${[...scene.type].map((c) => `<span class="ch">${escapeHtml(c)}</span>`).join('')}<i class="caret"></i></div>`
       return typed + touch
@@ -707,12 +770,12 @@ export function buildComposition(input: {
         `      tl.to('${touch}', { opacity: 0, duration: 0.2, ease: 'power2.in' }, ${a.leaves})`,
       ]
       const typedText = script.scenes[a.scene - 1]!.type
-      if (a.kind === 'type' && typedText && a.element.field) {
+      if (typedText && a.element.field) {
         const start = a.press + TYPE_AFTER_TAP
         lines.push(`      tl.set('#typed-${a.scene}', { opacity: 1 }, ${tenth(a.press)})`)
         ;[...typedText].forEach((_, k) =>
           lines.push(
-            `      tl.set('#typed-${a.scene} .ch:nth-of-type(${k + 1})', { display: 'inline' }, ${Math.round((start + (k + 1) / TYPE_CPS) * 100) / 100})`,
+            `      tl.set('#typed-${a.scene} .ch:nth-of-type(${k + 1})', { display: 'inline' }, ${Math.round((start + (k + 1) * perChar(typedText)) * 100) / 100})`,
           ),
         )
         lines.push(

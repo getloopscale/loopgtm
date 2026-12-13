@@ -8,6 +8,15 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Changed
+
+- A video never shows a label that says its data is made up, such as "made-up data" or "dados de exemplo", in any frame. A script whose framing or camera pan would show one is refused, and the error names the scene (#156).
+- Typing in a video takes at most 2 seconds, however long the text (#156).
+
+### Removed
+
+- A video scene can no longer tap a button on its own. The capture never presses anything, so the tap could not show a result; the touch now only comes before typing (#156).
+
 ## [0.35.0] - 2026-12-13
 
 ### Added
