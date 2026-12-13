@@ -20,19 +20,25 @@ import type { Database } from '../db'
 import { documents, projects, videos, type VideoVariant } from '../db/schema'
 import { runForResult } from '../models/run'
 import { retryOnNoResult } from '../models/settle'
+import { readAsset } from '../brand/store'
 import {
   GENERATED,
+  MAX_SCENES,
+  MIN_SCENES,
   RATIOS,
   buildComposition,
   kitVideoBrand,
   scriptSchema,
+  videoLogoId,
   type Ratio,
+  type Shot,
   type VideoScript,
 } from './composition'
 import { clipGeneratorFor, type ClipGenerator } from './generate'
 import { ratioFolder, rendererClient, type Renderer } from './renderer'
 
-const SHOTS = 5
+/** How far down the site page the capture goes, in phone screens. */
+const SCREENS = 6
 /** Enough of each strategy document to know the personas, the voice and the colours. */
 const DOCUMENT_CHARS = 4000
 /** One render takes about 30 s on the production server (2026-12-04); this covers a slow one. */
@@ -61,7 +67,7 @@ type Deps = {
   renderer?: Pick<Renderer, 'shots' | 'render'>
   write?: (
     prompt: { system: string; message: string },
-    shotRefs: string[],
+    shots: Shot[],
     opts: { generated: boolean; kit: boolean },
   ) => Promise<VideoScript>
   dir?: string
@@ -70,6 +76,11 @@ type Deps = {
 }
 
 const CLIP_FILE = 'gen-1.mp4'
+
+/** A rendered file failed a check of its channel, so the video is not handed over as ready. */
+export class VideoQualityError extends Error {
+  override name = 'VideoQualityError'
+}
 
 /** What a generated clip never shows, kit or not: models draw garbled text and invent people. */
 const CLIP_BANNED = ['text', 'logo', 'interface', 'real person']
@@ -119,7 +130,14 @@ export async function runMakeVideo(
     // Read first, so a kit that names another project's font fails before anything is paid for.
     const found = await activeKitFonts(db, project.id)
     const kit = found?.kit
-    const brand = found ? kitVideoBrand(found.kit, found.fontBytes) : undefined
+    const logoId = kit ? videoLogoId(kit) : undefined
+    const logoAsset = logoId ? await readAsset(db, logoId) : null
+    if (logoId && (!logoAsset || logoAsset.projectId !== project.id || logoAsset.kind !== 'logo')) {
+      throw new Error(`The brand kit names logo ${logoId}, which is not a logo of the project`)
+    }
+    const brand = found
+      ? kitVideoBrand(found.kit, found.fontBytes, logoAsset ?? undefined)
+      : undefined
     const docs = await db
       .select()
       .from(documents)
@@ -143,16 +161,17 @@ export async function runMakeVideo(
 
     await mkdir(folder, { recursive: true })
     await extendLease()
-    const shots = await renderer.shots(video.id, project.siteUrl, SHOTS)
+    const shots = await renderer.shots(video.id, project.siteUrl, SCREENS)
     if (shots.length === 0) throw new Error(`No screenshot of ${project.siteUrl} showed any text`)
 
     const generated = !('off' in generator) && (await generator.available())
     const language = project.language === 'pt-BR' ? 'Brazilian Portuguese' : 'English'
     const system = [
-      'You are the video agent of LoopGTM. You write the script of a short vertical video for TikTok and Instagram Reels about the project, for one of its personas.',
-      'The video shows real screenshots of the project site, one per scene, in a phone frame, with your caption under it. Pick the shots that tell one story, in the order that tells it (one to four scenes).',
-      'The hook is one to three short lines (each at most 32 characters) that stop a scroll: a problem the persona has, in their words. The close is one line with what to do next.',
-      'Say only what the shot or the strategy documents show. Never invent a number, a customer, a price, a feature or a result.',
+      'You are the video agent of LoopGTM. You write the script of a short vertical video for TikTok, Instagram Reels and YouTube Shorts about the project, for one of its personas.',
+      `The video shows the real site at phone size, edge to edge, with a camera that scrolls and moves onto one element per scene while your caption reads above it. Write ${MIN_SCENES} to ${MAX_SCENES} scenes that tell one story, in the order that tells it. Each scene names its capture ("shot") and the element the camera frames ("focus", an id from that capture's list such as "S1.3"); pick the element that proves the caption. Each scene frames a different element. Going down the page reads as a scroll, so keep that order and pick elements near each other: a jump of more than three screens becomes a cut.`,
+      'The hook is one or two short lines (each at most 24 characters) shown over the first screen from the first frame: a problem the persona has, in their words, or the result the video goes on to show. It only promises what the screens prove. The close is one line with what to do next; the site address is added under it, so do not write it.',
+      "A caption is at most 72 characters: the viewer has to read it while the camera moves. It says what the framed element cannot say on its own (why it matters, what it does for the persona), never the element's own words again.",
+      'Say only what the screens or the strategy documents show. Never invent a number, a customer, a price, a feature or a result. A number in the hook, a caption or the close must appear on a screen, written the same way.',
       'A highlight is a few words of its caption, copied exactly, that the video colours.',
       ...(kit
         ? kitRules(kit)
@@ -166,20 +185,22 @@ export async function runMakeVideo(
     const message = [
       video.topic ? `## What the video is about\n${video.topic}\n` : '',
       ...ready.map((d) => `## Document: ${d.kind}\n${d.content!.slice(0, DOCUMENT_CHARS)}\n`),
-      '## Screenshots of the site',
-      ...shots.map((s) => `${s.ref}: ${s.text}`),
+      '## Screens of the site, with the elements the camera can frame',
+      ...shots.flatMap((s) => [
+        `${s.ref}:`,
+        ...s.elements.map((e) => `- ${e.id}: ${JSON.stringify(e.text)}`),
+      ]),
     ].join('\n')
-    const refs = shots.map((s) => s.ref)
     const write =
       deps.write ??
-      (async (prompt, shotRefs, opts) => {
+      (async (prompt, captured, opts) => {
         const run = await retryOnNoResult(
           () =>
             runForResult({
               name: 'video-script',
               ledger: { agent: 'video', projectId: project.id },
               ...prompt,
-              schema: scriptSchema(shotRefs, opts),
+              schema: scriptSchema(captured, opts),
               signal,
             }),
           { signal },
@@ -187,7 +208,7 @@ export async function runMakeVideo(
         return run.result
       })
     const opts = { generated, kit: Boolean(kit) }
-    const script = scriptSchema(refs, opts).parse(await write({ system, message }, refs, opts))
+    const script = scriptSchema(shots, opts).parse(await write({ system, message }, shots, opts))
     await db
       .update(videos)
       .set({
@@ -216,20 +237,29 @@ export async function runMakeVideo(
           script,
           shots,
           ratio,
+          name: project.name,
           siteHost,
           clip: clipScene ? CLIP_FILE : undefined,
           brand,
         }),
       )
       for (const font of brand?.fontFiles ?? []) await writeFile(join(sub, font.file), font.bytes)
-      for (const scene of script.scenes) {
-        const file =
-          scene.shot === GENERATED ? CLIP_FILE : shots.find((s) => s.ref === scene.shot)!.file
-        await copyFile(join(folder, file), join(sub, file))
-      }
+      if (brand?.logo) await writeFile(join(sub, brand.logo.file), brand.logo.bytes)
+      const files = new Set(
+        script.scenes.map((scene) =>
+          scene.shot === GENERATED ? CLIP_FILE : shots.find((s) => s.ref === scene.shot)!.file,
+        ),
+      )
+      for (const file of files) await copyFile(join(folder, file), join(sub, file))
       await extendLease(LEASE_PER_RENDER_SECONDS)
       const rendered = await renderer.render(video.id, ratio)
-      variants.push({ ratio, file: rendered.file, bytes: rendered.bytes })
+      const failed = rendered.checks.filter((c) => c.status === 'fail')
+      if (failed.length > 0) {
+        throw new VideoQualityError(
+          `The ${ratio} video failed its checks: ${failed.map((c) => `${c.check}: ${c.detail}`).join('; ')}`,
+        )
+      }
+      variants.push({ ratio, file: rendered.file, bytes: rendered.bytes, checks: rendered.checks })
     }
     await db
       .update(videos)

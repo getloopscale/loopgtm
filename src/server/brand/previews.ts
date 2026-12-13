@@ -82,6 +82,7 @@ export function rendererVideoFrame(
           script: SAMPLE_SCRIPT,
           shots: [],
           ratio: FRAME_RATIO,
+          name: 'Brand preview',
           siteHost: 'example.com',
           brand,
         }),

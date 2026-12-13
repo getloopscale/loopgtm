@@ -8,7 +8,20 @@ export class RendererError extends Error {
   override name = 'RendererError'
 }
 
-export type RenderedFile = { file: string; bytes: number; seconds: number }
+/** One check of the rendered file against its channel (validate_demo.py in the service). */
+export type RenderCheck = {
+  check: string
+  status: 'pass' | 'warn' | 'fail' | 'skip'
+  detail: string
+}
+
+export type RenderedFile = {
+  file: string
+  bytes: number
+  seconds: number
+  /** What the service measured on the file: format, duration, flashes, legibility, safe zone. */
+  checks: RenderCheck[]
+}
 
 /** The folder of one aspect ratio inside a video's folder: `9:16` is `9x16`. */
 export const ratioFolder = (ratio: Ratio) => ratio.replace(':', 'x')
@@ -46,9 +59,12 @@ export function rendererClient({
   }
 
   return {
-    /** Phone sized screenshots of a page, one per screen of content, with the text each shows. */
-    async shots(folder: string, url: string, count: number): Promise<Shot[]> {
-      return (await call<{ shots: Shot[] }>('/shots', { folder, url, count })).shots
+    /**
+     * A page at phone size, down to `screens` phone screens, as one tall capture with the boxes of
+     * its blocks of text; empty when the page shows no text.
+     */
+    async shots(folder: string, url: string, screens: number): Promise<Shot[]> {
+      return (await call<{ shots: Shot[] }>('/shots', { folder, url, count: screens })).shots
     },
     /**
      * One still of `<folder>/<ratio>/index.html` at `at` seconds, as a PNG written next to the
