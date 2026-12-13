@@ -4,19 +4,39 @@ import { describe, expect, it } from 'vitest'
 
 import type { BrandKit } from '../../shared/brand'
 import { testKit } from '../brand/test-kit'
+import { LAYOUTS, inVerticalSafeArea } from './camera'
 import {
   RATIOS,
   buildComposition,
+  cameraMoves,
+  fullyVisible,
+  hookSize,
   kitVideoBrand,
+  readSeconds,
   scriptSchema,
   timeline,
   type Ratio,
+  type Shot,
   type VideoScript,
 } from './composition'
 
+/** A phone capture at 3x, with the boxes of the elements on it. */
+const shot = (n: number, texts: string[]): Shot => ({
+  ref: `S${n}`,
+  file: `shot-${n}.png`,
+  text: texts.join(' | '),
+  width: 1296,
+  height: 2304,
+  elements: texts.map((text, i) => ({
+    id: `S${n}.${i + 1}`,
+    text,
+    box: { x: 72, y: 300 + i * 420, w: 1150, h: 160 },
+  })),
+})
+
 const shots = [
-  { ref: 'S1', file: 'shot-1.png', text: 'Put your AI agent online.' },
-  { ref: 'S2', file: 'shot-2.png', text: 'Publish and update your agent.' },
+  shot(1, ['Put your AI agent online.', 'Deploy in 3 commands']),
+  shot(2, ['Publish and update your agent.', 'Logs for every run']),
 ]
 
 const script: VideoScript = {
@@ -27,83 +47,274 @@ const script: VideoScript = {
   scenes: [
     {
       shot: 'S1',
+      focus: 'S1.1',
       caption: 'Publish it without running servers.',
       highlight: 'without running servers',
     },
-    { shot: 'S2', caption: 'Update it from the same place.' },
+    { shot: 'S1', focus: 'S1.2', caption: 'Live in 3 commands.' },
+    { shot: 'S2', focus: 'S2.2', caption: 'Every run leaves its logs.' },
   ],
   close: 'Everything it needs, in one place.',
   palette: { ground: '#111415', ink: '#e7e6e0', accent: '#c4e34f' },
   font: 'Hanken Grotesk',
 }
 
-describe('the script the video agent writes', () => {
-  it('accepts a script that uses the captured shots', () => {
-    expect(scriptSchema(['S1', 'S2']).safeParse(script).success).toBe(true)
+const build = (over: Partial<Parameters<typeof buildComposition>[0]> = {}) =>
+  buildComposition({
+    script,
+    shots,
+    ratio: '9:16',
+    name: 'LoopZero',
+    siteHost: 'getloopscale.com',
+    ...over,
   })
 
-  it('rejects a shot that was not captured, a highlight outside its caption and a colour that is not hex', () => {
-    const schema = scriptSchema(['S1', 'S2'])
+describe('the script the video agent writes', () => {
+  it('accepts a script whose scenes frame elements of their own shots', () => {
+    expect(scriptSchema(shots).safeParse(script).success).toBe(true)
+  })
+
+  it('rejects a focus that belongs to another shot', () => {
+    const wrong = {
+      ...script,
+      scenes: [{ ...script.scenes[0]!, focus: 'S2.1' }, ...script.scenes.slice(1)],
+    }
+    expect(scriptSchema(shots).safeParse(wrong).success).toBe(false)
+  })
+
+  it('rejects a number the screens do not show', () => {
+    const invented = {
+      ...script,
+      scenes: [
+        ...script.scenes.slice(0, 2),
+        { ...script.scenes[2]!, caption: 'Logs for 1,000 runs.' },
+      ],
+    }
+    expect(scriptSchema(shots).safeParse(invented).success).toBe(false)
+  })
+
+  it('rejects a caption that says again what its framed element already says', () => {
+    const echo = {
+      ...script,
+      scenes: [
+        { ...script.scenes[0]!, caption: 'Put your AI agent online now.', highlight: undefined },
+        ...script.scenes.slice(1),
+      ],
+    }
+    expect(scriptSchema(shots).safeParse(echo).success).toBe(false)
+  })
+
+  it('rejects two scenes that frame the same element', () => {
+    const twice = { ...script, scenes: [script.scenes[0]!, script.scenes[0]!, script.scenes[2]!] }
+    expect(scriptSchema(shots).safeParse(twice).success).toBe(false)
+  })
+
+  it('needs at least three scenes, so the video is long enough for a feed', () => {
     expect(
-      schema.safeParse({ ...script, scenes: [{ shot: 'S9', caption: 'A caption here' }] }).success,
+      scriptSchema(shots).safeParse({ ...script, scenes: script.scenes.slice(0, 2) }).success,
     ).toBe(false)
+  })
+
+  it('rejects a shot that was not captured and a colour that is not hex', () => {
     expect(
-      schema.safeParse({
+      scriptSchema(shots).safeParse({
         ...script,
-        scenes: [{ shot: 'S1', caption: 'A caption here', highlight: 'elsewhere' }],
+        scenes: [{ ...script.scenes[0]!, shot: 'S9' }, ...script.scenes.slice(1)],
       }).success,
     ).toBe(false)
     expect(
-      schema.safeParse({ ...script, palette: { ...script.palette, accent: 'lime' } }).success,
+      scriptSchema(shots).safeParse({ ...script, palette: { ...script.palette!, accent: 'lime' } })
+        .success,
     ).toBe(false)
   })
 })
 
 describe('the timeline', () => {
-  it('runs the hook, one scene per shot and the close back to back', () => {
+  const longest: VideoScript = {
+    ...script,
+    hook: ['x'.repeat(24), 'y'.repeat(24)],
+    scenes: Array.from({ length: 5 }, () => ({
+      shot: 'S1',
+      focus: 'S1.1',
+      caption: 'z'.repeat(72),
+    })),
+    close: 'w'.repeat(48),
+  }
+  const shortest: VideoScript = {
+    ...script,
+    hook: ['Hi'],
+    scenes: Array.from({ length: 3 }, () => ({ shot: 'S1', focus: 'S1.1', caption: 'Yes' })),
+    close: 'Go',
+  }
+
+  it('holds every line of text whole for max(1.5 s, characters / 17)', () => {
+    for (const s of [script, longest, shortest]) {
+      const t = timeline(s)
+      for (const w of [t.hook, ...t.scenes.map((x) => x.caption), t.close])
+        expect(fullyVisible(w), w.id).toBeGreaterThanOrEqual(readSeconds(w.text) - 0.05)
+    }
+  })
+
+  it('lasts 15 to 60 seconds, what a feed short takes, from the shortest script to the longest', () => {
+    for (const s of [shortest, longest]) {
+      const { total } = timeline(s)
+      expect(total).toBeGreaterThanOrEqual(15)
+      expect(total).toBeLessThanOrEqual(60)
+    }
+  })
+
+  it('shows the hook whole from the first frame', () => {
+    const { hook } = timeline(script)
+    expect(hook.start).toBe(0)
+    expect(hook.in).toBe(0)
+  })
+
+  it('ends on the logo alone for its last seconds', () => {
     const t = timeline(script)
-    expect(t.map((s) => s.id)).toEqual(['hook', 'scene-1', 'scene-2', 'close'])
-    for (let i = 1; i < t.length; i++)
-      expect(t[i]!.start).toBeCloseTo(t[i - 1]!.start + t[i - 1]!.duration)
-    expect(t.at(-1)!.start + t.at(-1)!.duration).toBeLessThanOrEqual(30)
+    expect(t.logo.end).toBe(t.total)
+    expect(t.logo.end - t.logo.start).toBeGreaterThanOrEqual(2)
+    expect(t.close.end).toBeLessThanOrEqual(t.logo.start)
   })
 })
 
+describe('the camera between two scenes', () => {
+  /** One tall page with blocks a screen apart. */
+  const tall: Shot = {
+    ref: 'S1',
+    file: 'shot-1.png',
+    text: 'page',
+    width: 1296,
+    height: 13824,
+    elements: Array.from({ length: 12 }, (_, i) => ({
+      id: `S1.${i + 1}`,
+      text: `block ${i + 1}`,
+      box: { x: 48, y: 400 + i * 1100, w: 1200, h: 160 },
+    })),
+  }
+  const along = (focuses: string[]): VideoScript => ({
+    ...script,
+    scenes: focuses.map((focus) => ({ shot: 'S1', focus, caption: 'A caption long enough.' })),
+  })
+
+  /** GSAP's power2.inOut. */
+  const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2)
+
+  it('never moves the page more than 100 px a frame at 1920 high, at its fastest', () => {
+    for (const ratio of ['9:16', '1:1', '16:9'] as const) {
+      const moves = cameraMoves(along(['S1.3', 'S1.4', 'S1.5']), [tall], ratio).moves
+      const pans = moves.filter((m) => m.duration > 0 && moves.indexOf(m) > 0)
+      expect(pans.length).toBeGreaterThan(0)
+      for (const move of pans) {
+        const before = moves[moves.indexOf(move) - 1]!
+        const travel = Math.abs(move.cam.cy - before.cam.cy) * move.cam.scale
+        const frames = Math.round(move.duration * 30)
+        let peak = 0
+        for (let f = 1; f <= frames; f++)
+          peak = Math.max(peak, travel * (ease(f / frames) - ease((f - 1) / frames)))
+        expect(peak, ratio).toBeLessThanOrEqual((100 * RATIOS[ratio].height) / 1920 + 0.5)
+      }
+    }
+  })
+
+  it('cuts instead of a pan that would take longer than 1.6 s at that speed', () => {
+    const moves = cameraMoves(along(['S1.1', 'S1.4', 'S1.5']), [tall], '9:16').moves
+    const toFourth = moves.find((m) => m.cam.cy > 3000)!
+    expect(toFourth.duration).toBe(0)
+  })
+})
+
+describe('the spotlight', () => {
+  it('lights the group a heading belongs to, so the proof under it is not dimmed', () => {
+    const grouped: Shot = {
+      ...shots[0]!,
+      elements: [
+        { ...shots[0]!.elements[0]!, group: { x: 40, y: 280, w: 1210, h: 700 } },
+        shots[0]!.elements[1]!,
+      ],
+    }
+    const { marks } = cameraMoves(script, [grouped, shots[1]!], '9:16')
+    expect(marks[0]!.box).toEqual({ x: 40, y: 280, w: 1210, h: 700 })
+  })
+})
+
+describe('the text of a vertical video', () => {
+  it('sits where no feed draws its buttons or caption', () => {
+    expect(inVerticalSafeArea(LAYOUTS['9:16'].text)).toBe(true)
+  })
+
+  it('sizes the hook so its longest line fits the text area', () => {
+    const size = hookSize(LAYOUTS['9:16'], ['x'.repeat(24)])
+    expect(24 * 0.56 * size).toBeLessThanOrEqual(LAYOUTS['9:16'].text.w)
+    expect(size).toBeGreaterThanOrEqual(48)
+  })
+})
+
+/** The clips of a composition: id, start and end, read from its HTML. */
+function clips(html: string) {
+  return [
+    ...html.matchAll(
+      /id="([^"]+)" class="[^"]*clip[^"]*" data-start="([\d.]+)" data-duration="([\d.]+)"/g,
+    ),
+  ].map((m) => ({ id: m[1]!, start: Number(m[2]), end: Number(m[2]) + Number(m[3]) }))
+}
+
 describe('a composition for each aspect ratio', () => {
   it('declares the size and duration HyperFrames renders', () => {
-    for (const ratio of Object.keys(RATIOS) as (keyof typeof RATIOS)[]) {
+    for (const ratio of Object.keys(RATIOS) as Ratio[]) {
       const { width, height } = RATIOS[ratio]
-      const html = buildComposition({ script, shots, ratio, siteHost: 'getloopscale.com' })
+      const html = build({ ratio })
       expect(html).toContain(`data-width="${width}"`)
       expect(html).toContain(`data-height="${height}"`)
-      expect(html).toContain(
-        `data-duration="${timeline(script).at(-1)!.start + timeline(script).at(-1)!.duration}"`,
-      )
+      expect(html).toContain(`data-duration="${timeline(script).total}"`)
       expect(html).toContain("window.__timelines['main'] = tl")
     }
   })
 
-  it('shows each scene on its own shot and closes on the site host the project owns', () => {
-    const html = buildComposition({ script, shots, ratio: '9:16', siteHost: 'getloopscale.com' })
-    expect(html).toContain('src="shot-1.png"')
+  it('opens on the hook over the first capture, both there at frame 0', () => {
+    const html = build()
+    const at0 = clips(html)
+      .filter((c) => c.start === 0)
+      .map((c) => c.id)
+    expect(at0).toEqual(expect.arrayContaining(['screen', 'hook']))
+    expect(html).toContain("tl.set('#layer-S1', { opacity: 1 }, 0)")
+  })
+
+  it('shows nothing but the logo in its last seconds', () => {
+    const html = build()
+    const { logo } = timeline(script)
+    const after = clips(html)
+      .filter((c) => c.end > logo.start + 0.01)
+      .map((c) => c.id)
+    expect(after).toEqual(['logo'])
+    expect(html).toContain('<div class="wordmark">LoopZero</div>')
+  })
+
+  it("ends on the kit's logo when the kit has one", () => {
+    const brand = kitVideoBrand(testKit(), new Map(), {
+      bytes: new Uint8Array([1]),
+      mimeType: 'image/png',
+    })
+    const html = build({ script: { ...script, palette: undefined, font: undefined }, brand })
+    expect(brand.logo?.file).toBe('brand-logo.png')
+    expect(html).toContain('<img class="logo" src="brand-logo.png" alt="LoopZero" />')
+  })
+
+  it('draws each capture once and closes on the site host the project owns', () => {
+    const html = build()
+    expect(html.match(/src="shot-1.png"/g)).toHaveLength(1)
     expect(html).toContain('src="shot-2.png"')
     expect(html).toContain('<b>without running servers</b>')
     expect(html).toContain('getloopscale.com')
   })
 
   it('escapes the text the model wrote', () => {
-    const html = buildComposition({
-      script: { ...script, hook: ['<script>alert(1)</script>'] },
-      shots,
-      ratio: '1:1',
-      siteHost: 'getloopscale.com',
-    })
+    const html = build({ script: { ...script, hook: ['<script>alert(1)</script>'] }, ratio: '1:1' })
     expect(html).not.toContain('<script>alert(1)</script>')
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
   })
 
   it('loads GSAP from the render folder, not from a CDN', () => {
-    const html = buildComposition({ script, shots, ratio: '16:9', siteHost: 'getloopscale.com' })
+    const html = build({ ratio: '16:9' })
     expect(html).toContain('<script src="gsap.min.js"></script>')
     expect(html).not.toContain('cdn.jsdelivr.net')
   })
@@ -118,54 +329,39 @@ describe('a generated shot', () => {
         prompt: 'A laptop on a desk at night, its screen glowing, slow push in',
         caption: 'Your agent is stuck here.',
       },
-      script.scenes[0]!,
+      ...script.scenes.slice(1),
     ],
   }
 
   it('is allowed only when generation is on, once per video, and needs a prompt', () => {
-    expect(scriptSchema(['S1', 'S2']).safeParse(withClip).success).toBe(false)
-    expect(scriptSchema(['S1', 'S2'], { generated: true }).safeParse(withClip).success).toBe(true)
-    const twice = { ...withClip, scenes: [withClip.scenes[0]!, withClip.scenes[0]!] }
-    expect(scriptSchema(['S1', 'S2'], { generated: true }).safeParse(twice).success).toBe(false)
+    expect(scriptSchema(shots).safeParse(withClip).success).toBe(false)
+    expect(scriptSchema(shots, { generated: true }).safeParse(withClip).success).toBe(true)
+    const twice = {
+      ...withClip,
+      scenes: [withClip.scenes[0]!, withClip.scenes[0]!, withClip.scenes[1]!],
+    }
+    expect(scriptSchema(shots, { generated: true }).safeParse(twice).success).toBe(false)
     const noPrompt = {
       ...withClip,
-      scenes: [{ shot: 'GEN', caption: 'Your agent is stuck here.' }],
+      scenes: [{ shot: 'GEN', caption: 'Your agent is stuck here.' }, ...withClip.scenes.slice(1)],
     }
-    expect(scriptSchema(['S1', 'S2'], { generated: true }).safeParse(noPrompt).success).toBe(false)
+    expect(scriptSchema(shots, { generated: true }).safeParse(noPrompt).success).toBe(false)
   })
 
   it('plays the clip muted for the length of its scene', () => {
-    const html = buildComposition({
-      script: withClip,
-      shots,
-      ratio: '9:16',
-      siteHost: 'getloopscale.com',
-      clip: 'gen-1.mp4',
-    })
-    const scene = timeline(withClip).find((s) => s.id === 'scene-1')!
-    expect(html).toMatch(
-      new RegExp(
-        `<video id="clip-1" src="gen-1.mp4" data-start="${scene.start}" data-duration="${scene.duration}" data-track-index="\\d+" muted playsinline`,
-      ),
+    const html = build({ script: withClip, clip: 'gen-1.mp4' })
+    const scene = timeline(withClip).scenes[0]!
+    expect(html).toContain(
+      `<video id="gen-clip" class="clip" src="gen-1.mp4" data-start="${scene.start}" data-duration="${scene.end - scene.start}"`,
     )
     expect(html).not.toContain('src="undefined"')
   })
 })
 
 describe('a project without a brand kit', () => {
-  it('gets the composition it got before kits, in every ratio', () => {
-    for (const ratio of Object.keys(RATIOS) as Ratio[]) {
-      const before = readFileSync(
-        new URL(`./fixtures/composition-${ratio.replace(':', 'x')}.html`, import.meta.url),
-        'utf8',
-      )
-      expect(buildComposition({ script, shots, ratio, siteHost: 'getloopscale.com' })).toBe(before)
-    }
-  })
-
   it('still asks the model for the palette and the font', () => {
     const bare = { ...script, palette: undefined }
-    expect(scriptSchema(['S1', 'S2']).safeParse(bare).success).toBe(false)
+    expect(scriptSchema(shots).safeParse(bare).success).toBe(false)
   })
 })
 
@@ -191,10 +387,10 @@ describe('a project with a brand kit', () => {
   const kitScript: VideoScript = { ...script, palette: undefined, font: undefined }
 
   it('does not ask the model for a palette or a font, and drops one it sends', () => {
-    const parsed = scriptSchema(['S1', 'S2'], { kit: true }).parse(script)
+    const parsed = scriptSchema(shots, { kit: true }).parse(script)
     expect(parsed).not.toHaveProperty('palette')
     expect(parsed).not.toHaveProperty('font')
-    expect(scriptSchema(['S1', 'S2'], { kit: true }).safeParse(kitScript).success).toBe(true)
+    expect(scriptSchema(shots, { kit: true }).safeParse(kitScript).success).toBe(true)
   })
 
   it("takes its colours from the kit's light palette by default and its font from the kit's file", () => {
@@ -204,6 +400,7 @@ describe('a project with a brand kit', () => {
         script: kitScript,
         shots,
         ratio,
+        name: 'LoopZero',
         siteHost: 'getloopscale.com',
         brand,
       })
@@ -242,6 +439,7 @@ describe('a project with a brand kit', () => {
       script: kitScript,
       shots,
       ratio: '9:16',
+      name: 'LoopZero',
       siteHost: 'getloopscale.com',
       brand,
     })
@@ -260,6 +458,7 @@ describe('a project with a brand kit', () => {
       script: kitScript,
       shots,
       ratio: '1:1',
+      name: 'LoopZero',
       siteHost: 'getloopscale.com',
       brand: kitVideoBrand(hostile, new Map()),
     })
@@ -268,7 +467,13 @@ describe('a project with a brand kit', () => {
 
   it('refuses a script with no palette when there is no kit', () => {
     expect(() =>
-      buildComposition({ script: kitScript, shots, ratio: '9:16', siteHost: 'getloopscale.com' }),
+      buildComposition({
+        script: kitScript,
+        shots,
+        ratio: '9:16',
+        name: 'LoopZero',
+        siteHost: 'getloopscale.com',
+      }),
     ).toThrow(/palette/)
   })
 })

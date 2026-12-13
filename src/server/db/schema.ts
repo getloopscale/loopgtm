@@ -632,7 +632,13 @@ export const creatorCampaigns = pgTable(
 )
 
 /** One rendered file of a short video. */
-export type VideoVariant = { ratio: '9:16' | '1:1' | '16:9'; file: string; bytes: number }
+export type VideoVariant = {
+  ratio: '9:16' | '1:1' | '16:9'
+  file: string
+  bytes: number
+  /** What the render service measured on the file; absent on videos made before the checks. */
+  checks?: { check: string; status: 'pass' | 'warn' | 'fail' | 'skip'; detail: string }[]
+}
 
 /**
  * A short video the video agent made (module 18): its script and one MP4 per aspect ratio, rendered
