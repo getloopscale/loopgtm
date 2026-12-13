@@ -33,6 +33,11 @@
   </tr>
 </table>
 
+<p align="center">
+  <a href="https://www.getloopscale.com/loopgtm/?utm_source=github&utm_medium=readme&utm_campaign=loopgtm#gauge"><img src="./assets/gauge-answer.jpg" width="300" alt="Gauge answering how sign ups changed over 8 weeks, with a sentence, a chart by channel and a link on every number. Opens the 30 second video."></a><br>
+  <sub>Ask Gauge what each channel brought. <a href="https://www.getloopscale.com/loopgtm/?utm_source=github&utm_medium=readme&utm_campaign=loopgtm#gauge">Watch it answer (30 s)</a></sub>
+</p>
+
 LoopGTM runs [LoopScale](https://www.getloopscale.com/?utm_source=github&utm_medium=readme&utm_campaign=loopgtm)'s own go-to-market. It is open source so you can see what an agent team does
 when it works for real, and run one for your own product.
 
@@ -136,6 +141,12 @@ cp .env.example .env    # the panel secret (openssl rand -hex 32) and a GitHub o
 docker compose up -d    # Postgres on localhost:54330
 npm run db:migrate
 npm run dev
+```
+
+Or paste this into Claude Code or Codex and let the agent run the steps:
+
+```text
+Clone https://github.com/getloopscale/loopgtm and run it on this machine by following its README, with LOOPGTM_DEMO_DATA=1 so I can try Gauge before I connect my analytics. Then walk me through the GitHub sign in and the ChatGPT connection.
 ```
 
 Sign in with GitHub or Google ([`docs/ACCOUNTS.md`](./docs/ACCOUNTS.md) sets up the OAuth apps and
