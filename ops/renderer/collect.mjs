@@ -76,7 +76,15 @@ export function collectPage({ max, bottom }) {
           padPx: parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth),
         }
       : undefined
-    blocks.push({ el, text, kind, field, box: { x: b.left, y: top, w: b.width, h: b.height } })
+    const size = parseFloat(style.fontSize)
+    blocks.push({
+      el,
+      text,
+      kind,
+      field,
+      size,
+      box: { x: b.left, y: top, w: b.width, h: b.height },
+    })
   }
   // The card or section a block belongs to: the nearest ancestor drawn as a box (a background
   // unlike the page's, or a border) that still fits in 70% of a screen.
@@ -115,9 +123,14 @@ export function collectPage({ max, bottom }) {
       .map((b) => b.text)
       .join(' | ')
       .slice(0, 4000),
-    elements: kept
-      .slice(0, max)
-      .map(({ el, text, kind, field, box }) => ({ text, kind, field, box, group: groupOf(el) })),
+    elements: kept.slice(0, max).map(({ el, text, kind, field, size, box }) => ({
+      text,
+      kind,
+      field,
+      size,
+      box,
+      group: groupOf(el),
+    })),
     links,
     signIn: Boolean(document.querySelector('input[type=password]')),
   }
@@ -150,6 +163,7 @@ export function toShot(found, { ref, file, height, scale = PHONE.deviceScaleFact
       id: `${ref}.${i + 1}`,
       text: e.text.slice(0, 160),
       box: scaled(e.box, scale),
+      ...(e.size ? { size: e.size * scale } : {}),
       ...(e.kind && e.kind !== 'text' ? { kind: e.kind } : {}),
       ...(e.field
         ? { field: { ...e.field, fontPx: e.field.fontPx * scale, padPx: e.field.padPx * scale } }

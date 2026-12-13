@@ -198,3 +198,41 @@ export function contains(outer: Rect, inner: Rect): boolean {
     inner.y + inner.h <= outer.y + outer.h + e
   )
 }
+
+/** How many blocks the screen's top or bottom edge runs through. */
+function edgeCuts(view: Rect, blocks: Rect[]) {
+  const inside = (y: number, b: Rect) => y > b.y && y < b.y + b.h
+  return blocks.filter((b) => inside(view.y, b) || inside(view.y + view.h, b)).length
+}
+
+/**
+ * The camera nearest `cam`, up and down by at most a tenth of the screen, whose top and bottom
+ * edges fall between text blocks, so the screen never shows half a line (the third render cut
+ * "One email at launch" at the card's bottom). The framed element stays whole; when no position
+ * clears every block, the one that cuts the fewest wins, nearest first.
+ */
+export function snapToGaps(
+  layout: Layout,
+  cam: Camera,
+  framed: Rect,
+  blocks: Rect[],
+  image: { width: number; height: number },
+): Camera {
+  const reach = 0.1 * viewport(layout, cam).h
+  let best = cam
+  let fewest = edgeCuts(viewport(layout, cam), blocks)
+  for (let d = 2; fewest > 0 && d <= reach; d += 2) {
+    for (const sign of [1, -1]) {
+      const moved = clampToCapture({ ...cam, cy: cam.cy + sign * d }, layout.card, image)
+      const view = viewport(layout, moved)
+      if (!contains(view, framed)) continue
+      const n = edgeCuts(view, blocks)
+      if (n < fewest) {
+        best = moved
+        fewest = n
+        if (n === 0) break
+      }
+    }
+  }
+  return best
+}

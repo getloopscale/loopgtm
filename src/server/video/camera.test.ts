@@ -6,6 +6,7 @@ import {
   VERTICAL_BANDS,
   contains,
   focusCamera,
+  snapToGaps,
   toFrame,
   viewport,
   wideCamera,
@@ -145,5 +146,48 @@ describe('the layouts', () => {
   it('keep the target inside the screen card', () => {
     for (const ratio of ratios)
       expect(contains(LAYOUTS[ratio].card, LAYOUTS[ratio].target)).toBe(true)
+  })
+})
+
+describe('the edges of the screen', () => {
+  /** A column of text blocks 150 tall with 150 between them, down the whole capture. */
+  const blocks: Rect[] = Array.from({ length: 30 }, (_, i) => ({
+    x: 48,
+    y: 100 + i * 300,
+    w: 1200,
+    h: 150,
+  }))
+  const cuts = (view: Rect) =>
+    blocks.filter(
+      (b) =>
+        (view.y > b.y && view.y < b.y + b.h) ||
+        (view.y + view.h > b.y && view.y + view.h < b.y + b.h),
+    )
+
+  it('fall in the gaps between text blocks, so no line is cut in half', () => {
+    for (const ratio of ratios)
+      for (const framed of [blocks[10]!, blocks[17]!]) {
+        const layout = LAYOUTS[ratio]
+        const cam = snapToGaps(
+          layout,
+          focusCamera(layout, framed, capture),
+          framed,
+          blocks,
+          capture,
+        )
+        expect(cuts(viewport(layout, cam)), ratio).toEqual([])
+      }
+  })
+
+  it('keep the framed element whole and stay near the framing the scene asked for', () => {
+    for (const ratio of ratios) {
+      const layout = LAYOUTS[ratio]
+      const framed = blocks[12]!
+      const ideal = focusCamera(layout, framed, capture)
+      const cam = snapToGaps(layout, ideal, framed, blocks, capture)
+      const view = viewport(layout, cam)
+      expect(contains(view, framed), ratio).toBe(true)
+      expect(Math.abs(cam.cy - ideal.cy), ratio).toBeLessThanOrEqual(0.1 * view.h)
+    }
   })
 })

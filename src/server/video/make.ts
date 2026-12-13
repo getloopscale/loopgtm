@@ -18,13 +18,14 @@ import type { BrandKit } from '../../shared/brand'
 import type { TaskContext } from '../automations/tasks'
 import { activeKitFonts } from '../brand/style'
 import type { Database } from '../db'
-import { documents, projects, videos, type VideoVariant } from '../db/schema'
+import { documents, geoProfiles, projects, videos, type VideoVariant } from '../db/schema'
 import { runForResult } from '../models/run'
 import { retryOnNoResult } from '../models/settle'
 import { readAsset } from '../brand/store'
 import {
   GENERATED,
   MAX_SCENES,
+  openingHeadline,
   MIN_SCENES,
   RATIOS,
   buildComposition,
@@ -134,9 +135,24 @@ function clipInstruction(kit: BrandKit | undefined) {
   return `Only when no screenshot can show what a scene needs (a place, an object, a mood), that one scene may use the shot "${GENERATED}" with a "prompt" for a 5 second silent clip: describe the shot and the camera move, with no ${orList(banned)} in it.${motion} It is paid, so use it at most once and only when it makes the story clearer.`
 }
 
+/** Whether a text names a brand, as a whole word and in any case. */
+function names(text: string, brand: string) {
+  const escaped = brand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`, 'iu').test(text)
+}
+
+/** The captures whose opening headline names a competitor, marked so no video opens on them. */
+function markOpenings(shots: Shot[], competitors: string[]): Shot[] {
+  return shots.map((shot) => {
+    const headline = openingHeadline(shot)?.text ?? ''
+    const brand = competitors.find((c) => c.trim() && names(headline, c.trim()))
+    return brand ? { ...shot, opensOn: brand } : shot
+  })
+}
+
 /** A capture as the script writer reads it: its ref, then each element it may frame. */
 const shotLines = (s: Shot) => [
-  `${s.ref}:`,
+  `${s.ref}${s.opensOn ? ` (never the first scene: its opening headline names ${s.opensOn})` : ''}:`,
   ...s.elements.map((e) => `- ${e.id}${e.kind ? ` [${e.kind}]` : ''}: ${JSON.stringify(e.text)}`),
 ]
 
@@ -217,7 +233,16 @@ export async function runMakeVideo(
         ).map(withoutDenied),
       )
     }
-    const shots = [...siteShots, ...appShots]
+    const [geo] = await db.select().from(geoProfiles).where(eq(geoProfiles.projectId, project.id))
+    const shots = markOpenings(
+      [...siteShots, ...appShots],
+      geo?.competitors.map((c) => c.name) ?? [],
+    )
+    if (shots.every((s) => s.opensOn)) {
+      throw new Error(
+        `Every capture opens on a headline that names ${shots[0]!.opensOn}, a competitor in the GEO profile, and a video never opens on another brand`,
+      )
+    }
 
     const generated = !('off' in generator) && (await generator.available())
     const language = project.language === 'pt-BR' ? 'Brazilian Portuguese' : 'English'

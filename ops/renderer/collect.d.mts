@@ -6,7 +6,14 @@ type Kind = 'text' | 'control' | 'field'
 
 export type FoundPage = {
   text: string
-  elements: { text: string; kind?: Kind; field?: FieldLook; box: Box; group?: Box }[]
+  elements: {
+    text: string
+    kind?: Kind
+    field?: FieldLook
+    size?: number
+    box: Box
+    group?: Box
+  }[]
   links: { href: string; text: string }[]
   signIn: boolean
 }
@@ -22,6 +29,7 @@ export type CollectedShot = {
     text: string
     kind?: 'control' | 'field'
     field?: FieldLook
+    size?: number
     box: Box
     group?: Box
   }[]
