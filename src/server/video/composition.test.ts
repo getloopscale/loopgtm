@@ -4,13 +4,14 @@ import { describe, expect, it } from 'vitest'
 
 import type { BrandKit } from '../../shared/brand'
 import { testKit } from '../brand/test-kit'
-import { LAYOUTS, inVerticalSafeArea } from './camera'
+import { LAYOUTS, inVerticalSafeArea, viewport } from './camera'
 import {
   CAMERA_EASE,
   RATIOS,
   buildComposition,
   cameraMoves,
   interactions,
+  openingHeadline,
   fullyVisible,
   hookSize,
   kitVideoBrand,
@@ -640,5 +641,94 @@ describe('a label that says the data is made up', () => {
     // From block 5 (y 4800) to block 7 (y 7000) the camera pans over y 6000, a cut would not.
     expect(moves.some((m) => m.duration > 0 && m.cam.cy > 6000)).toBe(true)
     expect(scriptSchema([page]).safeParse(along(['S1.4', 'S1.5', 'S1.7'])).success).toBe(false)
+  })
+})
+
+describe('the screen of each scene', () => {
+  it('cuts no line of text at its top or bottom edge on a page with gaps to land in', () => {
+    const page: Shot = {
+      ref: 'S1',
+      file: 'shot-1.png',
+      text: 'page',
+      width: 1296,
+      height: 9216,
+      elements: Array.from({ length: 30 }, (_, i) => ({
+        id: `S1.${i + 1}`,
+        text: `block ${i + 1}`,
+        box: { x: 48, y: 100 + i * 300, w: 1200, h: 150 },
+      })),
+    }
+    const run: VideoScript = {
+      ...script,
+      scenes: ['S1.8', 'S1.10', 'S1.12'].map((focus) => ({
+        shot: 'S1',
+        focus,
+        caption: 'A caption long enough.',
+      })),
+    }
+    for (const ratio of ['9:16', '1:1', '16:9'] as const) {
+      const layout = LAYOUTS[ratio]
+      const { moves } = cameraMoves(run, [page], ratio)
+      for (const m of moves.slice(1)) {
+        const view = viewport(layout, m.cam)
+        const cut = page.elements.filter(
+          ({ box: b }) =>
+            (view.y > b.y && view.y < b.y + b.h) ||
+            (view.y + view.h > b.y && view.y + view.h < b.y + b.h),
+        )
+        expect(cut, `${ratio} scene ${m.scene}`).toEqual([])
+      }
+    }
+  })
+})
+
+describe('the headline a video opens on', () => {
+  /** A page whose large headline sits at its top, under a small line. */
+  const page: Shot = {
+    ref: 'S1',
+    file: 'shot-1.png',
+    text: 'page',
+    width: 1296,
+    height: 9216,
+    elements: [
+      { id: 'S1.1', text: 'Sign in', size: 42, box: { x: 900, y: 30, w: 300, h: 90 } },
+      {
+        id: 'S1.2',
+        text: 'Build agents like Acme',
+        size: 120,
+        box: { x: 48, y: 220, w: 1200, h: 300 },
+      },
+      {
+        id: 'S1.3',
+        text: 'Huge words far below',
+        size: 200,
+        box: { x: 48, y: 6000, w: 1200, h: 400 },
+      },
+    ],
+  }
+
+  it('is the largest text the opening screen shows, in any ratio', () => {
+    expect(openingHeadline(page)?.id).toBe('S1.2')
+  })
+
+  it('may not name a competitor: the first scene starts on another capture', () => {
+    const other = shots[1]!
+    const banned = { ...page, opensOn: 'Acme' }
+    const opening: VideoScript = {
+      ...script,
+      scenes: [
+        { shot: 'S1', focus: 'S1.3', caption: 'A caption long enough.' },
+        { shot: 'S2', focus: 'S2.1', caption: 'Another caption here.' },
+        { shot: 'S2', focus: 'S2.2', caption: 'And one more caption.' },
+      ],
+    }
+    const parsed = scriptSchema([banned, other]).safeParse(opening)
+    expect(parsed.success).toBe(false)
+    expect(JSON.stringify(parsed.error?.issues)).toContain('Acme')
+    const later = {
+      ...opening,
+      scenes: [opening.scenes[1]!, opening.scenes[2]!, opening.scenes[0]!],
+    }
+    expect(scriptSchema([banned, other]).safeParse(later).success).toBe(true)
   })
 })

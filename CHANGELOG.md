@@ -8,6 +8,11 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Changed
+
+- A video's camera lands so the top and bottom edges of the screen fall between text blocks, and no line shows cut in half (#PRNUM).
+- A video never opens on a capture whose headline names a competitor from the project's GEO profile. When every capture does, the video fails with the competitor named (#PRNUM).
+
 ## [0.36.0] - 2026-12-13
 
 ### Changed
