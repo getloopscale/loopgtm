@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.37.1] - 2026-12-13
+
 ### Fixed
 
 - A video's screen edges stay off every line of text the page draws, including lines that are not one of the elements a scene can frame. Before, a status line at the bottom of a card could show cut in half (#163).
@@ -916,7 +918,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.37.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.37.1...develop
+[0.37.1]: https://github.com/getloopscale/loopgtm/compare/v0.37.0...v0.37.1
 [0.37.0]: https://github.com/getloopscale/loopgtm/compare/v0.36.0...v0.37.0
 [0.36.0]: https://github.com/getloopscale/loopgtm/compare/v0.35.0...v0.36.0
 [0.35.0]: https://github.com/getloopscale/loopgtm/compare/v0.34.0...v0.35.0
