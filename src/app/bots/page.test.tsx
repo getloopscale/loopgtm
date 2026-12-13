@@ -814,6 +814,9 @@ describe('the bots page', () => {
       serve()
       mount('/bots?bot=scout&view=side')
       await screen.findByRole('dialog', { name: t.computerSideBySide('Scout') })
+      // The dialog listens for Escape from the effect that also locks the page scroll. Under the
+      // full suite's load the dialog can be on screen before that effect has run (#14).
+      await waitFor(() => expect(document.body.style.overflow).toBe('hidden'))
 
       fireEvent.keyDown(document, { key: 'Escape' })
 
