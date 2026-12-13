@@ -1,9 +1,12 @@
 // Types of collect.mjs for the app, which imports it to capture a signed-in app.
 type Box = { x: number; y: number; w: number; h: number }
+/** How a field is drawn, so typed text can be drawn over it the same way. */
+type FieldLook = { background: string; color: string; font: string; fontPx: number; padPx: number }
+type Kind = 'text' | 'control' | 'field'
 
 export type FoundPage = {
   text: string
-  elements: { text: string; box: Box; group?: Box }[]
+  elements: { text: string; kind?: Kind; field?: FieldLook; box: Box; group?: Box }[]
   links: { href: string; text: string }[]
   signIn: boolean
 }
@@ -14,7 +17,14 @@ export type CollectedShot = {
   text: string
   width: number
   height: number
-  elements: { id: string; text: string; box: Box; group?: Box }[]
+  elements: {
+    id: string
+    text: string
+    kind?: 'control' | 'field'
+    field?: FieldLook
+    box: Box
+    group?: Box
+  }[]
 }
 
 export const PHONE: { width: number; height: number; deviceScaleFactor: number }
