@@ -8,6 +8,11 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Fixed
+
+- Camera pans in product videos no longer run about 1.4 times faster than the readable limit. The pan time assumed the ease peaked at twice its average speed, while GSAP's power2 peaks near three times; the camera now uses a sine ease and plans for 90 px a frame at 1920 high (#147).
+- The render check now measures pan speed on the rendered file and fails a video whose page slides more than 100 px a frame at 1920 high (#147).
+
 ## [0.33.0] - 2026-12-13
 
 ### Added
