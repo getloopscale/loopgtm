@@ -83,6 +83,9 @@ const OWNER_WRITES = [
   'POST projects/[id]/bots/[handle]/routines/[routineId]/test.ts',
   // Turns on, hands over or turns off a Chrome that holds the bot's logins.
   'POST projects/[id]/bots/[handle]/computer.ts',
+  // Points the video agent at a signed-in app, and opens that app's login in the bots' Chrome.
+  'PUT projects/[id]/video-app.ts',
+  'POST projects/[id]/video-app.ts',
   'POST projects/[id]/telegram/invites.ts',
   'DELETE projects/[id]/telegram/groups/[chatId].ts',
   'DELETE projects/[id]/slack/workspaces/[teamId].ts',
@@ -96,6 +99,8 @@ const OWNER_READS = [
   'projects/[id]/bots/[handle]/computer.ts',
   // Lists every repository of every installation of the GitHub App, not only this project's.
   'projects/[id]/site-repo/reachable.ts',
+  // Names the browser profile that holds a sign-in to the owner's app.
+  'projects/[id]/video-app.ts',
 ]
 
 describe('what a team member can reach', () => {

@@ -38,9 +38,16 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function serve(videos: VideoView[]) {
+type AppState = { app: { appUrl: string; profile: string } | null; browser: boolean }
+
+function serve(videos: VideoView[], app: AppState = { app: null, browser: true }) {
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     if (url === '/api/projects') return Response.json([PROJECT])
+    if (url === '/api/projects/p1/video-app' && !init?.method) return Response.json(app)
+    if (url === '/api/projects/p1/video-app' && init?.method === 'PUT')
+      return Response.json(JSON.parse(String(init.body)))
+    if (url === '/api/projects/p1/video-app' && init?.method === 'POST')
+      return Response.json({ state: 'on', viewerUrl: 'https://gtm.test/computer/' })
     if (url === '/api/projects/p1/videos' && !init?.method) return Response.json(videos)
     if (url === '/api/projects/p1/videos' && init?.method === 'POST')
       return Response.json({ id: 'v3', state: 'making' })
@@ -97,5 +104,46 @@ describe('the videos page', () => {
         }),
       ),
     )
+  })
+
+  it('saves the signed-in app the video agent films, with its browser profile', async () => {
+    const fetch = serve([])
+    mount()
+    fireEvent.change(await screen.findByLabelText(t.appUrl), {
+      target: { value: 'https://app.x.test/agents' },
+    })
+    fireEvent.change(screen.getByLabelText(t.appProfile), { target: { value: 'app-x' } })
+    fireEvent.click(screen.getByRole('button', { name: t.appSave }))
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith(
+        '/api/projects/p1/video-app',
+        expect.objectContaining({
+          method: 'PUT',
+          body: JSON.stringify({ app: { appUrl: 'https://app.x.test/agents', profile: 'app-x' } }),
+        }),
+      ),
+    )
+  })
+
+  it("opens the app's browser profile so the owner signs in on the live screen", async () => {
+    const fetch = serve([], {
+      app: { appUrl: 'https://app.x.test/', profile: 'app-x' },
+      browser: true,
+    })
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: t.appSignIn }))
+    const link = await screen.findByRole('link', { name: t.appWatch })
+    expect(link.getAttribute('href')).toBe('https://gtm.test/computer/')
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/projects/p1/video-app',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ action: 'sign-in' }) }),
+    )
+  })
+
+  it('says the app cannot be filmed when this instance has no bots browser', async () => {
+    serve([], { app: null, browser: false })
+    mount()
+    expect(await screen.findByText(t.appNoBrowser)).toBeTruthy()
+    expect(screen.queryByLabelText(t.appUrl)).toBeNull()
   })
 })

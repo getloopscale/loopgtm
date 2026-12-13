@@ -155,6 +155,123 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
     expect(await readFile(join(dir, video.id, '16x9', 'shot-2.png'), 'utf8')).toBe('png')
   })
 
+  describe('with an app to film', () => {
+    const APP_SHOT: Shot = {
+      ref: 'A1',
+      file: 'app-a1.png',
+      text: 'Agents | Refund bot ran 214 times today',
+      width: 1296,
+      height: 2304,
+      elements: [
+        {
+          id: 'A1.1',
+          text: 'Refund bot ran 214 times today',
+          box: { x: 72, y: 400, w: 1150, h: 140 },
+        },
+      ],
+    }
+    let appProject: string
+
+    beforeAll(async () => {
+      const [row] = await db
+        .insert(schema.projects)
+        .values({
+          name: 'Videos with app',
+          siteUrl: `https://app-${siteHost}/`,
+          videoAppUrl: `https://console.app-${siteHost}/agents`,
+          videoAppProfile: 'app-videos',
+        })
+        .returning()
+      appProject = row!.id
+      kitProjects.push(appProject)
+      await db.insert(schema.documents).values({
+        projectId: appProject,
+        kind: 'marketing-strategy',
+        state: 'ready',
+        content: '## Personas\nA developer who runs agents locally.',
+      })
+    })
+
+    it('films the signed-in app with the profile the owner set, and offers its screens to the script', async () => {
+      const video = await queueVideo(db, { projectId: appProject }, async () => {})
+      const captureApp = vi.fn(
+        async (options: { profile: string; appUrl: string; dir: string }) => {
+          await writeFile(join(options.dir, APP_SHOT.file), 'png')
+          return [APP_SHOT]
+        },
+      )
+      const write = vi.fn(async (prompt: { message: string }, captured: Shot[]) => {
+        expect(captured.map((s) => s.ref)).toEqual(['S1', 'S2', 'A1'])
+        expect(prompt.message).toContain('- A1.1: "Refund bot ran 214 times today"')
+        return {
+          ...script,
+          scenes: [
+            ...script.scenes.slice(0, 2),
+            { shot: 'A1', focus: 'A1.1', caption: 'See every run of it, live.' },
+          ],
+        }
+      })
+
+      await runMakeVideo(video.id, ctx(), {
+        renderer: fakeRenderer(),
+        write,
+        dir,
+        browser: {} as never,
+        captureApp,
+      })
+
+      expect(captureApp).toHaveBeenCalledWith(
+        expect.objectContaining({
+          profile: 'app-videos',
+          appUrl: `https://console.app-${siteHost}/agents`,
+        }),
+      )
+      expect(await readFile(join(dir, video.id, '9x16', 'app-a1.png'), 'utf8')).toBe('png')
+    })
+
+    it('fails the video when the app is set but this instance has no bots browser', async () => {
+      const video = await queueVideo(db, { projectId: appProject }, async () => {})
+      await expect(
+        runMakeVideo(video.id, ctx(), {
+          renderer: fakeRenderer(),
+          write: async () => script,
+          dir,
+          browser: null,
+        }),
+      ).rejects.toThrow(/browser/)
+      const [row] = await db.select().from(schema.videos).where(eq(schema.videos.id, video.id))
+      expect(row!.state).toBe('failed')
+    })
+  })
+
+  it('never lets the camera frame a site element that says its data is made up', async () => {
+    const video = await queueVideo(db, { projectId: project }, async () => {})
+    const renderer = fakeRenderer()
+    renderer.shots = vi.fn(async (folder: string) => {
+      for (const n of [1, 2]) await writeFile(join(dir, folder, `shot-${n}.png`), 'png')
+      return [
+        {
+          ...SHOTS[0]!,
+          elements: [
+            ...SHOTS[0]!.elements,
+            {
+              id: 'S1.3',
+              text: 'An example request with made-up data',
+              box: { x: 72, y: 900, w: 900, h: 80 },
+            },
+          ],
+        },
+        SHOTS[1]!,
+      ]
+    })
+    const write = vi.fn(async (prompt: { message: string }) => {
+      expect(prompt.message).not.toContain('made-up data')
+      return script
+    })
+    await runMakeVideo(video.id, ctx(), { renderer, write, dir })
+    expect(write).toHaveBeenCalled()
+  })
+
   it('adds one generated clip only when the generator has room under the cap', async () => {
     const video = await queueVideo(db, { projectId: project }, async () => {})
     const make = vi.fn(async (_prompt: string, target: string) => writeFile(target, 'mp4'))

@@ -50,6 +50,12 @@ export const projects = pgTable(
     /** The language of the interface, the agents' messages and new content: `en` or `pt-BR`. */
     language: text('language').notNull().default('en'),
     /**
+     * The signed-in app the video agent films besides the site, and the shared browser profile
+     * the owner signed in to it with (ops/browser login mode). Both or neither.
+     */
+    videoAppUrl: text('video_app_url'),
+    videoAppProfile: text('video_app_profile'),
+    /**
      * The Cloudflare D1 database of the site's waiting list, read for sign ups on Analytics. Null
      * when the project has no sign up source connected.
      */

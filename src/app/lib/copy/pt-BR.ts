@@ -1563,6 +1563,21 @@ export const ptBR: Copy = {
     untitled: 'Vídeo',
     persona: 'Para',
     download: (ratio: string) => `Baixar ${ratio}`,
+    appHeading: 'Filmar o seu app',
+    appLede:
+      'Além do site, o agente de vídeo pode filmar o seu produto logado. Ele só abre páginas e rola a tela: nunca clica, digita ou salva nada.',
+    appUrl: 'Endereço do app (onde ele abre depois do login)',
+    appProfile: 'Nome do perfil do navegador',
+    appProfileHint:
+      'Letras minúsculas, números e hífens, como app-acme. Entre uma vez com ele; a senha fica no navegador.',
+    appSave: 'Salvar',
+    appSaved: 'Salvo.',
+    appOff: 'Parar de filmar o app',
+    appSignIn: 'Entrar no app',
+    appWatch: 'Abrir a tela do navegador',
+    appDone: 'Terminei de entrar',
+    appNoBrowser:
+      'Esta instância não tem o navegador dos bots (LOOPGTM_BROWSER_URL), então não filma app.',
     nothingPosted:
       'O LoopGTM não publica vídeo sozinho. Baixe o arquivo e publique, ou mande para a fila de aprovação quando TikTok e Instagram estiverem conectados.',
   },
