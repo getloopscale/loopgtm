@@ -7,8 +7,8 @@ Usage:
 
 Checks: codec and pixel format, aspect ratio, duration, file size, general flashes
 (WCAG 2.3.1, a heuristic, not a PEAT or Harding replacement), black holds, legibility of
-on-screen text at the size the viewer sees it (tesseract), and text inside the bands a
-vertical feed covers with its own interface.
+on-screen text at the size the viewer sees it (tesseract), text inside the bands a
+vertical feed covers with its own interface, and the peak speed of vertical camera pans.
 
 Exit 0 when nothing failed, 1 when a check failed, 2 when the input or a tool is missing.
 Needs ffmpeg and ffprobe; legibility and safe zone need tesseract (skipped with a warning
@@ -53,6 +53,16 @@ OCR_MIN_WORDS = 3
 # full-screen 9:16 video, where the app draws its buttons and caption over the picture. A 4:5 or
 # 1:1 feed post shows likes and caption outside the video, so it gets no band.
 SAFE_TOP, SAFE_BOTTOM, SAFE_SIDE = 0.15, 0.35, 0.06
+# Peak vertical pan speed, in screen heights per second: 100 px per frame at 1920 px and 30 fps.
+# Chosen in the render reviews of LoopGTM's video agent (2026-12-13): a 2.4 screen pan in 1.44 s
+# with power2.inOut peaked near 210 px per frame and juddered; moves at or under 100 read cleanly.
+PAN_PEAK_SCREENS_PER_SECOND = 100 * 30 / 1920
+PAN_BANDS = 8                # vertical strips matched independently of each other
+PAN_ROWS = 480               # analysis height; one row is H / 480 output pixels
+PAN_SEARCH = 1 / 6           # largest step searched per frame, as a fraction of the height
+PAN_STILL = 1.0              # mean grey change under which a frame counts as still
+PAN_MATCH = 0.25             # best error / unshifted error; pure pans measured 0.05 to 0.19, zooms 0.29 to 0.59
+PAN_RUN = 2                  # frames in a row over the limit before a pan fails
 
 
 class ToolMissing(Exception):
@@ -208,6 +218,98 @@ def check_black(path):
     return check("black_frames", "pass", f"no black hold of {BLACK_MIN_SECONDS} s or more")
 
 
+def band_profiles(path, rows):
+    """Per frame, the mean grey of each row inside PAN_BANDS vertical strips: PAN_BANDS lists of rows."""
+    width = PAN_BANDS * 8
+    cmd = ["ffmpeg", "-v", "error", "-i", str(path), "-vf", f"scale={width}:{rows}:flags=area,format=gray",
+           "-f", "rawvideo", "-"]
+    raw = subprocess.run(cmd, capture_output=True, check=True).stdout
+    size = width * rows
+    frames = []
+    for start in range(0, len(raw) - size + 1, size):
+        frame = raw[start:start + size]
+        bands = []
+        for b in range(PAN_BANDS):
+            bands.append([sum(frame[r * width + b * 8:r * width + b * 8 + 8]) / 8 for r in range(rows)])
+        frames.append(bands)
+    return frames
+
+
+def slide_error(a, b, shift, lo, hi, step=1):
+    """Mean absolute difference over rows lo..hi when b shows a's rows moved up by shift."""
+    start, stop = max(lo, lo + shift), min(hi, hi + shift)
+    if stop - start < (hi - lo) // 2:
+        return float("inf")
+    total, count = 0.0, 0
+    for band_a, band_b in zip(a, b):
+        for r in range(start, stop, step):
+            total += abs(band_a[r] - band_b[r - shift])
+            count += 1
+    return total / count
+
+
+def moving_part(a, b):
+    """The strips and the rows that changed between two frames: the part of the screen that moved.
+
+    The camera usually moves inside a card while the caption and background stay put, so the
+    match is made only there. Returns the two frames cut to the changed strips, and the row span.
+    """
+    rows = len(a[0])
+    keep = [i for i in range(len(a)) if sum(abs(x - y) for x, y in zip(a[i], b[i])) / rows > PAN_STILL]
+    if not keep:
+        return None
+    a, b = [a[i] for i in keep], [b[i] for i in keep]
+    changed = [r for r in range(rows) if sum(abs(x[r] - y[r]) for x, y in zip(a, b)) / len(a) > 2 * PAN_STILL]
+    if not changed:
+        return None
+    return a, b, (changed[0], changed[-1] + 1)
+
+
+def vertical_steps(frames):
+    """Rows the content slid between consecutive frames; None where the change is not a slide (cut, fade, zoom)."""
+    rows = len(frames[0][0])
+    reach = int(rows * PAN_SEARCH)
+    steps = []
+    for a, b in zip(frames, frames[1:]):
+        moving = moving_part(a, b)
+        if moving is None or moving[2][1] - moving[2][0] < rows // 8:
+            steps.append(0)
+            continue
+        a, b, (lo, hi) = moving
+        still = slide_error(a, b, 0, lo, hi)
+        coarse = min(range(-reach, reach + 1, 4), key=lambda s: slide_error(a, b, s, lo, hi, step=4))
+        best = min(range(coarse - 4, coarse + 5), key=lambda s: slide_error(a, b, s, lo, hi))
+        steps.append(abs(best) if slide_error(a, b, best, lo, hi) <= PAN_MATCH * still else None)
+    return steps
+
+
+def check_pan_speed(path, info):
+    fps = info["fps"] or 30.0
+    frames = band_profiles(path, PAN_ROWS)
+    if len(frames) < 2:
+        return check("pan_speed", "skip", "fewer than 2 frames")
+    steps = vertical_steps(frames)
+    px = info["height"] / PAN_ROWS
+    limit = PAN_PEAK_SCREENS_PER_SECOND * info["height"] / fps
+    run_start, worst = None, None
+    for i, step in enumerate(steps + [None]):
+        over = step is not None and step * px > limit
+        if over and run_start is None:
+            run_start = i
+        if not over and run_start is not None:
+            if i - run_start >= PAN_RUN:
+                peak = max(steps[run_start:i]) * px
+                if worst is None or peak > worst[0]:
+                    worst = (peak, run_start / fps)
+            run_start = None
+    if worst:
+        peak, at = worst
+        return check("pan_speed", "fail", f"a pan peaks at {peak:.0f} px per frame at {at:.2f} s; the limit is {limit:.0f} ({PAN_PEAK_SCREENS_PER_SECOND:.2f} screens per second). Lengthen the move or cut instead")
+    pairs = [min(x, y) for x, y in zip(steps, steps[1:]) if x is not None and y is not None]
+    peak = max(pairs, default=0) * px
+    return check("pan_speed", "pass", f"vertical pans peak at {peak:.0f} px per frame, limit {limit:.0f} (cuts, fades and zooms are not measured)")
+
+
 def ocr_words(png, scale):
     out = subprocess.run(["tesseract", str(png), "-", "--psm", "11", "tsv"], capture_output=True, text=True)
     if out.returncode != 0:
@@ -290,6 +392,7 @@ def validate(path, channel, max_mb=None, skip_ocr=False):
         check_size(info, max_mb if max_mb is not None else spec["max_mb"]),
         check_flash(path, info),
         check_black(path),
+        check_pan_speed(path, info),
     ]
     if skip_ocr:
         results += [check("legibility", "skip", "--skip-ocr"), check("safe_zone", "skip", "--skip-ocr")]

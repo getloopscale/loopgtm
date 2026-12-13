@@ -1,4 +1,4 @@
-"""Behaviour tests for validate_demo.py. Run: python3 ops/renderer/test_validate_demo.py
+"""Behaviour tests for validate_demo.py. Run: python3 product-demo-video/tests/test_validate_demo.py
 
 Each test renders a short synthetic video with ffmpeg and checks the verdict of one check.
 Tests that need tesseract are skipped when it is missing.
@@ -145,6 +145,42 @@ class ValidateDemoTest(unittest.TestCase):
         make_video(video, f"drawtext=fontfile={FONT}:text='Create an invoice':fontsize=64:fontcolor=white:x=80:y=h-200", size="1080x1350", seconds=20)
         rc, checks = run(video, "feed")
         self.assertEqual(checks["safe_zone"]["status"], "skip")
+
+    def scrolling_page(self, name, y_expr, seconds=4, still_parts=""):
+        # A tall page of 32 px blocks of random grey, seen through a 1080x1920 window whose top
+        # follows y_expr (pixels, t in seconds). The blocks give every row its own texture.
+        video = self.tmp / name
+        source = ("nullsrc=s=34x200:r=30:d=1,geq=lum='random(1)*255':cb=128:cr=128,"
+                  "scale=1080:6400:flags=neighbor,loop=loop=-1:size=1,"
+                  f"crop=1080:1920:0:'{y_expr}',trim=duration={seconds},setpts=PTS-STARTPTS{still_parts}")
+        make_video(video, None, seconds=seconds, source=source)
+        return video
+
+    def test_pan_faster_than_the_peak_limit_fails(self):
+        # 7200 px/s is 240 px per frame at 30 fps, well over 100 px per frame at 1920.
+        video = self.scrolling_page("fast_pan.mp4", "min(t*7200\\,4400)")
+        rc, checks = run(video, "feed", "--skip-ocr")
+        self.assertEqual(checks["pan_speed"]["status"], "fail")
+        self.assertEqual(rc, 1)
+
+    def test_fast_pan_inside_a_card_with_a_still_caption_and_margin_fails(self):
+        # The layout of a short: a caption band above and a margin beside the moving page.
+        still = (",drawbox=x=0:y=0:w=iw:h=520:color=0xf2f0ec:t=fill"
+                 ",drawbox=x=0:y=0:w=380:h=ih:color=0xf2f0ec:t=fill")
+        video = self.scrolling_page("card_pan.mp4", "min(t*7200\\,4400)", still_parts=still)
+        rc, checks = run(video, "feed", "--skip-ocr")
+        self.assertEqual(checks["pan_speed"]["status"], "fail")
+
+    def test_pan_under_the_peak_limit_passes(self):
+        # 1500 px/s is 50 px per frame.
+        video = self.scrolling_page("slow_pan.mp4", "min(t*1500\\,4400)")
+        rc, checks = run(video, "feed", "--skip-ocr")
+        self.assertEqual(checks["pan_speed"]["status"], "pass")
+
+    def test_hard_cut_between_distant_parts_of_a_page_is_not_a_pan(self):
+        video = self.scrolling_page("cut.mp4", "if(lt(t\\,2)\\,0\\,4000)")
+        rc, checks = run(video, "feed", "--skip-ocr")
+        self.assertEqual(checks["pan_speed"]["status"], "pass")
 
     def test_missing_file_exits_2(self):
         proc = subprocess.run([sys.executable, str(SCRIPT), str(self.tmp / "nope.mp4"), "--channel", "feed"],

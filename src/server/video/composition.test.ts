@@ -6,6 +6,7 @@ import type { BrandKit } from '../../shared/brand'
 import { testKit } from '../brand/test-kit'
 import { LAYOUTS, inVerticalSafeArea } from './camera'
 import {
+  CAMERA_EASE,
   RATIOS,
   buildComposition,
   cameraMoves,
@@ -196,10 +197,18 @@ describe('the camera between two scenes', () => {
     scenes: focuses.map((focus) => ({ shot: 'S1', focus, caption: 'A caption long enough.' })),
   })
 
-  /** GSAP's power2.inOut. */
-  const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2)
+  /**
+   * GSAP's in-out eases, as gsap 3 defines them (power2 is cubic, not quadratic: a quadratic
+   * model passed this test while the rendered pans peaked 1.4 times over the limit).
+   */
+  const EASES: Record<string, (t: number) => number> = {
+    'power1.inOut': (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2),
+    'power2.inOut': (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2),
+    'sine.inOut': (t) => -(Math.cos(Math.PI * t) - 1) / 2,
+  }
+  const ease = EASES[CAMERA_EASE]!
 
-  it('never moves the page more than 100 px a frame at 1920 high, at its fastest', () => {
+  it('never moves the page more than 90 px a frame at 1920 high, at its fastest', () => {
     for (const ratio of ['9:16', '1:1', '16:9'] as const) {
       const moves = cameraMoves(along(['S1.3', 'S1.4', 'S1.5']), [tall], ratio).moves
       const pans = moves.filter((m) => m.duration > 0 && moves.indexOf(m) > 0)
@@ -211,15 +220,15 @@ describe('the camera between two scenes', () => {
         let peak = 0
         for (let f = 1; f <= frames; f++)
           peak = Math.max(peak, travel * (ease(f / frames) - ease((f - 1) / frames)))
-        expect(peak, ratio).toBeLessThanOrEqual((100 * RATIOS[ratio].height) / 1920 + 0.5)
+        expect(peak, ratio).toBeLessThanOrEqual((90 * RATIOS[ratio].height) / 1920 + 0.5)
       }
     }
   })
 
   it('cuts instead of a pan that would take longer than 1.6 s at that speed', () => {
-    const moves = cameraMoves(along(['S1.1', 'S1.4', 'S1.5']), [tall], '9:16').moves
-    const toFourth = moves.find((m) => m.cam.cy > 3000)!
-    expect(toFourth.duration).toBe(0)
+    const moves = cameraMoves(along(['S1.1', 'S1.6', 'S1.7']), [tall], '9:16').moves
+    const toSixth = moves.find((m) => m.cam.cy > 5000)!
+    expect(toSixth.duration).toBe(0)
   })
 })
 

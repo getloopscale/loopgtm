@@ -42,21 +42,29 @@ const TEXT_IN = 0.3
 const TEXT_OUT = 0.25
 /**
  * A pan's fastest frame moves the page at most 100 px at a 1920 px tall output (scaled to the
- * output's height), about 1.6 screens a second; power2.inOut peaks at twice its average speed, so
+ * output's height), about 1.6 screens a second; the ease's peak is a known multiple of its average, so
  * the duration follows from the distance. A pan that would need more than 1.6 s becomes a cut at
  * the scene's start: a long scroll in a 20 s short is dead time.
  */
 const PAN_MIN = 0.6
 const PAN_MAX = 1.6
-const PAN_PEAK_PX_AT_1920 = 100
+/** 10% under the 100 px a frame that validate_demo.py measures on the rendered file. */
+const PAN_PEAK_PX_AT_1920 = 90
 const FPS = 30
+/**
+ * The camera's ease, as GSAP names it, and its fastest speed as a multiple of its average. Sine
+ * peaks at pi/2; power2.inOut, which is cubic in GSAP, peaks near 3, so the same pan moved 1.4
+ * times faster than planned in the fourth render.
+ */
+export const CAMERA_EASE = 'sine.inOut'
+const EASE_PEAK = Math.PI / 2
 
 /** How long a move between two cameras takes at that speed, or 0 for a cut. */
 function panSeconds(from: Camera, to: Camera, ratio: Ratio): number {
   // The page moves |Δcy| capture pixels, drawn at about the larger scale.
   const travel = Math.abs(to.cy - from.cy) * Math.max(from.scale, to.scale)
   const peak = (PAN_PEAK_PX_AT_1920 * RATIOS[ratio].height) / 1920
-  const needed = Math.max(PAN_MIN, (2 * travel) / (peak * FPS))
+  const needed = Math.max(PAN_MIN, (EASE_PEAK * travel) / (peak * FPS))
   return needed > PAN_MAX ? 0 : Math.ceil(needed * 10) / 10
 }
 /**
@@ -555,7 +563,7 @@ export function buildComposition(input: {
     .map((m) =>
       m.duration === 0
         ? `      tl.set(cam, { cx: ${m.cam.cx.toFixed(1)}, cy: ${m.cam.cy.toFixed(1)}, ls: ${Math.log(m.cam.scale).toFixed(4)} }, ${m.at})`
-        : `      tl.to(cam, { cx: ${m.cam.cx.toFixed(1)}, cy: ${m.cam.cy.toFixed(1)}, ls: ${Math.log(m.cam.scale).toFixed(4)}, duration: ${m.duration}, ease: 'power2.inOut' }, ${m.at})`,
+        : `      tl.to(cam, { cx: ${m.cam.cx.toFixed(1)}, cy: ${m.cam.cy.toFixed(1)}, ls: ${Math.log(m.cam.scale).toFixed(4)}, duration: ${m.duration}, ease: '${CAMERA_EASE}' }, ${m.at})`,
     )
     .join('\n')
   // The first scene drifts in slowly under the hook, so frame 0 is already moving.
