@@ -34,11 +34,15 @@ import {
   type Shot,
   type VideoScript,
 } from './composition'
+import { defaultBrowserService, type BrowserService } from '../browser/service'
+import { captureApp, deniedPhrase, type AppCaptureOptions } from './app-capture'
 import { clipGeneratorFor, type ClipGenerator } from './generate'
 import { ratioFolder, rendererClient, type Renderer } from './renderer'
 
 /** How far down the site page the capture goes, in phone screens. */
 const SCREENS = 6
+/** Pages of a signed-in app the tour opens after its start page. */
+const APP_PAGES = 3
 /** Enough of each strategy document to know the personas, the voice and the colours. */
 const DOCUMENT_CHARS = 4000
 /** One render takes about 30 s on the production server (2026-12-04); this covers a slow one. */
@@ -73,6 +77,14 @@ type Deps = {
   dir?: string
   /** The paid clip; `{ off }` when it is not configured. */
   generator?: ClipGenerator | { off: string }
+  /** The bots' browser that films a signed-in app; null when the instance has none. */
+  browser?: BrowserService | null
+  captureApp?: (options: AppCaptureOptions) => Promise<Shot[]>
+}
+
+/** A shot without the elements that say their data is made up, so no scene can frame them. */
+function withoutDenied(shot: Shot): Shot {
+  return { ...shot, elements: shot.elements.filter((e) => deniedPhrase(e.text) === null) }
 }
 
 const CLIP_FILE = 'gen-1.mp4'
@@ -109,6 +121,12 @@ function clipInstruction(kit: BrandKit | undefined) {
     : ''
   return `Only when no screenshot can show what a scene needs (a place, an object, a mood), that one scene may use the shot "${GENERATED}" with a "prompt" for a 5 second silent clip: describe the shot and the camera move, with no ${orList(banned)} in it.${motion} It is paid, so use it at most once and only when it makes the story clearer.`
 }
+
+/** A capture as the script writer reads it: its ref, then each element it may frame. */
+const shotLines = (s: Shot) => [
+  `${s.ref}:`,
+  ...s.elements.map((e) => `- ${e.id}: ${JSON.stringify(e.text)}`),
+]
 
 export async function runMakeVideo(
   videoId: string,
@@ -161,14 +179,44 @@ export async function runMakeVideo(
 
     await mkdir(folder, { recursive: true })
     await extendLease()
-    const shots = await renderer.shots(video.id, project.siteUrl, SCREENS)
-    if (shots.length === 0) throw new Error(`No screenshot of ${project.siteUrl} showed any text`)
+    const siteShots = (await renderer.shots(video.id, project.siteUrl, SCREENS)).map(withoutDenied)
+    if (siteShots.length === 0) {
+      throw new Error(`No screenshot of ${project.siteUrl} showed any text`)
+    }
+    const appShots: Shot[] = []
+    if (project.videoAppUrl && project.videoAppProfile) {
+      const browser = deps.browser === undefined ? defaultBrowserService() : deps.browser
+      if (!browser) {
+        throw new Error(
+          `The project films its app at ${project.videoAppUrl}, but the bots browser is not set up on this instance (LOOPGTM_BROWSER_URL)`,
+        )
+      }
+      await extendLease()
+      appShots.push(
+        ...(
+          await (deps.captureApp ?? captureApp)({
+            service: browser,
+            profile: project.videoAppProfile,
+            appUrl: project.videoAppUrl,
+            dir: folder,
+            pages: APP_PAGES,
+            screens: SCREENS,
+          })
+        ).map(withoutDenied),
+      )
+    }
+    const shots = [...siteShots, ...appShots]
 
     const generated = !('off' in generator) && (await generator.available())
     const language = project.language === 'pt-BR' ? 'Brazilian Portuguese' : 'English'
     const system = [
       'You are the video agent of LoopGTM. You write the script of a short vertical video for TikTok, Instagram Reels and YouTube Shorts about the project, for one of its personas.',
       `The video shows the real site at phone size, edge to edge, with a camera that scrolls and moves onto one element per scene while your caption reads above it. Write ${MIN_SCENES} to ${MAX_SCENES} scenes that tell one story, in the order that tells it. Each scene names its capture ("shot") and the element the camera frames ("focus", an id from that capture's list such as "S1.3"); pick the element that proves the caption. Each scene frames a different element. Going down the page reads as a scroll, so keep that order and pick elements near each other: a jump of more than three screens becomes a cut.`,
+      ...(appShots.length > 0
+        ? [
+            'Besides the site, you have screens of the product itself, signed in (refs A1, A2...). The strongest videos show the product doing the job: open on the problem with the site, then prove it on the app screens. Moving to another screen is a cut, so keep each screen for consecutive scenes.',
+          ]
+        : []),
       'The hook is one or two short lines (each at most 24 characters) shown over the first screen from the first frame: a problem the persona has, in their words, or the result the video goes on to show. It only promises what the screens prove. The close is one line with what to do next; the site address is added under it, so do not write it.',
       "A caption is at most 72 characters: the viewer has to read it while the camera moves. It says what the framed element cannot say on its own (why it matters, what it does for the persona), never the element's own words again.",
       'Say only what the screens or the strategy documents show. Never invent a number, a customer, a price, a feature or a result. A number in the hook, a caption or the close must appear on a screen, written the same way.',
@@ -186,10 +234,13 @@ export async function runMakeVideo(
       video.topic ? `## What the video is about\n${video.topic}\n` : '',
       ...ready.map((d) => `## Document: ${d.kind}\n${d.content!.slice(0, DOCUMENT_CHARS)}\n`),
       '## Screens of the site, with the elements the camera can frame',
-      ...shots.flatMap((s) => [
-        `${s.ref}:`,
-        ...s.elements.map((e) => `- ${e.id}: ${JSON.stringify(e.text)}`),
-      ]),
+      ...siteShots.flatMap(shotLines),
+      ...(appShots.length
+        ? [
+            '## Screens of the app, signed in, with the elements the camera can frame',
+            ...appShots.flatMap(shotLines),
+          ]
+        : []),
     ].join('\n')
     const write =
       deps.write ??

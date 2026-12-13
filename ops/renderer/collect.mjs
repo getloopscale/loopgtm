@@ -1,0 +1,119 @@
+// What a capture of a page holds, shared by the render service (public sites, its own Chrome) and
+// the app (a signed-in app, in the bots' Chrome). The two functions that run inside the page take
+// one argument, so both Puppeteer's and Playwright's evaluate can call them; the rest is plain data
+// work, tested without a browser.
+
+/** A phone screen: 432 by 768 CSS pixels at 3x is a 1296 by 2304 image. */
+export const PHONE = { width: 432, height: 768, deviceScaleFactor: 3 }
+/** The elements of a capture the camera can frame, at most this many. */
+export const MAX_ELEMENTS = 60
+
+/**
+ * Runs in the page. The page becomes one tall picture the camera scrolls through, so a bar fixed to
+ * the screen stays at the top of the page instead of covering every part of it. Returns the height
+ * to capture, at most `max` CSS pixels.
+ */
+export function flattenPage({ max }) {
+  for (const el of document.querySelectorAll('body *')) {
+    const position = getComputedStyle(el).position
+    if (position === 'fixed') el.style.setProperty('position', 'absolute', 'important')
+    if (position === 'sticky') el.style.setProperty('position', 'relative', 'important')
+  }
+  window.scrollTo(0, 0)
+  return Math.min(document.documentElement.scrollHeight, max)
+}
+
+/**
+ * Runs in the page. Every block of text wholly on the captured part of the page, with its box in
+ * page pixels and the box of the card it belongs to; a block inside another one is dropped, so the
+ * same words are not offered twice. Also the links of the page, with their text, so the app can pick
+ * the next pages of a signed-in tour.
+ */
+export function collectPage({ max, bottom }) {
+  const blocks = []
+  for (const el of document.querySelectorAll(
+    'h1,h2,h3,h4,p,li,button,a,label,blockquote,figcaption,td,th,[role=button]',
+  )) {
+    const text = (el.innerText ?? '').replace(/\s+/g, ' ').trim()
+    const b = el.getBoundingClientRect()
+    const top = b.top + window.scrollY
+    const whole =
+      top >= 0 && top + b.height <= bottom && b.left >= 0 && b.right <= window.innerWidth
+    if (!whole || text.length < 2 || text.length > 220 || b.width < 24 || b.height < 12) continue
+    const style = getComputedStyle(el)
+    if (style.visibility === 'hidden' || Number(style.opacity) === 0) continue
+    blocks.push({ el, text, box: { x: b.left, y: top, w: b.width, h: b.height } })
+  }
+  // The card or section a block belongs to: the nearest ancestor drawn as a box (a background
+  // unlike the page's, or a border) that still fits in 70% of a screen.
+  const pageBackground = getComputedStyle(document.body).backgroundColor
+  const drawnAsBox = (el) => {
+    const style = getComputedStyle(el)
+    const background = style.backgroundColor
+    const filled =
+      background !== 'rgba(0, 0, 0, 0)' &&
+      background !== 'transparent' &&
+      background !== pageBackground
+    return filled || parseFloat(style.borderTopWidth) > 0 || parseFloat(style.borderLeftWidth) > 0
+  }
+  const groupOf = (el) => {
+    for (let up = el.parentElement; up && up !== document.body; up = up.parentElement) {
+      const b = up.getBoundingClientRect()
+      if (b.height > window.innerHeight * 0.7) return undefined
+      if (drawnAsBox(up)) return { x: b.left, y: b.top + window.scrollY, w: b.width, h: b.height }
+    }
+    return undefined
+  }
+  const seen = new Set()
+  const kept = blocks.filter((b) => {
+    if (blocks.some((o) => o !== b && o.el.contains(b.el))) return false
+    if (seen.has(b.text)) return false
+    seen.add(b.text)
+    return true
+  })
+  const links = [...document.querySelectorAll('a[href]')].map((a) => ({
+    href: a.href,
+    text: (a.innerText ?? '').replace(/\s+/g, ' ').trim().slice(0, 80),
+  }))
+  return {
+    text: kept
+      .map((b) => b.text)
+      .join(' | ')
+      .slice(0, 4000),
+    elements: kept.slice(0, max).map(({ el, text, box }) => ({ text, box, group: groupOf(el) })),
+    links,
+    signIn: Boolean(document.querySelector('input[type=password]')),
+  }
+}
+
+/** Whether a group box holds the element with room to spare: a stray border line does not. */
+export const encloses = (g, b) =>
+  g.x <= b.x + 1 &&
+  g.y <= b.y + 1 &&
+  g.x + g.w >= b.x + b.w - 1 &&
+  g.y + g.h >= b.y + b.h - 1 &&
+  g.h > b.h + 8
+
+/** A box in CSS pixels as capture pixels. */
+export const scaled = (b, k) => ({ x: b.x * k, y: b.y * k, w: b.w * k, h: b.h * k })
+
+/**
+ * The shot the app's composer takes, from what collectPage found: boxes in capture pixels, ids
+ * under the shot's ref. Null when the page showed too little text to film.
+ */
+export function toShot(found, { ref, file, height, scale = PHONE.deviceScaleFactor }) {
+  if (found.text.length < 20 || found.elements.length === 0) return null
+  return {
+    ref,
+    file,
+    text: found.text,
+    width: PHONE.width * scale,
+    height: Math.round(height * scale),
+    elements: found.elements.map((e, i) => ({
+      id: `${ref}.${i + 1}`,
+      text: e.text.slice(0, 160),
+      box: scaled(e.box, scale),
+      ...(e.group && encloses(e.group, e.box) ? { group: scaled(e.group, scale) } : {}),
+    })),
+  }
+}
