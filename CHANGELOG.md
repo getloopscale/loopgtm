@@ -8,6 +8,16 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-13
+
+### Added
+
+- The meeting page shows how many tokens the meeting used, next to its calls and cost, so a meeting on the subscription, whose price is unknown, still says what it used (#136).
+
+### Fixed
+
+- Model calls that end with a structured answer (meetings, strategy documents, release notes, the chat routers) are booked in the usage ledger with the tokens the provider reported, instead of 0 (#136).
+
 ## [0.31.2] - 2026-12-12
 
 ### Fixed
@@ -844,7 +854,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.31.2...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.32.0...develop
+[0.32.0]: https://github.com/getloopscale/loopgtm/compare/v0.31.2...v0.32.0
 [0.31.2]: https://github.com/getloopscale/loopgtm/compare/v0.31.1...v0.31.2
 [0.31.1]: https://github.com/getloopscale/loopgtm/compare/v0.31.0...v0.31.1
 [0.31.0]: https://github.com/getloopscale/loopgtm/compare/v0.30.0...v0.31.0

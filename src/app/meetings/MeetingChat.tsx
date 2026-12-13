@@ -851,6 +851,11 @@ function Rail({
           maximumFractionDigits: 2,
         }).format(meeting.costUsd),
       )
+  const tokens = c.tokens(
+    new Intl.NumberFormat(language, { notation: 'compact', maximumFractionDigits: 1 }).format(
+      meeting.inputTokens + meeting.outputTokens,
+    ),
+  )
   return (
     <aside
       aria-label={c.thread}
@@ -934,7 +939,7 @@ function Rail({
       </RailSection>
       <RailSection title={c.costHead}>
         <p className="text-xs text-muted-foreground">
-          {c.calls(meeting.callsUsed, meeting.callBudget)} · {cost}
+          {c.calls(meeting.callsUsed, meeting.callBudget)} · {tokens} · {cost}
         </p>
         <div
           role="meter"

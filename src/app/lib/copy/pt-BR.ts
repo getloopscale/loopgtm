@@ -1433,6 +1433,7 @@ export const ptBR: Copy = {
     participants: 'Na mesa',
     convener: 'conduz',
     calls: (used: number, budget: number) => `${used} de ${budget} chamadas de modelo`,
+    tokens: (n: string) => `${n} tokens`,
     cost: (usd: string) => `${usd} gastos`,
     costUnknown: 'custo desconhecido',
     actions: 'Ações, por ICE',

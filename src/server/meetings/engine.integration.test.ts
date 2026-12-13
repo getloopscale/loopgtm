@@ -13,7 +13,15 @@ import { MEETING_CHANNEL } from '../../shared/meetings'
 import { runMeeting, type EngineDeps } from './engine'
 import { MeetingActiveError, startMeeting } from './start'
 import { listMeetings } from './store'
-import { fakeRun, fiveActions, testAction, testPackDeps, validScript } from './test-kit'
+import {
+  FAKE_INPUT_TOKENS,
+  FAKE_OUTPUT_TOKENS,
+  fakeRun,
+  fiveActions,
+  testAction,
+  testPackDeps,
+  validScript,
+} from './test-kit'
 
 const url = process.env.DATABASE_URL
 
@@ -92,6 +100,18 @@ describe.skipIf(!url)('a meeting of bots, in Postgres', () => {
       await db.delete(schema.projects).where(inArray(schema.projects.id, created))
     }
     await pool?.end()
+  })
+
+  it('adds up the tokens the provider reported for every call of the meeting', async () => {
+    const projectId = await newProject('tokens')
+    const id = await called(projectId)
+    await runMeeting(db, id, deps(fakeRun(validScript(fiveActions())).run))
+    const meeting = await meetingOf(id)
+    expect(meeting.callsUsed).toBe(10)
+    expect([meeting.inputTokens, meeting.outputTokens]).toEqual([
+      10 * FAKE_INPUT_TOKENS,
+      10 * FAKE_OUTPUT_TOKENS,
+    ])
   })
 
   it('makes 3 + 3 + 3 + 1 calls with three bots, stores 10 turns and closes with ranked actions', async () => {

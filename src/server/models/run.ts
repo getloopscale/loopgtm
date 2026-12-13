@@ -3,6 +3,7 @@ import {
   AgentRunner,
   compileAgentDefinition,
   createResultCapture,
+  type BudgetTracker,
 } from 'loopzero-agents'
 import { Provider } from 'loopzero-sdk'
 import { resolveProvider } from 'loopzero/server/agent'
@@ -12,7 +13,7 @@ import { getDb } from '../db'
 import { recordUsage, usageOfRun } from '../usage/ledger'
 import { withModelFallback, type ModelChoice } from './fallback'
 import { agentModel } from './model'
-import { NoResultError, settleRun, stoppingCapture } from './settle'
+import { NoResultError, settleRun, stoppingCapture, type RunReport } from './settle'
 
 /** Who a model call is for, so the usage ledger can add it up per agent and project. */
 export type Ledger = { agent: string; projectId: string | null }
@@ -31,6 +32,40 @@ export async function recordModelRun(
     model: rest.join('/') || model,
     ...usageOfRun(run),
   })
+}
+
+/**
+ * Adds up the tokens the provider reports after each model completion of one run. A run stopped at
+ * its valid answer, which is how every structured call ends, reports no usage of its own, so until
+ * this meter the ledger booked those calls at 0 tokens. The tracker only reads: it never refuses a
+ * round, and the run's USD ceiling stays the runner's `budget`.
+ */
+export function usageMeter() {
+  let inputTokens = 0
+  let outputTokens = 0
+  let reports = 0
+  const tracker: BudgetTracker = {
+    track(event) {
+      reports += 1
+      if (event.type === 'input') inputTokens += event.tokens
+      if (event.type === 'output') outputTokens += event.tokens
+    },
+    check: () => ({ allowed: true }),
+    getTotal: () => ({ tokens: inputTokens + outputTokens }),
+  }
+  return {
+    tracker,
+    /** The run's report with the tokens the provider gave, or the run's own when it gave none. */
+    report(run: RunReport | undefined): RunReport {
+      if (reports === 0) return run ?? { cost: 0, costUnknown: true, tokens: 0 }
+      return {
+        ...(run ?? { cost: 0, costUnknown: true }),
+        tokens: inputTokens + outputTokens,
+        tokensInput: inputTokens,
+        tokensOutput: outputTokens,
+      }
+    },
+  }
 }
 
 /**
@@ -56,16 +91,26 @@ export async function runForResult<T>(input: {
   onRefused?: (message: string) => void
   /** The models to run on, the main one first; only the configured model unless given. */
   choices?: readonly ModelChoice[]
-}): Promise<{ result: T; model: string; cost: number; costUnknown: boolean }> {
+}): Promise<RunOutcome<T>> {
   const choices = input.choices ?? [{ model: agentModel(input.env) }]
   const { value } = await withModelFallback(choices, (choice) => runOnce(input, choice))
   return value
 }
 
+/** A structured call's answer, the model it ran on, and what it cost in USD and tokens. */
+export type RunOutcome<T> = {
+  result: T
+  model: string
+  cost: number
+  costUnknown: boolean
+  inputTokens: number
+  outputTokens: number
+}
+
 async function runOnce<T>(
   input: Parameters<typeof runForResult<T>>[0],
   choice: ModelChoice,
-): Promise<{ result: T; model: string; cost: number; costUnknown: boolean }> {
+): Promise<RunOutcome<T>> {
   const { model } = choice
   const capture = createResultCapture(input.schema)
   const compiled = compileAgentDefinition(
@@ -84,6 +129,7 @@ async function runOnce<T>(
   const apiKey =
     choice.apiKey ?? resolveProvider(compiled.model, { plugins: compiled.plugins }).apiKey
   const done = new AbortController()
+  const meter = usageMeter()
   let refused = 0
   const { result, run } = await settleRun(
     capture,
@@ -91,6 +137,7 @@ async function runOnce<T>(
       runner.run(input.message, {
         apiKey,
         budget: input.budgetUsd ?? 2,
+        budgetTracker: meter.tracker,
         signal: input.signal ? AbortSignal.any([input.signal, done.signal]) : done.signal,
         sdkTools: [
           stoppingCapture(
@@ -107,7 +154,7 @@ async function runOnce<T>(
   ).catch(async (error: unknown) => {
     if (error instanceof NoResultError) {
       // The run cost what it cost even with no answer, and its stop reason is the only clue (#66).
-      await recordModelRun(input.ledger, model, error.run)
+      await recordModelRun(input.ledger, model, meter.report(error.run))
       console.warn(
         JSON.stringify({
           event: 'model_no_result',
@@ -124,13 +171,16 @@ async function runOnce<T>(
     }
     throw error
   })
-  // A run stopped or failed after a valid answer reports no usage: the call counts with no tokens.
-  await recordModelRun(input.ledger, model, run ?? { cost: 0, costUnknown: true, tokens: 0 })
+  const report = meter.report(run)
+  await recordModelRun(input.ledger, model, report)
+  const usage = usageOfRun(report)
   return {
     result,
     model,
     cost: run?.cost ?? 0,
     costUnknown: !run || (run as { costUnknown?: boolean }).costUnknown === true,
+    inputTokens: usage.inputTokens,
+    outputTokens: usage.outputTokens,
   }
 }
 
