@@ -10,7 +10,7 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ### Added
 
-- A video scene can tap a button or type into a field of the filmed screen. A touch comes in and presses, and typed text appears in the field's own font and colours, one letter at a time. Both are drawn over the capture, so nothing reaches the app (#PRNUM).
+- A video scene can tap a button or type into a field of the filmed screen. A touch comes in and presses, and typed text appears in the field's own font and colours, one letter at a time. Both are drawn over the capture, so nothing reaches the app (#153).
 
 ## [0.34.0] - 2026-12-13
 
