@@ -31,10 +31,31 @@ export function flattenPage({ max }) {
  */
 export function collectPage({ max, bottom }) {
   const blocks = []
+  const FIELD =
+    'input:not([type=hidden]):not([type=password]):not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=button]),textarea'
+  const CONTROL = 'button,a,[role=button],input[type=submit],input[type=button]'
+  // The colour a field is drawn on: its own, or the first one behind it that is not transparent.
+  const backgroundOf = (el) => {
+    for (let at = el; at; at = at.parentElement) {
+      const color = getComputedStyle(at).backgroundColor
+      if (color !== 'rgba(0, 0, 0, 0)' && color !== 'transparent') return color
+    }
+    return 'rgb(255, 255, 255)'
+  }
   for (const el of document.querySelectorAll(
-    'h1,h2,h3,h4,p,li,button,a,label,blockquote,figcaption,td,th,[role=button]',
+    `h1,h2,h3,h4,p,li,button,a,label,blockquote,figcaption,td,th,[role=button],${FIELD}`,
   )) {
-    const text = (el.innerText ?? '').replace(/\s+/g, ' ').trim()
+    const isField = el.matches(FIELD)
+    const text = (
+      isField
+        ? el.getAttribute('placeholder') ||
+          el.getAttribute('aria-label') ||
+          el.getAttribute('name') ||
+          ''
+        : (el.innerText ?? '')
+    )
+      .replace(/\s+/g, ' ')
+      .trim()
     const b = el.getBoundingClientRect()
     const top = b.top + window.scrollY
     const whole =
@@ -42,7 +63,20 @@ export function collectPage({ max, bottom }) {
     if (!whole || text.length < 2 || text.length > 220 || b.width < 24 || b.height < 12) continue
     const style = getComputedStyle(el)
     if (style.visibility === 'hidden' || Number(style.opacity) === 0) continue
-    blocks.push({ el, text, box: { x: b.left, y: top, w: b.width, h: b.height } })
+    // A field a person cannot use (tiny, out of the tab order, hidden from assistive tech) is a
+    // trap for spam bots, not something to type into.
+    if (isField && (b.width < 80 || el.tabIndex < 0 || el.closest('[aria-hidden=true]'))) continue
+    const kind = isField ? 'field' : el.matches(CONTROL) ? 'control' : 'text'
+    const field = isField
+      ? {
+          background: backgroundOf(el),
+          color: style.color,
+          font: style.fontFamily,
+          fontPx: parseFloat(style.fontSize),
+          padPx: parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth),
+        }
+      : undefined
+    blocks.push({ el, text, kind, field, box: { x: b.left, y: top, w: b.width, h: b.height } })
   }
   // The card or section a block belongs to: the nearest ancestor drawn as a box (a background
   // unlike the page's, or a border) that still fits in 70% of a screen.
@@ -66,7 +100,8 @@ export function collectPage({ max, bottom }) {
   }
   const seen = new Set()
   const kept = blocks.filter((b) => {
-    if (blocks.some((o) => o !== b && o.el.contains(b.el))) return false
+    // A field stays even inside a label or a card: it is what a scene types into.
+    if (b.kind !== 'field' && blocks.some((o) => o !== b && o.el.contains(b.el))) return false
     if (seen.has(b.text)) return false
     seen.add(b.text)
     return true
@@ -80,7 +115,9 @@ export function collectPage({ max, bottom }) {
       .map((b) => b.text)
       .join(' | ')
       .slice(0, 4000),
-    elements: kept.slice(0, max).map(({ el, text, box }) => ({ text, box, group: groupOf(el) })),
+    elements: kept
+      .slice(0, max)
+      .map(({ el, text, kind, field, box }) => ({ text, kind, field, box, group: groupOf(el) })),
     links,
     signIn: Boolean(document.querySelector('input[type=password]')),
   }
@@ -113,6 +150,10 @@ export function toShot(found, { ref, file, height, scale = PHONE.deviceScaleFact
       id: `${ref}.${i + 1}`,
       text: e.text.slice(0, 160),
       box: scaled(e.box, scale),
+      ...(e.kind && e.kind !== 'text' ? { kind: e.kind } : {}),
+      ...(e.field
+        ? { field: { ...e.field, fontPx: e.field.fontPx * scale, padPx: e.field.padPx * scale } }
+        : {}),
       ...(e.group && encloses(e.group, e.box) ? { group: scaled(e.group, scale) } : {}),
     })),
   }

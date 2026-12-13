@@ -8,6 +8,12 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-13
+
+### Added
+
+- A video scene can tap a button or type into a field of the filmed screen. A touch comes in and presses, and typed text appears in the field's own font and colours, one letter at a time. Both are drawn over the capture, so nothing reaches the app (#153).
+
 ## [0.34.0] - 2026-12-13
 
 ### Added
@@ -888,7 +894,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.34.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.35.0...develop
+[0.35.0]: https://github.com/getloopscale/loopgtm/compare/v0.34.0...v0.35.0
 [0.34.0]: https://github.com/getloopscale/loopgtm/compare/v0.33.1...v0.34.0
 [0.33.1]: https://github.com/getloopscale/loopgtm/compare/v0.33.0...v0.33.1
 [0.33.0]: https://github.com/getloopscale/loopgtm/compare/v0.32.1...v0.33.0

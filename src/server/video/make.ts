@@ -125,7 +125,7 @@ function clipInstruction(kit: BrandKit | undefined) {
 /** A capture as the script writer reads it: its ref, then each element it may frame. */
 const shotLines = (s: Shot) => [
   `${s.ref}:`,
-  ...s.elements.map((e) => `- ${e.id}: ${JSON.stringify(e.text)}`),
+  ...s.elements.map((e) => `- ${e.id}${e.kind ? ` [${e.kind}]` : ''}: ${JSON.stringify(e.text)}`),
 ]
 
 export async function runMakeVideo(
@@ -215,6 +215,7 @@ export async function runMakeVideo(
       ...(appShots.length > 0
         ? [
             'Besides the site, you have screens of the product itself, signed in (refs A1, A2...). The strongest videos show the product doing the job: open on the problem with the site, then prove it on the app screens. Moving to another screen is a cut, so keep each screen for consecutive scenes.',
+            'A scene on an app screen may show the product in use: "tap": true touches the [control] or [field] it frames, and "type" is a short input (up to 40 characters, in the persona\'s words, no number the screens do not show) typed into the [field] it frames. Nothing reaches the app: the touch and the typing are drawn over the screen. Use them where they show what the caption claims, at most twice in a video.',
           ]
         : []),
       'The hook is one or two short lines (each at most 24 characters) shown over the first screen from the first frame: a problem the persona has, in their words, or the result the video goes on to show. It only promises what the screens prove. The close is one line with what to do next; the site address is added under it, so do not write it.',

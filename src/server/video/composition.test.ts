@@ -10,6 +10,7 @@ import {
   RATIOS,
   buildComposition,
   cameraMoves,
+  interactions,
   fullyVisible,
   hookSize,
   kitVideoBrand,
@@ -484,5 +485,129 @@ describe('a project with a brand kit', () => {
         siteHost: 'getloopscale.com',
       }),
     ).toThrow(/palette/)
+  })
+})
+
+describe('a scene that taps or types on the app', () => {
+  const FIELD = {
+    background: 'rgb(24, 26, 27)',
+    color: 'rgb(231, 230, 224)',
+    font: '"Inter Display", sans-serif',
+    fontPx: 48,
+    padPx: 36,
+  }
+  /** An app screen with a heading, a search field and a button. */
+  const app: Shot = {
+    ref: 'A1',
+    file: 'app-a1.png',
+    text: 'Agents | Search agents | New agent',
+    width: 1296,
+    height: 2304,
+    elements: [
+      { id: 'A1.1', text: 'Agents', box: { x: 72, y: 200, w: 600, h: 120 } },
+      {
+        id: 'A1.2',
+        text: 'Search agents',
+        kind: 'field',
+        field: FIELD,
+        box: { x: 72, y: 500, w: 1150, h: 132 },
+      },
+      { id: 'A1.3', text: 'New agent', kind: 'control', box: { x: 72, y: 900, w: 400, h: 132 } },
+    ],
+  }
+  const withApp = [shots[0]!, app]
+  const typing: VideoScript = {
+    ...script,
+    scenes: [
+      script.scenes[0]!,
+      { shot: 'A1', focus: 'A1.2', caption: 'Find the one that broke.', type: 'refund bot' },
+      { shot: 'A1', focus: 'A1.3', caption: 'Start a new one from here.', tap: true },
+    ],
+  }
+
+  it('accepts typing into a field and a tap on a control', () => {
+    expect(scriptSchema(withApp).safeParse(typing).success).toBe(true)
+  })
+
+  it('types only into a field, never into text or a button', () => {
+    const wrong = {
+      ...typing,
+      scenes: [typing.scenes[0]!, { ...typing.scenes[1]!, focus: 'A1.1' }, typing.scenes[2]!],
+    }
+    expect(scriptSchema(withApp).safeParse(wrong).success).toBe(false)
+  })
+
+  it('taps only a control or a field, never plain text', () => {
+    const wrong = {
+      ...typing,
+      scenes: [typing.scenes[0]!, typing.scenes[1]!, { ...typing.scenes[2]!, focus: 'A1.1' }],
+    }
+    expect(scriptSchema(withApp).safeParse(wrong).success).toBe(false)
+  })
+
+  it('types no number the screens do not show', () => {
+    const wrong = {
+      ...typing,
+      scenes: [typing.scenes[0]!, { ...typing.scenes[1]!, type: 'order 4471' }, typing.scenes[2]!],
+    }
+    expect(scriptSchema(withApp).safeParse(wrong).success).toBe(false)
+  })
+
+  it('finishes typing and holds it before the caption goes, in every ratio', () => {
+    for (const ratio of ['9:16', '1:1', '16:9'] as const) {
+      const t = timeline(typing)
+      const typed = interactions(typing, withApp, ratio, t).find((i) => i.kind === 'type')!
+      expect(typed.done, ratio).toBeLessThanOrEqual(t.scenes[1]!.end - 0.25 - 0.5)
+      expect(typed.at, ratio).toBeGreaterThanOrEqual(
+        cameraMoves(typing, withApp, ratio, t).marks[1]!.at,
+      )
+    }
+  })
+
+  it('draws the typed text over the field in its own look, one letter at a time', () => {
+    const html = build({ script: typing, shots: withApp })
+    expect(html).toContain('id="typed-2"')
+    expect(html).toContain('background:rgb(24, 26, 27)')
+    expect(html).toContain("font-family:'Inter Display', sans-serif")
+    expect(html.match(/class="ch"/g)).toHaveLength('refund bot'.length)
+    expect(html).toContain('id="touch-2"')
+    expect(html).toContain('id="touch-3"')
+  })
+
+  it('escapes typed text', () => {
+    const html = build({
+      script: {
+        ...typing,
+        scenes: [typing.scenes[0]!, { ...typing.scenes[1]!, type: '<b>x</b>' }, typing.scenes[2]!],
+      },
+      shots: withApp,
+    })
+    expect(html).not.toContain('<b>x')
+  })
+})
+
+describe('the touch after a tap', () => {
+  it('leaves soon after it presses, so it does not hide the words under it', () => {
+    const app: Shot = {
+      ...shots[1]!,
+      elements: [shots[1]!.elements[0]!, { ...shots[1]!.elements[1]!, kind: 'control' }],
+    }
+    const tapping: VideoScript = {
+      ...script,
+      scenes: [script.scenes[0]!, script.scenes[1]!, { ...script.scenes[2]!, tap: true }],
+    }
+    const [tap] = interactions(tapping, [shots[0]!, app], '9:16')
+    expect(tap!.leaves).toBeLessThanOrEqual(tap!.press + 0.6)
+    expect(
+      buildComposition({
+        script: tapping,
+        shots: [shots[0]!, app],
+        ratio: '9:16',
+        name: 'X',
+        siteHost: 'x.test',
+      }),
+    ).toContain(
+      `tl.to('#touch-3', { opacity: 0, duration: 0.2, ease: 'power2.in' }, ${tap!.leaves})`,
+    )
   })
 })

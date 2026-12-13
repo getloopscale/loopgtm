@@ -92,7 +92,16 @@ export const GENERATED = 'GEN'
  * box of the card or section it belongs to (the nearest ancestor with a background or a border,
  * when one fits on a screen), which the spotlight lights so the proof under a heading is seen.
  */
-export type ShotElement = { id: string; text: string; box: Rect; group?: Rect }
+export type ShotElement = {
+  id: string
+  text: string
+  box: Rect
+  group?: Rect
+  /** A field a scene may type into, or a control it may tap; plain text has no kind. */
+  kind?: 'control' | 'field'
+  /** How a field is drawn, so typed text is drawn over it the same way (capture pixels). */
+  field?: { background: string; color: string; font: string; fontPx: number; padPx: number }
+}
 
 /** One phone screen of the site or app, captured at three device pixels per CSS pixel. */
 export type Shot = {
@@ -144,6 +153,8 @@ export function scriptSchema(shots: Shot[], opts: { generated?: boolean; kit?: b
   const shown = shots.map((s) => s.text).join(' ')
   const knownNumber = (text: string) => numbersIn(text).every((n) => shown.includes(n))
   const NUMBER_RULE = 'Every number must be one a captured screen shows, written the same way'
+  const elementOf = (s: { shot: string; focus?: string }) =>
+    byRef.get(s.shot)?.elements.find((e) => e.id === s.focus)
   const words = z.object({
     title: z.string().min(3).max(100),
     persona: z.string().min(3).max(200),
@@ -164,6 +175,16 @@ export function scriptSchema(shots: Shot[], opts: { generated?: boolean; kit?: b
             highlight: z.string().min(2).max(40).optional(),
             /** What a generated clip shows; only for the GEN shot. */
             prompt: z.string().min(20).max(400).optional(),
+            /** A touch on the framed control or field, drawn over the capture. */
+            tap: z.boolean().optional(),
+            /** Text typed into the framed field, drawn over the capture; the app never gets it. */
+            type: z.string().min(2).max(40).refine(knownNumber, NUMBER_RULE).optional(),
+          })
+          .refine((s) => !s.type || elementOf(s)?.kind === 'field', {
+            message: 'type goes only with a focus that is a field',
+          })
+          .refine((s) => !s.tap || Boolean(elementOf(s)?.kind), {
+            message: 'tap goes only with a focus that is a control or a field',
           })
           .refine((s) => !s.highlight || s.caption.includes(s.highlight), {
             message: 'The highlight is a part of its caption, copied exactly',
@@ -213,6 +234,8 @@ export type VideoScript = Omit<z.infer<ReturnType<typeof scriptSchema>>, 'scenes
     caption: string
     highlight?: string
     prompt?: string
+    tap?: boolean
+    type?: string
   }[]
 } & Partial<z.infer<typeof scriptLook>>
 
@@ -380,7 +403,12 @@ export function timeline(script: VideoScript): Timeline {
   const hook = { id: 'hook', text: hookText, start: 0, end: hookEnd, in: 0, out: TEXT_OUT }
   let at = hookEnd
   const scenes = script.scenes.map((scene, i) => {
-    const duration = tenth(Math.max(3, TEXT_IN + readSeconds(scene.caption) + TEXT_OUT + 0.4))
+    const base = Math.max(3, TEXT_IN + readSeconds(scene.caption) + TEXT_OUT + 0.4)
+    // A tap or typing comes after the camera lands, so the scene leaves room for the longest pan.
+    const acting = actingSeconds(scene)
+    const duration = tenth(
+      acting ? Math.max(base + acting, PAN_MAX + LAND_PAUSE + acting + TEXT_OUT) : base,
+    )
     const start = i === 0 ? 0 : at
     const end = tenth(at + duration)
     const captionStart = tenth(at - CAPTION_OVERLAP)
@@ -420,6 +448,76 @@ export function timeline(script: VideoScript): Timeline {
     logo: { start: closeEnd, end: total },
   }
 }
+
+/** Pause between the camera landing and the touch coming in. */
+const LAND_PAUSE = 0.2
+/** The touch travels in, then presses. */
+const TOUCH_TRAVEL = 0.45
+/** Typing starts this long after the press, at this many characters a second. */
+const TYPE_AFTER_TAP = 0.25
+const TYPE_CPS = 12
+/** Typed text stays whole this long before the scene's caption goes. */
+const TYPE_HOLD = 0.5
+
+/** How long a scene's tap or typing takes once its camera has landed. */
+function actingSeconds(scene: { tap?: boolean; type?: string }) {
+  if (scene.type)
+    return LAND_PAUSE + TOUCH_TRAVEL + TYPE_AFTER_TAP + scene.type.length / TYPE_CPS + TYPE_HOLD
+  if (scene.tap) return LAND_PAUSE + TOUCH_TRAVEL + 0.5
+  return 0
+}
+
+/** A tap or typing of a scene: when the touch comes in, presses, and the typing is done. */
+export type Interaction = {
+  scene: number
+  kind: 'tap' | 'type'
+  layer: string
+  element: ShotElement
+  at: number
+  press: number
+  /** When the touch is gone: soon after the press, as a thumb lifts, so no words stay hidden. */
+  leaves: number
+  done: number
+}
+
+/** The taps and typing of a script, timed from when each scene's camera lands. */
+export function interactions(
+  script: VideoScript,
+  shots: Shot[],
+  ratio: Ratio,
+  t: Timeline = timeline(script),
+): Interaction[] {
+  const { marks } = cameraMoves(script, shots, ratio, t)
+  const byRef = new Map(shots.map((s) => [s.ref, s]))
+  return script.scenes.flatMap((scene, i) => {
+    if (!scene.tap && !scene.type) return []
+    const mark = marks.find((m) => m.scene === i + 1)
+    const element = byRef.get(scene.shot)?.elements.find((e) => e.id === scene.focus)
+    if (!mark || !element) return []
+    const at = tenth(mark.at + LAND_PAUSE)
+    const press = tenth(at + TOUCH_TRAVEL)
+    const leaves = tenth(press + (scene.type ? TYPE_AFTER_TAP : 0.4))
+    const done = scene.type
+      ? Math.round((press + TYPE_AFTER_TAP + scene.type.length / TYPE_CPS) * 100) / 100
+      : press
+    return [
+      {
+        scene: i + 1,
+        kind: scene.type ? 'type' : 'tap',
+        layer: scene.shot,
+        element,
+        at,
+        press,
+        leaves,
+        done,
+      },
+    ]
+  })
+}
+
+/** A colour the page computed, only as rgb() or rgba(), so nothing else reaches a style attribute. */
+const SAFE_COLOR = /^rgba?\([\d.,\s%]+\)$/
+const safeColor = (c: string, fallback: string) => (SAFE_COLOR.test(c) ? c : fallback)
 
 /** How long a text window shows its text whole, after it came in and before it goes out. */
 export const fullyVisible = (w: TextWindow) => w.end - w.out - (w.start + w.in)
@@ -530,6 +628,20 @@ export function buildComposition(input: {
         `<div class="mark" id="mark-${m.scene}" style="${px({ x: m.box.x - MARK_PAD, y: m.box.y - MARK_PAD, w: m.box.w + 2 * MARK_PAD, h: m.box.h + 2 * MARK_PAD })}"></div>`,
     )
     .join('')
+  const acts = interactions(script, shots, ratio, t)
+  const TOUCH = 88
+  const actDivs = acts
+    .map((a) => {
+      const { box } = a.element
+      const touch = `<div class="touch" id="touch-${a.scene}" style="${px({ x: box.x + box.w / 2 - TOUCH / 2, y: box.y + box.h / 2 - TOUCH / 2, w: TOUCH, h: TOUCH })}"><div class="ripple" id="ripple-${a.scene}"></div></div>`
+      const scene = script.scenes[a.scene - 1]!
+      const field = a.element.field
+      if (a.kind !== 'type' || !field || !scene.type) return touch
+      const inset = 4
+      const typed = `<div class="typed" id="typed-${a.scene}" style="${px({ x: box.x + inset, y: box.y + inset, w: box.w - 2 * inset, h: box.h - 2 * inset })};background:${safeColor(field.background, 'rgb(255, 255, 255)')};color:${safeColor(field.color, 'rgb(17, 17, 17)')};font-family:${safeFontList(field.font.replace(/"/g, "'"))};font-size:${Math.round(field.fontPx)}px;padding-left:${Math.max(0, Math.round(field.padPx - inset))}px">${[...scene.type].map((c) => `<span class="ch">${escapeHtml(c)}</span>`).join('')}<i class="caret"></i></div>`
+      return typed + touch
+    })
+    .join('')
   const clipScene = script.scenes.findIndex((s) => s.shot === GENERATED)
   const clipSeg = clipScene >= 0 ? t.scenes[clipScene]! : undefined
   const clipVideo = clipSeg
@@ -580,6 +692,36 @@ export function buildComposition(input: {
       ].join('\n')
     })
     .join('\n')
+  const actMotion = acts
+    .map((a) => {
+      const end = tenth(t.scenes[a.scene - 1]!.end - TEXT_OUT)
+      const touch = `#touch-${a.scene}`
+      const lines = [
+        // In from below and to the right, with the two axes on different eases, as a thumb moves.
+        `      tl.fromTo('${touch}', { opacity: 0 }, { opacity: 1, duration: 0.15, immediateRender: false }, ${a.at})`,
+        `      tl.fromTo('${touch}', { x: 220 }, { x: 0, duration: ${TOUCH_TRAVEL}, ease: 'power2.out', immediateRender: false }, ${a.at})`,
+        `      tl.fromTo('${touch}', { y: 360 }, { y: 0, duration: ${TOUCH_TRAVEL}, ease: 'power3.out', immediateRender: false }, ${a.at})`,
+        `      tl.to('${touch}', { scale: 0.8, duration: 0.1, ease: 'power2.in' }, ${a.press})`,
+        `      tl.to('${touch}', { scale: 1, duration: 0.15, ease: 'power2.out' }, ${tenth(a.press + 0.1)})`,
+        `      tl.fromTo('#ripple-${a.scene}', { scale: 0.5, opacity: 0.6 }, { scale: 2.4, opacity: 0, duration: 0.5, ease: 'power2.out', immediateRender: false }, ${a.press})`,
+        `      tl.to('${touch}', { opacity: 0, duration: 0.2, ease: 'power2.in' }, ${a.leaves})`,
+      ]
+      const typedText = script.scenes[a.scene - 1]!.type
+      if (a.kind === 'type' && typedText && a.element.field) {
+        const start = a.press + TYPE_AFTER_TAP
+        lines.push(`      tl.set('#typed-${a.scene}', { opacity: 1 }, ${tenth(a.press)})`)
+        ;[...typedText].forEach((_, k) =>
+          lines.push(
+            `      tl.set('#typed-${a.scene} .ch:nth-of-type(${k + 1})', { display: 'inline' }, ${Math.round((start + (k + 1) / TYPE_CPS) * 100) / 100})`,
+          ),
+        )
+        lines.push(
+          `      tl.to('#typed-${a.scene}', { opacity: 0, duration: 0.25, ease: 'power2.in' }, ${end})`,
+        )
+      }
+      return lines.join('\n')
+    })
+    .join('\n')
   const captionMotion = t.scenes
     .map(({ caption: w }) =>
       [
@@ -609,6 +751,14 @@ ${look.fontHead ? `    ${look.fontHead}\n` : ''}    <style>
       /* A spotlight: everything but the framed element dims, on a dark page or a light one. */
       .mark { position: absolute; border: 4px solid var(--accent); border-radius: 12px; opacity: 0;
               box-shadow: 0 0 0 40000px rgba(0, 0, 0, 0.5); }
+      /* A touch: a light disc with a dark ring reads on a dark page or a light one. */
+      .touch { position: absolute; border-radius: 50%; opacity: 0; background: rgba(255, 255, 255, 0.55);
+               box-shadow: 0 0 0 5px rgba(0, 0, 0, 0.45), 0 10px 30px rgba(0, 0, 0, 0.35); }
+      .ripple { position: absolute; inset: 0; border-radius: 50%; border: 6px solid var(--accent); opacity: 0; }
+      /* Typed text drawn over a field in the field's own look; the app itself never gets it. */
+      .typed { position: absolute; opacity: 0; display: flex; align-items: center; white-space: pre; overflow: hidden; border-radius: 8px; }
+      .typed .ch { display: none; }
+      .typed .caret { display: inline-block; width: 0.08em; height: 1.15em; margin-left: 0.04em; background: currentColor; }
       #gen-clip { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
       .text { position: absolute; ${px(layout.text)}; display: flex; flex-direction: column; justify-content: center; }
       .hook .line { font-size: ${hookPx}px; font-weight: 800; letter-spacing: -0.035em; line-height: 1.05; white-space: nowrap; }
@@ -631,7 +781,7 @@ ${look.fontHead ? `    ${look.fontHead}\n` : ''}    <style>
         <div id="card">
           <div id="world">
 ${layers}
-            ${markDivs}
+            ${markDivs}${actDivs}
           </div>
 ${clipVideo}        </div>
       </div>
@@ -664,6 +814,7 @@ ${layerMotion}
 ${cameraMotion}
 ${drift}
 ${markMotion}
+${actMotion}
       tl.to('#hook', { opacity: 0, y: -30, duration: ${TEXT_OUT}, ease: 'power2.in' }, ${tenth(t.hook.end - TEXT_OUT)})
 ${captionMotion}
       tl.from('#close .line', { opacity: 0, y: 30, duration: ${TEXT_IN}, ease: 'power3.out' }, ${t.close.start})
