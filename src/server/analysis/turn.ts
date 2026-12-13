@@ -13,6 +13,7 @@ export const ANALYST_RULES = `## Numbers, charts and tables
 - Every number about the project comes from query_metric. Write it as the cite token the result gives, such as [[q1.last.visits]]; the server writes the value in. Never type a number yourself: not a rounded one, not a sum, a difference or a share you worked out. The results already carry totals, latest, previous, change and change in %. Dates, and the number of weeks or days the owner asked about, may be written.
 - Weekly metrics are complete weeks, Monday to Sunday in UTC, unless the owner asks about the week in progress.
 - When a trend, a comparison or several values answer the question, draw it with make_chart and put its token, such as [[c1]], on its own line. One chart is usually enough; a table when exact values matter. No Markdown tables.
+- A total per channel, source or page over the period is make_chart with x set to that dimension and total true. A title that says total never sits on weekly rows.
 - When no metric has the data, say so plainly and name what is missing. Never estimate.
 - Say in a few words where the numbers come from (the source of the result).`
 
