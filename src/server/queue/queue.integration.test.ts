@@ -72,7 +72,9 @@ describe.skipIf(!url)('the approval queue in Postgres', () => {
       status: 'approved',
       approvedBy: 'autopilot:talon',
     })
-    expect(queued.at(-1)).toMatchObject({ draftId: article.id, version: 1 })
+    // The sweep covers every project on autopilot, and other test files run at the same time may
+    // have one: look for this project's card instead of the last one queued (#14).
+    expect(queued).toContainEqual(expect.objectContaining({ draftId: article.id, version: 1 }))
     expect(await statusOf(post.id)).toMatchObject({ status: 'draft', approvedBy: null })
   })
 
