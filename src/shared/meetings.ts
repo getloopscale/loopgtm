@@ -333,6 +333,9 @@ export type MeetingView = {
     callsUsed: number
     costUsd: number
     costUnknown: boolean
+    /** The tokens the provider reported for the meeting's calls, cache reads left out. */
+    inputTokens: number
+    outputTokens: number
     startedAt: string | null
     summary: CitedView | null
   }
