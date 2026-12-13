@@ -10,12 +10,12 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ### Added
 
-- Every rendered video is checked against its feed before it is handed over: format, duration, flashes, text legible at phone size and, for 9:16, text under the feed's buttons. A video that fails a check is marked failed and names the check (#PRNUM).
+- Every rendered video is checked against its feed before it is handed over: format, duration, flashes, text legible at phone size and, for 9:16, text under the feed's buttons. A video that fails a check is marked failed and names the check (#144).
 
 ### Changed
 
-- Product videos film the whole page as one tall capture and move a camera down it, one element per scene, with a spotlight on the card that element belongs to. Pans stay slow enough to read, and a jump of more than about a screen and a half is a cut (#PRNUM).
-- A video opens on its hook in the first frame and ends on the project's logo alone. Captions stay on screen long enough to read, add to what the screen shows instead of repeating it, and may only quote numbers found on the captured page (#PRNUM).
+- Product videos film the whole page as one tall capture and move a camera down it, one element per scene, with a spotlight on the card that element belongs to. Pans stay slow enough to read, and a jump of more than about a screen and a half is a cut (#144).
+- A video opens on its hook in the first frame and ends on the project's logo alone. Captions stay on screen long enough to read, add to what the screen shows instead of repeating it, and may only quote numbers found on the captured page (#144).
 
 ## [0.32.1] - 2026-12-13
 
