@@ -10,11 +10,11 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ### Added
 
-- The meeting page shows how many tokens the meeting used, next to its calls and cost, so a meeting on the subscription, whose price is unknown, still says what it used (#135).
+- The meeting page shows how many tokens the meeting used, next to its calls and cost, so a meeting on the subscription, whose price is unknown, still says what it used (#136).
 
 ### Fixed
 
-- Model calls that end with a structured answer (meetings, strategy documents, release notes, the chat routers) are booked in the usage ledger with the tokens the provider reported, instead of 0 (#135).
+- Model calls that end with a structured answer (meetings, strategy documents, release notes, the chat routers) are booked in the usage ledger with the tokens the provider reported, instead of 0 (#136).
 
 ## [0.31.2] - 2026-12-12
 
