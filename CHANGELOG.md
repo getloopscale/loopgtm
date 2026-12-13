@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-13
+
 ### Added
 
 - Every rendered video is checked against its feed before it is handed over: format, duration, flashes, text legible at phone size and, for 9:16, text under the feed's buttons. A video that fails a check is marked failed and names the check (#144).
