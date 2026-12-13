@@ -871,7 +871,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.32.1...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.33.0...develop
+[0.33.0]: https://github.com/getloopscale/loopgtm/compare/v0.32.1...v0.33.0
 [0.32.1]: https://github.com/getloopscale/loopgtm/compare/v0.32.0...v0.32.1
 [0.32.0]: https://github.com/getloopscale/loopgtm/compare/v0.31.2...v0.32.0
 [0.31.2]: https://github.com/getloopscale/loopgtm/compare/v0.31.1...v0.31.2
