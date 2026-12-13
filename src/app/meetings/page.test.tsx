@@ -39,6 +39,8 @@ const VIEW: MeetingView = {
     callsUsed: 10,
     costUsd: 0.12,
     costUnknown: false,
+    inputTokens: 18_400,
+    outputTokens: 2_100,
     startedAt: '2026-12-12T10:00:05Z',
     summary: { parts: text('Visits fell to [49](#cite-0) in a week.'), citations: [VISITS] },
   },
@@ -516,6 +518,19 @@ describe('the meetings page', () => {
     expect(chat.queryByRole('button', { name: t.approve })).toBeNull()
     expect(screen.getByText(t.closedComposer)).toBeDefined()
     expect(screen.getByRole('meter', { name: t.calls(10, 11) })).toBeDefined()
+  })
+
+  it('says how many tokens the meeting used, even when its price is unknown', async () => {
+    serve({
+      'GET /api/projects/p1/meetings': { body: [ITEM] },
+      'GET /api/projects/p1/meetings/m1': {
+        body: { ...VIEW, meeting: { ...VIEW.meeting, costUnknown: true } },
+      },
+    })
+    mount('/meetings?project=p1&meeting=m1')
+    expect(
+      await screen.findByText(`${t.calls(10, 11)} · ${t.tokens('20.5K')} · ${t.costUnknown}`),
+    ).toBeDefined()
   })
 
   it('opens every number of the pack and what was missing from the rail', async () => {

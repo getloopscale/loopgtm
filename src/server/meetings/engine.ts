@@ -276,6 +276,8 @@ async function callOnce<T>(
       .set({
         costUsd: sql`${meetings.costUsd} + ${out.cost}`,
         costUnknown: sql`${meetings.costUnknown} or ${out.costUnknown}`,
+        inputTokens: sql`${meetings.inputTokens} + ${out.inputTokens}`,
+        outputTokens: sql`${meetings.outputTokens} + ${out.outputTokens}`,
         updatedAt: new Date(),
       })
       .where(eq(meetings.id, meeting.id))

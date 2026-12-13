@@ -219,6 +219,8 @@ export async function readMeeting(
       callsUsed: row.callsUsed,
       costUsd: row.costUsd,
       costUnknown: row.costUnknown,
+      inputTokens: row.inputTokens,
+      outputTokens: row.outputTokens,
       startedAt: row.startedAt?.toISOString() ?? null,
       summary: row.summaryTemplate ? cited(row.summaryTemplate) : null,
     },

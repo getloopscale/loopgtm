@@ -1416,6 +1416,7 @@ export const en = {
     participants: 'At the table',
     convener: 'leads',
     calls: (used: number, budget: number) => `${used} of ${budget} model calls`,
+    tokens: (n: string) => `${n} tokens`,
     cost: (usd: string) => `${usd} spent`,
     costUnknown: 'cost unknown',
     actions: 'Actions, by ICE',

@@ -79,6 +79,10 @@ export type FakeCall = { round: number; handle: string; message: string; system:
  */
 export type Script = (call: FakeCall) => readonly unknown[] | Promise<readonly unknown[]>
 
+/** The tokens the provider reports for every call of `fakeRun`. */
+export const FAKE_INPUT_TOKENS = 100
+export const FAKE_OUTPUT_TOKENS = 20
+
 /**
  * A stand-in for `runForResult`. Each submission goes through the round's schema: a refused one is
  * reported to `onRefused`, as the real capture does, and a call with no valid one throws
@@ -101,7 +105,14 @@ export function fakeRun(script: Script) {
       if (submission instanceof Error) throw submission
       const parsed = input.schema.safeParse(submission)
       if (parsed.success) {
-        return { result: parsed.data, model: 'fake/model', cost: 0.01, costUnknown: false }
+        return {
+          result: parsed.data,
+          model: 'fake/model',
+          cost: 0.01,
+          costUnknown: false,
+          inputTokens: FAKE_INPUT_TOKENS,
+          outputTokens: FAKE_OUTPUT_TOKENS,
+        }
       }
       input.onRefused?.(
         `Invalid input for submit_result: ${parsed.error.issues

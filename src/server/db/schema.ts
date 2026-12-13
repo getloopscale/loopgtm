@@ -1234,6 +1234,12 @@ export const meetings = pgTable(
     costUsd: doublePrecision('cost_usd').notNull().default(0),
     /** True once a call reported no price, as the subscription does. */
     costUnknown: boolean('cost_unknown').notNull().default(false),
+    /**
+     * The tokens the provider reported for the meeting's calls: what it used even when its price is
+     * unknown. Cache reads are not counted, as the usage ledger does not count them.
+     */
+    inputTokens: integer('input_tokens').notNull().default(0),
+    outputTokens: integer('output_tokens').notNull().default(0),
     /** The synthesis, with its number tokens. */
     summaryTemplate: text('summary_template'),
     /** Questions the owner asked the bots by @handle; the owner's budget, outside `call_budget`. */
