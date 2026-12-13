@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Fixed
+
+- A table or bar chart Gauge draws for the total of each channel now holds one total per channel for the period, instead of weekly rows under a title that says total (#128).
+
 ## [0.32.0] - 2026-12-13
 
 ### Added
