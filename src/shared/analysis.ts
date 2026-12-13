@@ -129,6 +129,12 @@ export const chartSpec = z.object({
     .describe(
       'A second dimension that makes one series per value, such as source or channel. In a table, each value becomes a column, one row per x.',
     ),
+  total: z
+    .boolean()
+    .optional()
+    .describe(
+      'Add up the measures over the period: one row per x (and split), the other dimensions summed away. Use it for a total per channel, such as x "source" with total true. Only measures that add up, never a rate or a position.',
+    ),
 })
 
 export type ChartSpec = z.infer<typeof chartSpec>
@@ -158,7 +164,47 @@ export class ChartSpecError extends Error {
 /** Rows a table shows; a longer result is better read as a chart or a link. */
 export const TABLE_ROWS = 50
 
-/** The chart a spec asks for, checked against the columns of its result. */
+/**
+ * The result added up over the period: one row per x (and split), each measure summed, the other
+ * dimensions gone. A rate or a position summed over weeks is a number that means nothing, so it is
+ * refused rather than drawn.
+ */
+function totalled(
+  spec: ChartSpec,
+  result: MetricResult,
+  column: (key: string) => Column,
+): MetricResult {
+  const x = spec.x ? column(spec.x) : result.columns.find((c) => c.role === 'dimension')
+  if (!x || x.role !== 'dimension') {
+    throw new ChartSpecError(`A total needs x, a dimension of ${spec.result} to add up along.`)
+  }
+  const kept = [x, ...(spec.split ? [column(spec.split)] : [])]
+  const measures = (spec.y ?? result.columns.filter((c) => c.role === 'measure').map((c) => c.key))
+    .map(column)
+    .filter((c) => c.role === 'measure')
+  const fixed = measures.find((m) => m.additive !== true)
+  if (fixed) {
+    throw new ChartSpecError(
+      `"${fixed.key}" cannot be added up over the period; leave it out of y or draw it without total.`,
+    )
+  }
+  const groups = new Map<string, Row>()
+  for (const r of result.rows) {
+    const key = JSON.stringify(kept.map((d) => r[d.key] ?? null))
+    const row = groups.get(key) ?? {
+      ...Object.fromEntries(kept.map((d) => [d.key, r[d.key] ?? null])),
+      ...Object.fromEntries(measures.map((m) => [m.key, null])),
+    }
+    for (const m of measures) {
+      const v = r[m.key]
+      if (typeof v === 'number')
+        row[m.key] = (typeof row[m.key] === 'number' ? Number(row[m.key]) : 0) + v
+    }
+    groups.set(key, row)
+  }
+  return { ...result, columns: [...kept, ...measures], rows: [...groups.values()] }
+}
+
 /** A table with one row per x and one column per value of the split, for one measure. */
 function pivotTable(
   spec: ChartSpec,
@@ -195,6 +241,7 @@ function pivotTable(
   }
 }
 
+/** The chart a spec asks for, checked against the columns of its result. */
 export function planChart(spec: ChartSpec, result: MetricResult): ChartPlan {
   const column = (key: string) => {
     const found = result.columns.find((c) => c.key === key)
@@ -205,9 +252,10 @@ export function planChart(spec: ChartSpec, result: MetricResult): ChartPlan {
     }
     return found
   }
+  if (result.rows.length === 0) throw new ChartSpecError(`${spec.result} has no rows to draw.`)
+  if (spec.total) return planChart({ ...spec, total: false }, totalled(spec, result, column))
   const measures = result.columns.filter((c) => c.role === 'measure')
   const dimensions = result.columns.filter((c) => c.role === 'dimension')
-  if (result.rows.length === 0) throw new ChartSpecError(`${spec.result} has no rows to draw.`)
 
   if (spec.kind === 'table' && spec.split) return pivotTable(spec, result, column)
   if (spec.kind === 'table') {

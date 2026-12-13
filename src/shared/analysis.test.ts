@@ -206,3 +206,49 @@ describe('a table split by a dimension', () => {
     ])
   })
 })
+
+describe('a table of totals', () => {
+  it('adds up the weeks into one row per channel, so a total title holds totals', () => {
+    const plan = planChart(
+      chartSpec.parse({
+        result: 'q1',
+        kind: 'table',
+        title: 'Total sign ups by source',
+        x: 'source',
+        total: true,
+      }),
+      bySource,
+    )
+    if (plan.kind !== 'table') throw new Error(`planned a ${plan.kind}`)
+    expect(plan.columns.map((c) => c.key)).toEqual(['source', 'signups'])
+    expect(plan.rows).toEqual([
+      { source: 'organic', signups: 4 },
+      { source: 'x', signups: 2 },
+    ])
+  })
+
+  it('draws the totals as one bar per channel', () => {
+    const plan = planChart(
+      chartSpec.parse({
+        result: 'q1',
+        kind: 'bar',
+        title: 'Sign ups by source',
+        x: 'source',
+        total: true,
+      }),
+      bySource,
+    )
+    if (plan.kind === 'table') throw new Error('planned a table')
+    expect(plan.categories).toEqual(['organic', 'x'])
+    expect(plan.series).toEqual([{ name: 'sign ups', values: [4, 2] }])
+  })
+
+  it('refuses to add up a measure whose sum means nothing, such as a conversion rate', () => {
+    expect(() =>
+      planChart(
+        chartSpec.parse({ result: 'q1', kind: 'table', title: 'Totals', x: 'week', total: true }),
+        traffic,
+      ),
+    ).toThrow(/conversion.*cannot be added up/)
+  })
+})
