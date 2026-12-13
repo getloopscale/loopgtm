@@ -121,6 +121,8 @@ export type Shot = {
    * 2026-12-12): kept apart from the elements, with its box, so no framing or pan reaches it.
    */
   denied?: { text: string; box: Rect }[]
+  /** Every line of text the page draws, so a screen's edges stay off half a line. */
+  lines?: Rect[]
   /**
    * A competitor the capture's opening headline names. A video does not open on another brand's
    * name, so such a capture is never the first scene's.
@@ -617,7 +619,7 @@ export function cameraMoves(
       layout,
       focusCamera(layout, framed, shot, textColumn(blocks)),
       framed,
-      blocks,
+      shot.lines?.length ? shot.lines : blocks,
       shot,
     )
     // The first scene holds wide under the hook and lands as its caption comes in; later ones

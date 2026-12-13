@@ -14,6 +14,8 @@ export type FoundPage = {
     box: Box
     group?: Box
   }[]
+  /** Every line of text the page draws, one box per line. */
+  lines?: Box[]
   links: { href: string; text: string }[]
   signIn: boolean
 }
@@ -33,6 +35,7 @@ export type CollectedShot = {
     box: Box
     group?: Box
   }[]
+  lines?: Box[]
 }
 
 export const PHONE: { width: number; height: number; deviceScaleFactor: number }

@@ -114,6 +114,22 @@ export function collectPage({ max, bottom }) {
     seen.add(b.text)
     return true
   })
+  // Every line of text the page draws, one rect per line from a range over each text node, so the
+  // camera can keep its edges off half a line even where no offered element holds the words.
+  const lines = []
+  // Inside the function: it runs in the page, where nothing from this module exists.
+  const MAX_LINES = 3000
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+  const range = document.createRange()
+  for (let node = walker.nextNode(); node && lines.length < MAX_LINES; node = walker.nextNode()) {
+    if (!node.textContent || !node.textContent.trim()) continue
+    range.selectNodeContents(node)
+    for (const r of range.getClientRects()) {
+      const top = r.top + window.scrollY
+      if (r.width < 1 || r.height < 1 || top >= bottom) continue
+      lines.push({ x: r.left, y: top, w: r.width, h: r.height })
+    }
+  }
   const links = [...document.querySelectorAll('a[href]')].map((a) => ({
     href: a.href,
     text: (a.innerText ?? '').replace(/\s+/g, ' ').trim().slice(0, 80),
@@ -131,6 +147,7 @@ export function collectPage({ max, bottom }) {
       box,
       group: groupOf(el),
     })),
+    lines,
     links,
     signIn: Boolean(document.querySelector('input[type=password]')),
   }
@@ -170,5 +187,6 @@ export function toShot(found, { ref, file, height, scale = PHONE.deviceScaleFact
         : {}),
       ...(e.group && encloses(e.group, e.box) ? { group: scaled(e.group, scale) } : {}),
     })),
+    ...(found.lines?.length ? { lines: found.lines.map((l) => scaled(l, scale)) } : {}),
   }
 }
