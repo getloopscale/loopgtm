@@ -10,7 +10,7 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ### Changed
 
-- The video agent gives a scene to the strongest real number on the captured screens, such as the largest growth, the biggest count or the best rate, and its caption sells it. Numbers are still copied exactly from a screen, never rounded or invented (#PRNUM).
+- The video agent gives a scene to the strongest real number on the captured screens, such as the largest growth, the biggest count or the best rate, and its caption sells it. Numbers are still copied exactly from a screen, never rounded or invented (#166).
 
 ## [0.37.1] - 2026-12-13
 
