@@ -12,6 +12,7 @@ import { copyFile, mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { and, desc, eq, inArray } from 'drizzle-orm'
+import { z } from 'zod'
 
 import type { BrandKit } from '../../shared/brand'
 import type { TaskContext } from '../automations/tasks'
@@ -82,9 +83,20 @@ type Deps = {
   captureApp?: (options: AppCaptureOptions) => Promise<Shot[]>
 }
 
-/** A shot without the elements that say their data is made up, so no scene can frame them. */
+/**
+ * A shot with the elements that say their data is made up set apart: no scene can frame them, and
+ * the script is refused if a framing or a pan would show them.
+ */
 function withoutDenied(shot: Shot): Shot {
-  return { ...shot, elements: shot.elements.filter((e) => deniedPhrase(e.text) === null) }
+  const denied = shot.elements.flatMap((e) => {
+    const phrase = deniedPhrase(e.text)
+    return phrase ? [{ text: phrase, box: e.box }] : []
+  })
+  return {
+    ...shot,
+    elements: shot.elements.filter((e) => deniedPhrase(e.text) === null),
+    ...(denied.length ? { denied } : {}),
+  }
 }
 
 const CLIP_FILE = 'gen-1.mp4'
@@ -215,7 +227,7 @@ export async function runMakeVideo(
       ...(appShots.length > 0
         ? [
             'Besides the site, you have screens of the product itself, signed in (refs A1, A2...). The strongest videos show the product doing the job: open on the problem with the site, then prove it on the app screens. Moving to another screen is a cut, so keep each screen for consecutive scenes.',
-            'A scene on an app screen may show the product in use: "tap": true touches the [control] or [field] it frames, and "type" is a short input (up to 40 characters, in the persona\'s words, no number the screens do not show) typed into the [field] it frames. Nothing reaches the app: the touch and the typing are drawn over the screen. Use them where they show what the caption claims, at most twice in a video.',
+            'A scene on an app screen may show the product in use with "type": a short input (up to 40 characters, in the persona\'s words, no number the screens do not show) typed into the [field] it frames. Nothing reaches the app: the typing is drawn over the screen. Use it where it shows what the caption claims, at most twice in a video.',
           ]
         : []),
       'The hook is one or two short lines (each at most 24 characters) shown over the first screen from the first frame: a problem the persona has, in their words, or the result the video goes on to show. It only promises what the screens prove. The close is one line with what to do next; the site address is added under it, so do not write it.',
@@ -260,7 +272,13 @@ export async function runMakeVideo(
         return run.result
       })
     const opts = { generated, kit: Boolean(kit) }
-    const script = scriptSchema(shots, opts).parse(await write({ system, message }, shots, opts))
+    const parsed = scriptSchema(shots, opts).safeParse(
+      await write({ system, message }, shots, opts),
+    )
+    if (!parsed.success) {
+      throw new Error(`The video script was refused: ${z.prettifyError(parsed.error)}`)
+    }
+    const script = parsed.data
     await db
       .update(videos)
       .set({

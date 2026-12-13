@@ -8,6 +8,17 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-12-13
+
+### Changed
+
+- A video never shows a label that says its data is made up, such as "made-up data" or "dados de exemplo", in any frame. A script whose framing or camera pan would show one is refused, and the error names the scene (#156).
+- Typing in a video takes at most 2 seconds, however long the text (#156).
+
+### Removed
+
+- A video scene can no longer tap a button on its own. The capture never presses anything, so the tap could not show a result; the touch now only comes before typing (#156).
+
 ## [0.35.0] - 2026-12-13
 
 ### Added
@@ -894,7 +905,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.35.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.36.0...develop
+[0.36.0]: https://github.com/getloopscale/loopgtm/compare/v0.35.0...v0.36.0
 [0.35.0]: https://github.com/getloopscale/loopgtm/compare/v0.34.0...v0.35.0
 [0.34.0]: https://github.com/getloopscale/loopgtm/compare/v0.33.1...v0.34.0
 [0.33.1]: https://github.com/getloopscale/loopgtm/compare/v0.33.0...v0.33.1

@@ -244,8 +244,8 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
     })
   })
 
-  it('never lets the camera frame a site element that says its data is made up', async () => {
-    const video = await queueVideo(db, { projectId: project }, async () => {})
+  /** A render service whose first capture carries a made-up label at `y`. */
+  const labelAt = (y: number) => {
     const renderer = fakeRenderer()
     renderer.shots = vi.fn(async (folder: string) => {
       for (const n of [1, 2]) await writeFile(join(dir, folder, `shot-${n}.png`), 'png')
@@ -257,19 +257,31 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
             {
               id: 'S1.3',
               text: 'An example request with made-up data',
-              box: { x: 72, y: 900, w: 900, h: 80 },
+              box: { x: 72, y, w: 900, h: 60 },
             },
           ],
         },
         SHOTS[1]!,
       ]
     })
+    return renderer
+  }
+
+  it('never offers the script a site element that says its data is made up', async () => {
+    const video = await queueVideo(db, { projectId: project }, async () => {})
     const write = vi.fn(async (prompt: { message: string }) => {
       expect(prompt.message).not.toContain('made-up data')
       return script
     })
-    await runMakeVideo(video.id, ctx(), { renderer, write, dir })
+    await runMakeVideo(video.id, ctx(), { renderer: labelAt(2200), write, dir })
     expect(write).toHaveBeenCalled()
+  })
+
+  it('fails a script whose framing would show a made-up label, naming the scene', async () => {
+    const video = await queueVideo(db, { projectId: project }, async () => {})
+    await expect(
+      runMakeVideo(video.id, ctx(), { renderer: labelAt(900), write: async () => script, dir }),
+    ).rejects.toThrow(/Scene 1 would show "made-up data"/)
   })
 
   it('adds one generated clip only when the generator has room under the cap', async () => {
