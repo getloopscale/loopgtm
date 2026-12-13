@@ -15,9 +15,9 @@ import { testKit } from '../brand/test-kit'
 import type { Database } from '../db'
 import * as schema from '../db/schema'
 import { BrandFontError } from '../images/brand-style'
-import type { VideoScript } from './composition'
-import { queueVideo, runMakeVideo } from './make'
-import type { Renderer } from './renderer'
+import type { Shot, VideoScript } from './composition'
+import { VideoQualityError, queueVideo, runMakeVideo } from './make'
+import type { RenderCheck, Renderer } from './renderer'
 
 const url = process.env.DATABASE_URL
 
@@ -29,14 +29,45 @@ const script: VideoScript = {
   scenes: [
     {
       shot: 'S1',
+      focus: 'S1.1',
       caption: 'Publish it without running servers.',
       highlight: 'without running servers',
     },
-    { shot: 'S2', caption: 'Everything it needs, in one place.' },
+    { shot: 'S1', focus: 'S1.2', caption: 'No machine of yours to keep up.' },
+    { shot: 'S2', focus: 'S2.1', caption: 'Logs, keys and deploys together.' },
   ],
   close: 'Put your AI agent online.',
   palette: { ground: '#111415', ink: '#e7e6e0', accent: '#c4e34f' },
 }
+
+/** Two phone captures at 3x, with the boxes the camera can frame. */
+const SHOTS: Shot[] = [
+  {
+    ref: 'S1',
+    file: 'shot-1.png',
+    text: 'Put your AI agent online. | Publish without servers.',
+    width: 1296,
+    height: 2304,
+    elements: [
+      { id: 'S1.1', text: 'Put your AI agent online.', box: { x: 72, y: 300, w: 1150, h: 160 } },
+      { id: 'S1.2', text: 'Publish without servers.', box: { x: 72, y: 700, w: 900, h: 120 } },
+    ],
+  },
+  {
+    ref: 'S2',
+    file: 'shot-2.png',
+    text: 'Everything your agent needs, in one place.',
+    width: 1296,
+    height: 2304,
+    elements: [
+      {
+        id: 'S2.1',
+        text: 'Everything your agent needs, in one place.',
+        box: { x: 72, y: 500, w: 1150, h: 240 },
+      },
+    ],
+  },
+]
 
 describe.skipIf(!url)('the video agent in Postgres', () => {
   let pool: pg.Pool
@@ -47,22 +78,22 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
   const kitProjects: string[] = []
   const ctx = () => ({ db, signal: new AbortController().signal, extendLease: async () => {} })
 
+  const PASSED: RenderCheck[] = [
+    { check: 'legibility', status: 'pass', detail: 'readable in 11 of 11 frames' },
+  ]
+
   /** A render service that writes what the real one would, without Chrome. */
-  const fakeRenderer = (fail?: string): Pick<Renderer, 'shots' | 'render'> => ({
+  const fakeRenderer = (
+    fail?: string,
+    checks: RenderCheck[] = PASSED,
+  ): Pick<Renderer, 'shots' | 'render'> => ({
     shots: vi.fn(async (folder: string) => {
       for (const n of [1, 2]) await writeFile(join(dir, folder, `shot-${n}.png`), 'png')
-      return [
-        {
-          ref: 'S1',
-          file: 'shot-1.png',
-          text: 'Put your AI agent online. Publish without servers.',
-        },
-        { ref: 'S2', file: 'shot-2.png', text: 'Everything your agent needs, in one place.' },
-      ]
+      return SHOTS
     }),
     render: vi.fn(async (_folder: string, ratio) => {
       if (fail) throw new Error(fail)
-      return { file: `${ratio.replace(':', 'x')}.mp4`, bytes: 1000, seconds: 30 }
+      return { file: `${ratio.replace(':', 'x')}.mp4`, bytes: 1000, seconds: 30, checks }
     }),
   })
 
@@ -104,10 +135,10 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
     const video = await queueVideo(db, { projectId: project, topic: 'going online' }, enqueue)
     expect(enqueue).toHaveBeenCalledWith(video.id)
     const renderer = fakeRenderer()
-    const write = vi.fn(async (prompt: { system: string; message: string }, refs: string[]) => {
-      expect(refs).toEqual(['S1', 'S2'])
+    const write = vi.fn(async (prompt: { system: string; message: string }, captured: Shot[]) => {
+      expect(captured.map((s) => s.ref)).toEqual(['S1', 'S2'])
       expect(prompt.message).toContain('going online')
-      expect(prompt.message).toContain('S2: Everything your agent needs, in one place.')
+      expect(prompt.message).toContain('- S2.1: "Everything your agent needs, in one place."')
       expect(prompt.message).toContain('Accent #c4e34f')
       return script
     })
@@ -128,9 +159,8 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
     const video = await queueVideo(db, { projectId: project }, async () => {})
     const make = vi.fn(async (_prompt: string, target: string) => writeFile(target, 'mp4'))
     const generator = { available: async () => true, make }
-    const write = vi.fn(async (prompt: { system: string }, refs: string[]) => {
+    const write = vi.fn(async (prompt: { system: string }) => {
       expect(prompt.system).toContain('GEN')
-      expect(refs).toEqual(['S1', 'S2'])
       return {
         ...script,
         scenes: [
@@ -139,7 +169,7 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
             prompt: 'A laptop on a desk at night, its screen glowing, slow push in',
             caption: 'Your agent is stuck here.',
           },
-          script.scenes[0]!,
+          ...script.scenes.slice(1),
         ],
       }
     })
@@ -185,6 +215,40 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
     expect(row!.error).toContain('out of memory')
   })
 
+  it('fails a video whose render fails a quality check, and names the check', async () => {
+    const video = await queueVideo(db, { projectId: project }, async () => {})
+    const checks: RenderCheck[] = [
+      { check: 'duration', status: 'pass', detail: '21.5 s, channel range 15 to 60 s' },
+      {
+        check: 'legibility',
+        status: 'fail',
+        detail: 'median text height under 8.0 pt in 7 of 11 frames',
+      },
+    ]
+    await expect(
+      runMakeVideo(video.id, ctx(), {
+        renderer: fakeRenderer(undefined, checks),
+        write: async () => script,
+        dir,
+      }),
+    ).rejects.toThrow(VideoQualityError)
+    const [row] = await db.select().from(schema.videos).where(eq(schema.videos.id, video.id))
+    expect(row).toMatchObject({ state: 'failed', variants: [] })
+    expect(row!.error).toContain('9:16')
+    expect(row!.error).toContain('legibility: median text height under 8.0 pt in 7 of 11 frames')
+  })
+
+  it('keeps the checks of every rendered ratio with the video', async () => {
+    const video = await queueVideo(db, { projectId: project }, async () => {})
+    await runMakeVideo(video.id, ctx(), {
+      renderer: fakeRenderer(),
+      write: async () => script,
+      dir,
+    })
+    const [row] = await db.select().from(schema.videos).where(eq(schema.videos.id, video.id))
+    expect(row!.variants.map((v) => v.checks)).toEqual([PASSED, PASSED, PASSED])
+  })
+
   describe('with a brand kit', () => {
     const HANKEN = readFileSync(
       new URL('../../../public/fonts/hanken-grotesk-latin.woff2', import.meta.url),
@@ -218,10 +282,11 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
         licence: 'OFL-1.1',
       })
 
-    async function activateKit(projectId: string, fontAssetId: string) {
+    async function activateKit(projectId: string, fontAssetId: string, logoAssetId?: string) {
       const kit = testKit()
       const withFont: BrandKit = {
         ...kit,
+        logos: logoAssetId ? { onLight: logoAssetId } : {},
         fonts: {
           sans: {
             ...kit.fonts.sans,
@@ -245,7 +310,7 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
       const projectId = await kitProject('kit')
       await activateKit(projectId, (await storeHanken(projectId)).id)
       const video = await queueVideo(db, { projectId }, async () => {})
-      const write = vi.fn(async (prompt: { system: string }, _refs: string[], opts) => {
+      const write = vi.fn(async (prompt: { system: string }, _shots: Shot[], opts) => {
         for (const item of [...BANNED, ...MOTION]) expect(prompt.system).toContain(item)
         expect(prompt.system).not.toContain('design guide')
         expect(opts).toEqual({ generated: false, kit: true })
@@ -266,6 +331,34 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
         expect(html).toContain("url('brand-sans.woff2')")
         expect(html).not.toContain('fonts.googleapis.com')
         expect(await readFile(join(dir, video.id, ratio, 'brand-sans.woff2'))).toEqual(HANKEN)
+      }
+    })
+
+    it("ends every ratio on the kit's logo for a light video", async () => {
+      const projectId = await kitProject('kit-logo')
+      const logo = await storeAsset(db, {
+        projectId,
+        kind: 'logo',
+        mimeType: 'image/png',
+        fileName: 'logo.png',
+        bytes: Buffer.from('logo-bytes'),
+      })
+      await activateKit(projectId, (await storeHanken(projectId)).id, logo.id)
+      const video = await queueVideo(db, { projectId }, async () => {})
+
+      await runMakeVideo(video.id, ctx(), {
+        renderer: fakeRenderer(),
+        write: async () => kitScript,
+        dir,
+        generator: { off: 'FAL_KEY is not set' },
+      })
+
+      for (const ratio of ['9x16', '1x1', '16x9']) {
+        const html = await readFile(join(dir, video.id, ratio, 'index.html'), 'utf8')
+        expect(html).toContain('<img class="logo" src="brand-logo.png"')
+        expect(await readFile(join(dir, video.id, ratio, 'brand-logo.png'), 'utf8')).toBe(
+          'logo-bytes',
+        )
       }
     })
 

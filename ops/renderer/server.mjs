@@ -2,8 +2,10 @@
 //
 // It runs beside the app with its own memory limit, reachable only on the compose network, and
 // works inside one folder shared with the app (VIDEOS_DIR). Two calls:
-//   POST /shots  { folder, url, count }  phone sized screenshots of a page, section by section
+//   POST /shots  { folder, url, count }  a page at phone size, down to `count` screens, as one
+//                                        tall capture with the boxes of its blocks of text
 //   POST /render { folder, ratio }       renders <folder>/<ratio>/index.html to <folder>/<ratio>.mp4
+//                                        and checks the file for its feed (validate_demo.py)
 //   POST /frame  { folder, ratio, at }   one still of <folder>/<ratio>/index.html at `at` seconds,
 //                                        written to <folder>/<ratio>-frame.png (brand previews)
 // One job runs at a time; a second call waits for the first.
@@ -31,13 +33,28 @@ const quiet = {
   HYPERFRAMES_SKIP_SKILLS: '1',
   CI: '1',
 }
-const MAX_SHOTS = 6
+/** Whether a group box holds the element with room to spare: a stray border line does not. */
+const encloses = (g, b) =>
+  g.x <= b.x + 1 &&
+  g.y <= b.y + 1 &&
+  g.x + g.w >= b.x + b.w - 1 &&
+  g.y + g.h >= b.y + b.h - 1 &&
+  g.h > b.h + 8
+
+/** A box in CSS pixels as capture pixels. */
+const scaled = (b, k) => ({ x: b.x * k, y: b.y * k, w: b.w * k, h: b.h * k })
+
+// The page is captured down to this many phone screens, as one tall picture.
+const MAX_SCREENS = 6
 // The pixel size of each ratio folder, as the app's compositions declare it.
 const SIZES = { '9x16': [1080, 1920], '1x1': [1080, 1080], '16x9': [1920, 1080] }
 // No composition is longer than this, so a later time is a mistake.
 const MAX_FRAME_SECONDS = 60
-// A phone screen: 432 by 768 CSS pixels at 2.5x is a 1080 by 1920 image.
-const PHONE = { width: 432, height: 768, deviceScaleFactor: 2.5, isMobile: true, hasTouch: true }
+// A phone screen: 432 by 768 CSS pixels at 3x is a 1296 by 2304 image. The camera draws it at no
+// more than its own pixels, so 3x keeps body text sharp when a scene frames one element of it.
+const PHONE = { width: 432, height: 768, deviceScaleFactor: 3, isMobile: true, hasTouch: true }
+// The elements of a screen the camera can frame, at most this many per screen.
+const MAX_ELEMENTS = 60
 
 /** A folder name the app chose, kept inside ROOT. */
 function folderOf(name) {
@@ -73,7 +90,7 @@ async function shots({ folder, url, count }) {
   const target = new URL(url)
   if (target.protocol !== 'https:' && target.protocol !== 'http:')
     throw new HttpError(400, 'url must be http or https')
-  const wanted = Math.min(Math.max(Number(count) || 4, 1), MAX_SHOTS)
+  const screens = Math.min(Math.max(Number(count) || 4, 1), MAX_SCREENS)
   await mkdir(dir, { recursive: true })
   const browser = await puppeteer.launch({
     executablePath: await chromePath(),
@@ -82,31 +99,118 @@ async function shots({ folder, url, count }) {
   try {
     const page = await browser.newPage()
     await page.setViewport(PHONE)
-    await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }])
+    // Reduced motion stops rotating headlines and reveal effects on sites that honour it, so the
+    // capture shows text at rest (the second render froze mid rotation on another brand's name).
+    await page.emulateMediaFeatures([
+      { name: 'prefers-color-scheme', value: 'dark' },
+      { name: 'prefers-reduced-motion', value: 'reduce' },
+    ])
     await page.goto(target.href, { waitUntil: 'networkidle2', timeout: 45_000 })
-    const height = await page.evaluate(() => document.documentElement.scrollHeight)
-    const taken = []
-    const seen = new Set()
-    for (let y = 0; y < height && taken.length < wanted; y += PHONE.height) {
-      await page.evaluate((top) => window.scrollTo(0, top), y)
-      // Sections that animate in on scroll need a moment to appear.
-      await new Promise((r) => setTimeout(r, 900))
-      const text = await page.evaluate(() => {
-        const parts = []
-        for (const el of document.querySelectorAll('h1,h2,h3,p,li,button,a,label')) {
-          const box = el.getBoundingClientRect()
-          if (box.bottom > 0 && box.top < window.innerHeight && el.innerText)
-            parts.push(el.innerText.trim())
-        }
-        return [...new Set(parts)].join(' | ').slice(0, 600)
-      })
-      if (text.length < 20 || seen.has(text)) continue
-      seen.add(text)
-      const file = `shot-${taken.length + 1}.png`
-      await page.screenshot({ path: join(dir, file) })
-      taken.push({ ref: `S${taken.length + 1}`, file, text })
+    // Scroll through once, so sections that load or animate in on scroll are there.
+    for (let i = 1; i < screens; i++) {
+      await page.evaluate((top) => window.scrollTo(0, top), i * PHONE.height)
+      await new Promise((r) => setTimeout(r, 700))
     }
-    return { shots: taken }
+    // The page becomes one tall picture the camera scrolls through, so a bar fixed to the screen
+    // stays at the top of the page instead of covering every part of it.
+    const height = await page.evaluate((max) => {
+      for (const el of document.querySelectorAll('body *')) {
+        const position = getComputedStyle(el).position
+        if (position === 'fixed') el.style.setProperty('position', 'absolute', 'important')
+        if (position === 'sticky') el.style.setProperty('position', 'relative', 'important')
+      }
+      window.scrollTo(0, 0)
+      return Math.min(document.documentElement.scrollHeight, max)
+    }, screens * PHONE.height)
+    await new Promise((r) => setTimeout(r, 500))
+    // Every block of text wholly on the captured part of the page, with its box in page pixels; a
+    // block inside another one is dropped, so the same words are not offered twice.
+    const found = await page.evaluate(
+      (max, bottom) => {
+        const blocks = []
+        for (const el of document.querySelectorAll(
+          'h1,h2,h3,h4,p,li,button,a,label,blockquote,figcaption,td,th,[role=button]',
+        )) {
+          const text = (el.innerText ?? '').replace(/\s+/g, ' ').trim()
+          const b = el.getBoundingClientRect()
+          const top = b.top + window.scrollY
+          const whole =
+            top >= 0 && top + b.height <= bottom && b.left >= 0 && b.right <= window.innerWidth
+          if (!whole || text.length < 2 || text.length > 220 || b.width < 24 || b.height < 12)
+            continue
+          const style = getComputedStyle(el)
+          if (style.visibility === 'hidden' || Number(style.opacity) === 0) continue
+          blocks.push({ el, text, box: { x: b.left, y: top, w: b.width, h: b.height } })
+        }
+        // The card or section a block belongs to: the nearest ancestor drawn as a box (a
+        // background unlike the page's, or a border) that still fits in 70% of a screen.
+        const pageBackground = getComputedStyle(document.body).backgroundColor
+        const drawnAsBox = (el) => {
+          const style = getComputedStyle(el)
+          const background = style.backgroundColor
+          const filled =
+            background !== 'rgba(0, 0, 0, 0)' &&
+            background !== 'transparent' &&
+            background !== pageBackground
+          return (
+            filled || parseFloat(style.borderTopWidth) > 0 || parseFloat(style.borderLeftWidth) > 0
+          )
+        }
+        const groupOf = (el) => {
+          for (let up = el.parentElement; up && up !== document.body; up = up.parentElement) {
+            const b = up.getBoundingClientRect()
+            if (b.height > window.innerHeight * 0.7) return undefined
+            if (drawnAsBox(up))
+              return { x: b.left, y: b.top + window.scrollY, w: b.width, h: b.height }
+          }
+          return undefined
+        }
+        const seen = new Set()
+        const kept = blocks.filter((b) => {
+          // The outer block only: a card and the label inside it are one thing to frame.
+          if (blocks.some((o) => o !== b && o.el.contains(b.el))) return false
+          if (seen.has(b.text)) return false
+          seen.add(b.text)
+          return true
+        })
+        return {
+          text: kept
+            .map((b) => b.text)
+            .join(' | ')
+            .slice(0, 4000),
+          elements: kept
+            .slice(0, max)
+            .map(({ el, text, box }) => ({ text, box, group: groupOf(el) })),
+        }
+      },
+      MAX_ELEMENTS,
+      height,
+    )
+    if (found.text.length < 20 || found.elements.length === 0) return { shots: [] }
+    const file = 'shot-1.png'
+    await page.screenshot({
+      path: join(dir, file),
+      clip: { x: 0, y: 0, width: PHONE.width, height },
+      captureBeyondViewport: true,
+    })
+    const k = PHONE.deviceScaleFactor
+    return {
+      shots: [
+        {
+          ref: 'S1',
+          file,
+          text: found.text,
+          width: PHONE.width * k,
+          height: Math.round(height * k),
+          elements: found.elements.map((e, i) => ({
+            id: `S1.${i + 1}`,
+            text: e.text.slice(0, 160),
+            box: scaled(e.box, k),
+            ...(e.group && encloses(e.group, e.box) ? { group: scaled(e.group, k) } : {}),
+          })),
+        },
+      ],
+    }
   } finally {
     await browser.close()
   }
@@ -144,6 +248,33 @@ async function render({ folder, ratio }) {
     file: `${ratio}.mp4`,
     bytes: size,
     seconds: Math.round((Date.now() - started) / 100) / 10,
+    checks: await validate(output, CHANNELS[ratio]),
+  }
+}
+
+// The feed each ratio is made for, as validate_demo.py names it.
+const CHANNELS = { '9x16': 'feed', '1x1': 'feed', '16x9': 'feed-landscape' }
+
+/**
+ * The checks of validate_demo.py on a rendered file: format, duration, size, flashes, black
+ * holds, legibility at the size a phone shows it and, for 9:16, text under the feed's buttons.
+ * Exit 1 is a file that failed a check, which the app turns into a failed video; exit 2 is the
+ * check itself unable to run, which is an error here.
+ */
+async function validate(file, channel) {
+  const script = join(import.meta.dirname, 'validate_demo.py')
+  try {
+    const { stdout } = await run('python3', [script, file, '--channel', channel, '--json'], {
+      timeout: 300_000,
+      maxBuffer: 4 << 20,
+    })
+    return JSON.parse(stdout).checks
+  } catch (error) {
+    if (error.code === 1 && error.stdout) return JSON.parse(error.stdout).checks
+    throw new HttpError(
+      500,
+      `validate_demo.py could not check ${file}: ${error.stderr || error.message}`,
+    )
   }
 }
 

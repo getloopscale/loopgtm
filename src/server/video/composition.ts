@@ -1,38 +1,101 @@
 /**
  * A short video as a HyperFrames composition (module 18).
  *
- * The video agent writes a script, never HTML: the hook, one scene per screenshot of the project's
- * own site, and a closing line. This file turns that script into the same video in each aspect
- * ratio, so every frame shows real material and the model cannot put markup or code in it.
+ * The video agent writes a script, never HTML: a hook, three to five scenes and a closing line.
+ * Each scene names a capture of the project's own site and one element on it, which the camera
+ * frames. This file turns that script into the same video in each aspect ratio, so every frame
+ * shows real material and the model cannot put markup or code in it.
  *
- * A project with a brand kit is drawn in the kit's dark colours and its own font file, copied next
- * to the HTML so the renderer needs no network for it. A project without a kit keeps what it had
- * before kits: the model picks the palette and a Google Fonts family.
+ * The shape follows what the product demo video research measured (2026-12-09 to 12): the real
+ * screen fills the frame and a camera moves inside it, the first frame already carries the hook
+ * over a moving screen, every line of text stays up for max(1.5 s, characters / 17), text in 9:16
+ * keeps out of the bands the feeds cover, and the film ends on the logo alone.
+ *
+ * A project with a brand kit is drawn in the kit's colours, font file and logo, copied next to the
+ * HTML so the renderer needs no network for them. A project without a kit gets the model's palette
+ * and a Google Fonts family, and its name in place of a logo.
  */
 import { z } from 'zod'
 
 import type { BrandKit } from '../../shared/brand'
 import { readableInk } from '../brand/contrast'
 import { BrandFontError } from '../images/brand-style'
+import {
+  FRAME,
+  LAYOUTS,
+  focusCamera,
+  textColumn,
+  wideCamera,
+  type Camera,
+  type Layout,
+  type Rect,
+} from './camera'
 
-export const RATIOS = {
-  '9:16': { width: 1080, height: 1920 },
-  '1:1': { width: 1080, height: 1080 },
-  '16:9': { width: 1920, height: 1080 },
-} as const
-export type Ratio = keyof typeof RATIOS
+export const RATIOS = FRAME
+export type Ratio = '9:16' | '1:1' | '16:9'
 
-const HOOK_SECONDS = 3.2
-const SCENE_SECONDS = 4.2
-const CLOSE_SECONDS = 3.4
-const FADE_SECONDS = 0.3
-/** The shots are phone screens, captured at this aspect ratio (width / height). */
-const SHOT_ASPECT = 9 / 16
+/** Netflix's adult subtitle limit, the reading speed every line of text is held for. */
+const CHARS_PER_SECOND = 17
+const MIN_READ_SECONDS = 1.5
+/** How long a caption takes to come in and go out, and the camera to land on its element. */
+const TEXT_IN = 0.3
+const TEXT_OUT = 0.25
+/**
+ * A pan's fastest frame moves the page at most 100 px at a 1920 px tall output (scaled to the
+ * output's height), about 1.6 screens a second; power2.inOut peaks at twice its average speed, so
+ * the duration follows from the distance. A pan that would need more than 1.6 s becomes a cut at
+ * the scene's start: a long scroll in a 20 s short is dead time.
+ */
+const PAN_MIN = 0.6
+const PAN_MAX = 1.6
+const PAN_PEAK_PX_AT_1920 = 100
+const FPS = 30
+
+/** How long a move between two cameras takes at that speed, or 0 for a cut. */
+function panSeconds(from: Camera, to: Camera, ratio: Ratio): number {
+  // The page moves |Δcy| capture pixels, drawn at about the larger scale.
+  const travel = Math.abs(to.cy - from.cy) * Math.max(from.scale, to.scale)
+  const peak = (PAN_PEAK_PX_AT_1920 * RATIOS[ratio].height) / 1920
+  const needed = Math.max(PAN_MIN, (2 * travel) / (peak * FPS))
+  return needed > PAN_MAX ? 0 : Math.ceil(needed * 10) / 10
+}
+/**
+ * A caption comes in as the one before it finishes going out, so no frame is without text. An
+ * overlap would show both at once in the same place: two captions of different line counts read
+ * as one smear in the third 16:9 render.
+ */
+const CAPTION_OVERLAP = 0
+/** A change of state on the same screen (an answer lands, a popover opens) is a short dissolve. */
+const STATE_DISSOLVE = 0.15
+/** The film ends on the logo alone for this long (35 of 35 silent launch films do, at least 2 s). */
+export const LOGO_SECONDS = 2.4
+export const MIN_SCENES = 3
+/** Room around the spotlit element, in capture pixels. */
+const MARK_PAD = 12
+export const MAX_SCENES = 5
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'A colour is a six digit hex code like #c4e34f')
 
-/** The shot ref of a scene that plays a generated clip instead of a screenshot. */
+/** The shot ref of a scene that plays a generated clip instead of a capture. */
 export const GENERATED = 'GEN'
+
+/**
+ * An element of a capture the camera can frame: its text and its box in capture pixels, and the
+ * box of the card or section it belongs to (the nearest ancestor with a background or a border,
+ * when one fits on a screen), which the spotlight lights so the proof under a heading is seen.
+ */
+export type ShotElement = { id: string; text: string; box: Rect; group?: Rect }
+
+/** One phone screen of the site or app, captured at three device pixels per CSS pixel. */
+export type Shot = {
+  ref: string
+  file: string
+  /** All the text the screen shows, for the model and for the number check. */
+  text: string
+  width: number
+  height: number
+  elements: ShotElement[]
+}
 
 /** What the model chooses about the look of a video, only for a project without a brand kit. */
 const scriptLook = z.object({
@@ -43,26 +106,53 @@ const scriptLook = z.object({
     .optional(),
 })
 
+/** The words of a text that carry meaning: three letters or more, lower case. */
+const wordsOf = (text: string) => new Set(text.toLowerCase().match(/\p{L}{3,}/gu) ?? [])
+
 /**
- * The script the model writes. With `kit`, the project's brand kit sets the colours and the font,
- * so the script has neither, and a palette the model sends anyway is dropped.
+ * Whether a caption mostly repeats the element it frames: more than 60% of its words are on the
+ * element. The viewer would read the same claim twice; a caption says what the screen cannot.
  */
-export function scriptSchema(
-  shotRefs: string[],
-  opts: { generated?: boolean; kit?: boolean } = {},
-) {
-  const refs = new Set(opts.generated ? [...shotRefs, GENERATED] : shotRefs)
+export function echoes(caption: string, element: string) {
+  const said = wordsOf(caption)
+  if (said.size === 0) return false
+  const shown = wordsOf(element)
+  return [...said].filter((w) => shown.has(w)).length / said.size > 0.6
+}
+
+/** The numbers a text states, as written: "1,240", "38%", "4.5". */
+const numbersIn = (text: string) =>
+  text.match(/\d[\d.,]*/g)?.map((n) => n.replace(/[.,]$/, '')) ?? []
+
+/**
+ * The script the model writes, for the shots that were captured. With `kit`, the project's brand
+ * kit sets the colours and the font, so the script has neither, and a palette it sends is dropped.
+ * A number in the hook, a caption or the close must be one the captures show: the video never
+ * states a figure the product did not.
+ */
+export function scriptSchema(shots: Shot[], opts: { generated?: boolean; kit?: boolean } = {}) {
+  const byRef = new Map(shots.map((s) => [s.ref, s]))
+  const refs = new Set(opts.generated ? [...byRef.keys(), GENERATED] : byRef.keys())
+  const shown = shots.map((s) => s.text).join(' ')
+  const knownNumber = (text: string) => numbersIn(text).every((n) => shown.includes(n))
+  const NUMBER_RULE = 'Every number must be one a captured screen shows, written the same way'
   const words = z.object({
     title: z.string().min(3).max(100),
     persona: z.string().min(3).max(200),
     brief: z.string().min(20).max(600),
-    hook: z.array(z.string().min(1).max(32)).min(1).max(3),
+    hook: z
+      .array(z.string().min(1).max(24))
+      .min(1)
+      .max(2)
+      .refine((lines) => lines.every(knownNumber), NUMBER_RULE),
     scenes: z
       .array(
         z
           .object({
             shot: z.string().refine((s) => refs.has(s), 'Use the ref of a captured shot'),
-            caption: z.string().min(3).max(90),
+            /** The element of the shot the camera frames, such as "S1.3"; not for the GEN shot. */
+            focus: z.string().optional(),
+            caption: z.string().min(3).max(72).refine(knownNumber, NUMBER_RULE),
             highlight: z.string().min(2).max(40).optional(),
             /** What a generated clip shows; only for the GEN shot. */
             prompt: z.string().min(20).max(400).optional(),
@@ -72,22 +162,51 @@ export function scriptSchema(
           })
           .refine((s) => (s.shot === GENERATED) === Boolean(s.prompt), {
             message: 'A GEN scene needs a prompt, and only a GEN scene has one',
-          }),
+          })
+          .refine(
+            (s) =>
+              s.shot === GENERATED ||
+              Boolean(byRef.get(s.shot)?.elements.some((e) => e.id === s.focus)),
+            { message: 'focus is the id of an element of the same shot, such as "S1.3"' },
+          )
+          .refine(
+            (s) => {
+              const element = byRef.get(s.shot)?.elements.find((e) => e.id === s.focus)
+              return !element || !echoes(s.caption, element.text)
+            },
+            {
+              message:
+                'The caption repeats the element it frames; say what the screen cannot (why it matters, what happened)',
+            },
+          ),
       )
-      .min(1)
-      .max(4)
+      .min(MIN_SCENES)
+      .max(MAX_SCENES)
+      .refine(
+        (scenes) => {
+          const framed = scenes.filter((s) => s.focus).map((s) => `${s.shot}/${s.focus}`)
+          return new Set(framed).size === framed.length
+        },
+        { message: 'Each scene frames a different element' },
+      )
       .refine((scenes) => scenes.filter((s) => s.shot === GENERATED).length <= 1, {
         message: 'At most one scene is generated',
       }),
-    close: z.string().min(3).max(70),
+    close: z.string().min(3).max(48).refine(knownNumber, NUMBER_RULE),
   })
   return opts.kit ? words : words.extend(scriptLook.shape)
 }
-/** A script; it has `palette`, and maybe `font`, only when the project had no brand kit. */
-export type VideoScript = z.infer<ReturnType<typeof scriptSchema>> &
-  Partial<z.infer<typeof scriptLook>>
 
-export type Shot = { ref: string; file: string; text: string }
+/** A script; it has `palette`, and maybe `font`, only when the project had no brand kit. */
+export type VideoScript = Omit<z.infer<ReturnType<typeof scriptSchema>>, 'scenes'> & {
+  scenes: {
+    shot: string
+    focus?: string
+    caption: string
+    highlight?: string
+    prompt?: string
+  }[]
+} & Partial<z.infer<typeof scriptLook>>
 
 type VideoPalette = { ground: string; ink: string; accent: string }
 
@@ -108,6 +227,8 @@ export type VideoBrand = {
   fontName: string
   /** Files to copy next to the HTML; empty when the kit's font is only a name or not licensed. */
   fontFiles: VideoFontFile[]
+  /** The kit's logo for the video's ground, copied next to the HTML; none when the kit has none. */
+  logo?: { file: string; bytes: Uint8Array }
 }
 
 const CSS_FORMAT: Record<VideoFontFile['format'], string> = {
@@ -138,16 +259,18 @@ function readablePalette(ground: string, ink: string, accents: string[]): VideoP
 export function kitVideoBrand(
   kit: BrandKit,
   fontBytes: ReadonlyMap<string, Uint8Array>,
+  logoAsset?: { bytes: Uint8Array; mimeType: string },
 ): VideoBrand {
   const colors = kit.colors[kit.video?.mode ?? 'light']
   const palette = readablePalette(colors.background, colors.text, [
     colors.accentFill,
     colors.accent,
   ])
+  const logo = logoAsset ? videoLogo(logoAsset) : undefined
   const sans = kit.fonts.sans
   const fallback = safeFontList(sans.fallback)
   if (sans.licence === 'unknown') {
-    return { palette, fontFamily: fallback, fontName: sans.family, fontFiles: [] }
+    return { palette, fontFamily: fallback, fontName: sans.family, fontFiles: [], logo }
   }
   const fontFiles = sans.files
     .filter((f) => f.style === 'normal')
@@ -161,7 +284,32 @@ export function kitVideoBrand(
       const file = `brand-sans${i === 0 ? '' : `-${i + 1}`}.${f.format}`
       return { file, format: f.format, weight: f.weight, bytes }
     })
-  return { palette, fontFamily: `'${sans.family}', ${fallback}`, fontName: sans.family, fontFiles }
+  return {
+    palette,
+    fontFamily: `'${sans.family}', ${fallback}`,
+    fontName: sans.family,
+    fontFiles,
+    logo,
+  }
+}
+
+const LOGO_EXTENSIONS: Record<string, string> = {
+  'image/png': 'png',
+  'image/svg+xml': 'svg',
+  'image/webp': 'webp',
+  'image/jpeg': 'jpg',
+}
+
+/** The logo a kit asset becomes in the render folder; a format Chrome cannot draw is refused. */
+function videoLogo(asset: { bytes: Uint8Array; mimeType: string }) {
+  const ext = LOGO_EXTENSIONS[asset.mimeType]
+  if (!ext) throw new BrandFontError(`A video cannot draw a logo of type ${asset.mimeType}`)
+  return { file: `brand-logo.${ext}`, bytes: asset.bytes }
+}
+
+/** Which of the kit's logos reads on the video's ground. */
+export function videoLogoId(kit: BrandKit): string | undefined {
+  return (kit.video?.mode ?? 'light') === 'dark' ? kit.logos.onDark : kit.logos.onLight
 }
 
 /** The look of a script from before kits: the model's palette and a Google Fonts family. */
@@ -191,24 +339,82 @@ function brandLook(brand: VideoBrand) {
   }
 }
 
-type Segment = { id: string; start: number; duration: number }
+/** How long a line of text must stay fully visible to be read: max(1.5 s, characters / 17). */
+export const readSeconds = (text: string) =>
+  Math.max(MIN_READ_SECONDS, text.length / CHARS_PER_SECOND)
 
 const tenth = (n: number) => Math.round(n * 10) / 10
 
-/** When each part of the video starts and how long it lasts, in seconds. */
-export function timeline(script: VideoScript): Segment[] {
-  const parts = [
-    { id: 'hook', duration: HOOK_SECONDS },
-    ...script.scenes.map((_, i) => ({ id: `scene-${i + 1}`, duration: SCENE_SECONDS })),
-    { id: 'close', duration: CLOSE_SECONDS },
-  ]
-  let at = 0
-  return parts.map((p) => {
-    const segment = { ...p, start: tenth(at) }
-    at += p.duration
-    return segment
-  })
+/** A text on screen: when it starts coming in and when it is gone. */
+export type TextWindow = {
+  id: string
+  text: string
+  start: number
+  end: number
+  in: number
+  out: number
 }
+
+export type Timeline = {
+  total: number
+  /** The hook is on screen from frame 0, over the first scene's capture. */
+  hook: TextWindow
+  scenes: { id: string; start: number; end: number; caption: TextWindow }[]
+  close: TextWindow & { cardStart: number }
+  logo: { start: number; end: number }
+}
+
+/** When each part of the video starts and ends, in seconds, from how long its text takes to read. */
+export function timeline(script: VideoScript): Timeline {
+  const hookText = script.hook.join(' ')
+  // The hook is fully there at frame 0: no fade in, so the first frame is never blank.
+  const hookEnd = tenth(readSeconds(hookText) + TEXT_OUT + 0.35)
+  const hook = { id: 'hook', text: hookText, start: 0, end: hookEnd, in: 0, out: TEXT_OUT }
+  let at = hookEnd
+  const scenes = script.scenes.map((scene, i) => {
+    const duration = tenth(Math.max(3, TEXT_IN + readSeconds(scene.caption) + TEXT_OUT + 0.4))
+    const start = i === 0 ? 0 : at
+    const end = tenth(at + duration)
+    const captionStart = tenth(at - CAPTION_OVERLAP)
+    at = end
+    return {
+      id: `scene-${i + 1}`,
+      start,
+      end,
+      caption: {
+        id: `caption-${i + 1}`,
+        text: scene.caption,
+        start: captionStart,
+        end,
+        in: TEXT_IN,
+        out: TEXT_OUT,
+      },
+    }
+  })
+  const closeStart = at
+  const closeEnd = tenth(
+    closeStart + Math.max(2.2, TEXT_IN + readSeconds(script.close) + TEXT_OUT + 0.4),
+  )
+  const total = tenth(closeEnd + LOGO_SECONDS)
+  return {
+    total,
+    hook,
+    scenes,
+    close: {
+      id: 'close',
+      text: script.close,
+      start: closeStart,
+      end: closeEnd,
+      in: TEXT_IN,
+      out: TEXT_OUT,
+      cardStart: closeStart,
+    },
+    logo: { start: closeEnd, end: total },
+  }
+}
+
+/** How long a text window shows its text whole, after it came in and before it goes out. */
+export const fullyVisible = (w: TextWindow) => w.end - w.out - (w.start + w.in)
 
 const escapeHtml = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -219,32 +425,71 @@ function captionHtml(caption: string, highlight?: string) {
   return `${escapeHtml(caption.slice(0, at))}<b>${escapeHtml(highlight)}</b>${escapeHtml(caption.slice(at + highlight.length))}`
 }
 
-/** Where the phone and the caption sit: under each other when tall, side by side otherwise. */
-function layout(ratio: Ratio) {
-  const { width, height } = RATIOS[ratio]
-  if (ratio === '9:16') {
-    const phoneW = 720
-    return {
-      phone: { left: (width - phoneW) / 2, top: 170, width: phoneW, height: phoneW / SHOT_ASPECT },
-      caption: `left:80px;right:80px;bottom:120px;text-align:center;font-size:56px`,
-      hookSize: 120,
+/**
+ * The hook's type size: as large as the layout allows while its longest line fits on one line,
+ * at about 0.56 em per character of a sans bold.
+ */
+export function hookSize(layout: Layout, lines: string[]) {
+  const longest = Math.max(...lines.map((l) => l.length), 1)
+  return Math.round(Math.min(layout.hookPx, layout.text.w / (longest * 0.56)))
+}
+
+/** A camera keyframe of the composition: from `at`, the camera moves to `cam` over `duration`. */
+export type CameraMove = { at: number; duration: number; layer: string; cam: Camera }
+
+/**
+ * The camera of each scene: it opens wide on the capture, then moves onto the element the scene
+ * frames. A scene on the same capture as the one before moves on from where that one stopped.
+ */
+export function cameraMoves(
+  script: VideoScript,
+  shots: Shot[],
+  ratio: Ratio,
+  t: Timeline = timeline(script),
+): { moves: CameraMove[]; marks: { scene: number; layer: string; box: Rect; at: number }[] } {
+  const layout = LAYOUTS[ratio]
+  const byRef = new Map(shots.map((s) => [s.ref, s]))
+  const moves: CameraMove[] = []
+  const marks: { scene: number; layer: string; box: Rect; at: number }[] = []
+  let last: Camera | undefined
+  script.scenes.forEach((scene, i) => {
+    const shot = byRef.get(scene.shot)
+    const seg = t.scenes[i]!
+    if (!shot) return
+    const element = shot.elements.find((e) => e.id === scene.focus)
+    const sameAsBefore = i > 0 && script.scenes[i - 1]!.shot === scene.shot
+    if (!sameAsBefore) {
+      last = wideCamera(layout, shot)
+      moves.push({ at: seg.start, duration: 0, layer: shot.ref, cam: last })
     }
-  }
-  const phoneH = height - 180
-  const phoneW = Math.round(phoneH * SHOT_ASPECT)
-  const left = ratio === '1:1' ? 90 : 300
-  const textLeft = left + phoneW + 80
-  return {
-    phone: { left, top: 90, width: phoneW, height: phoneH },
-    caption: `left:${textLeft}px;right:90px;top:50%;transform:translateY(-50%);font-size:${ratio === '1:1' ? 54 : 64}px`,
-    hookSize: ratio === '1:1' ? 104 : 128,
-  }
+    if (!element) return
+    const framed = element.group ?? element.box
+    const cam = focusCamera(layout, framed, shot, textColumn(shot.elements.map((e) => e.box)))
+    // The first scene holds wide under the hook and lands as its caption comes in; later ones
+    // move from the element before, so the page scrolls under the viewer's eye.
+    const at = i === 0 ? t.hook.end - 0.2 : seg.start
+    const duration = last ? panSeconds(last, cam, ratio) : 0
+    moves.push({ at: tenth(at), duration: tenth(duration), layer: shot.ref, cam })
+    marks.push({ scene: i + 1, layer: shot.ref, box: framed, at: tenth(at + duration) })
+    last = cam
+  })
+  return { moves, marks }
+}
+
+/** The film's last seconds: the kit's logo, or the project's name in the brand's face. */
+function logoHtml(input: { brand?: VideoBrand; name: string }) {
+  const logo = input.brand?.logo
+  return logo
+    ? `<img class="logo" src="${escapeHtml(logo.file)}" alt="${escapeHtml(input.name)}" />`
+    : `<div class="wordmark">${escapeHtml(input.name)}</div>`
 }
 
 export function buildComposition(input: {
   script: VideoScript
   shots: Shot[]
   ratio: Ratio
+  /** The project's name, drawn as the last frame when the kit has no logo. */
+  name: string
   /** The host the closing card shows, taken from the project, never from the model. */
   siteHost: string
   /** The generated clip's file, when a scene uses the GEN shot. */
@@ -252,49 +497,90 @@ export function buildComposition(input: {
   /** The project's brand kit as a video draws it; without it the script's palette is used. */
   brand?: VideoBrand
 }) {
-  const { script, ratio, siteHost } = input
+  const { script, ratio, siteHost, shots } = input
   const { width, height } = RATIOS[ratio]
-  const parts = timeline(script)
-  const total = tenth(parts.at(-1)!.start + parts.at(-1)!.duration)
+  const layout = LAYOUTS[ratio]
+  const t = timeline(script)
   const look = input.brand ? brandLook(input.brand) : modelLook(script)
   const { ground, ink, accent } = look.palette
-  const box = layout(ratio)
-  const fileOf = new Map(input.shots.map((s) => [s.ref, s.file]))
-  const at = (id: string) => parts.find((p) => p.id === id)!
+  const { moves, marks } = cameraMoves(script, shots, ratio, t)
+  const used = shots.filter((s) => script.scenes.some((sc) => sc.shot === s.ref))
+  const px = (r: Rect) =>
+    `left:${Math.round(r.x)}px;top:${Math.round(r.y)}px;width:${Math.round(r.w)}px;height:${Math.round(r.h)}px`
+  const hookPx = hookSize(layout, script.hook)
+  const cardEnd = t.close.start + TEXT_IN
 
-  const scenes = script.scenes
+  const layers = used
+    .map(
+      (s) =>
+        `          <div class="layer" id="layer-${escapeHtml(s.ref)}" style="width:${s.width}px;height:${s.height}px"><img src="${escapeHtml(s.file)}" alt="" style="width:${s.width}px;height:${s.height}px" /></div>`,
+    )
+    .join('\n')
+  const markDivs = marks
+    .map(
+      (m) =>
+        `<div class="mark" id="mark-${m.scene}" style="${px({ x: m.box.x - MARK_PAD, y: m.box.y - MARK_PAD, w: m.box.w + 2 * MARK_PAD, h: m.box.h + 2 * MARK_PAD })}"></div>`,
+    )
+    .join('')
+  const clipScene = script.scenes.findIndex((s) => s.shot === GENERATED)
+  const clipSeg = clipScene >= 0 ? t.scenes[clipScene]! : undefined
+  const clipVideo = clipSeg
+    ? `        <video id="gen-clip" class="clip" src="${escapeHtml(input.clip ?? '')}" data-start="${clipSeg.start}" data-duration="${tenth(clipSeg.end - clipSeg.start)}" data-track-index="30" muted playsinline></video>\n`
+    : ''
+
+  const captions = script.scenes
     .map((scene, i) => {
-      const seg = at(`scene-${i + 1}`)
-      const media =
-        scene.shot === GENERATED
-          ? `<video id="clip-${i + 1}" src="${escapeHtml(input.clip ?? '')}" data-start="${seg.start}" data-duration="${seg.duration}" data-track-index="${20 + i}" muted playsinline></video>`
-          : `<img src="${escapeHtml(fileOf.get(scene.shot) ?? '')}" alt="" />`
-      return `      <section id="scene-${i + 1}" class="scene clip" data-start="${seg.start}" data-duration="${seg.duration}" data-track-index="${i + 1}">
-        <div class="phone">${media}</div>
-        <div class="caption">${captionHtml(scene.caption, scene.highlight)}</div>
-      </section>`
+      const w = t.scenes[i]!.caption
+      return `      <div id="${w.id}" class="text caption clip" data-start="${w.start}" data-duration="${tenth(w.end - w.start)}" data-track-index="${10 + i}"><p>${captionHtml(scene.caption, scene.highlight)}</p></div>`
     })
     .join('\n')
 
-  const sceneMotion = script.scenes
+  // Which layer shows during each scene: a cut to a new capture is a short crossfade.
+  const layerMotion = script.scenes
     .map((scene, i) => {
-      const seg = at(`scene-${i + 1}`)
-      const id = `#scene-${i + 1}`
+      const seg = t.scenes[i]!
+      const prev = script.scenes[i - 1]
+      if (scene.shot === GENERATED || !used.some((s) => s.ref === scene.shot)) return ''
+      if (i === 0) return `      tl.set('#layer-${scene.shot}', { opacity: 1 }, 0)`
+      if (prev?.shot === scene.shot) return ''
       return [
-        `      tl.from('${id} .phone', { y: 120, opacity: 0, duration: 0.6, ease: 'power3.out' }, ${seg.start})`,
-        scene.shot === GENERATED
-          ? ''
-          : `      tl.fromTo('${id} img', { scale: 1 }, { scale: 1.05, duration: ${seg.duration}, ease: 'none' }, ${seg.start})`,
-        `      tl.from('${id} .caption', { opacity: 0, y: 30, duration: 0.4 }, ${tenth(seg.start + 0.3)})`,
-        `      tl.to('${id}', { opacity: 0, duration: ${FADE_SECONDS} }, ${tenth(seg.start + seg.duration - FADE_SECONDS)})`,
-      ]
-        .filter(Boolean)
-        .join('\n')
+        `      tl.to('.layer', { opacity: 0, duration: ${STATE_DISSOLVE}, ease: 'power2.inOut' }, ${seg.start})`,
+        `      tl.fromTo('#layer-${scene.shot}', { opacity: 0 }, { opacity: 1, duration: ${STATE_DISSOLVE}, ease: 'power2.inOut', immediateRender: false }, ${seg.start})`,
+      ].join('\n')
     })
+    .filter(Boolean)
     .join('\n')
 
-  const hook = at('hook')
-  const close = at('close')
+  const cameraMotion = moves
+    .map((m) =>
+      m.duration === 0
+        ? `      tl.set(cam, { cx: ${m.cam.cx.toFixed(1)}, cy: ${m.cam.cy.toFixed(1)}, ls: ${Math.log(m.cam.scale).toFixed(4)} }, ${m.at})`
+        : `      tl.to(cam, { cx: ${m.cam.cx.toFixed(1)}, cy: ${m.cam.cy.toFixed(1)}, ls: ${Math.log(m.cam.scale).toFixed(4)}, duration: ${m.duration}, ease: 'power2.inOut' }, ${m.at})`,
+    )
+    .join('\n')
+  // The first scene drifts in slowly under the hook, so frame 0 is already moving.
+  const first = moves[0]
+  const drift = first
+    ? `      tl.to(cam, { ls: ${Math.log(first.cam.scale * 1.05).toFixed(4)}, duration: ${tenth(t.hook.end - 0.2)}, ease: 'none' }, 0)`
+    : ''
+  const markMotion = marks
+    .map((m) => {
+      const end = t.scenes[m.scene - 1]!.end
+      return [
+        `      tl.fromTo('#mark-${m.scene}', { opacity: 0 }, { opacity: 1, duration: 0.2, ease: 'power2.out', immediateRender: false }, ${m.at})`,
+        `      tl.to('#mark-${m.scene}', { opacity: 0, duration: 0.25, ease: 'power2.in' }, ${tenth(end - TEXT_OUT)})`,
+      ].join('\n')
+    })
+    .join('\n')
+  const captionMotion = t.scenes
+    .map(({ caption: w }) =>
+      [
+        `      tl.from('#${w.id} p', { opacity: 0, y: 24, duration: ${TEXT_IN}, ease: 'power3.out' }, ${w.start})`,
+        `      tl.to('#${w.id} p', { opacity: 0, duration: ${TEXT_OUT}, ease: 'power2.in' }, ${tenth(w.end - TEXT_OUT)})`,
+      ].join('\n'),
+    )
+    .join('\n')
+
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -305,46 +591,80 @@ ${look.fontHead ? `    ${look.fontHead}\n` : ''}    <style>
       :root { --ground: ${ground}; --ink: ${ink}; --accent: ${accent}; }
       * { margin: 0; padding: 0; box-sizing: border-box; }
       html, body { width: ${width}px; height: ${height}px; overflow: hidden; background: var(--ground); }
-      #root { position: relative; width: 100%; height: 100%; color: var(--ink);
-              font-family: ${look.fontFamily}; }
-      .scene { position: absolute; inset: 0; }
-      .hook { display: flex; flex-direction: column; justify-content: center; padding: 0 ${Math.round(width * 0.09)}px; }
-      .hook .line { font-size: ${box.hookSize}px; font-weight: 800; letter-spacing: -0.035em; line-height: 1.05; }
+      #root { position: relative; width: 100%; height: 100%; color: var(--ink); font-family: ${look.fontFamily}; }
+      #card { position: absolute; ${px(layout.card)}; border-radius: 36px; overflow: hidden;
+              background: color-mix(in srgb, var(--ink) 8%, var(--ground));
+              box-shadow: 0 0 0 2px color-mix(in srgb, var(--ink) 14%, var(--ground)), 0 30px 90px rgba(0, 0, 0, 0.28); }
+      #world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+      .layer { position: absolute; left: 0; top: 0; opacity: 0; }
+      .layer img { position: absolute; left: 0; top: 0; display: block; }
+      /* A spotlight: everything but the framed element dims, on a dark page or a light one. */
+      .mark { position: absolute; border: 4px solid var(--accent); border-radius: 12px; opacity: 0;
+              box-shadow: 0 0 0 40000px rgba(0, 0, 0, 0.5); }
+      #gen-clip { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+      .text { position: absolute; ${px(layout.text)}; display: flex; flex-direction: column; justify-content: center; }
+      .hook .line { font-size: ${hookPx}px; font-weight: 800; letter-spacing: -0.035em; line-height: 1.05; white-space: nowrap; }
       .hook .line:last-child { color: var(--accent); }
-      .phone { position: absolute; left: ${box.phone.left}px; top: ${box.phone.top}px; width: ${box.phone.width}px;
-               height: ${Math.round(box.phone.height)}px; border-radius: 48px; overflow: hidden;
-               border: 6px solid color-mix(in srgb, var(--ink) 18%, var(--ground)); background: #000;
-               box-shadow: 0 40px 120px rgba(0, 0, 0, 0.45); }
-      .phone video { width: 100%; height: 100%; object-fit: cover; display: block; }
-      .phone img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; transform-origin: 50% 0; }
-      .caption { position: absolute; ${box.caption}; font-weight: 800; line-height: 1.18; letter-spacing: -0.02em; }
+      .caption p { font-size: ${layout.captionPx}px; font-weight: 800; line-height: 1.16; letter-spacing: -0.02em; }
       .caption b { color: var(--accent); }
-      .close { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 44px;
-               text-align: center; padding: 0 ${Math.round(width * 0.1)}px; }
-      .close .line { font-size: ${Math.round(box.hookSize * 0.5)}px; font-weight: 800; }
-      .close .host { font-size: ${Math.round(box.hookSize * 0.62)}px; font-weight: 800; color: var(--accent); }
+      .flat { position: absolute; inset: 0; background: var(--ground); display: flex; flex-direction: column;
+              align-items: center; justify-content: center; text-align: center; gap: 40px; }
+      .flat .inner { position: absolute; ${px(ratio === '9:16' ? { x: 120, y: 288, w: 768, h: 960 } : { x: 0, y: 0, w: width, h: height })};
+                     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 40px; }
+      .close .line { font-size: ${Math.round(layout.captionPx * 1.15)}px; font-weight: 800; line-height: 1.15; }
+      .close .host { font-size: ${Math.round(layout.captionPx * 1.25)}px; font-weight: 800; color: var(--accent); }
+      .logo { max-width: ${Math.round(Math.min(width, 1080) * 0.5)}px; max-height: ${Math.round(height * 0.2)}px; }
+      .wordmark { font-size: ${Math.round(layout.hookPx * 1.2)}px; font-weight: 800; letter-spacing: -0.03em; }
     </style>
   </head>
   <body>
-    <div id="root" data-composition-id="main" data-start="0" data-duration="${total}" data-width="${width}" data-height="${height}">
-      <section id="hook" class="scene hook clip" data-start="${hook.start}" data-duration="${hook.duration}" data-track-index="0">
+    <div id="root" data-composition-id="main" data-start="0" data-duration="${t.total}" data-width="${width}" data-height="${height}">
+      <div id="screen" class="clip" data-start="0" data-duration="${tenth(cardEnd)}" data-track-index="1">
+        <div id="card">
+          <div id="world">
+${layers}
+            ${markDivs}
+          </div>
+${clipVideo}        </div>
+      </div>
+      <div id="hook" class="text hook clip" data-start="0" data-duration="${t.hook.end}" data-track-index="2">
 ${script.hook.map((l) => `        <div class="line">${escapeHtml(l)}</div>`).join('\n')}
+      </div>
+${captions}
+      <section id="close" class="flat close clip" data-start="${t.close.start}" data-duration="${tenth(t.close.end - t.close.start)}" data-track-index="40">
+        <div class="inner">
+          <div class="line">${escapeHtml(script.close)}</div>
+          <div class="host">${escapeHtml(siteHost)}</div>
+        </div>
       </section>
-${scenes}
-      <section id="close" class="scene close clip" data-start="${close.start}" data-duration="${close.duration}" data-track-index="${script.scenes.length + 1}">
-        <div class="line">${escapeHtml(script.close)}</div>
-        <div class="host">${escapeHtml(siteHost)}</div>
+      <section id="logo" class="flat clip" data-start="${t.logo.start}" data-duration="${tenth(t.logo.end - t.logo.start)}" data-track-index="41">
+        <div class="inner">${logoHtml(input)}</div>
       </section>
     </div>
     <script>
       const tl = gsap.timeline({ paused: true })
-      tl.from('#hook .line', { yPercent: 60, opacity: 0, duration: 0.55, ease: 'power4.out', stagger: 0.2 }, 0.1)
-      tl.to('#hook', { opacity: 0, duration: ${FADE_SECONDS} }, ${tenth(hook.duration - FADE_SECONDS)})
-${sceneMotion}
-      tl.from('#close .line', { opacity: 0, y: 40, duration: 0.5, ease: 'power3.out' }, ${tenth(close.start + 0.1)})
-      tl.from('#close .host', { opacity: 0, scale: 0.9, duration: 0.5, ease: 'back.out(2)' }, ${tenth(close.start + 0.5)})
+      const cam = { cx: 0, cy: 0, ls: 0 }
+      const world = document.getElementById('world')
+      const card = { w: ${layout.card.w}, h: ${layout.card.h} }
+      // The card's centre shows the capture point (cx, cy), drawn at exp(ls): zooms move evenly in log scale.
+      function render() {
+        const s = Math.exp(cam.ls)
+        world.style.transform = 'translate(' + (card.w / 2 - cam.cx * s) + 'px, ' + (card.h / 2 - cam.cy * s) + 'px) scale(' + s + ')'
+      }
+      tl.eventCallback('onUpdate', render)
+${layerMotion}
+${cameraMotion}
+${drift}
+${markMotion}
+      tl.to('#hook', { opacity: 0, y: -30, duration: ${TEXT_OUT}, ease: 'power2.in' }, ${tenth(t.hook.end - TEXT_OUT)})
+${captionMotion}
+      tl.from('#close .line', { opacity: 0, y: 30, duration: ${TEXT_IN}, ease: 'power3.out' }, ${t.close.start})
+      tl.from('#close .host', { opacity: 0, y: 20, duration: ${TEXT_IN}, ease: 'power3.out' }, ${tenth(t.close.start + 0.2)})
+      tl.to('#close .inner', { opacity: 0, duration: ${TEXT_OUT}, ease: 'power2.in' }, ${tenth(t.close.end - TEXT_OUT)})
+      tl.from('#logo .inner', { opacity: 0, scale: 0.96, duration: 0.4, ease: 'power3.out' }, ${t.logo.start})
       window.__timelines['main'] = tl
       tl.seek(0)
+      render()
     </script>
   </body>
 </html>
