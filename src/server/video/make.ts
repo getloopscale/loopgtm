@@ -153,7 +153,10 @@ function markOpenings(shots: Shot[], competitors: string[]): Shot[] {
 /** A capture as the script writer reads it: its ref, then each element it may frame. */
 const shotLines = (s: Shot) => [
   `${s.ref}${s.opensOn ? ` (never the first scene: its opening headline names ${s.opensOn})` : ''}:`,
-  ...s.elements.map((e) => `- ${e.id}${e.kind ? ` [${e.kind}]` : ''}: ${JSON.stringify(e.text)}`),
+  ...s.elements.map((e) => {
+    const tags = [e.kind, /\d/.test(e.text) ? 'number' : undefined].filter(Boolean)
+    return `- ${e.id}${tags.length ? ` [${tags.join(', ')}]` : ''}: ${JSON.stringify(e.text)}`
+  }),
 ]
 
 export async function runMakeVideo(
@@ -258,6 +261,7 @@ export async function runMakeVideo(
       'The hook is one or two short lines (each at most 24 characters) shown over the first screen from the first frame: a problem the persona has, in their words, or the result the video goes on to show. It only promises what the screens prove. The close is one line with what to do next; the site address is added under it, so do not write it.',
       "A caption is at most 72 characters: the viewer has to read it while the camera moves. It says what the framed element cannot say on its own (why it matters, what it does for the persona), never the element's own words again.",
       'Say only what the screens or the strategy documents show. Never invent a number, a customer, a price, a feature or a result. A number in the hook, a caption or the close must appear on a screen, written the same way.',
+      'Sell the strongest real number. Compare the [number] elements and give a scene, framing it, to the most impressive one (the largest growth, the biggest count, the best rate); its caption sells it in a confident marketing voice and highlights it. Never change, round or invent a number, and never claim one thing caused another unless a screen says so.',
       'A highlight is a few words of its caption, copied exactly, that the video colours.',
       ...(kit
         ? kitRules(kit)

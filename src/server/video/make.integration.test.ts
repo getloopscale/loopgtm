@@ -202,7 +202,7 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
       )
       const write = vi.fn(async (prompt: { message: string }, captured: Shot[]) => {
         expect(captured.map((s) => s.ref)).toEqual(['S1', 'S2', 'A1'])
-        expect(prompt.message).toContain('- A1.1: "Refund bot ran 214 times today"')
+        expect(prompt.message).toContain('- A1.1 [number]: "Refund bot ran 214 times today"')
         return {
           ...script,
           scenes: [
