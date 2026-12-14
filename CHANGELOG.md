@@ -8,9 +8,15 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.51.0] - 2026-12-14
+
 ### Added
 
 - The daily post metrics now read the posts of a project's LinkedIn company page from the Chrome of its bot with a LinkedIn browser profile: impressions, clicks, reactions, comments, reposts and the followers each post brought in. The analytics page and the post performance metric show the followers gained (#221).
+
+### Fixed
+
+- A bot's routine now reads the latest answer of each of its other routines from the last week, so a daily routine sees the week's plan its Monday routine wrote. Before, the daily article routine found no plan and wrote nothing (#222).
 
 ## [0.50.0] - 2026-12-14
 
@@ -1061,7 +1067,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.50.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.51.0...develop
+[0.51.0]: https://github.com/getloopscale/loopgtm/compare/v0.50.0...v0.51.0
 [0.50.0]: https://github.com/getloopscale/loopgtm/compare/v0.49.0...v0.50.0
 [0.49.0]: https://github.com/getloopscale/loopgtm/compare/v0.48.0...v0.49.0
 [0.48.0]: https://github.com/getloopscale/loopgtm/compare/v0.47.0...v0.48.0
