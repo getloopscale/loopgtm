@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 
 import type { BotLook } from '../../shared/bot-look'
 import type { BotView } from '../../shared/panel'
+import { START_TASKS } from '../../shared/tasks'
 import { Quiet } from '../components/ui/Surface'
 import { patch } from '../lib/api'
 import { useCopy } from '../lib/copy'
@@ -29,6 +30,7 @@ export function BotProfile({
   const [role, setRole] = useState(bot.role)
   const [voice, setVoice] = useState(bot.voice)
   const [instructions, setInstructions] = useState(bot.instructions)
+  const [tasks, setTasks] = useState<string[]>(bot.tasks)
   // A bot with no face picked yet shows the one it is drawn with, so the picker starts from it.
   const [look, setLook] = useState<BotLook>(
     bot.look ?? { shape: drawn.shape, color: drawn.colorName },
@@ -43,7 +45,7 @@ export function BotProfile({
     setSaved(false)
     setError(undefined)
     try {
-      await patch(`${base}/bots/${bot.handle}`, { name, role, voice, instructions, look })
+      await patch(`${base}/bots/${bot.handle}`, { name, role, voice, instructions, look, tasks })
       await onSaved()
       setSaved(true)
     } catch (e) {
@@ -110,6 +112,25 @@ export function BotProfile({
               className={FIELD}
             />
           </label>
+          <fieldset className="flex flex-col gap-1">
+            <legend className="text-xs text-muted-foreground">{c.tasks}</legend>
+            <div className="flex flex-wrap gap-x-4 gap-y-1">
+              {START_TASKS.map((task) => (
+                <label key={task} className="flex items-center gap-1.5 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={tasks.includes(task)}
+                    onChange={(e) =>
+                      setTasks(
+                        e.target.checked ? [...tasks, task] : tasks.filter((x) => x !== task),
+                      )
+                    }
+                  />
+                  <span>{task}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <div className="flex flex-wrap items-center gap-3">
             <Button type="submit" size="sm" disabled={busy}>
               {c.save}

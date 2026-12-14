@@ -20,6 +20,7 @@ import { KeywordPlannerNotConfiguredError, researchKeywords } from '../../keywor
 import { chatMeetingTool } from '../../meetings/tools'
 import { DOCUMENT_KINDS, type DocumentKind } from '../../strategy/kinds'
 import { runXSearch, xSearchConfig } from '../../xsearch/search'
+import { START_TASKS } from '../../../shared/tasks'
 
 const KINDS = DOCUMENT_KINDS.map((k) => k.kind) as [DocumentKind, ...DocumentKind[]]
 const projectId = z.uuid().describe('The project id, from list_projects.')
@@ -213,22 +214,7 @@ export const pendingCardsTool = tool('pending_cards')
   .build()
 
 /** Every task start_task can start; a bot may be limited to some of them. */
-export const START_TASKS = [
-  'crawl',
-  'write-documents',
-  'seo-audit',
-  'geo',
-  'track-ranks',
-  'marketing-mix',
-  'news',
-  'post-metrics',
-  'github-metrics',
-  'x-posts',
-  'linkedin-posts',
-  'reddit-replies',
-  'find-creators',
-  'brand',
-] as const
+export { START_TASKS }
 
 export type StartTask = (typeof START_TASKS)[number]
 

@@ -662,6 +662,26 @@ describe('the bots page', () => {
       voice: 'Curious.',
       instructions: 'Read the news.',
       look: { shape: 'scout', color: 'pink' },
+      tasks: [],
+    })
+  })
+
+  it('takes a task off a bot from its profile', async () => {
+    const quill = {
+      ...bot('quill', 'Quill', 'Writes'),
+      tasks: ['linkedin-posts', 'reddit-replies'],
+    }
+    const fetch = serve({ team: [quill] })
+    mount()
+    await screen.findByRole('log', { name: t.conversation('Quill') })
+    fireEvent.click(screen.getByRole('tab', { name: t.profile }))
+    const task = await screen.findByRole('checkbox', { name: 'linkedin-posts' })
+    expect(task).toHaveProperty('checked', true)
+    fireEvent.click(task)
+    fireEvent.click(screen.getByRole('button', { name: t.save }))
+    await screen.findByText(t.saved)
+    expect(sentBody(fetch, '/api/projects/p1/bots/quill', 'PATCH')).toMatchObject({
+      tasks: ['reddit-replies'],
     })
   })
 
