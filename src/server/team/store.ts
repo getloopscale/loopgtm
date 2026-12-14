@@ -130,6 +130,20 @@ export async function setLinkedinPage(
   return row
 }
 
+/** Turns on or off the LinkedIn post every published article gets on its own. */
+export async function setLinkedinArticleSummaries(
+  db: Database,
+  projectId: string,
+  linkedinArticleSummaries: boolean,
+) {
+  const [row] = await db
+    .update(projects)
+    .set({ linkedinArticleSummaries })
+    .where(eq(projects.id, projectId))
+    .returning()
+  return row
+}
+
 /** The language of a project, English when the project is gone. */
 export async function projectLanguage(db: Database, projectId: string): Promise<ProjectLanguage> {
   const [row] = await db

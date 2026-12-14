@@ -15,6 +15,7 @@ const PROJECT = {
   language: 'en' as const,
   linkedinLanguage: null,
   linkedinPage: null,
+  linkedinArticleSummaries: true,
   role: 'owner' as const,
   createdAt: '2026-12-02T00:00:00Z',
 }

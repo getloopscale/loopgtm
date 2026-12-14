@@ -8,6 +8,12 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.49.0] - 2026-12-14
+
+### Added
+
+- A project can stop turning each published article into a LinkedIn post, from a switch on the Setup page, so its LinkedIn specialist picks which articles to post about in the week plan. Article summaries on X are unchanged (#215).
+
 ## [0.48.0] - 2026-12-14
 
 ### Added
@@ -1045,7 +1051,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.48.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.49.0...develop
+[0.49.0]: https://github.com/getloopscale/loopgtm/compare/v0.48.0...v0.49.0
 [0.48.0]: https://github.com/getloopscale/loopgtm/compare/v0.47.0...v0.48.0
 [0.47.0]: https://github.com/getloopscale/loopgtm/compare/v0.46.0...v0.47.0
 [0.46.0]: https://github.com/getloopscale/loopgtm/compare/v0.45.0...v0.46.0

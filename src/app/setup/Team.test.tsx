@@ -13,6 +13,7 @@ const PROJECT = {
   language: 'en' as const,
   linkedinLanguage: null,
   linkedinPage: null,
+  linkedinArticleSummaries: true,
   role: 'owner' as const,
   createdAt: '2026-12-02T00:00:00Z',
 }
@@ -47,6 +48,8 @@ function serve() {
       return new Response(null, { status: 204 })
     }
     if (url === `${base}/linkedin-language` && method === 'PUT')
+      return Response.json({ ...PROJECT, ...body })
+    if (url === `${base}/linkedin-article-summaries` && method === 'PUT')
       return Response.json({ ...PROJECT, ...body })
     if (url === `${base}/linkedin-page` && method === 'PUT')
       return Response.json({ ...PROJECT, linkedinPage: '144213261' })
@@ -126,6 +129,17 @@ describe('the team of a project', () => {
     await vi.waitFor(() =>
       expect(calls.find((c) => c.url.endsWith('/linkedin-page'))?.body).toEqual({
         linkedinPage: 'https://www.linkedin.com/company/144213261/',
+      }),
+    )
+  })
+
+  it('stops turning every article into a LinkedIn post, so the specialist plans them', async () => {
+    const calls = serve()
+    renderTeam()
+    fireEvent.click(screen.getByLabelText('Turn each published article into a LinkedIn post'))
+    await vi.waitFor(() =>
+      expect(calls.find((c) => c.url.endsWith('/linkedin-article-summaries'))?.body).toEqual({
+        linkedinArticleSummaries: false,
       }),
     )
   })

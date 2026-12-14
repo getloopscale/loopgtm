@@ -68,11 +68,14 @@ export async function queueArticleSummary(
       siteUrl: projects.siteUrl,
       language: projects.language,
       linkedinLanguage: projects.linkedinLanguage,
+      linkedinArticleSummaries: projects.linkedinArticleSummaries,
     })
     .from(articles)
     .innerJoin(projects, eq(projects.id, articles.projectId))
     .where(eq(articles.id, articleId))
   if (!row) throw new Error(`Article ${articleId} does not exist`)
+  // The specialist plans the LinkedIn week itself and picks the articles worth a post.
+  if (channel === 'linkedin' && !row.linkedinArticleSummaries) return 0
   const { article, siteUrl } = row
   const en = article.versions?.en
   if (!article.slug || !en) return 0

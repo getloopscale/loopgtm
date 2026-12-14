@@ -24,6 +24,7 @@ const LOOPSCALE: ProjectView = {
   language: 'en',
   linkedinLanguage: null,
   linkedinPage: null,
+  linkedinArticleSummaries: true,
   role: 'owner',
   createdAt: '2026-12-02T00:00:00Z',
 }
