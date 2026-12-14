@@ -1049,6 +1049,7 @@ export const ptBR: Copy = {
     linkedinPage: 'Página do LinkedIn',
     linkedinPageHint: 'Os bots publicam aqui pelo navegador. Vazio: no perfil logado nele.',
     savePage: 'Salvar página',
+    articleSummaries: 'Transformar cada artigo publicado num post do LinkedIn',
     sameAsProject: 'Mesmo idioma do projeto',
     table: 'Membros do time',
     login: 'Login do GitHub',

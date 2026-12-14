@@ -72,6 +72,7 @@ const OWNER_WRITES = [
   'DELETE projects/[id]/members/[login].ts',
   'PUT projects/[id]/language.ts',
   'PUT projects/[id]/linkedin-language.ts',
+  'PUT projects/[id]/linkedin-article-summaries.ts',
   'PUT projects/[id]/linkedin-page.ts',
   // Points the project at a database in the owner's Cloudflare account.
   'PUT projects/[id]/signups.ts',

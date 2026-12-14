@@ -22,6 +22,7 @@ export function Team({ project }: { project: ProjectView }) {
   const [role, setRole] = useState<MemberView['role']>('viewer')
   const [language, setLanguage] = useState(project.language)
   const [linkedinLanguage, setLinkedinLanguage] = useState(project.linkedinLanguage ?? '')
+  const [articleSummaries, setArticleSummaries] = useState(project.linkedinArticleSummaries)
   const [linkedinPage, setLinkedinPage] = useState(
     project.linkedinPage ? linkedinPageUrl(project.linkedinPage) : '',
   )
@@ -60,6 +61,11 @@ export function Team({ project }: { project: ProjectView }) {
     void act(() => put(`${base}/linkedin-language`, { linkedinLanguage: value }))
   }
 
+  function changeArticleSummaries(next: boolean) {
+    setArticleSummaries(next)
+    void act(() => put(`${base}/linkedin-article-summaries`, { linkedinArticleSummaries: next }))
+  }
+
   function savePage(event: FormEvent) {
     event.preventDefault()
     const value = linkedinPage.trim()
@@ -95,6 +101,16 @@ export function Team({ project }: { project: ProjectView }) {
           <option value="en">English</option>
           <option value="pt-BR">Português (Brasil)</option>
         </select>
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          aria-label={c.articleSummaries}
+          checked={articleSummaries}
+          disabled={busy}
+          onChange={(e) => changeArticleSummaries(e.target.checked)}
+        />
+        <span>{c.articleSummaries}</span>
       </label>
       <form onSubmit={savePage} className="flex flex-wrap items-end gap-2">
         <label className="text-sm">
