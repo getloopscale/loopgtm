@@ -93,6 +93,15 @@ export function slackCardMessage(
     type: 'section',
     text: { type: 'mrkdwn', text: fit(quote(card.body), SECTION_MAX) },
   })
+  const comment = card.channel === 'linkedin' ? card.payload?.comment : undefined
+  if (typeof comment === 'string') {
+    blocks.push({
+      type: 'context',
+      elements: [
+        { type: 'mrkdwn', text: `First comment, posted right after the post: ${comment}` },
+      ],
+    })
+  }
   if (card.rationale) {
     blocks.push({
       type: 'context',

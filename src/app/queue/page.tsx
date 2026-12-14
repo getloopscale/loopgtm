@@ -71,8 +71,19 @@ function Body({ draft }: { draft: DraftView }) {
   return <p className={`whitespace-pre-wrap text-sm ${READABLE}`}>{draft.body}</p>
 }
 
-/** What the card says: its title, its text (or the box to edit it), its images and why it was written. */
-function Content({ draft, editor }: { draft: DraftView; editor?: ReactNode }) {
+/**
+ * What the card says: its title, its text (or the box to edit it), its images, the first comment a
+ * LinkedIn post gets and why it was written.
+ */
+function Content({
+  draft,
+  editor,
+  firstComment,
+}: {
+  draft: DraftView
+  editor?: ReactNode
+  firstComment?: string
+}) {
   const { t } = useCopy()
   return (
     <div className="space-y-2">
@@ -91,6 +102,12 @@ function Content({ draft, editor }: { draft: DraftView; editor?: ReactNode }) {
             </li>
           ))}
         </ul>
+      ) : null}
+      {firstComment ? (
+        <p className={`text-[13px] text-muted-foreground ${READABLE}`}>
+          <span className="font-medium text-foreground/80">{t.queue.firstComment}: </span>
+          {firstComment}
+        </p>
       ) : null}
       {draft.rationale ? (
         <p className={`text-[13px] text-muted-foreground ${READABLE}`}>
@@ -349,7 +366,7 @@ function WaitingCard({
       ) : meeting ? (
         <MeetingActionCard entry={entry} />
       ) : (
-        <Content draft={draft} editor={editor} />
+        <Content draft={draft} editor={editor} firstComment={entry.firstComment} />
       )}
 
       {mode === 'skip' ? (
@@ -475,7 +492,11 @@ function AttentionCard({
         </span>
       </div>
       <Meta entry={entry} />
-      {entry.brand ? <BrandProposal entry={entry} /> : <Content draft={draft} />}
+      {entry.brand ? (
+        <BrandProposal entry={entry} />
+      ) : (
+        <Content draft={draft} firstComment={entry.firstComment} />
+      )}
       {check ? (
         <div className={`flex flex-wrap items-end gap-2 ${READABLE}`}>
           <label className="min-w-56 flex-1 text-sm">

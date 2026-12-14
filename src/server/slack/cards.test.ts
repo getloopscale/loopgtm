@@ -32,6 +32,27 @@ describe('a social card sent to the owner in Slack', () => {
     })
   })
 
+  it('shows the first comment a LinkedIn post will get', () => {
+    const message = slackCardMessage(
+      {
+        ...card,
+        channel: 'linkedin',
+        article: null,
+        payload: { comment: 'https://www.getloopscale.com/pt-br/blog/a/' },
+      },
+      { sender: 'Luis', queueUrl: 'https://gtm.example/queue' },
+    )
+    expect(message.blocks).toContainEqual({
+      type: 'context',
+      elements: [
+        {
+          type: 'mrkdwn',
+          text: 'First comment, posted right after the post: https://www.getloopscale.com/pt-br/blog/a/',
+        },
+      ],
+    })
+  })
+
   it('says a brand card changes the kit on Publish, and links its previews', () => {
     const brand: SlackCard = {
       ...card,

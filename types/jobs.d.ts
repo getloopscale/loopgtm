@@ -23,6 +23,7 @@ declare module 'loopzero/server/jobs' {
     'write-article': { articleId: string }
     'x-article-summary': { articleId: string }
     'linkedin-article-summary': { articleId: string }
+    'linkedin-first-comment': { draftId: string; waited?: number }
     'ship-article': { draftId: string }
     'slack-card': { cardId: string; reminder: boolean }
     'slack-card-press': {

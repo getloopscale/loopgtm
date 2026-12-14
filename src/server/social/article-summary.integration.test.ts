@@ -101,7 +101,7 @@ describe.skipIf(!url)('the X summary of a published blog article, in Postgres', 
     expect(card!.agent).toBe('talon')
   })
 
-  it('queues one LinkedIn post under the bot that writes LinkedIn posts, ending with the article', async () => {
+  it('queues one LinkedIn post under the bot that writes LinkedIn posts, with the article in its first comment', async () => {
     await db.insert(schema.bots).values({
       projectId: project,
       handle: 'quill',
@@ -113,8 +113,8 @@ describe.skipIf(!url)('the X summary of a published blog article, in Postgres', 
       tools: ['start_task'],
       tasks: ['linkedin-posts'],
     })
-    const write = vi.fn(async () => [
-      { posts: ['We cut deploys to 40 seconds.'], rationale: 'Blog: deploys' },
+    const write = vi.fn(async (_prompt: { system: string; message: string }) => [
+      { posts: ['We cut deploys to 40 seconds.\n\n#devops #agents'], rationale: 'Blog: deploys' },
     ])
 
     expect(await queueArticleSummary(db, article, 'linkedin', { signal, generate: write })).toBe(1)
@@ -127,8 +127,65 @@ describe.skipIf(!url)('the X summary of a published blog article, in Postgres', 
     expect(posts).toHaveLength(1)
     expect(posts[0]).toMatchObject({
       agent: 'quill',
-      body: `We cut deploys to 40 seconds.\n\n${site}blog/deploys/`,
-      payload: { article: `${site}blog/deploys/` },
+      body: 'We cut deploys to 40 seconds.\n\n#devops #agents',
+      payload: { article: `${site}blog/deploys/`, comment: `${site}blog/deploys/` },
     })
+    expect(write.mock.calls[0]![0].message).toContain('Title: How we cut deploys')
+  })
+
+  it('sums up the Portuguese version, pointing to its page, when LinkedIn is written in pt-BR', async () => {
+    await db
+      .delete(schema.drafts)
+      .where(and(eq(schema.drafts.projectId, project), eq(schema.drafts.channel, 'linkedin')))
+    await db
+      .update(schema.projects)
+      .set({ linkedinLanguage: 'pt-BR' })
+      .where(eq(schema.projects.id, project))
+    const write = vi.fn(async (_prompt: { system: string; message: string }) => [
+      { posts: ['Cortamos o deploy para 40 segundos.\n\n#devops #agentes'], rationale: 'Blog' },
+    ])
+
+    expect(await queueArticleSummary(db, article, 'linkedin', { signal, generate: write })).toBe(1)
+
+    const prompt = write.mock.calls[0]![0]
+    expect(prompt.system).toContain('Brazilian Portuguese')
+    expect(prompt.message).toContain('Title: Deploys')
+    const [post] = await db
+      .select()
+      .from(schema.drafts)
+      .where(and(eq(schema.drafts.projectId, project), eq(schema.drafts.channel, 'linkedin')))
+    expect(post!.payload).toMatchObject({ comment: `${site}pt-br/blog/deploys/` })
+  })
+
+  it('puts the summary under a bot the owner added before a preset one with the same task', async () => {
+    await db
+      .delete(schema.drafts)
+      .where(and(eq(schema.drafts.projectId, project), eq(schema.drafts.channel, 'linkedin')))
+    await db
+      .update(schema.bots)
+      .set({ preset: true })
+      .where(and(eq(schema.bots.projectId, project), eq(schema.bots.handle, 'quill')))
+    await db.insert(schema.bots).values({
+      projectId: project,
+      handle: 'ledger',
+      name: 'Ledger',
+      stage: 'content',
+      role: 'LinkedIn',
+      voice: 'Plain.',
+      instructions: 'Own LinkedIn.',
+      tools: ['start_task'],
+      tasks: ['linkedin-posts'],
+    })
+    const write = vi.fn(async () => [
+      { posts: ['Cortamos o deploy.\n\n#devops #agentes'], rationale: 'Blog' },
+    ])
+
+    await queueArticleSummary(db, article, 'linkedin', { signal, generate: write })
+
+    const [post] = await db
+      .select()
+      .from(schema.drafts)
+      .where(and(eq(schema.drafts.projectId, project), eq(schema.drafts.channel, 'linkedin')))
+    expect(post!.agent).toBe('ledger')
   })
 })

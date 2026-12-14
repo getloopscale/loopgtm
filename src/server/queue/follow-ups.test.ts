@@ -30,6 +30,30 @@ describe('the work an approved card starts after it is published', () => {
     ).toEqual([])
   })
 
+  it('posts the first comment of a LinkedIn post that carries one', () => {
+    expect(
+      followUps(
+        { id: CARD, channel: 'linkedin', payload: { comment: 'https://acme.dev/blog/a/' } },
+        'published',
+      ),
+    ).toEqual([
+      {
+        name: 'linkedin-first-comment',
+        input: { draftId: CARD },
+        key: `linkedin-first-comment:${CARD}`,
+      },
+    ])
+  })
+
+  it('posts no comment for a LinkedIn post that did not go out', () => {
+    expect(
+      followUps(
+        { id: CARD, channel: 'linkedin', payload: { comment: 'https://a.dev/' } },
+        'failed',
+      ),
+    ).toEqual([])
+  })
+
   it('starts nothing after an X or LinkedIn post', () => {
     expect(
       followUps({ id: CARD, channel: 'x', payload: { articleId: ARTICLE } }, 'published'),

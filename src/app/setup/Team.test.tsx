@@ -11,6 +11,7 @@ const PROJECT = {
   name: 'LoopScale',
   siteUrl: 'https://www.getloopscale.com/',
   language: 'en' as const,
+  linkedinLanguage: null,
   role: 'owner' as const,
   createdAt: '2026-12-02T00:00:00Z',
 }
@@ -44,6 +45,8 @@ function serve() {
       members = members.filter((m) => m.login !== url.split('/').at(-1))
       return new Response(null, { status: 204 })
     }
+    if (url === `${base}/linkedin-language` && method === 'PUT')
+      return Response.json({ ...PROJECT, ...body })
     if (url === `${base}/language` && method === 'PUT')
       return Response.json({ ...PROJECT, ...body })
     return Response.json({ message: 'no route' }, { status: 404 })
@@ -86,6 +89,28 @@ describe('the team of a project', () => {
     fireEvent.click(within(row).getByRole('button', { name: 'Remove ana' }))
     await vi.waitFor(() => expect(screen.queryByRole('row', { name: 'ana' })).toBeNull())
     expect(calls.some((c) => c.method === 'DELETE' && c.url.endsWith('/members/ana'))).toBe(true)
+  })
+
+  it('sets the language of the LinkedIn posts apart from the project language', async () => {
+    const calls = serve()
+    renderTeam()
+    fireEvent.change(screen.getByLabelText('LinkedIn posts in'), { target: { value: 'pt-BR' } })
+    await vi.waitFor(() =>
+      expect(calls.find((c) => c.url.endsWith('/linkedin-language'))?.body).toEqual({
+        linkedinLanguage: 'pt-BR',
+      }),
+    )
+  })
+
+  it('lets LinkedIn follow the project language again', async () => {
+    const calls = serve()
+    renderTeam()
+    fireEvent.change(screen.getByLabelText('LinkedIn posts in'), { target: { value: '' } })
+    await vi.waitFor(() =>
+      expect(calls.find((c) => c.url.endsWith('/linkedin-language'))?.body).toEqual({
+        linkedinLanguage: null,
+      }),
+    )
   })
 
   it('sets the project language', async () => {

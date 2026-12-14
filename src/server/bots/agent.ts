@@ -37,7 +37,14 @@ import { jobBackend } from '../db/job-backend'
 import { reminderTool, type ReminderPlace, type ReminderQueue } from './reminders'
 import { NOTHING_NEW } from './routine-delivery'
 import { botMeetingTool, botMeetingTrigger } from '../meetings/tools'
-import { handOffTool, instructionTool, profileTool, queueXPostTool, routineTools } from './tools'
+import {
+  handOffTool,
+  instructionTool,
+  profileTool,
+  queueLinkedinPostTool,
+  queueXPostTool,
+  routineTools,
+} from './tools'
 
 const ALL_TOOLS = [...CMO_TOOLS, currentTimeTool]
 
@@ -219,6 +226,7 @@ export function turnTools(
       : []),
     ...(depth < MAX_HANDOFFS ? [handOffTool(bot, depth)] : []),
     ...(bot.tools.includes('queue_x_post') ? [queueXPostTool(bot)] : []),
+    ...(bot.tools.includes('queue_linkedin_post') ? [queueLinkedinPostTool(bot)] : []),
     ...brandBotTools(bot),
     ...(opts.browser && usesBrowser(bot, channel) ? browserTools(bot, opts.browser) : []),
     // A hand-off never calls a meeting, so an action's kickoff cannot start another one.

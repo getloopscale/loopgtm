@@ -10,7 +10,13 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { Database } from '../db'
 import * as schema from '../db/schema'
-import { queueXPost, runSocialDrafts, XPostError } from './drafts'
+import {
+  LinkedinPostError,
+  queueLinkedinPost,
+  queueXPost,
+  runSocialDrafts,
+  XPostError,
+} from './drafts'
 
 const url = process.env.DATABASE_URL
 
@@ -53,21 +59,47 @@ describe.skipIf(!url)('the X and LinkedIn agents in Postgres', () => {
 
   it('puts the new posts in the queue for approval, in the project language', async () => {
     const generate = vi.fn(async (_prompt: { system: string; message: string }) => [
-      { posts: ['Agentes precisam de um lugar para rodar.'], rationale: 'Plan: agent hosting' },
+      {
+        posts: ['Agentes precisam de um lugar para rodar.\n\n#agentes #infra'],
+        rationale: 'Plan: agent hosting',
+      },
     ])
     expect(await runSocialDrafts(project, 'linkedin', ctx(), { generate })).toBe(
       'Queued 1 LinkedIn post for approval.',
     )
     const cards = await db.select().from(schema.drafts).where(eq(schema.drafts.projectId, project))
     expect(cards.map((c) => [c.agent, c.channel, c.status, c.body])).toEqual([
-      ['linkedin', 'linkedin', 'draft', 'Agentes precisam de um lugar para rodar.'],
+      [
+        'linkedin',
+        'linkedin',
+        'draft',
+        'Agentes precisam de um lugar para rodar.\n\n#agentes #infra',
+      ],
     ])
+    expect(generate.mock.calls[0]![0].system).toContain('Brazilian Portuguese')
+  })
+
+  it('writes LinkedIn posts in the language the owner set for LinkedIn', async () => {
+    await db
+      .update(schema.projects)
+      .set({ language: 'en', linkedinLanguage: 'pt-BR' })
+      .where(eq(schema.projects.id, project))
+    const generate = vi.fn(async (_prompt: { system: string; message: string }) => [
+      { posts: ['Um post em português.\n\n#agentes #infra'], rationale: 'r' },
+    ])
+    await runSocialDrafts(project, 'linkedin', ctx(), { generate })
+    await db
+      .update(schema.projects)
+      .set({ language: 'pt-BR', linkedinLanguage: null })
+      .where(eq(schema.projects.id, project))
     expect(generate.mock.calls[0]![0].system).toContain('Brazilian Portuguese')
   })
 
   it('draws the slides of a carousel and attaches them to the card in order', async () => {
     const slides = [1, 2, 3].map((n) => ({ heading: `Passo ${n}`, body: `Faça a coisa ${n}.` }))
-    const generate = vi.fn(async () => [{ posts: ['Um carrossel.'], slides, rationale: 'r' }])
+    const generate = vi.fn(async () => [
+      { posts: ['Um carrossel.\n\n#agentes #infra'], slides, rationale: 'r' },
+    ])
     await runSocialDrafts(project, 'linkedin', ctx(), {
       generate,
       storage: mkdtempSync(join(tmpdir(), 'slides-')),
@@ -75,7 +107,7 @@ describe.skipIf(!url)('the X and LinkedIn agents in Postgres', () => {
     const [card] = await db
       .select()
       .from(schema.drafts)
-      .where(eq(schema.drafts.body, 'Um carrossel.'))
+      .where(eq(schema.drafts.body, 'Um carrossel.\n\n#agentes #infra'))
     expect(card!.media.map((m) => m.alt)).toEqual([
       'Passo 1. Faça a coisa 1.',
       'Passo 2. Faça a coisa 2.',
@@ -90,7 +122,7 @@ describe.skipIf(!url)('the X and LinkedIn agents in Postgres', () => {
 
   it('shows the agent its recent posts on the channel', async () => {
     const generate = vi.fn(async (_prompt: { system: string; message: string }) => [
-      { posts: ['Outro post.'], rationale: 'r' },
+      { posts: ['Outro post.\n\n#agentes #infra'], rationale: 'r' },
     ])
     await runSocialDrafts(project, 'linkedin', ctx(), { generate })
     expect(generate.mock.calls[0]![0].message).toContain('Agentes precisam de um lugar para rodar.')
@@ -124,6 +156,38 @@ describe.skipIf(!url)('the X and LinkedIn agents in Postgres', () => {
     await expect(
       queueXPost(db, { projectId: bare, agent: 'talon', posts: ['Hi #a #b'], rationale: 'r' }),
     ).rejects.toThrow(XPostError)
+    const after = await db.select().from(schema.drafts).where(eq(schema.drafts.projectId, bare))
+    expect(after).toHaveLength(before.length)
+  })
+
+  it('queues the LinkedIn post a bot wrote, with its link as the first comment', async () => {
+    const card = await queueLinkedinPost(db, {
+      projectId: project,
+      agent: 'ledger',
+      post: 'Como cortamos o deploy para 40 segundos.\n\nVocê mede o seu?\n\n#devops #agentes',
+      link: 'https://social.example/blog/deploys/',
+      rationale: 'Plano da semana: autoridade',
+    })
+    const [row] = await db.select().from(schema.drafts).where(eq(schema.drafts.id, card.id))
+    expect(row).toMatchObject({
+      agent: 'ledger',
+      channel: 'linkedin',
+      status: 'draft',
+      body: 'Como cortamos o deploy para 40 segundos.\n\nVocê mede o seu?\n\n#devops #agentes',
+      payload: { comment: 'https://social.example/blog/deploys/' },
+    })
+  })
+
+  it('refuses a LinkedIn post with a link in its body, and queues nothing', async () => {
+    const before = await db.select().from(schema.drafts).where(eq(schema.drafts.projectId, bare))
+    await expect(
+      queueLinkedinPost(db, {
+        projectId: bare,
+        agent: 'ledger',
+        post: 'Leia: https://social.example/x\n\n#a #b',
+        rationale: 'r',
+      }),
+    ).rejects.toThrow(LinkedinPostError)
     const after = await db.select().from(schema.drafts).where(eq(schema.drafts.projectId, bare))
     expect(after).toHaveLength(before.length)
   })
