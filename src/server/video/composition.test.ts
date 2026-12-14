@@ -313,6 +313,14 @@ describe('a composition for each aspect ratio', () => {
     expect(card).toContain('<div class="line">')
   })
 
+  it('gives the logo a width of its own, so an SVG without a size still shows in the close card', () => {
+    // Render 717cae5e drew the kit's SVG (a viewBox, no width) 0 px wide inside the close card.
+    const html = build()
+    const rule = /\.logo \{([^}]*)\}/.exec(html)![1]!
+    expect(rule).toMatch(/(^|[;\s])width: \d+px/)
+    expect(rule).toContain('height: auto')
+  })
+
   it("ends on the kit's logo when the kit has one", () => {
     const brand = kitVideoBrand(testKit(), new Map(), {
       bytes: new Uint8Array([1]),
