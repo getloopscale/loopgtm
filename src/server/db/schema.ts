@@ -793,6 +793,10 @@ export const postMetrics = pgTable(
     reposts: integer('reposts'),
     quotes: integer('quotes'),
     bookmarks: integer('bookmarks'),
+    /** Clicks on the post, which LinkedIn counts and X does not. */
+    clicks: integer('clicks'),
+    /** Followers the page gained from the post, read on LinkedIn only. */
+    followers: integer('followers'),
     readAt: timestamp('read_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.draftId, t.day] })],

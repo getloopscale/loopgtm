@@ -414,6 +414,13 @@
       "when": 1797283047879,
       "tag": "0058_linkedin_article_summaries",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1797285488582,
+      "tag": "0059_post_metrics_clicks_followers",
+      "breakpoints": true
     }
   ]
 }

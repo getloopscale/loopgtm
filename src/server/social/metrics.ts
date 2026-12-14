@@ -1,6 +1,7 @@
 /**
- * The metrics of the posts LoopGTM published, read back from the platform once a day (module 14). Only X for now: LinkedIn returns the numbers of a member's posts only to apps
- * granted the restricted `r_member_social` scope.
+ * The metrics of the posts LoopGTM published, read back from the platform once a day (module 14). X
+ * through its API here; the posts of a LinkedIn company page from the bot's browser, in
+ * `linkedin-metrics.ts`, since LinkedIn's API keeps those numbers for approved apps.
  */
 import { and, desc, eq, gte, inArray } from 'drizzle-orm'
 import { readStoredOAuth } from 'loopzero-agents/auth'
@@ -107,6 +108,8 @@ export type PostWithMetrics = {
   impressions: number | null
   /** Likes, replies, reposts, quotes and bookmarks added up; null when X sent none of them. */
   engagements: number | null
+  /** Followers the LinkedIn page gained from the post; null on X. */
+  followers: number | null
 }
 
 /** A project's measured posts of the last 30 days with their latest day, most engaging first. */
@@ -136,6 +139,7 @@ export async function postsWithMetrics(
       reposts: postMetrics.reposts,
       quotes: postMetrics.quotes,
       bookmarks: postMetrics.bookmarks,
+      followers: postMetrics.followers,
       channel: drafts.channel,
       body: drafts.body,
       url: drafts.externalUrl,
@@ -163,6 +167,7 @@ export async function postsWithMetrics(
         day: row.day,
         impressions: row.impressions,
         engagements: known.length ? known.reduce((a, b) => a + b, 0) : null,
+        followers: row.followers,
       }
     })
     .sort((a, b) => (b.engagements ?? -1) - (a.engagements ?? -1))

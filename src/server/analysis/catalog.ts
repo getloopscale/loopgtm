@@ -35,6 +35,8 @@ export type PostMeasures = {
   publishedAt: string
   impressions: number | null
   engagements: number | null
+  /** Followers the LinkedIn page gained from the post; null on X. */
+  followers: number | null
 }
 
 export type AuditSnapshot = { finishedAt: Date | null; findings: { kind: string }[] }
@@ -651,7 +653,7 @@ async function postPerformance(sources: AnalysisSources): Promise<MetricResult> 
   const posts = await sources.posts()
   if (posts.length === 0) {
     throw new MetricUnavailableError(
-      'No published post of the last 30 days has metrics yet. Metrics are read for X posts by the post-metrics task.',
+      'No published post of the last 30 days has metrics yet. Metrics are read for X posts and LinkedIn page posts by the post-metrics task.',
     )
   }
   const sorted = [...posts].sort((a, b) => (b.impressions ?? -1) - (a.impressions ?? -1))
@@ -662,6 +664,7 @@ async function postPerformance(sources: AnalysisSources): Promise<MetricResult> 
     published: p.publishedAt.slice(0, 10),
     impressions: p.impressions,
     engagements: p.engagements,
+    followers: p.followers,
     url: p.url,
   }))
   const dates = rows.map((r) => r.published).sort()
@@ -669,8 +672,8 @@ async function postPerformance(sources: AnalysisSources): Promise<MetricResult> 
     metric: 'post_performance',
     title: 'Posts of the last 30 days',
     definition:
-      'The latest metrics read for each published post. Engagements add up likes, replies, reposts, quotes and bookmarks.',
-    source: 'the X API, read by the post-metrics task',
+      'The latest metrics read for each published post. Engagements add up likes (reactions on LinkedIn), replies, reposts, quotes and bookmarks. Followers are those a LinkedIn page gained from the post.',
+    source: "the X API and the LinkedIn page's post analytics, read by the post-metrics task",
     from: dates[0]!,
     to: dates[dates.length - 1]!,
     columns: [
@@ -679,6 +682,13 @@ async function postPerformance(sources: AnalysisSources): Promise<MetricResult> 
       { key: 'published', label: 'published', role: 'dimension', unit: 'date' },
       { key: 'impressions', label: 'impressions', role: 'measure', unit: 'count', additive: true },
       { key: 'engagements', label: 'engagements', role: 'measure', unit: 'count', additive: true },
+      {
+        key: 'followers',
+        label: 'followers gained',
+        role: 'measure',
+        unit: 'count',
+        additive: true,
+      },
       { key: 'url', label: 'link', role: 'dimension', unit: 'text' },
     ],
     rows,

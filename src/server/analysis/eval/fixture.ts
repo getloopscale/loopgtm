@@ -307,6 +307,7 @@ export function evalWorld(now = new Date()): EvalWorld {
   }))
 
   const posts: PostMeasures[] = POSTS.map((p, i) => ({
+    followers: null,
     draftId: `post-${i + 1}`,
     channel: p.channel,
     body: p.body,

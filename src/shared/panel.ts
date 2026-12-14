@@ -627,6 +627,8 @@ export type PostMetricsView = {
     day: string
     impressions: number | null
     engagements: number | null
+    /** Followers the LinkedIn page gained from the post; null on X. */
+    followers: number | null
   }[]
 }
 
