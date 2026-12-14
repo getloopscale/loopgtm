@@ -42,8 +42,12 @@ export const RATIOS = FRAME
 /** A spoken line is at most this long, about 12 seconds of speech. */
 const SAY_MAX = 180
 
-/** The narration of a video: how long each line lasts, and the time of each word of a scene's line. */
-export type Narration = { spoken: SpokenLengths; scenes: (SpokenWord[] | undefined)[] }
+/** The narration of a video: how long each line lasts, and the time of each word of its lines. */
+export type Narration = {
+  spoken: SpokenLengths
+  hook?: SpokenWord[]
+  scenes: (SpokenWord[] | undefined)[]
+}
 
 const bare = (word: string) => word.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
 
@@ -509,35 +513,64 @@ const NARRATED_MIN_SECONDS = 2.4
 /** The time a part needs for its spoken line, or 0 without one. */
 const spokenNeed = (seconds?: number) => (seconds ? VOICE_LEAD + seconds + VOICE_AIR : 0)
 
+/** The payoff of a typing line, its last words, starts at least this long after the text is whole. */
+const PAYOFF_AFTER_TYPING = 0.1
 /**
- * The timeline of a narrated video: a typing scene's line starts with its typing, which comes once
+ * How many words at the end of a typing line make its payoff: "first wave" in "Leave your email,
+ * and you are in the first wave." With only the last word held, render 18 said "first" before the
+ * 1:1 text was whole.
+ */
+const PAYOFF_WORDS = 2
+
+/**
+ * The timeline of a narrated video. A typing scene's line starts with its typing, which comes once
  * the camera has landed. Landings differ by ratio and the soundtrack is shared, so each scene takes
  * its latest landing across the ratios. Pans do not depend on the timeline, so one draft is enough.
+ *
+ * With the line's word times, the voice starts earlier, as the touch comes in, and waits only as
+ * long as its payoff needs to come after the typed text is whole in every ratio: in render 17 a
+ * line that waited for the first key left a 2.2 s gap, twice the others.
  */
 export function narratedTimeline(
   script: VideoScript,
   shots: Shot[],
   spoken: SpokenLengths,
+  words?: (SpokenWord[] | undefined)[],
 ): Timeline {
   const draft = timeline(script, spoken)
   const ratios = Object.keys(FRAME) as Ratio[]
+  const placeOf = (t: Timeline, i: number) => (i === 0 ? t.hook.end : t.scenes[i]!.start)
   const byRatio = ratios.map((r) => cameraMoves(script, shots, r, draft).marks)
   const landings = script.scenes.map((_, i) => {
-    const from = i === 0 ? draft.hook.end : draft.scenes[i]!.start
     const landed = byRatio.flatMap((marks) => marks.filter((m) => m.scene === i + 1))
-    return landed.length ? Math.max(...landed.map((m) => m.at - from)) : PAN_MAX
+    return landed.length ? Math.max(...landed.map((m) => m.at - placeOf(draft, i))) : PAN_MAX
   })
-  return timeline(script, spoken, landings)
+  const typed = timeline(script, spoken, landings)
+  if (!words?.some((w) => w?.length)) return typed
+  const acts = ratios.flatMap((r) => interactions(script, shots, r, typed))
+  const leads = script.scenes.map((_, i) => {
+    const mine = acts.filter((a) => a.scene === i + 1)
+    const said = words[i]
+    const payoff = said?.[Math.max(0, said.length - PAYOFF_WORDS)]
+    if (!mine.length || !payoff) return undefined
+    const from = placeOf(typed, i)
+    const touch = Math.max(...mine.map((a) => a.at - from))
+    const whole = Math.max(...mine.map((a) => a.done - from))
+    return Math.max(touch, whole + PAYOFF_AFTER_TYPING - payoff.start)
+  })
+  return timeline(script, spoken, landings, leads)
 }
 
 /**
  * When each part starts and ends. `landings` is, per scene, how long after its place in the
- * timeline the camera lands (the longest pan when not given).
+ * timeline the camera lands (the longest pan when not given). `voiceLeads` is, per typing scene,
+ * how long after that place its line starts (with the typing when not given).
  */
 export function timeline(
   script: VideoScript,
   spoken?: SpokenLengths,
   landings?: number[],
+  voiceLeads?: (number | undefined)[],
 ): Timeline {
   const hookText = script.hook.join(' ')
   // The hook is fully there at frame 0: no fade in, so the first frame is never blank.
@@ -559,13 +592,16 @@ export function timeline(
       // says what is typed while it is typed and what comes of it after: in render 15 "you are in
       // the first wave" played before the typing ended, and in render 16 a line that waited for the
       // longest pan left 3 s with no voice.
+      const lead = voiceLeads?.[i]
       const voiceAt = acting
-        ? Math.ceil(
-            (tenth(tenth(tenth(at + (landings?.[i] ?? PAN_MAX)) + LAND_PAUSE) + TOUCH_TRAVEL) +
-              TYPE_AFTER_TAP) *
-              10 -
-              1e-6,
-          ) / 10
+        ? lead !== undefined
+          ? Math.ceil((at + lead) * 10 - 1e-6) / 10
+          : Math.ceil(
+              (tenth(tenth(tenth(at + (landings?.[i] ?? PAN_MAX)) + LAND_PAUSE) + TOUCH_TRAVEL) +
+                TYPE_AFTER_TAP) *
+                10 -
+                1e-6,
+            ) / 10
         : tenth(captionStart + VOICE_LEAD)
       voiceStarts.push(voiceAt)
       const needs = acting ? PAN_MAX + LAND_PAUSE + acting + TEXT_OUT : NARRATED_MIN_SECONDS
@@ -924,7 +960,9 @@ export function buildComposition(input: {
   const { script, ratio, siteHost, shots, narration } = input
   const { width, height } = RATIOS[ratio]
   const layout = LAYOUTS[ratio]
-  const t = narration ? narratedTimeline(script, shots, narration.spoken) : timeline(script)
+  const t = narration
+    ? narratedTimeline(script, shots, narration.spoken, narration.scenes)
+    : timeline(script)
   const look = input.brand ? brandLook(input.brand) : modelLook(script)
   const { ground, ink, accent } = look.palette
   const { moves, marks } = cameraMoves(script, shots, ratio, t)
@@ -1068,6 +1106,25 @@ export function buildComposition(input: {
     const into = highlightSpokenAt(highlight, words)
     return into === undefined ? undefined : tenth(lineStart + into)
   }
+  // In a narrated video each later hook line comes in as the voice says its first word, so the
+  // payoff is never read before it is heard (render 17 showed "Not yet." 2 s ahead of the voice).
+  // A line the voice never says stays from the first frame, as in a silent video.
+  const hookMotion = (() => {
+    const said = narration?.hook
+    if (!said || t.voice === undefined) return ''
+    let from = 0
+    return script.hook
+      .map((line, k) => {
+        const first = bare(line.split(/\s+/)[0] ?? '')
+        const found = said.findIndex((w, n) => n >= from && bare(w.word) === first)
+        if (found < 0) return undefined
+        from = found + 1
+        if (k === 0) return undefined
+        return `      tl.fromTo('#hook .line:nth-child(${k + 1})', { opacity: 0 }, { opacity: 1, duration: 0.2, ease: 'power2.out' }, ${tenth(t.voice!.hook + said[found]!.start)})`
+      })
+      .filter((m): m is string => m !== undefined)
+      .join('\n')
+  })()
   const captionMotion = t.scenes
     .map(({ caption: w }, i) => {
       const lit = spokenHighlight(i)
@@ -1169,6 +1226,7 @@ ${drift}
 ${markMotion}
 ${actMotion}
       tl.to('#hook', { opacity: 0, y: -30, duration: ${TEXT_OUT}, ease: 'power2.in' }, ${tenth(t.hook.end - TEXT_OUT)})
+${hookMotion}
 ${captionMotion}
       tl.fromTo('#close', { opacity: 0 }, { opacity: 1, duration: ${TEXT_IN}, ease: 'power2.out', immediateRender: false }, ${t.close.start})
       tl.from('#close .line', { opacity: 0, y: 30, duration: ${TEXT_IN}, ease: 'power3.out' }, ${closeText})

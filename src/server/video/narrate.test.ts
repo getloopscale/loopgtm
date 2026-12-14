@@ -73,6 +73,7 @@ describe('the narrator of a video', () => {
     if (!('narration' in result)) throw new Error(result.silent)
     expect(result.narration.spoken.scenes.map((s) => Math.round(s! * 10) / 10)).toEqual([1.9, 1.1])
     expect(result.narration.scenes[1]!.map((w) => w.word)).toEqual(['See', 'each', 'step.'])
+    expect(result.narration.hook!.map((w) => w.word)).toEqual(['Your', 'agent', 'works.'])
     expect(result.files).toEqual(['line-hook.mp3', 'line-1.mp3', 'line-2.mp3', 'line-close.mp3'])
     expect(await readFile(join(dir, 'line-1.mp3'), 'utf8')).toBe('mp3:It runs in one place.')
   })

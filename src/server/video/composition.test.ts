@@ -541,6 +541,39 @@ describe('a scene that taps or types on the app', () => {
     expect(t.scenes[1]!.end - (t.voice!.scenes[1]! + 2.5)).toBeLessThanOrEqual(0.6 + 1e-9)
   })
 
+  describe('a typing line with its word times', () => {
+    const ratios = ['9:16', '1:1', '16:9'] as const
+    const said = (n: number, gap: number) =>
+      Array.from({ length: n }, (_, i) => ({ word: `w${i}`, start: i * gap, end: i * gap + 0.2 }))
+    const typedIn = (t: ReturnType<typeof narratedTimeline>) =>
+      ratios.map((ratio) => interactions(typing, withApp, ratio, t)[0]!)
+
+    it('starts as the touch comes in when its last words still come after the text is whole', () => {
+      const words = said(8, 0.4)
+      const t = narratedTimeline(typing, withApp, { hook: 2, scenes: [2, 3, 2], close: 1.5 }, [
+        undefined,
+        words,
+        undefined,
+      ])
+      const typed = typedIn(t)
+      // A gap with no voice before a typing scene read as a hole twice as long as the others.
+      expect(t.voice!.scenes[1]!).toBeCloseTo(Math.max(...typed.map((a) => a.at)), 5)
+      for (const a of typed) expect(t.voice!.scenes[1]! + 2.4).toBeGreaterThanOrEqual(a.done)
+    })
+
+    it('holds a short line until its last two words come after the text is whole, in every ratio', () => {
+      const words = said(3, 0.2)
+      const t = narratedTimeline(typing, withApp, { hook: 2, scenes: [2, 0.8, 2], close: 1.5 }, [
+        undefined,
+        words,
+        undefined,
+      ])
+      // The payoff never plays over a field still being filled.
+      for (const a of typedIn(t))
+        expect(t.voice!.scenes[1]! + 0.2, a.layer).toBeGreaterThanOrEqual(a.done)
+    })
+  })
+
   it('accepts typing into a field', () => {
     expect(scriptSchema(withApp).safeParse(typing).success).toBe(true)
   })
@@ -1094,6 +1127,34 @@ describe('a narrated composition', () => {
       },
     })
     expect(html).not.toContain("tl.fromTo('#caption-1 b'")
+  })
+
+  it('brings a later hook line in as the voice says its first word', () => {
+    const html = build({
+      narration: { ...narration, hook: words('Your agent works. Only on your laptop?') },
+    })
+    // "Only" is the fourth word, 0.9 s into a line that starts 0.3 s in.
+    expect(html).toContain(
+      "tl.fromTo('#hook .line:nth-child(2)', { opacity: 0 }, { opacity: 1, duration: 0.2, ease: 'power2.out' }, 1.2)",
+    )
+  })
+
+  it('times a later hook line by the word it opens, after the words already said', () => {
+    const html = build({
+      script: { ...script, hook: ['Your agent works.', 'Your users wait.'] },
+      narration: { ...narration, hook: words('Your agent works. Your users wait.') },
+    })
+    // The second "Your" is the fourth word, 0.9 s in, not the first one at 0.
+    expect(html).toContain(
+      "tl.fromTo('#hook .line:nth-child(2)', { opacity: 0 }, { opacity: 1, duration: 0.2, ease: 'power2.out' }, 1.2)",
+    )
+  })
+
+  it('shows the whole hook from the first frame when the voice never says a later line', () => {
+    const html = build({
+      narration: { ...narration, hook: words('Your agent works on your laptop.') },
+    })
+    expect(html).not.toContain("tl.fromTo('#hook .line")
   })
 
   it('lasts as long as its timeline with the spoken lines', () => {

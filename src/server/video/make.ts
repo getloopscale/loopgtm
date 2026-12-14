@@ -369,7 +369,7 @@ export async function runMakeVideo(
       if ('silent' in spoken) warnings.push(spoken.silent)
       else {
         narration = spoken.narration
-        const t = narratedTimeline(script, shots, narration.spoken)
+        const t = narratedTimeline(script, shots, narration.spoken, narration.scenes)
         const starts = [t.voice!.hook, ...t.voice!.scenes, t.voice!.close]
         let music: string | undefined
         if (voice!.music && script.music) {
