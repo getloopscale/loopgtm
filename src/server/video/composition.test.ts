@@ -4,11 +4,12 @@ import { describe, expect, it } from 'vitest'
 
 import type { BrandKit } from '../../shared/brand'
 import { testKit } from '../brand/test-kit'
-import { LAYOUTS, MAX_SCALE, contains, inVerticalSafeArea, viewport } from './camera'
+import { FRAME, LAYOUTS, MAX_SCALE, contains, inVerticalSafeArea, viewport } from './camera'
 import {
   CAMERA_EASE,
   RATIOS,
   buildComposition,
+  echoes,
   cameraMoves,
   interactions,
   openingHeadline,
@@ -55,7 +56,7 @@ const script: VideoScript = {
       highlight: 'without running servers',
     },
     { shot: 'S1', focus: 'S1.2', caption: 'Live in 3 commands.' },
-    { shot: 'S2', focus: 'S2.2', caption: 'Every run leaves its logs.' },
+    { shot: 'S2', focus: 'S2.2', caption: 'Find what broke, and when.' },
   ],
   close: 'Everything it needs, in one place.',
   palette: { ground: '#111415', ink: '#e7e6e0', accent: '#c4e34f' },
@@ -841,7 +842,8 @@ describe('a scene whose element stands alone in its row', () => {
 
   it('does not move in on an element that shares its row', () => {
     const { moves } = cameraMoves(run, [page], '9:16')
-    expect(moves.filter((m) => m.scene === 3)).toHaveLength(1)
+    const [land, ...after] = moves.filter((m) => m.scene === 3)
+    expect(after.every((m) => m.cam.scale === land!.cam.scale)).toBe(true)
   })
 })
 
@@ -891,7 +893,56 @@ describe('a scene the camera cannot move in on', () => {
     })
   }
 
-  it('keeps a field still while text is typed into it', () => {
+  it('never ends a drift cutting an element its landing kept whole, text or not', () => {
+    // A nav bar at the page's top whose box holds no text line near its edges, as a button's does.
+    const withNav: Shot = {
+      ...page,
+      elements: [
+        { id: 'S1.9', text: 'Menu', box: { x: 0, y: 0, w: 1296, h: 200 } },
+        { id: 'S1.8', text: 'The headline', box: { x: 48, y: 260, w: 1200, h: 220 } },
+        ...page.elements,
+      ],
+      lines: lines.filter((l) => l.y > 500),
+    }
+    const top: VideoScript = {
+      ...run,
+      scenes: [
+        { shot: 'S1', focus: 'S1.8', caption: 'A caption long enough to read.' },
+        ...run.scenes.slice(1),
+      ],
+    }
+    for (const ratio of ['9:16', '1:1', '16:9'] as const) {
+      const { moves } = cameraMoves(top, [withNav], ratio)
+      const [land, drift] = moves.filter((m) => m.scene === 1 && m.duration > 0)
+      if (!drift) continue
+      const cutBy = (view: { y: number; h: number }) => (b: { y: number; h: number }) =>
+        (view.y > b.y && view.y < b.y + b.h) ||
+        (view.y + view.h > b.y && view.y + view.h < b.y + b.h)
+      const landed = viewport(LAYOUTS[ratio], land!.cam)
+      const ended = viewport(LAYOUTS[ratio], drift.cam)
+      const nav = withNav.elements[0]!.box
+      expect(cutBy(ended)(nav) && !cutBy(landed)(nav), ratio).toBe(false)
+    }
+  })
+
+  it('drifts at three frame pixels a frame at most, or not at all under 30 pixels', () => {
+    for (const ratio of ['9:16', '1:1', '16:9'] as const) {
+      const { moves } = cameraMoves(run, [page], ratio)
+      for (const scene of [1, 2, 3]) {
+        const [land, drift] = moves.filter((m) => m.scene === scene && m.duration > 0).slice(-2)
+        if (!drift || drift.cam.scale !== land!.cam.scale || drift === land) continue
+        const framePx = Math.abs(drift.cam.cy - land!.cam.cy) * drift.cam.scale
+        const scale = FRAME[ratio].height / 1920
+        expect(framePx / scale, `${ratio} ${scene}`).toBeGreaterThanOrEqual(30)
+        expect(
+          ((Math.PI / 2) * (framePx / scale)) / (drift.duration * 30),
+          `${ratio} ${scene}`,
+        ).toBeLessThanOrEqual(3)
+      }
+    }
+  })
+
+  it('keeps a field still while text is typed into it, and drifts once the text has held', () => {
     const typing: VideoScript = {
       ...run,
       scenes: run.scenes.map((s, i) => (i === 1 ? { ...s, type: 'hello there' } : s)),
@@ -914,8 +965,33 @@ describe('a scene the camera cannot move in on', () => {
           : e,
       ),
     }
+    const t = timeline(typing)
+    const [typed] = interactions(typing, [withField], '9:16', t)
+    const later = cameraMoves(typing, [withField], '9:16', t).moves.filter((m) => m.scene === 2)
+    expect(later).toHaveLength(2)
+    expect(later[1]!.at).toBeGreaterThanOrEqual(typed!.done + 0.5)
+  })
+})
+
+describe('a caption that repeats what its screen says', () => {
+  it('is caught across plurals and small words', () => {
     expect(
-      cameraMoves(typing, [withField], '9:16').moves.filter((m) => m.scene === 2),
-    ).toHaveLength(1)
+      echoes(
+        'Every step your agent takes, on one screen.',
+        'Run AI agents in production. See every step they take.',
+      ),
+    ).toBe(true)
+    expect(echoes('Todas as etapas do seu agente.', 'Veja cada etapa que os agentes fazem.')).toBe(
+      true,
+    )
+  })
+
+  it('lets through a caption that says what the screen cannot', () => {
+    expect(
+      echoes(
+        'Find the failing step before your customer does.',
+        'Run AI agents in production. See every step they take.',
+      ),
+    ).toBe(false)
   })
 })
