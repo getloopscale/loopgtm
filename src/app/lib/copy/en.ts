@@ -1036,6 +1036,10 @@ export const en = {
     lede: 'Invite people by GitHub login. A viewer reads every screen of the project; an editor also runs its agents and approves its cards. Settings, connections and spending stay yours.',
     language: 'Project language',
     linkedinLanguage: 'LinkedIn posts in',
+    linkedinPage: 'LinkedIn page',
+    linkedinPageHint:
+      'The bots post here from their browser. Empty: on the profile signed in there.',
+    savePage: 'Save page',
     sameAsProject: 'Same as the project',
     table: 'Team members',
     login: 'GitHub login',

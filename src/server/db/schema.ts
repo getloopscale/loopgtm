@@ -57,6 +57,11 @@ export const projects = pgTable(
      */
     linkedinLanguage: text('linkedin_language'),
     /**
+     * The LinkedIn company page the bots post on from their browser, by the id or name in its
+     * address (`144213261`). Null posts on the profile signed in on the bot's Chrome.
+     */
+    linkedinPage: text('linkedin_page'),
+    /**
      * The signed-in app the video agent films besides the site, and the shared browser profile
      * the owner signed in to it with (ops/browser login mode). Both or neither.
      */

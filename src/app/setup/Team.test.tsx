@@ -12,6 +12,7 @@ const PROJECT = {
   siteUrl: 'https://www.getloopscale.com/',
   language: 'en' as const,
   linkedinLanguage: null,
+  linkedinPage: null,
   role: 'owner' as const,
   createdAt: '2026-12-02T00:00:00Z',
 }
@@ -47,6 +48,8 @@ function serve() {
     }
     if (url === `${base}/linkedin-language` && method === 'PUT')
       return Response.json({ ...PROJECT, ...body })
+    if (url === `${base}/linkedin-page` && method === 'PUT')
+      return Response.json({ ...PROJECT, linkedinPage: '144213261' })
     if (url === `${base}/language` && method === 'PUT')
       return Response.json({ ...PROJECT, ...body })
     return Response.json({ message: 'no route' }, { status: 404 })
@@ -109,6 +112,20 @@ describe('the team of a project', () => {
     await vi.waitFor(() =>
       expect(calls.find((c) => c.url.endsWith('/linkedin-language'))?.body).toEqual({
         linkedinLanguage: null,
+      }),
+    )
+  })
+
+  it('sets the LinkedIn company page the bots post on', async () => {
+    const calls = serve()
+    renderTeam()
+    fireEvent.change(screen.getByLabelText('LinkedIn page'), {
+      target: { value: 'https://www.linkedin.com/company/144213261/' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save page' }))
+    await vi.waitFor(() =>
+      expect(calls.find((c) => c.url.endsWith('/linkedin-page'))?.body).toEqual({
+        linkedinPage: 'https://www.linkedin.com/company/144213261/',
       }),
     )
   })
