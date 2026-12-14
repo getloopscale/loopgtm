@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.42.1] - 2026-12-14
+
 ### Fixed
 
 - A video's close card shows the brand kit's logo again. A kit logo in SVG with no size of its own was drawn 0 px wide next to the call to action and the site (#194).
@@ -997,7 +999,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.42.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.42.1...develop
+[0.42.1]: https://github.com/getloopscale/loopgtm/compare/v0.42.0...v0.42.1
 [0.42.0]: https://github.com/getloopscale/loopgtm/compare/v0.41.0...v0.42.0
 [0.41.0]: https://github.com/getloopscale/loopgtm/compare/v0.40.3...v0.41.0
 [0.40.3]: https://github.com/getloopscale/loopgtm/compare/v0.40.2...v0.40.3
