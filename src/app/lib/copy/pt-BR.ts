@@ -1010,6 +1010,18 @@ export const ptBR: Copy = {
     none: 'Nenhuma fonte de inscrições. O Analytics mostra só as visitas.',
     current: (id: string) => `As inscrições são lidas de ${id}.`,
   },
+  videoStudio: {
+    heading: 'Estúdio de vídeo',
+    lede: 'O estúdio dirige cada vídeo com o Codex e o modelo Astra no repositório do projeto, num contêiner da Modal, e o serviço de render faz o vídeo quando o estúdio não consegue. Cole um token da Modal do workspace onde o app loopgtm-studio está publicado.',
+    fromSetup: 'Ligado, com o token da Modal salvo aqui.',
+    fromEnvironment: 'Ligado, com o token da Modal do ambiente do servidor.',
+    off: 'Desligado. Os vídeos saem do serviço de render.',
+    tokenId: 'ID do token',
+    tokenSecret: 'Segredo do token',
+    connect: 'Conectar a Modal',
+    disconnect: 'Remover token',
+    newToken: 'Criar um token na Modal',
+  },
   siteRepository: {
     heading: (project: string) => `Repositório de ${project}`,
     lede: 'O LoopGTM abre os artigos e as correções de código deste projeto como pull requests no repositório dele no GitHub, pelo GitHub App do LoopGTM. Instale o App no repositório e escolha-o aqui.',

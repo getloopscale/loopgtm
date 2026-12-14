@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- The owner turns the video studio on from the Setup page by pasting a Modal token. LoopGTM checks with Modal that the token works and that the studio app is deployed before keeping it, stores it on the server and never shows it again. Removing the token turns the studio off (#200).
+
 ## [0.43.0] - 2026-12-14
 
 ### Added

@@ -56,6 +56,9 @@ function policies(): { file: string; method: string; policy: string }[] {
 const OWNER_WRITES = [
   'POST projects.ts',
   'POST panel/chatgpt.ts',
+  // Saves or forgets the Modal token the video studio spends on.
+  'PUT studio.ts',
+  'DELETE studio.ts',
   'PUT projects/[id]/automations.ts',
   'POST projects/[id]/week.ts',
   'POST projects/[id]/meetings.ts',

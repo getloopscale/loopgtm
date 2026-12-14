@@ -3,8 +3,9 @@
  * in the look of its brand kit, inside a Modal container (ops/studio/studio.py). This module builds
  * the job, calls the studio and turns what it measured into the checks a video carries.
  *
- * The studio only runs where the instance turns it on (LOOPGTM_STUDIO=modal) and has a Modal token
- * (MODAL_TOKEN_ID and MODAL_TOKEN_SECRET); anywhere else the video falls back to the render service.
+ * The studio runs with the Modal token the owner saved on the Setup page, or where the instance turns
+ * it on in its environment (LOOPGTM_STUDIO=modal with MODAL_TOKEN_ID and MODAL_TOKEN_SECRET); anywhere
+ * else the video falls back to the render service.
  */
 import { ModalClient } from 'modal'
 import { z } from 'zod'
@@ -12,6 +13,7 @@ import type { BrandKit } from '../../shared/brand'
 import { shapesToSvg } from '../brand/symbols'
 import { symbolPalette } from '../writer/cover'
 import type { RenderCheck } from './renderer'
+import { storedModalToken, type ModalToken } from './studio-token'
 
 export const STUDIO_APP = 'loopgtm-studio'
 export const STUDIO_FUNCTION = 'make_film'
@@ -193,15 +195,33 @@ export function studioChecks(result: StudioResult): RenderCheck[] {
   ]
 }
 
+/**
+ * Fails unless Modal accepts the token and the studio app is deployed in its workspace, so a token
+ * the Setup page saves is one the next video can use.
+ */
+export async function verifyModalToken(token: ModalToken): Promise<void> {
+  const client = new ModalClient(token)
+  try {
+    await client.functions.fromName(STUDIO_APP, STUDIO_FUNCTION)
+  } catch (error) {
+    throw new StudioError(
+      `Modal refused the token, or its workspace has no ${STUDIO_APP} app: ${error instanceof Error ? error.message : String(error)}`,
+    )
+  } finally {
+    client.close()
+  }
+}
+
 export type Studio = { make(job: StudioJob, signal?: AbortSignal): Promise<StudioResult> }
 
 /** The studio on Modal, or why this instance has none. */
 export function modalStudio(env: NodeJS.ProcessEnv = process.env): Studio | { off: string } {
-  if (env.LOOPGTM_STUDIO !== 'modal')
-    return { off: 'The studio is off (LOOPGTM_STUDIO is not "modal")' }
-  // The SDK reads MODAL_TOKEN_ID and MODAL_TOKEN_SECRET, or ~/.modal.toml; without either, the
-  // call fails with Modal's own message and the video falls back to the render service.
-  const client = new ModalClient()
+  const token = storedModalToken(env)
+  if (!token && env.LOOPGTM_STUDIO !== 'modal')
+    return { off: 'The studio is off: connect Modal on the Setup page' }
+  // Without a saved token the SDK reads MODAL_TOKEN_ID and MODAL_TOKEN_SECRET, or ~/.modal.toml;
+  // without either, the call fails with Modal's own message and the video falls back.
+  const client = new ModalClient(token)
   return {
     async make(job, signal) {
       const fn = await client.functions.fromName(STUDIO_APP, STUDIO_FUNCTION)

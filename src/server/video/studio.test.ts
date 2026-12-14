@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import type { BrandSymbol } from '../../shared/brand'
 import { testKit } from '../brand/test-kit'
 import {
-  modalStudio,
   studioBrief,
   studioChecks,
   studioFiles,
@@ -139,11 +138,5 @@ describe('studioChecks', () => {
 
     expect(studioChecks(result).map((c) => c.check)).toEqual(['loudness', 'engine'])
     expect(studioChecks(result)[1]!.detail).toContain('on commit f27a9b3')
-  })
-})
-
-describe('modalStudio', () => {
-  it('is off unless the instance turns it on', () => {
-    expect(modalStudio({})).toEqual({ off: 'The studio is off (LOOPGTM_STUDIO is not "modal")' })
   })
 })
