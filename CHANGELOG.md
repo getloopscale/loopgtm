@@ -8,6 +8,12 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.48.0] - 2026-12-14
+
+### Added
+
+- A project can name its LinkedIn company page on the Setup page, and bots then post LinkedIn cards on that page from their browser, through an account that is an admin of the page. Before typing anything, the browser checks that the account can reach the page's admin view, and when it cannot, nothing is posted. Without a page, posts still go on the profile signed in on the bot's Chrome. The first comment with the link still comes from that profile (#212).
+
 ## [0.47.0] - 2026-12-14
 
 ### Added
@@ -1039,7 +1045,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.47.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.48.0...develop
+[0.48.0]: https://github.com/getloopscale/loopgtm/compare/v0.47.0...v0.48.0
 [0.47.0]: https://github.com/getloopscale/loopgtm/compare/v0.46.0...v0.47.0
 [0.46.0]: https://github.com/getloopscale/loopgtm/compare/v0.45.0...v0.46.0
 [0.45.0]: https://github.com/getloopscale/loopgtm/compare/v0.44.0...v0.45.0

@@ -287,5 +287,28 @@ describe.skipIf(!url)(
       expect(after).toMatchObject({ created: 'unknown' })
       expect(service.calls.at(-1)).toBe('stop')
     })
+
+    it("posts on the project's LinkedIn company page when it has one", async () => {
+      await db
+        .update(schema.projects)
+        .set({ linkedinPage: '144213261' })
+        .where(eq(schema.projects.id, project))
+      const post = vi.fn<BrowserPoster>(async () => ({ externalUrl: POST }))
+      try {
+        await linkedinAccountPublisher({
+          db,
+          service: fakeService(),
+          api: vi.fn<Publisher>(),
+          post,
+        })(card('ledger'))
+      } finally {
+        await db
+          .update(schema.projects)
+          .set({ linkedinPage: null })
+          .where(eq(schema.projects.id, project))
+      }
+
+      expect(post.mock.calls[0]![0].page).toBe('144213261')
+    })
   },
 )

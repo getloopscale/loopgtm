@@ -116,6 +116,20 @@ export async function setLinkedinLanguage(
   return row
 }
 
+/** Sets the LinkedIn company page the bots post on, by its id or name; null posts on the profile. */
+export async function setLinkedinPage(
+  db: Database,
+  projectId: string,
+  linkedinPage: string | null,
+) {
+  const [row] = await db
+    .update(projects)
+    .set({ linkedinPage })
+    .where(eq(projects.id, projectId))
+    .returning()
+  return row
+}
+
 /** The language of a project, English when the project is gone. */
 export async function projectLanguage(db: Database, projectId: string): Promise<ProjectLanguage> {
   const [row] = await db

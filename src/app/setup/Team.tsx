@@ -2,6 +2,7 @@ import { Button, Input } from '@getloopscale/ui'
 import { Users } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 
+import { linkedinPageUrl } from '../../shared/linkedin-page'
 import type { MemberView, ProjectView } from '../../shared/panel'
 import { Quiet, Surface, TABLE } from '../components/ui/Surface'
 import { del, put } from '../lib/api'
@@ -21,6 +22,9 @@ export function Team({ project }: { project: ProjectView }) {
   const [role, setRole] = useState<MemberView['role']>('viewer')
   const [language, setLanguage] = useState(project.language)
   const [linkedinLanguage, setLinkedinLanguage] = useState(project.linkedinLanguage ?? '')
+  const [linkedinPage, setLinkedinPage] = useState(
+    project.linkedinPage ? linkedinPageUrl(project.linkedinPage) : '',
+  )
   const [message, setMessage] = useState<string>()
   const [busy, setBusy] = useState(false)
 
@@ -56,6 +60,12 @@ export function Team({ project }: { project: ProjectView }) {
     void act(() => put(`${base}/linkedin-language`, { linkedinLanguage: value }))
   }
 
+  function savePage(event: FormEvent) {
+    event.preventDefault()
+    const value = linkedinPage.trim()
+    void act(() => put(`${base}/linkedin-page`, { linkedinPage: value === '' ? null : value }))
+  }
+
   const list = members.data ?? []
   return (
     <Surface title={c.heading(project.name)} icon={Users} lede={c.lede} padded>
@@ -86,6 +96,22 @@ export function Team({ project }: { project: ProjectView }) {
           <option value="pt-BR">Português (Brasil)</option>
         </select>
       </label>
+      <form onSubmit={savePage} className="flex flex-wrap items-end gap-2">
+        <label className="text-sm">
+          <span className="block">{c.linkedinPage}</span>
+          <Input
+            aria-label={c.linkedinPage}
+            value={linkedinPage}
+            onChange={(e) => setLinkedinPage(e.target.value)}
+            placeholder="https://www.linkedin.com/company/acme/"
+            className="mt-1 w-80"
+          />
+        </label>
+        <Button type="submit" size="sm" variant="secondary" disabled={busy}>
+          {c.savePage}
+        </Button>
+        <Quiet>{c.linkedinPageHint}</Quiet>
+      </form>
       {members.error ? <Quiet>{members.error}</Quiet> : null}
       {members.data && list.length === 0 ? <Quiet>{c.empty}</Quiet> : null}
       {list.length > 0 ? (
