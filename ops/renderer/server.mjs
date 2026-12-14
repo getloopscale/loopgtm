@@ -10,7 +10,7 @@
 //                                        written to <folder>/<ratio>-frame.png (brand previews)
 // One job runs at a time; a second call waits for the first.
 import { execFile } from 'node:child_process'
-import { copyFile, mkdir, stat, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
 import { join, resolve, sep } from 'node:path'
@@ -20,6 +20,7 @@ import { promisify } from 'node:util'
 import puppeteer from 'puppeteer-core'
 
 import { MAX_ELEMENTS, PHONE, collectPage, flattenPage, toShot } from './collect.mjs'
+import { SoundtrackError, mixSoundtrack } from './mix.mjs'
 
 const run = promisify(execFile)
 const require = createRequire(import.meta.url)
@@ -144,6 +145,19 @@ async function render({ folder, ratio }) {
       .join('\n')
     throw new HttpError(500, `hyperframes render failed: ${tail || error.message}`)
   }
+  // A narrated video has its lines and score in the folder, the same for every ratio.
+  const soundtrack = await readFile(join(dir, SOUNDTRACK), 'utf8').then(JSON.parse, (error) => {
+    if (error.code === 'ENOENT') return undefined
+    throw new HttpError(400, `${SOUNDTRACK} is not valid JSON: ${error.message}`)
+  })
+  if (soundtrack) {
+    try {
+      await mixSoundtrack({ video: output, soundtrack, dir, output })
+    } catch (error) {
+      if (error instanceof SoundtrackError) throw new HttpError(400, error.message)
+      throw new HttpError(500, `mixing the soundtrack failed: ${error.stderr || error.message}`)
+    }
+  }
   const { size } = await stat(output)
   return {
     file: `${ratio}.mp4`,
@@ -152,6 +166,9 @@ async function render({ folder, ratio }) {
     checks: await validate(output, CHANNELS[ratio]),
   }
 }
+
+/** The soundtrack of a narrated video, beside its ratio folders. */
+const SOUNDTRACK = 'soundtrack.json'
 
 // The feed each ratio is made for, as validate_demo.py names it.
 const CHANNELS = { '9x16': 'feed', '1x1': 'feed', '16x9': 'feed-landscape' }

@@ -1561,6 +1561,20 @@ export const en = {
     appDone: 'Done signing in',
     appNoBrowser:
       'This instance has no bots browser (LOOPGTM_BROWSER_URL), so it cannot film an app.',
+    voiceHeading: 'Narration',
+    voiceLede:
+      'A voice reads a short line over each part of the video, and a score can play under it. Every number it says is one the screens show; only in speech it may round, as "almost 5,000" for 4,931.',
+    voicePick: 'Voice',
+    voiceMusic: 'Play a score under the voice',
+    voiceOn: 'Narrate the videos',
+    voiceSave: 'Save',
+    voiceOff: 'Make the videos silent',
+    voiceSaved: 'Saved. The next video is narrated.',
+    voiceIsOn: (name: string) => `On, in ${name}'s voice.`,
+    voiceSpent: (spent: string, cap: string) =>
+      `This month, narration spent ${spent} of ${cap} for every project together. Past the cap, videos come out silent.`,
+    voiceNoKey:
+      'This instance has no ElevenLabs key (ELEVENLABS_API_KEY), so its videos are silent.',
     nothingPosted:
       'LoopGTM posts no video on its own. Download the file and post it, or send it to the approval queue once TikTok and Instagram are connected.',
   },

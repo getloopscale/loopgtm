@@ -1,9 +1,10 @@
 import { Button, Input } from '@getloopscale/ui'
-import { Download, Film, MonitorSmartphone } from 'lucide-react'
+import { Download, Film, Mic, MonitorSmartphone } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 
 import type { VideoView } from '../../shared/panel'
 import type { VideoApp } from '../../shared/video-app'
+import type { VideoVoice } from '../../shared/video-voice'
 import { ProjectScope } from '../components/ProjectScope'
 import { PageHeader, Quiet, STACK, Surface } from '../components/ui/Surface'
 import { post, put } from '../lib/api'
@@ -195,6 +196,116 @@ function AppToFilm({ base }: { base: string }) {
   )
 }
 
+const SELECT =
+  'h-8 rounded-md border border-border bg-background px-2 text-sm text-foreground disabled:opacity-50'
+
+type VideoVoiceState = {
+  voice: VideoVoice
+  voices: { id: string; name: string; note: string }[]
+  budget: { available: false } | { available: true; spentUsd: number; capUsd: number }
+}
+
+const usd = (n: number) => `$${n.toFixed(2)}`
+
+/** Whether the project's videos are narrated, in which voice, and with a score under it. */
+function Narration({ base }: { base: string }) {
+  const { t } = useCopy()
+  const c = t.videos
+  const state = useResource<VideoVoiceState>(`${base}/video-voice`)
+  const [voiceId, setVoiceId] = useState<string>()
+  const [music, setMusic] = useState<boolean>()
+  const [note, setNote] = useState<string>()
+  const [busy, setBusy] = useState(false)
+
+  if (!state.data) return state.error ? <Quiet>{state.error}</Quiet> : null
+  const { voice: saved, voices, budget } = state.data
+  if (!budget.available) {
+    return (
+      <Surface title={c.voiceHeading} icon={Mic} padded>
+        <Quiet>{c.voiceNoKey}</Quiet>
+      </Surface>
+    )
+  }
+  const chosen = voiceId ?? saved?.voiceId ?? voices[0]?.id ?? ''
+  const withMusic = music ?? saved?.music ?? false
+
+  function store(voice: VideoVoice, done?: string) {
+    setBusy(true)
+    setNote(undefined)
+    void (async () => {
+      try {
+        await put(`${base}/video-voice`, { voice })
+        await state.reload()
+        setNote(done)
+      } catch (e) {
+        setNote(e instanceof Error ? e.message : String(e))
+      } finally {
+        setBusy(false)
+      }
+    })()
+  }
+
+  function save(event: FormEvent) {
+    event.preventDefault()
+    store({ voiceId: chosen, music: withMusic }, c.voiceSaved)
+  }
+
+  const savedName = voices.find((v) => v.id === saved?.voiceId)?.name
+  return (
+    <Surface title={c.voiceHeading} icon={Mic} lede={c.voiceLede} padded>
+      {saved && savedName ? <p className="text-sm">{c.voiceIsOn(savedName)}</p> : null}
+      <form onSubmit={save} className="flex flex-wrap items-end gap-3">
+        <label className="text-sm">
+          <span className="block">{c.voicePick}</span>
+          <select
+            aria-label={c.voicePick}
+            value={chosen}
+            onChange={(e) => setVoiceId(e.target.value)}
+            className={`${SELECT} mt-1`}
+          >
+            {voices.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.name} ({v.note})
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={withMusic}
+            onChange={(e) => setMusic(e.target.checked)}
+            className="size-4 accent-primary"
+          />
+          {c.voiceMusic}
+        </label>
+        <Button type="submit" size="sm" disabled={busy}>
+          {saved ? c.voiceSave : c.voiceOn}
+        </Button>
+        {saved ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={busy}
+            onClick={() => {
+              setVoiceId(undefined)
+              setMusic(undefined)
+              store(null)
+            }}
+          >
+            {c.voiceOff}
+          </Button>
+        ) : null}
+      </form>
+      <p className="text-xs text-muted-foreground">
+        {c.voiceSpent(usd(budget.spentUsd), usd(budget.capUsd))}
+      </p>
+      {note ? <p className="text-sm">{note}</p> : null}
+    </Surface>
+  )
+}
+
 function ProjectVideos({ projectId }: { projectId: string }) {
   const { t } = useCopy()
   const c = t.videos
@@ -263,6 +374,7 @@ export default function VideosPage() {
         {({ project }) => (
           <div key={project.id} className={STACK}>
             <ProjectVideos projectId={project.id} />
+            <Narration base={`/api/projects/${project.id}`} />
             <AppToFilm base={`/api/projects/${project.id}`} />
           </div>
         )}

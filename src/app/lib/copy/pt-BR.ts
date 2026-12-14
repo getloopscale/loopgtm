@@ -1578,6 +1578,20 @@ export const ptBR: Copy = {
     appDone: 'Terminei de entrar',
     appNoBrowser:
       'Esta instância não tem o navegador dos bots (LOOPGTM_BROWSER_URL), então não filma app.',
+    voiceHeading: 'Narração',
+    voiceLede:
+      'Uma voz lê uma frase curta sobre cada parte do vídeo, e uma trilha pode tocar por baixo. Todo número que ela fala é um que as telas mostram; só na fala ela pode arredondar, como "quase 5.000" para 4.931.',
+    voicePick: 'Voz',
+    voiceMusic: 'Tocar uma trilha por baixo da voz',
+    voiceOn: 'Narrar os vídeos',
+    voiceSave: 'Salvar',
+    voiceOff: 'Deixar os vídeos sem voz',
+    voiceSaved: 'Salvo. O próximo vídeo sai narrado.',
+    voiceIsOn: (name: string) => `Ligada, com a voz de ${name}.`,
+    voiceSpent: (spent: string, cap: string) =>
+      `Neste mês a narração gastou ${spent} de ${cap}, somando todos os projetos. Passou do teto, os vídeos saem sem voz.`,
+    voiceNoKey:
+      'Esta instância não tem chave da ElevenLabs (ELEVENLABS_API_KEY), então os vídeos saem sem voz.',
     nothingPosted:
       'O LoopGTM não publica vídeo sozinho. Baixe o arquivo e publique, ou mande para a fila de aprovação quando TikTok e Instagram estiverem conectados.',
   },
