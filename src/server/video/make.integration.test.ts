@@ -19,6 +19,7 @@ import type { Shot, VideoScript } from './composition'
 import { VideoQualityError, queueVideo, runMakeVideo } from './make'
 import type { RenderCheck, Renderer } from './renderer'
 import type { StillReview } from './review'
+import { StudioError, type Studio, type StudioResult } from './studio'
 import type { ModelImage } from '../models/run'
 
 const url = process.env.DATABASE_URL
@@ -825,6 +826,178 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
       const [row] = await db.select().from(schema.videos).where(eq(schema.videos.id, video.id))
       expect(row).toMatchObject({ state: 'failed', variants: [] })
       expect(row!.error).toContain(asset.id)
+    })
+    describe('in the studio', () => {
+      const REPO = { owner: 'acme', name: 'site', base: 'workspace', token: 'repo-token' }
+      const siteRepo = vi.fn(async () => REPO)
+      const film = (over: Partial<StudioResult> = {}): StudioResult => ({
+        video: new Uint8Array([1, 2, 3, 4]),
+        seconds: 25,
+        commit: 'f27a9b3c0de',
+        checks: [{ check: 'loudness', status: 'pass', detail: '-14.0 LUFS' }],
+        onscreen: [{ at: 1, text: 'From your machine to production.' }],
+        notes: '',
+        stills: [{ at: 0.5, png: new Uint8Array([9]) }],
+        elapsed: 1500,
+        ...over,
+      })
+      const studioWith = (make: Studio['make']) => ({ make: vi.fn(make) })
+
+      async function kitVideo() {
+        const projectId = await kitProject('studio')
+        await activateKit(projectId, (await storeHanken(projectId)).id)
+        return queueVideo(db, { projectId, topic: 'git push to production' }, async () => {})
+      }
+
+      it('keeps the 9:16 film the studio made, with what it measured and which engine made it', async () => {
+        const video = await kitVideo()
+        const studio = studioWith(async () => film())
+        const renderer = fakeRenderer()
+
+        const result = await runMakeVideo(video.id, ctx(), {
+          review: passing,
+          renderer,
+          dir,
+          studio,
+          siteRepo,
+        })
+
+        expect(result).toBe('The studio made "git push to production" in 9:16 (25 s).')
+        const [row] = await db.select().from(schema.videos).where(eq(schema.videos.id, video.id))
+        expect(row!.state).toBe('ready')
+        expect(row!.variants.map((v) => [v.ratio, v.file, v.bytes])).toEqual([
+          ['9:16', '9x16.mp4', 4],
+        ])
+        expect(row!.variants[0]!.checks!.map((c) => c.check)).toEqual(['loudness', 'engine'])
+        expect(await readFile(join(dir, video.id, '9x16.mp4'))).toEqual(Buffer.from([1, 2, 3, 4]))
+        expect(renderer.render).not.toHaveBeenCalled()
+      })
+
+      it('clones the base branch of the project repository with its token', async () => {
+        const video = await kitVideo()
+        const studio = studioWith(async () => film())
+
+        await runMakeVideo(video.id, ctx(), {
+          review: passing,
+          renderer: fakeRenderer(),
+          dir,
+          studio,
+          siteRepo,
+        })
+
+        expect(studio.make.mock.calls[0]![0].repo).toEqual({
+          owner: 'acme',
+          name: 'site',
+          ref: 'workspace',
+          token: 'repo-token',
+        })
+      })
+
+      it('falls back to the render service when the studio fails, and says why on the video', async () => {
+        const video = await kitVideo()
+        const studio = studioWith(async () => {
+          throw new StudioError('The studio failed: Codex stopped with exit 1')
+        })
+
+        await runMakeVideo(video.id, ctx(), {
+          review: passing,
+          renderer: fakeRenderer(),
+          write: async () => kitScript,
+          dir,
+          studio,
+          siteRepo,
+        })
+
+        const [row] = await db.select().from(schema.videos).where(eq(schema.videos.id, video.id))
+        expect(row!.variants.map((v) => v.ratio)).toEqual(['9:16', '1:1', '16:9'])
+        expect(row!.variants[0]!.checks).toContainEqual({
+          check: 'engine',
+          status: 'warn',
+          detail:
+            'The studio could not make this video, so the render service did: The studio failed: Codex stopped with exit 1',
+        })
+      })
+
+      it('does not keep a film that failed a blocking check, and names the check', async () => {
+        const video = await kitVideo()
+        const studio = studioWith(async () =>
+          film({
+            checks: [
+              {
+                check: 'numbers',
+                status: 'fail',
+                detail: 'Not in the repository as written: 999 (at 7.5 s)',
+              },
+            ],
+          }),
+        )
+
+        await runMakeVideo(video.id, ctx(), {
+          review: passing,
+          renderer: fakeRenderer(),
+          write: async () => kitScript,
+          dir,
+          studio,
+          siteRepo,
+        })
+
+        const [row] = await db.select().from(schema.videos).where(eq(schema.videos.id, video.id))
+        const engine = row!.variants[0]!.checks!.find((c) => c.check === 'engine')
+        expect(engine!.detail).toContain(
+          'numbers: Not in the repository as written: 999 (at 7.5 s)',
+        )
+      })
+
+      it('keeps what the kit review found in the stills as warnings on the film', async () => {
+        const video = await kitVideo()
+        const review = vi.fn(async (_input: { system: string }): Promise<StillReview> => ({
+          verdict: 'fix',
+          problems: [{ part: 'still 1', what: 'A glowing 3D cube', fix: 'Use the sandbox symbol' }],
+        }))
+
+        await runMakeVideo(video.id, ctx(), {
+          review,
+          renderer: fakeRenderer(),
+          dir,
+          studio: studioWith(async () => film()),
+          siteRepo,
+        })
+
+        expect(review.mock.calls[0]![0].system).toContain(
+          'The brand never shows: robots; stock handshakes',
+        )
+        const [row] = await db.select().from(schema.videos).where(eq(schema.videos.id, video.id))
+        expect(row!.variants[0]!.checks).toContainEqual({
+          check: 'review',
+          status: 'warn',
+          detail: 'still 1: A glowing 3D cube',
+        })
+      })
+
+      it('uses the render service, saying so, when the project has no repository for the studio', async () => {
+        const video = await kitVideo()
+        const studio = studioWith(async () => film())
+
+        await runMakeVideo(video.id, ctx(), {
+          review: passing,
+          renderer: fakeRenderer(),
+          write: async () => kitScript,
+          dir,
+          studio,
+          siteRepo: async () => ({
+            missing: 'Project "studio" has no GitHub repository connected.',
+          }),
+        })
+
+        expect(studio.make).not.toHaveBeenCalled()
+        const [row] = await db.select().from(schema.videos).where(eq(schema.videos.id, video.id))
+        expect(row!.variants[0]!.checks).toContainEqual(
+          expect.objectContaining({
+            check: 'engine',
+            detail: expect.stringContaining('has no GitHub repository connected'),
+          }),
+        )
+      })
     })
   })
 })

@@ -52,7 +52,8 @@ jobs:
       - run: npm test
       - run: npm run build
 
-  # The render service checks every video with validate_demo.py before the app takes it. Its tests
+  # The render service checks every video with validate_demo.py before the app takes it, and the
+  # studio measures its films with film_checks.py. Their tests
   # render short synthetic videos, so they need FFmpeg, Tesseract and the DejaVu font, which the
   # main job does not install.
   video-checks:
@@ -64,3 +65,4 @@ jobs:
           persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg tesseract-ocr fonts-dejavu-core
       - run: python3 ops/renderer/test_validate_demo.py
+      - run: python3 ops/studio/test_film_checks.py
