@@ -67,7 +67,7 @@ with a chart and a table, and every number opens the query that produced it.
 
 ## Meet the team
 
-Seven bots, each with one job. Mention one in Slack or Telegram and it answers in the thread.
+The team starts with seven bots, each with one job. Mention one in Slack or Telegram and it answers in the thread.
 
 |                                                         | Bot         | Works on    | What it does                                                    |
 | ------------------------------------------------------- | ----------- | ----------- | --------------------------------------------------------------- |
@@ -78,6 +78,19 @@ Seven bots, each with one job. Mention one in Slack or Telegram and it answers i
 | <img src="./assets/bots/pixel.svg" width="40" alt="">   | **Pixel**   | visual      | Makes the images and short videos                               |
 | <img src="./assets/bots/relay.svg" width="40" alt="">   | **Relay**   | publishing  | Watches the approval queue and the calendar                     |
 | <img src="./assets/bots/gauge.svg" width="40" alt="">   | **Gauge**   | measurement | Measures what each channel brought                              |
+
+The New bot window in the panel suggests seven more, each with its job already written, and adds one
+in a click. They only draft too: what they write for the public waits in the approval queue.
+
+| Bot        | Works on    | What it does                                                        |
+| ---------- | ----------- | ------------------------------------------------------------------- |
+| **Talon**  | content     | Plans, writes and grows your X account, and owns every launch on it |
+| **Herald** | content     | Turns each release into posts for X and LinkedIn                    |
+| **Echo**   | content     | Drafts replies to Reddit threads on your topics                     |
+| **Lens**   | research    | Watches your competitors and tells you what changed                 |
+| **Beacon** | research    | Finds pages to fix from rankings and AI answers                     |
+| **Scope**  | strategy    | Finds creators on X and LinkedIn who reach your personas            |
+| **Tally**  | measurement | Sums up the numbers of the week                                     |
 
 They stay on between your messages:
 
