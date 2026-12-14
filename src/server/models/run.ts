@@ -15,6 +15,9 @@ import { withModelFallback, type ModelChoice } from './fallback'
 import { agentModel } from './model'
 import { NoResultError, settleRun, stoppingCapture, type RunReport } from './settle'
 
+/** An image sent with a task, base64 encoded, for a model that reads pictures. */
+export type ModelImage = { data: string; mimeType: 'image/jpeg' | 'image/png' }
+
 /** Who a model call is for, so the usage ledger can add it up per agent and project. */
 export type Ledger = { agent: string; projectId: string | null }
 
@@ -81,6 +84,8 @@ export async function runForResult<T>(input: {
   name: string
   system: string
   message: string
+  /** Pictures sent with the message, on the first round only. */
+  images?: readonly ModelImage[]
   schema: z.ZodType<T>
   ledger: Ledger
   /** USD ceiling for the run. On the subscription the SDK may report no price; see `costUnknown`. */
@@ -136,6 +141,7 @@ async function runOnce<T>(
     () =>
       runner.run(input.message, {
         apiKey,
+        ...(input.images?.length ? { images: input.images } : {}),
         budget: input.budgetUsd ?? 2,
         budgetTracker: meter.tracker,
         signal: input.signal ? AbortSignal.any([input.signal, done.signal]) : done.signal,

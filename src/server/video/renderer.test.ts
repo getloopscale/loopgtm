@@ -79,4 +79,35 @@ describe('the client of the render service', () => {
     })
     await expect(client.frame('a-video', '1:1', 1.5)).rejects.toThrow(RendererError)
   })
+
+  it('asks for stills at several times and returns the files it wrote, in order', async () => {
+    const fetch = vi.fn(async () => json(200, { files: ['9x16-still-1.jpg', '9x16-still-2.jpg'] }))
+    const client = rendererClient({ baseUrl: 'http://renderer:8090', fetch })
+    expect(await client.stills('a-video', '9:16', [1.2, 4.5])).toEqual([
+      '9x16-still-1.jpg',
+      '9x16-still-2.jpg',
+    ])
+    expect(fetch).toHaveBeenCalledWith(
+      'http://renderer:8090/stills',
+      expect.objectContaining({
+        body: JSON.stringify({ folder: 'a-video', ratio: '9x16', ats: [1.2, 4.5] }),
+      }),
+    )
+  })
+
+  it('refuses a still list that is not one file per time asked', async () => {
+    const client = rendererClient({
+      baseUrl: 'http://renderer:8090',
+      fetch: async () => json(200, { files: ['9x16-still-1.jpg'] }),
+    })
+    await expect(client.stills('a-video', '9:16', [1.2, 4.5])).rejects.toThrow(RendererError)
+  })
+
+  it('refuses a still file name that could leave the folder', async () => {
+    const client = rendererClient({
+      baseUrl: 'http://renderer:8090',
+      fetch: async () => json(200, { files: ['../secret.jpg'] }),
+    })
+    await expect(client.stills('a-video', '9:16', [1.2])).rejects.toThrow(RendererError)
+  })
 })

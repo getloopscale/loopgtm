@@ -8,6 +8,12 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.41.0] - 2026-12-14
+
+### Added
+
+- The video agent checks its own cut before the full render. It takes a still of each part (the hook, each scene with its caption whole, the close) and looks for what a viewer would notice: text cut off or over the framed element, the wrong element lit, a caption a screen contradicts. When it finds something, it writes the script again once with what it found, and what is still wrong after that shows as a `review` warning on the video (#188).
+
 ## [0.40.3] - 2026-12-14
 
 ### Security
@@ -977,7 +983,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.40.3...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.41.0...develop
+[0.41.0]: https://github.com/getloopscale/loopgtm/compare/v0.40.3...v0.41.0
 [0.40.3]: https://github.com/getloopscale/loopgtm/compare/v0.40.2...v0.40.3
 [0.40.2]: https://github.com/getloopscale/loopgtm/compare/v0.40.1...v0.40.2
 [0.40.1]: https://github.com/getloopscale/loopgtm/compare/v0.40.0...v0.40.1
