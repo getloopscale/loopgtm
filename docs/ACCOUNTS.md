@@ -444,6 +444,25 @@ reaches `LOOPGTM_VIDEO_MONTHLY_USD` (US$20 by default).
 2. In `.env`, set `FAL_KEY`. To change the model or the price the cap counts with, set
    `FAL_VIDEO_MODEL` and `FAL_VIDEO_USD_PER_SECOND` from the model's page.
 
+## ElevenLabs, for narrated short videos (module 18)
+
+A project's videos are silent until its owner turns on Narration on the Videos page. A narrated
+video has a voice that reads one short line over each part and, if the owner asks, an instrumental
+score under it. Without `ELEVENLABS_API_KEY` the card says the instance cannot narrate, and every
+video stays silent.
+
+On 2026-12-14 ElevenLabs priced speech at US$0.08 per 1,000 characters and music at US$0.15 a
+minute; a 26 second test video with five lines and a score cost US$0.09. Each line and each score
+is paid once and reused, and a video comes out silent, with a warning in its checks, when the
+month's ElevenLabs cost in the usage ledger would pass `LOOPGTM_VOICE_MONTHLY_USD` (US$10 by
+default). The cap counts every project together, since they share the key. Music for commercial
+use needs a paid plan (Starter or above).
+
+1. Sign up at elevenlabs.io and create an API key with access to Text to Speech and Music.
+2. In `.env`, set `ELEVENLABS_API_KEY`. To change the models or the prices the cap counts with, set
+   `ELEVENLABS_TTS_MODEL`, `ELEVENLABS_MUSIC_MODEL`, `ELEVENLABS_USD_PER_1K_CHARS` and
+   `ELEVENLABS_USD_PER_MUSIC_MINUTE`.
+
 ## GitHub App, for articles and code fixes (modules 11 and 12)
 
 LoopGTM talks to GitHub through its own GitHub App. Each project connects its own repository in

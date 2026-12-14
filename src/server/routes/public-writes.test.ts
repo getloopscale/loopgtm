@@ -86,6 +86,8 @@ const OWNER_WRITES = [
   // Points the video agent at a signed-in app, and opens that app's login in the bots' Chrome.
   'PUT projects/[id]/video-app.ts',
   'POST projects/[id]/video-app.ts',
+  // Turns on narration, which spends on the instance's shared ElevenLabs key.
+  'PUT projects/[id]/video-voice.ts',
   'POST projects/[id]/telegram/invites.ts',
   'DELETE projects/[id]/telegram/groups/[chatId].ts',
   'DELETE projects/[id]/slack/workspaces/[teamId].ts',
@@ -101,6 +103,8 @@ const OWNER_READS = [
   'projects/[id]/site-repo/reachable.ts',
   // Names the browser profile that holds a sign-in to the owner's app.
   'projects/[id]/video-app.ts',
+  // Shows the voice spend of every project on the instance together, not only this one's.
+  'projects/[id]/video-voice.ts',
 ]
 
 describe('what a team member can reach', () => {

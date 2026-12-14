@@ -34,8 +34,27 @@ import {
   type Layout,
   type Rect,
 } from './camera'
+import { spokenNumbersHold } from './narration'
+import type { SpokenWord } from './voice'
 
 export const RATIOS = FRAME
+
+/** A spoken line is at most this long, about 12 seconds of speech. */
+const SAY_MAX = 180
+
+/** The narration of a video: how long each line lasts, and the time of each word of a scene's line. */
+export type Narration = { spoken: SpokenLengths; scenes: (SpokenWord[] | undefined)[] }
+
+const bare = (word: string) => word.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+
+/**
+ * Seconds into its spoken line at which the voice says the first word of a highlight, or
+ * undefined when the line never says it.
+ */
+export function highlightSpokenAt(highlight: string, words: SpokenWord[]) {
+  const first = bare(highlight.split(/\s+/)[0] ?? '')
+  return first ? words.find((w) => bare(w.word) === first)?.start : undefined
+}
 export type Ratio = '9:16' | '1:1' | '16:9'
 
 /** Netflix's adult subtitle limit, the reading speed every line of text is held for. */
@@ -181,12 +200,22 @@ const numbersIn = (text: string) =>
  * A number in the hook, a caption or the close must be one the captures show: the video never
  * states a figure the product did not.
  */
-export function scriptSchema(shots: Shot[], opts: { generated?: boolean; kit?: boolean } = {}) {
+export function scriptSchema(
+  shots: Shot[],
+  opts: { generated?: boolean; kit?: boolean; voice?: boolean } = {},
+) {
   const byRef = new Map(shots.map((s) => [s.ref, s]))
   const refs = new Set(opts.generated ? [...byRef.keys(), GENERATED] : byRef.keys())
   const shown = shots.map((s) => s.text).join(' ')
   const knownNumber = (text: string) => numbersIn(text).every((n) => shown.includes(n))
   const NUMBER_RULE = 'Every number must be one a captured screen shows, written the same way'
+  const SPOKEN_RULE =
+    'Every spoken number must be one a captured screen shows, or a round figure within 5% of it after "almost" or "over"'
+  const spoken = z
+    .string()
+    .min(3)
+    .max(SAY_MAX)
+    .refine((line) => spokenNumbersHold(line, shown), SPOKEN_RULE)
   const elementOf = (s: { shot: string; focus?: string }) =>
     byRef.get(s.shot)?.elements.find((e) => e.id === s.focus)
   const words = z.object({
@@ -211,6 +240,8 @@ export function scriptSchema(shots: Shot[], opts: { generated?: boolean; kit?: b
             prompt: z.string().min(20).max(400).optional(),
             /** Text typed into the framed field, drawn over the capture; the app never gets it. */
             type: z.string().min(2).max(40).refine(knownNumber, NUMBER_RULE).optional(),
+            /** What the narrator says over the scene, in a narrated video. */
+            say: spoken.optional(),
           })
           .refine((s) => !s.type || elementOf(s)?.kind === 'field', {
             message: 'type goes only with a focus that is a field',
@@ -252,9 +283,25 @@ export function scriptSchema(shots: Shot[], opts: { generated?: boolean; kit?: b
         message: 'At most one scene is generated',
       }),
     close: z.string().min(3).max(48).refine(knownNumber, NUMBER_RULE),
+    /** What the narrator says over the hook and over the close, in a narrated video. */
+    hookSay: spoken.optional(),
+    closeSay: spoken.optional(),
+    /** The score under the narration, as a prompt for a music model. */
+    music: z.string().min(10).max(200).optional(),
   })
   const whole = opts.kit ? words : words.extend(scriptLook.shape)
   return whole.superRefine((script, ctx) => {
+    if (opts.voice) {
+      const missing = [
+        ...(script.hookSay ? [] : [['hookSay']]),
+        ...script.scenes.flatMap((sc, i) => (sc.say ? [] : [['scenes', i, 'say']])),
+        ...(script.closeSay ? [] : [['closeSay']]),
+      ]
+      for (const path of missing) {
+        ctx.addIssue({ code: 'custom', path, message: 'A narrated video has a spoken line here' })
+      }
+      if (missing.length > 0) return
+    }
     const brand = byRef.get(script.scenes[0]?.shot ?? '')?.opensOn
     if (brand) {
       ctx.addIssue({
@@ -286,6 +333,7 @@ export type VideoScript = Omit<z.infer<ReturnType<typeof scriptSchema>>, 'scenes
     highlight?: string
     prompt?: string
     type?: string
+    say?: string
   }[]
 } & Partial<z.infer<typeof scriptLook>>
 
@@ -814,11 +862,13 @@ export function buildComposition(input: {
   clip?: string
   /** The project's brand kit as a video draws it; without it the script's palette is used. */
   brand?: VideoBrand
+  /** The spoken lines of a narrated video; the parts last as long as they need. */
+  narration?: Narration
 }) {
-  const { script, ratio, siteHost, shots } = input
+  const { script, ratio, siteHost, shots, narration } = input
   const { width, height } = RATIOS[ratio]
   const layout = LAYOUTS[ratio]
-  const t = timeline(script)
+  const t = timeline(script, narration?.spoken)
   const look = input.brand ? brandLook(input.brand) : modelLook(script)
   const { ground, ink, accent } = look.palette
   const { moves, marks } = cameraMoves(script, shots, ratio, t)
@@ -934,13 +984,28 @@ export function buildComposition(input: {
       return lines.join('\n')
     })
     .join('\n')
+  // In a narrated video a highlight lights up as the voice says it.
+  const spokenHighlight = (i: number) => {
+    const highlight = script.scenes[i]?.highlight
+    const words = narration?.scenes[i]
+    const lineStart = t.voice?.scenes[i]
+    if (!highlight || !words || lineStart === undefined) return undefined
+    const into = highlightSpokenAt(highlight, words)
+    return into === undefined ? undefined : tenth(lineStart + into)
+  }
   const captionMotion = t.scenes
-    .map(({ caption: w }) =>
-      [
+    .map(({ caption: w }, i) => {
+      const lit = spokenHighlight(i)
+      return [
         `      tl.from('#${w.id} p', { opacity: 0, y: 24, duration: ${TEXT_IN}, ease: 'power3.out' }, ${w.start})`,
+        ...(lit === undefined
+          ? []
+          : [
+              `      tl.fromTo('#${w.id} b', { color: '${ink}' }, { color: '${accent}', duration: 0.2 }, ${lit})`,
+            ]),
         `      tl.to('#${w.id} p', { opacity: 0, duration: ${TEXT_OUT}, ease: 'power2.in' }, ${tenth(w.end - TEXT_OUT)})`,
-      ].join('\n'),
-    )
+      ].join('\n')
+    })
     .join('\n')
 
   return `<!doctype html>

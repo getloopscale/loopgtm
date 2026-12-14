@@ -1022,3 +1022,63 @@ describe('the timeline of a narrated video', () => {
     expect(narrated.total).toBe(silent.total)
   })
 })
+
+describe('a narrated composition', () => {
+  const words = (line: string, from = 0) =>
+    line.split(' ').map((word, i) => ({ word, start: from + i * 0.3, end: from + i * 0.3 + 0.25 }))
+  const narration = {
+    spoken: { hook: 1.5, scenes: [6.4, 1.2, 1.5], close: 1.2 },
+    scenes: [words('You publish it without running servers, today.'), undefined, undefined],
+  }
+
+  it('colours a highlight when the voice says its first word', () => {
+    const html = build({ narration })
+    const t = timeline(script, narration.spoken)
+    // "without" is the fourth word: 0.9 s into the line.
+    const at = Math.round((t.voice!.scenes[0]! + 0.9) * 10) / 10
+    expect(html).toContain(
+      `tl.fromTo('#caption-1 b', { color: '#e7e6e0' }, { color: '#c4e34f', duration: 0.2 }, ${at})`,
+    )
+  })
+
+  it('leaves a highlight coloured from the start when the voice never says it', () => {
+    const html = build({
+      narration: {
+        ...narration,
+        scenes: [words('Publish it with one command.'), undefined, undefined],
+      },
+    })
+    expect(html).not.toContain("tl.fromTo('#caption-1 b'")
+  })
+
+  it('lasts as long as its timeline with the spoken lines', () => {
+    const html = build({ narration })
+    expect(html).toContain(`data-duration="${timeline(script, narration.spoken).total}"`)
+  })
+})
+
+describe('the script of a narrated video', () => {
+  const voiced = {
+    ...script,
+    hookSay: 'Your agent works. Only on your laptop?',
+    scenes: script.scenes.map((s) => ({ ...s, say: `${s.caption} That is the point.` })),
+    closeSay: 'Everything it needs, in one place.',
+  }
+
+  it('needs a spoken line for the hook, each scene and the close', () => {
+    const missing = { ...voiced, closeSay: undefined }
+    expect(scriptSchema(shots, { voice: true }).safeParse(missing).success).toBe(false)
+    expect(scriptSchema(shots, { voice: true }).safeParse(voiced).success).toBe(true)
+  })
+
+  it('takes a script without spoken lines when the video is silent', () => {
+    expect(scriptSchema(shots).safeParse(script).success).toBe(true)
+  })
+
+  it('refuses a spoken number no screen shows', () => {
+    const scenes = voiced.scenes.map((s, i) => (i === 1 ? { ...s, say: 'Live in 5 commands.' } : s))
+    expect(scriptSchema(shots, { voice: true }).safeParse({ ...voiced, scenes }).success).toBe(
+      false,
+    )
+  })
+})
