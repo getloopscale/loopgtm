@@ -9,10 +9,8 @@ import { createHash } from 'node:crypto'
 import { copyFile, mkdir, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { and, eq, gte, sql } from 'drizzle-orm'
-
 import type { Database } from '../db'
-import { usageEvents } from '../db/schema'
+import { releaseMonthSpend, reserveMonthSpend, spentThisMonth } from './month-spend'
 
 /** Long enough for a 4.2 second scene; Kling 4.0 Flash takes 3 to 20 seconds (read 2026-12-04). */
 export const CLIP_SECONDS = 5
@@ -194,15 +192,16 @@ export function clipGeneratorFor(
   return clipGenerator(config, {
     cacheDir,
     client: falVideo({ key: config.key, model: config.model, signal }),
-    spentThisMonth: () => falSpentThisMonth(db, new Date()),
+    spentThisMonth: () => spentThisMonth(db, 'fal'),
     reserve: async (costUsd) =>
-      reserveFalSpend(db, {
+      reserveMonthSpend(db, {
+        provider: 'fal',
         projectId,
         model: config.model,
         costUsd,
         capUsd: config.monthlyCapUsd,
       }),
-    release: (reservation) => releaseFalSpend(db, reservation),
+    release: (reservation) => releaseMonthSpend(db, reservation),
     download: async (url) => {
       const res = await fetch(url, { signal })
       if (!res.ok) throw new GenerationError(`Downloading the clip from fal answered ${res.status}`)
@@ -212,51 +211,3 @@ export function clipGeneratorFor(
 }
 
 export type ClipGenerator = ReturnType<typeof clipGenerator>
-
-const monthStart = (now: Date) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
-
-/** What fal cost this calendar month (UTC), every project together, since they share one key. */
-async function falSpentThisMonth(db: Database, now: Date): Promise<number> {
-  const [row] = await db
-    .select({ usd: sql<number>`coalesce(sum(${usageEvents.costUsd}), 0)::float8` })
-    .from(usageEvents)
-    .where(and(eq(usageEvents.provider, 'fal'), gte(usageEvents.at, monthStart(now))))
-  return row?.usd ?? 0
-}
-
-/**
- * Books a clip's cost in the usage ledger if it fits under the month cap, and returns the booking.
- * A transaction lock makes concurrent bookings take turns, so the sum each one reads includes the
- * others.
- */
-export async function reserveFalSpend(
-  db: Database,
-  opts: { projectId: string; model: string; costUsd: number; capUsd: number; now?: Date },
-): Promise<string | null> {
-  const now = opts.now ?? new Date()
-  return db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('fal-month-cap'))`)
-    const spent = await falSpentThisMonth(tx as unknown as Database, now)
-    if (spent + opts.costUsd > opts.capUsd) return null
-    const [row] = await tx
-      .insert(usageEvents)
-      .values({
-        projectId: opts.projectId,
-        agent: 'video',
-        kind: 'api',
-        provider: 'fal',
-        model: opts.model,
-        inputTokens: 0,
-        outputTokens: 0,
-        costUsd: opts.costUsd,
-        at: now,
-      })
-      .returning({ id: usageEvents.id })
-    return row!.id
-  })
-}
-
-/** Removes a booking for a clip fal never queued. */
-export async function releaseFalSpend(db: Database, reservation: string) {
-  await db.delete(usageEvents).where(eq(usageEvents.id, reservation))
-}
