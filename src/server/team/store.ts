@@ -102,6 +102,20 @@ export async function setProjectLanguage(
   return row
 }
 
+/** Sets the language of the project's LinkedIn posts; null makes them follow the project's. */
+export async function setLinkedinLanguage(
+  db: Database,
+  projectId: string,
+  linkedinLanguage: ProjectLanguage | null,
+) {
+  const [row] = await db
+    .update(projects)
+    .set({ linkedinLanguage })
+    .where(eq(projects.id, projectId))
+    .returning()
+  return row
+}
+
 /** The language of a project, English when the project is gone. */
 export async function projectLanguage(db: Database, projectId: string): Promise<ProjectLanguage> {
   const [row] = await db

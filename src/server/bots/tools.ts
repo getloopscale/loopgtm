@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { getDb } from '../db'
 import { jobBackend } from '../db/job-backend'
 import { botMemory } from '../memory/default'
-import { queueXPost, XPostError } from '../social/drafts'
+import { LinkedinPostError, queueLinkedinPost, queueXPost, XPostError } from '../social/drafts'
 import { handOff, HandOffError } from './handoff'
 import { createRoutine, INSTRUCTION_MAX, listRoutines, RoutineError } from './routines'
 import { BotError, BotNotFoundError, updateBot, type Bot } from './store'
@@ -217,6 +217,53 @@ export function queueXPostTool(bot: Pick<Bot, 'projectId' | 'handle'>) {
         return `Queued for approval (card ${card.id}).`
       } catch (error) {
         if (error instanceof XPostError)
+          return `Not queued: ${error.message}. Fix it and try again.`
+        throw error
+      }
+    })
+    .build()
+}
+
+/**
+ * The tool a bot puts a LinkedIn post it wrote itself in the approval queue with, under its own
+ * handle. The post passes the LinkedIn checks first (length, no link in the body, 2 or 3 hashtags,
+ * no marks of generated text); a refusal comes back as a message the bot can fix. The link the post
+ * points to goes in `link`, and the bot comments it once the owner's approved post is out.
+ */
+export function queueLinkedinPostTool(bot: Pick<Bot, 'projectId' | 'handle'>) {
+  return tool('queue_linkedin_post')
+    .describe(
+      'Put a LinkedIn post you wrote in the approval queue. No link in the post: give it in "link" and it is posted as the first comment once the post is out. The post ends with 2 or 3 hashtags. The owner approves, edits or skips it; nothing is published from here.',
+    )
+    .input(
+      z.object({
+        post: z
+          .string()
+          .min(1)
+          .describe('The whole text of the post, paragraphs separated by blank lines.'),
+        link: z
+          .url()
+          .optional()
+          .describe('The address the post points to, posted as its first comment.'),
+        rationale: z
+          .string()
+          .min(1)
+          .max(400)
+          .describe('Which item of the week plan or which request the post answers.'),
+      }),
+    )
+    .execute(async ({ post, link, rationale }) => {
+      try {
+        const card = await queueLinkedinPost(getDb(), {
+          projectId: bot.projectId,
+          agent: bot.handle,
+          post,
+          ...(link ? { link } : {}),
+          rationale,
+        })
+        return `Queued for approval (card ${card.id}).`
+      } catch (error) {
+        if (error instanceof LinkedinPostError)
           return `Not queued: ${error.message}. Fix it and try again.`
         throw error
       }

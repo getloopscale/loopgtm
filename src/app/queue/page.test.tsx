@@ -128,6 +128,18 @@ describe('the queue page', () => {
     expect(card.getByText('The pricing page changed this week.')).toBeDefined()
   })
 
+  it('shows the first comment a LinkedIn post will get, so it is approved with the post', async () => {
+    const linkedin: QueueEntry = {
+      ...entry(draft('l1', 'draft', { channel: 'linkedin', body: 'Cortamos o deploy.' })),
+      firstComment: 'https://acme.dev/blog/deploys/',
+    }
+    serve({ 'GET /api/queue': { body: [linkedin] } })
+    mount()
+    const card = within(await section(en.queue.waiting))
+    const line = card.getByText(en.queue.firstComment, { exact: false }).closest('p')
+    expect(line?.textContent).toBe(`${en.queue.firstComment}: https://acme.dev/blog/deploys/`)
+  })
+
   it('shows a brand proposal with swatches, before and after images, and no Edit', async () => {
     const proposal: QueueEntry = {
       ...entry(

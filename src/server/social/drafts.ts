@@ -37,7 +37,7 @@ const RECENT_DAYS = 21
 export const CHANNEL_RULES: Record<SocialChannel, string> = {
   x: 'X: each item is a single post or a thread of up to 5 posts, each post at most 280 characters, written for an American audience.',
   linkedin:
-    "LinkedIn: each item is one post of at most 3000 characters, in the founder's first person, opening with a line that makes the reader stop. Short paragraphs. At most 3 hashtags at the end.",
+    "LinkedIn: each item is one post of at most 3000 characters, in the founder's first person, opening with a line that makes the reader stop. Short paragraphs. 2 or 3 hashtags at the end.",
 }
 
 /**
@@ -67,6 +67,59 @@ export function xRuleIssues(posts: string[]): string[] {
   })
   if (posts[0] && twitter.extractUrls(posts[0]).length > 0) {
     issues.push('The first post has a link; put it alone in the last post of a thread instead')
+  }
+  return issues
+}
+
+/**
+ * How a post wins on LinkedIn, from a study of videos from LinkedIn creators (research kept out of
+ * the repository) and the owner's own rules, which win where they differ: the first two lines
+ * decide the read, proof beats advice, the post asks the reader something, a link in the body loses
+ * reach so it goes in the first comment, and 2 or 3 hashtags close it.
+ */
+export const LINKEDIN_WRITING_RULES = [
+  '- Open with two lines that say the subject, who it is for and the proof (a number, a date, something that happened), specific to this company. Prefer "How I" or "How we" to "How to".',
+  '- About 150 to 200 words. Short sentences of about 8 words, one sentence per line, paragraphs of 1 to 3 lines with a blank line between them.',
+  '- Write from what the founder did, saw or measured, as the documents tell it. If any company could have posted the same text, rewrite it.',
+  '- Close with one question to the reader, then 2 or 3 hashtags on the last line.',
+  '- No link in the body: LoopGTM posts the link as the first comment.',
+  '- Cut every mark of generated text: em dashes, "game changer", "let that sink in", "I\'m humbled", "in today\'s fast-paced world", rocket and fire emoji, and any sentence that sounds impressive but says nothing. If a line is not something the founder would say out loud to a friend, rewrite it.',
+].join('\n')
+
+/** Hashtags a LinkedIn post closes with (owner decision, 2026-12-10). */
+const LINKEDIN_HASHTAGS = { min: 2, max: 3 }
+
+/** Marks of generated text the brutal editor of the study cuts, as code can find them. */
+const LINKEDIN_BANNED = [
+  '\u2014',
+  '\u2013',
+  'game changer',
+  'game-changer',
+  'let that sink in',
+  "i'm humbled",
+  "in today's fast-paced world",
+  '\u{1F680}',
+  '\u{1F525}',
+]
+
+/** Why a LinkedIn post breaks the writing rules that code can check; empty when it keeps them. */
+export function linkedinRuleIssues(post: string): string[] {
+  const issues: string[] = []
+  // twitter-text knows only the TLDs on its list; an address with a scheme is a link either way.
+  if (/https?:\/\/\S/i.test(post) || twitter.extractUrls(post).length > 0) {
+    issues.push(
+      'The post has a link; LoopGTM puts the link in the first comment, so leave it out of the body',
+    )
+  }
+  const count = twitter.extractHashtags(post).length
+  if (count < LINKEDIN_HASHTAGS.min || count > LINKEDIN_HASHTAGS.max) {
+    issues.push(
+      `The post has ${count} ${count === 1 ? 'hashtag' : 'hashtags'}; a LinkedIn post ends with ${LINKEDIN_HASHTAGS.min} or ${LINKEDIN_HASHTAGS.max}`,
+    )
+  }
+  const lower = post.toLowerCase().replace(/\u2019/g, "'")
+  for (const mark of LINKEDIN_BANNED) {
+    if (lower.includes(mark)) issues.push(`The post uses "${mark}"; rewrite it without it`)
   }
   return issues
 }
@@ -119,13 +172,13 @@ export function socialPrompt(input: {
         : `Write ${count} new ${count === 1 ? 'post' : 'posts'} in ${languageName(input.language)}, taken from the content strategy and in the brand voice.`,
     CHANNEL_RULES[input.channel],
     'Rules:',
-    ...(input.channel === 'x' ? [X_WRITING_RULES] : []),
+    input.channel === 'x' ? X_WRITING_RULES : LINKEDIN_WRITING_RULES,
     '- State only what the strategy or the voice documents say about the product. Never invent a number, a customer, a testimonial or a result.',
     ...(input.release
       ? [
           input.channel === 'x'
             ? '- About the release, state only what its notes say. Lead with what a user can now do, not with the version number. Put the release address alone in the last post of the thread, once.'
-            : '- About the release, state only what its notes say. Lead with what a user can now do, not with the version number. Include the release address exactly once.',
+            : '- About the release, state only what its notes say. Lead with what a user can now do, not with the version number. Leave the release address out of the post: LoopGTM posts it as the first comment.',
           // Owner decision 2026-12-10: launches read like Anthropic's own product announcements.
           '- Write it in the announcement register of a product launch: open with "Introducing <name>" or "<name> is available now", say in one plain sentence what it is, then the concrete capabilities in calm, declarative sentences, and close with where to get it and the address. No hype words, no exclamation marks, no rhetorical hook, no emoji. Say "today" only when the notes say it ships today.',
         ]
@@ -134,7 +187,7 @@ export function socialPrompt(input: {
       ? [
           input.channel === 'x'
             ? '- State only what the article says; take its strongest point or number for the first post, then 1 to 3 posts with its key points. Put the article address alone in the last post of the thread, once, so it goes out as a reply.'
-            : '- State only what the article says; open with its strongest point or number, then its key points in short paragraphs. Put the article address once, at the end of the post.',
+            : '- State only what the article says; open with its strongest point or number, then its key points in short paragraphs. Leave the address out of the post: LoopGTM posts the article address as the first comment.',
         ]
       : []),
     '- Do not repeat a topic or an opening of the recent posts.',
@@ -233,7 +286,7 @@ export function toDrafts(channel: SocialChannel, items: SocialPost[]): SocialDra
     const body = joinThread(item.posts)
     const issues = [
       ...postIssues(channel, body),
-      ...(channel === 'x' ? xRuleIssues(item.posts) : []),
+      ...(channel === 'x' ? xRuleIssues(item.posts) : linkedinRuleIssues(body)),
       ...(item.slides ?? []).flatMap((slide, i) =>
         slideIssues(slide).map((issue) => `Slide ${i + 1}: ${issue}`),
       ),
@@ -360,7 +413,7 @@ export async function queueSocialPosts(
     strategy,
     voice,
     recent: recent.map((r) => r.body.slice(0, 280)),
-    language: project.language === 'pt-BR' ? 'pt-BR' : 'en',
+    language: postLanguage(channel, project),
     news: deps.release || deps.article ? [] : await topNews(db, projectId, now, NEWS_IN_PROMPT),
     performance: (await postsWithMetrics(db, projectId, now))
       .filter((p) => p.channel === channel)
@@ -383,11 +436,12 @@ export async function queueSocialPosts(
       return toItems(channel, run.result)
     })
   const items = await generate(prompt)
-  // A post about a release or an article always carries its address, where the channel wants links.
+  // A post about a release or an article always carries its address: on X in the thread, on
+  // LinkedIn as the first comment, which the bot posts once the card is published.
   const address = deps.release?.url ?? deps.article?.url
   const cards = toDrafts(
     channel,
-    address ? items.map((item) => withAddress(channel, item, address)) : items,
+    address && channel === 'x' ? items.map((item) => withAddress(item, address)) : items,
   )
   // Read once, and only when there are slides: every slide is drawn in the project's style.
   const style = cards.some((c) => c.slides?.length) ? await brandStyle(db, projectId) : null
@@ -417,6 +471,7 @@ export async function queueSocialPosts(
         ...card.payload,
         ...(deps.release ? { release: deps.release.url } : {}),
         ...(deps.article ? { article: deps.article.url } : {}),
+        ...(address && channel === 'linkedin' ? { comment: address } : {}),
       },
       rationale: card.rationale,
     })
@@ -425,17 +480,26 @@ export async function queueSocialPosts(
 }
 
 /**
- * A post about a release carries the release's address. When the model left it out, it goes where
- * the channel wants links: on X as its own last post, a reply under the announcement; on LinkedIn on
- * its own line at the end of the post. Either way the reader can always reach the notes.
+ * An X post about a release or an article carries its address. When the model left it out, it goes
+ * as its own last post, a reply under the announcement, so the reader can always reach it. LinkedIn
+ * keeps the address out of the post and in the card's first comment instead.
  */
-export function withAddress(channel: SocialChannel, item: SocialPost, url: string): SocialPost {
+export function withAddress(item: SocialPost, url: string): SocialPost {
   if (item.posts.some((post) => post.includes(url))) return item
-  if (channel === 'x') return { ...item, posts: [...item.posts, url] }
-  const posts = [...item.posts]
-  const last = posts.length - 1
-  posts[last] = `${posts[last]}\n\n${url}`
-  return { ...item, posts }
+  return { ...item, posts: [...item.posts, url] }
+}
+
+/**
+ * The language a channel's posts are written in: the project's, except on LinkedIn when the owner
+ * set another one for it.
+ */
+export function postLanguage(
+  channel: SocialChannel,
+  project: { language: string; linkedinLanguage: string | null },
+): ProjectLanguage {
+  const language =
+    channel === 'linkedin' ? (project.linkedinLanguage ?? project.language) : project.language
+  return language === 'pt-BR' ? 'pt-BR' : 'en'
 }
 
 /** An X post a bot wrote that cannot go to the queue as it is; the message says what to fix. */
@@ -465,6 +529,37 @@ export async function queueXPost(
     channel: 'x',
     body: card.body,
     payload: card.payload,
+    rationale: card.rationale,
+  })
+}
+
+/** A LinkedIn post a bot wrote that cannot go to the queue as it is; the message says what to fix. */
+export class LinkedinPostError extends Error {
+  override readonly name = 'LinkedinPostError'
+}
+
+/**
+ * Puts a LinkedIn post a bot wrote itself in the approval queue, under the bot, after the same
+ * checks the LinkedIn agent's posts pass. The link it points to, if any, is kept for the first
+ * comment the bot posts once the card is published. Nothing is published here.
+ */
+export async function queueLinkedinPost(
+  db: Database,
+  input: { projectId: string; agent: string; post: string; link?: string; rationale: string },
+) {
+  let cards: SocialDraft[]
+  try {
+    cards = toDrafts('linkedin', [{ posts: [input.post], rationale: input.rationale }])
+  } catch (error) {
+    throw new LinkedinPostError(error instanceof Error ? error.message : String(error))
+  }
+  const card = cards[0]!
+  return addDraft(db, {
+    projectId: input.projectId,
+    agent: input.agent,
+    channel: 'linkedin',
+    body: card.body,
+    payload: { ...card.payload, ...(input.link ? { comment: input.link } : {}) },
     rationale: card.rationale,
   })
 }

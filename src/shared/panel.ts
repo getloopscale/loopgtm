@@ -16,6 +16,8 @@ export type ProjectView = {
   siteUrl: string
   /** The language of the interface, the agents' messages and new content. */
   language: 'en' | 'pt-BR'
+  /** The language of its LinkedIn posts when it differs from `language`; null follows it. */
+  linkedinLanguage: 'en' | 'pt-BR' | null
   /** What the signed-in person may do on it. */
   role: 'owner' | 'editor' | 'viewer'
   createdAt: string
@@ -212,6 +214,8 @@ export type QueueEntry = {
   projectName: string
   /** For a blog card, where the site serves its article in each language once it is deployed. */
   articleUrls?: string[]
+  /** For a LinkedIn card, the link its bot posts as the first comment once it is published. */
+  firstComment?: string
   /** For a brand card, the kit change it proposes and its renders before and after. */
   brand?: BrandProposalView
   /** For a meeting card, the action behind it. */

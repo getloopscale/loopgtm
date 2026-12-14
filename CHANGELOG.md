@@ -8,6 +8,22 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.45.0] - 2026-12-14
+
+### Added
+
+- Ledger, a new bot in the New bot window, owns the founder's LinkedIn. Each Monday it proposes 3 posts for the week. For each one it offers 8 to 10 hooks to pick from, writes the post under the chosen hook, edits it again against the account's best posts and puts it in the approval queue. It never sends messages or connection requests (#203).
+- A project can write its LinkedIn posts in a language of their own, set next to the project language on the Setup page. An article summary for LinkedIn in Brazilian Portuguese sums up the article's Portuguese version and points to its page (#203).
+
+### Changed
+
+- A LinkedIn post keeps its link out of the body. The bot that wrote it posts the link as the first comment from its own Chrome, signed in to the owner's LinkedIn, right after the post goes out. The card shows that comment before it is approved. Without a signed-in LinkedIn profile, the owner gets the comment in Slack to paste by hand (#203).
+- LinkedIn posts now end with 2 or 3 hashtags and cannot carry em dashes, "game changer", "let that sink in" or rocket and fire emoji. A post that breaks these rules goes back to the agent to fix (#203).
+
+### Fixed
+
+- LinkedIn article summaries go to a bot the owner added for LinkedIn before a bot of the starting team with the same task (#203).
+
 ## [0.44.0] - 2026-12-14
 
 ### Added
@@ -1011,7 +1027,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.44.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.45.0...develop
+[0.45.0]: https://github.com/getloopscale/loopgtm/compare/v0.44.0...v0.45.0
 [0.44.0]: https://github.com/getloopscale/loopgtm/compare/v0.43.0...v0.44.0
 [0.43.0]: https://github.com/getloopscale/loopgtm/compare/v0.42.1...v0.43.0
 [0.42.1]: https://github.com/getloopscale/loopgtm/compare/v0.42.0...v0.42.1

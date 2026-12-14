@@ -28,7 +28,8 @@ export async function xSpecialist(db: Database, projectId: string): Promise<stri
 
 /**
  * The handle of the bot that writes the team's LinkedIn posts: the first enabled bot with the
- * `linkedin-posts` task. Null when the team has none.
+ * `linkedin-posts` task, a bot the owner added (such as Ledger) before a preset one that also has
+ * the task. Null when the team has none.
  */
 export async function linkedinSpecialist(db: Database, projectId: string): Promise<string | null> {
   const [row] = await db
@@ -41,17 +42,19 @@ export async function linkedinSpecialist(db: Database, projectId: string): Promi
         sql`${bots.tasks} @> '["linkedin-posts"]'::jsonb`,
       ),
     )
-    .orderBy(asc(bots.createdAt))
+    .orderBy(asc(bots.preset), asc(bots.createdAt))
     .limit(1)
   return row?.handle ?? null
 }
 
 /**
  * Puts one post that sums up a blog article in the approval queue: on X a thread with the
- * article's address alone in its last post, on LinkedIn a post that ends with it. It runs when the
- * blog card is published, which opens the pull request on the site; the summary goes to the owner
- * only once the article answers. Returns how many cards were queued: 0 when the article already has
- * a summary on that channel or has no English version.
+ * article's address alone in its last post, on LinkedIn a post whose first comment carries it. It
+ * runs when the blog card is published, which opens the pull request on the site; the summary goes
+ * to the owner only once the article answers. A LinkedIn post written in Brazilian Portuguese sums
+ * up the article's Portuguese version and points to its page, when the article has one. Returns how
+ * many cards were queued: 0 when the article already has a summary on that channel or has no
+ * English version.
  */
 export async function queueArticleSummary(
   db: Database,
@@ -60,7 +63,12 @@ export async function queueArticleSummary(
   deps: Omit<Parameters<typeof queueSocialPosts>[3], 'article' | 'release' | 'agent'>,
 ): Promise<number> {
   const [row] = await db
-    .select({ article: articles, siteUrl: projects.siteUrl })
+    .select({
+      article: articles,
+      siteUrl: projects.siteUrl,
+      language: projects.language,
+      linkedinLanguage: projects.linkedinLanguage,
+    })
     .from(articles)
     .innerJoin(projects, eq(projects.id, articles.projectId))
     .where(eq(articles.id, articleId))
@@ -68,7 +76,12 @@ export async function queueArticleSummary(
   const { article, siteUrl } = row
   const en = article.versions?.en
   if (!article.slug || !en) return 0
-  const [url] = blogArticleUrls(siteUrl, article.slug)
+  const [enUrl, ptUrl] = blogArticleUrls(siteUrl, article.slug)
+  const pt = article.versions?.['pt-br']
+  const inPortuguese =
+    channel === 'linkedin' && (row.linkedinLanguage ?? row.language) === 'pt-BR' && pt
+  const version = inPortuguese ? pt : en
+  const url = inPortuguese ? ptUrl! : enUrl!
   const [existing] = await db
     .select({ id: drafts.id })
     .from(drafts)
@@ -88,6 +101,6 @@ export async function queueArticleSummary(
   return queueSocialPosts(db, article.projectId, channel, {
     ...deps,
     agent: specialist ?? channel,
-    article: { title: en.title, url: url!, description: en.description, body: en.body },
+    article: { title: version.title, url, description: version.description, body: version.body },
   })
 }

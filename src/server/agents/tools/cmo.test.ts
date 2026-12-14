@@ -193,6 +193,8 @@ describe('every agent task over MCP', () => {
     'bot-reminder',
     'discord-reply',
     'linkedin-article-summary',
+    // Queued when a LinkedIn card with a link is published, to post the link as its first comment.
+    'linkedin-first-comment',
     // Queued when an approved meeting action card is published.
     'meeting-action',
     // Queued by POST /api/projects/:id/meetings; a chat tool to call one comes later.

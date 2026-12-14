@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest'
 import {
   answerSchema,
   CHANNEL_RULES,
+  LINKEDIN_WRITING_RULES,
+  linkedinRuleIssues,
   socialPrompt,
   toDrafts,
   toItems,
@@ -63,7 +65,7 @@ describe('the social drafter prompt', () => {
     })
     expect(prompt.system).toContain('Write 1 new LinkedIn post')
     expect(prompt.system).toContain('sums up the blog article')
-    expect(prompt.system).toContain('Put the article address once, at the end of the post')
+    expect(prompt.system).toContain('LoopGTM posts the article address as the first comment')
     expect(prompt.system).not.toContain('thread')
     expect(prompt.message).toContain('Address: https://acme.dev/blog/deploys/')
   })
@@ -189,10 +191,69 @@ describe('turning the agent answer into queue cards', () => {
     const item = { posts: ['We rewrote the scheduler.', 'https://acme.dev/notes'], rationale: 'r' }
     expect(toDrafts('x', [item])[0]!.payload.thread[1]).toBe('https://acme.dev/notes')
   })
+})
 
-  it('leaves LinkedIn hashtags and links to their own rules', () => {
-    const item = { posts: ['Notes: https://acme.dev #AI #agents #infra'], rationale: 'r' }
-    expect(toDrafts('linkedin', [item])).toHaveLength(1)
+describe('the LinkedIn writing rules', () => {
+  const ok = 'Shipped the scheduler today.\nWhat would you test first?\n\n#agents #infra'
+
+  it('keep a post with two hashtags and no link', () => {
+    expect(linkedinRuleIssues(ok)).toEqual([])
+    expect(toDrafts('linkedin', [{ posts: [ok], rationale: 'r' }])).toHaveLength(1)
+  })
+
+  it('refuse a link in the body, which goes in the first comment instead', () => {
+    expect(linkedinRuleIssues(`Read it: https://acme.dev/notes\n\n#agents #infra`)).toEqual([
+      'The post has a link; LoopGTM puts the link in the first comment, so leave it out of the body',
+    ])
+  })
+
+  it('refuse a link whose domain the tweet parser does not know', () => {
+    expect(linkedinRuleIssues('See https://notes.internal/a\n\n#a #b')).toHaveLength(1)
+  })
+
+  it('refuse fewer than two hashtags and more than three', () => {
+    expect(linkedinRuleIssues('Shipped it. #agents')).toEqual([
+      'The post has 1 hashtag; a LinkedIn post ends with 2 or 3',
+    ])
+    expect(linkedinRuleIssues('Shipped it. #a #b #c #d')).toEqual([
+      'The post has 4 hashtags; a LinkedIn post ends with 2 or 3',
+    ])
+  })
+
+  it('refuse the marks a brutal editor cuts', () => {
+    const post = `This is a game changer — let that sink in 🚀\n\n#agents #infra`
+    expect(linkedinRuleIssues(post)).toEqual([
+      'The post uses "—"; rewrite it without it',
+      'The post uses "game changer"; rewrite it without it',
+      'The post uses "let that sink in"; rewrite it without it',
+      'The post uses "🚀"; rewrite it without it',
+    ])
+  })
+
+  it('go in the LinkedIn prompt and not in the X one', () => {
+    const linkedin = socialPrompt({ channel: 'linkedin', ...docs, recent: [], language: 'pt-BR' })
+    expect(linkedin.system).toContain(LINKEDIN_WRITING_RULES)
+    expect(linkedin.system).toContain('in Brazilian Portuguese')
+    const x = socialPrompt({ channel: 'x', ...docs, recent: [], language: 'en' })
+    expect(x.system).not.toContain(LINKEDIN_WRITING_RULES)
+  })
+
+  it('tell the LinkedIn agent the article address goes in the first comment', () => {
+    const article = {
+      title: 'Deploys',
+      url: 'https://acme.dev/blog/deploys/',
+      description: 'd',
+      body: 'b',
+    }
+    const prompt = socialPrompt({
+      channel: 'linkedin',
+      ...docs,
+      recent: [],
+      language: 'en',
+      article,
+    })
+    expect(prompt.system).toContain('LoopGTM posts the article address as the first comment')
+    expect(prompt.system).not.toContain('Put the article address once, at the end of the post.')
   })
 })
 
@@ -200,42 +261,29 @@ describe('the address of a release post', () => {
   const url = 'https://github.com/acme/widget/releases/tag/v1.2.0'
 
   it('goes on X as its own last post, a reply under the announcement', () => {
-    const item = withAddress('x', { posts: ['Introducing Widget 1.2.'], rationale: 'r' }, url)
+    const item = withAddress({ posts: ['Introducing Widget 1.2.'], rationale: 'r' }, url)
     expect(item.posts).toEqual(['Introducing Widget 1.2.', url])
   })
 
   it('is the same for a blog article: the X thread ends with it', () => {
     const blog = 'https://acme.dev/blog/deploys/'
-    const item = withAddress(
-      'x',
-      { posts: ['We cut deploys to 40 seconds.'], rationale: 'r' },
-      blog,
-    )
+    const item = withAddress({ posts: ['We cut deploys to 40 seconds.'], rationale: 'r' }, blog)
     expect(item.posts.at(-1)).toBe(blog)
-  })
-
-  it('goes on LinkedIn at the end of the post', () => {
-    const item = withAddress(
-      'linkedin',
-      { posts: ['Introducing Widget 1.2.'], rationale: 'r' },
-      url,
-    )
-    expect(item.posts).toEqual([`Introducing Widget 1.2.\n\n${url}`])
   })
 
   it('is not added again when the post already has it', () => {
     const item = { posts: ['Introducing Widget 1.2.', url], rationale: 'r' }
-    expect(withAddress('x', item, url)).toEqual(item)
+    expect(withAddress(item, url)).toEqual(item)
   })
 })
 
 describe('the answer the model must give', () => {
   it('asks LinkedIn for one post field per item, so a long post is never split in parts', () => {
     const schema = answerSchema('linkedin')
-    const ok = schema.safeParse({ items: [{ post: 'One founder post.', rationale: 'r' }] })
+    const ok = schema.safeParse({ items: [{ post: 'One founder post. #a #b', rationale: 'r' }] })
     expect(ok.success).toBe(true)
     expect(ok.data && toItems('linkedin', ok.data)).toEqual([
-      { posts: ['One founder post.'], rationale: 'r' },
+      { posts: ['One founder post. #a #b'], rationale: 'r' },
     ])
     expect(
       socialPrompt({ channel: 'linkedin', ...docs, recent: [], language: 'en' }).system,
@@ -253,13 +301,13 @@ describe('a LinkedIn carousel', () => {
 
   it('takes 3 to 8 slides next to the post, and keeps them on the card', () => {
     const ok = answerSchema('linkedin').safeParse({
-      items: [{ post: 'A post.', slides, rationale: 'r' }],
+      items: [{ post: 'A post. #a #b', slides, rationale: 'r' }],
     })
     expect(ok.success).toBe(true)
     expect(toDrafts('linkedin', toItems('linkedin', ok.data!))[0]!.slides).toEqual(slides)
     expect(
       answerSchema('linkedin').safeParse({
-        items: [{ post: 'A post.', slides: slides.slice(0, 2), rationale: 'r' }],
+        items: [{ post: 'A post. #a #b', slides: slides.slice(0, 2), rationale: 'r' }],
       }).success,
     ).toBe(false)
   })
@@ -267,7 +315,7 @@ describe('a LinkedIn carousel', () => {
   it('refuses a slide whose text does not fit, naming it', () => {
     const long = [...slides, { heading: 'Long', body: 'word '.repeat(200).trim() }]
     const result = answerSchema('linkedin').safeParse({
-      items: [{ post: 'A post.', slides: long, rationale: 'r' }],
+      items: [{ post: 'A post. #a #b', slides: long, rationale: 'r' }],
     })
     expect(result.success).toBe(false)
     expect(JSON.stringify(result.error!.issues)).toContain('Slide 4: The body')
