@@ -9,6 +9,7 @@ const project: ProjectView = {
   name: 'LoopScale',
   siteUrl: 'https://www.getloopscale.com/',
   language: 'en',
+  linkedinLanguage: null,
   role: 'owner',
   createdAt: '2026-12-02T00:00:00Z',
 }

@@ -100,7 +100,8 @@ describe.skipIf(!url)('GitHub repositories of a project in Postgres', () => {
   it('turns a new release into one X and one LinkedIn card, only once', async () => {
     const generate = vi.fn(async (prompt: { system: string; message: string }) => {
       expect(prompt.message).toContain('Adds feature 7.')
-      return [{ posts: ['Feature 7 is out.'], rationale: 'Release v1.7.0 of acme/tool' }]
+      const tags = prompt.system.includes('LinkedIn agent') ? ' #tools #release' : ''
+      return [{ posts: [`Feature 7 is out.${tags}`], rationale: 'Release v1.7.0 of acme/tool' }]
     })
     const queue: typeof queueSocialPosts = (database, id, channel, deps) =>
       queueSocialPosts(database, id, channel, { ...deps, generate })
@@ -122,10 +123,11 @@ describe.skipIf(!url)('GitHub repositories of a project in Postgres', () => {
       .from(schema.drafts)
       .where(and(eq(schema.drafts.projectId, project), eq(schema.drafts.agent, 'releases')))
     expect(cards.map((c) => c.channel).sort()).toEqual(['linkedin', 'x'])
-    for (const card of cards) {
-      expect(card.status).toBe('draft')
-      expect(card.body).toContain('https://github.com/acme/tool/releases/tag/v1.7.0')
-    }
+    const notes = 'https://github.com/acme/tool/releases/tag/v1.7.0'
+    for (const card of cards) expect(card.status).toBe('draft')
+    // X carries the notes in the thread; LinkedIn in the first comment, never in the body.
+    expect(cards.find((c) => c.channel === 'x')!.body).toContain(notes)
+    expect(cards.find((c) => c.channel === 'linkedin')!.payload).toMatchObject({ comment: notes })
     const [repo] = await db
       .select()
       .from(schema.githubRepos)
@@ -147,7 +149,12 @@ describe.skipIf(!url)('GitHub repositories of a project in Postgres', () => {
       if (channel === 'linkedin' && calls === 2) throw new Error('model timed out')
       return queueSocialPosts(database, id, channel, {
         ...deps,
-        generate: async () => [{ posts: [`${channel} about 9`], rationale: 'v1.9.0' }],
+        generate: async () => [
+          {
+            posts: [`${channel} about 9${channel === 'linkedin' ? ' #a #b' : ''}`],
+            rationale: 'v1.9.0',
+          },
+        ],
       })
     }
     const api = fakeApi({ releases: async () => [release(9, daysAgo(1))] })
@@ -177,7 +184,12 @@ describe.skipIf(!url)('GitHub repositories of a project in Postgres', () => {
     const queue: typeof queueSocialPosts = (database, id, channel, deps) =>
       queueSocialPosts(database, id, channel, {
         ...deps,
-        generate: async () => [{ posts: [`${channel} about 10`], rationale: 'v1.10.0' }],
+        generate: async () => [
+          {
+            posts: [`${channel} about 10${channel === 'linkedin' ? ' #a #b' : ''}`],
+            rationale: 'v1.10.0',
+          },
+        ],
       })
     const api = fakeApi({ releases: async () => [release(10, daysAgo(0))] })
     await runReleasePosts(project, ctx(), { api, now, queue })

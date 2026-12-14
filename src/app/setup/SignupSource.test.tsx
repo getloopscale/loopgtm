@@ -13,6 +13,7 @@ const PROJECT = {
   name: 'LoopScale',
   siteUrl: 'https://www.getloopscale.com/',
   language: 'en' as const,
+  linkedinLanguage: null,
   role: 'owner' as const,
   createdAt: '2026-12-02T00:00:00Z',
 }

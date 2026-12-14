@@ -39,3 +39,15 @@ describe('the X specialist', () => {
     expect(findTemplate('talon')?.tools).toContain('write_article')
   })
 })
+
+describe('the LinkedIn specialist', () => {
+  it('writes the LinkedIn posts, so article summaries come to it, and reads their metrics', () => {
+    expect(findTemplate('ledger')?.tasks).toEqual(['linkedin-posts', 'post-metrics'])
+  })
+
+  it('queues the posts it writes itself, after the owner picks the hook', () => {
+    expect(findTemplate('ledger')?.tools).toEqual(
+      expect.arrayContaining(['queue_linkedin_post', 'pending_cards', 'read_document']),
+    )
+  })
+})

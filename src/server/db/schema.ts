@@ -51,6 +51,12 @@ export const projects = pgTable(
     /** The language of the interface, the agents' messages and new content: `en` or `pt-BR`. */
     language: text('language').notNull().default('en'),
     /**
+     * The language of the project's LinkedIn posts, when it differs from `language`: a founder may
+     * post on LinkedIn in their own language while the product speaks English. Null follows
+     * `language`.
+     */
+    linkedinLanguage: text('linkedin_language'),
+    /**
      * The signed-in app the video agent films besides the site, and the shared browser profile
      * the owner signed in to it with (ops/browser login mode). Both or neither.
      */

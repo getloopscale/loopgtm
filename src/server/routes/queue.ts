@@ -28,12 +28,14 @@ export const GET = route()
     return shown.map(({ draft, projectName, siteUrl, articleSlug }) => {
       const proposal = brand.get(draft.id)
       const action = meeting.get(draft.id)
+      const comment = draft.channel === 'linkedin' ? draft.payload?.comment : undefined
       return {
         draft,
         projectName,
         ...(articleSlug ? { articleUrls: blogArticleUrls(siteUrl, articleSlug) } : {}),
         ...(proposal ? { brand: proposal } : {}),
         ...(action ? { meeting: action } : {}),
+        ...(typeof comment === 'string' ? { firstComment: comment } : {}),
       }
     })
   })

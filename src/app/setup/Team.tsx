@@ -20,6 +20,7 @@ export function Team({ project }: { project: ProjectView }) {
   const [login, setLogin] = useState('')
   const [role, setRole] = useState<MemberView['role']>('viewer')
   const [language, setLanguage] = useState(project.language)
+  const [linkedinLanguage, setLinkedinLanguage] = useState(project.linkedinLanguage ?? '')
   const [message, setMessage] = useState<string>()
   const [busy, setBusy] = useState(false)
 
@@ -49,6 +50,12 @@ export function Team({ project }: { project: ProjectView }) {
     void act(() => put(`${base}/language`, { language: next }))
   }
 
+  function changeLinkedinLanguage(next: string) {
+    setLinkedinLanguage(next)
+    const value = next === 'en' || next === 'pt-BR' ? next : null
+    void act(() => put(`${base}/linkedin-language`, { linkedinLanguage: value }))
+  }
+
   const list = members.data ?? []
   return (
     <Surface title={c.heading(project.name)} icon={Users} lede={c.lede} padded>
@@ -61,6 +68,20 @@ export function Team({ project }: { project: ProjectView }) {
           onChange={(e) => changeLanguage(e.target.value as ProjectView['language'])}
           className={SELECT}
         >
+          <option value="en">English</option>
+          <option value="pt-BR">Português (Brasil)</option>
+        </select>
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <span>{c.linkedinLanguage}</span>
+        <select
+          aria-label={c.linkedinLanguage}
+          value={linkedinLanguage}
+          disabled={busy}
+          onChange={(e) => changeLinkedinLanguage(e.target.value)}
+          className={SELECT}
+        >
+          <option value="">{c.sameAsProject}</option>
           <option value="en">English</option>
           <option value="pt-BR">Português (Brasil)</option>
         </select>
