@@ -150,14 +150,15 @@ async function render({ folder, ratio }) {
       .join('\n')
     throw new HttpError(500, `hyperframes render failed: ${tail || error.message}`)
   }
-  // A narrated video has its lines and score in the folder, the same for every ratio.
+  // The soundtrack is in the folder: the spoken lines and score of a narrated video, the same for
+  // every ratio, and the cues of each ratio, synthesized into its score.
   const soundtrack = await readFile(join(dir, SOUNDTRACK), 'utf8').then(JSON.parse, (error) => {
     if (error.code === 'ENOENT') return undefined
     throw new HttpError(400, `${SOUNDTRACK} is not valid JSON: ${error.message}`)
   })
   if (soundtrack) {
     try {
-      await mixSoundtrack({ video: output, soundtrack, dir, output })
+      await mixSoundtrack({ video: output, soundtrack, dir, output, ratio })
     } catch (error) {
       if (error instanceof SoundtrackError) throw new HttpError(400, error.message)
       throw new HttpError(500, `mixing the soundtrack failed: ${error.stderr || error.message}`)
@@ -172,7 +173,7 @@ async function render({ folder, ratio }) {
   }
 }
 
-/** The soundtrack of a narrated video, beside its ratio folders. */
+/** The soundtrack of a video, beside its ratio folders. */
 const SOUNDTRACK = 'soundtrack.json'
 
 // The feed each ratio is made for, as validate_demo.py names it.

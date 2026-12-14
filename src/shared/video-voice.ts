@@ -15,7 +15,7 @@ export const VOICES = [
 
 const voiceIds = VOICES.map((v) => v.id) as [string, ...string[]]
 
-/** A project's narration: the voice its videos speak in, and whether a score plays under it. Null is silent. */
+/** A project's narration: the voice its videos speak in, and whether a score plays under it. Null has no voice. */
 export const videoVoiceSchema = z
   .object({
     voiceId: z.enum(voiceIds),

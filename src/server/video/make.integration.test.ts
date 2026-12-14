@@ -171,6 +171,23 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
     expect(await readFile(join(dir, video.id, '16x9', 'shot-2.png'), 'utf8')).toBe('png')
   })
 
+  it('leaves every ratio its sound cues, so a video with no narration still has a score', async () => {
+    const video = await queueVideo(db, { projectId: project }, async () => {})
+    await runMakeVideo(video.id, ctx(), {
+      review: passing,
+      renderer: fakeRenderer(),
+      write: async () => script,
+      dir,
+    })
+    const soundtrack = JSON.parse(await readFile(join(dir, video.id, 'soundtrack.json'), 'utf8'))
+    expect(soundtrack.voice).toBeUndefined()
+    expect(Object.keys(soundtrack.cues)).toEqual(['9x16', '1x1', '16x9'])
+    for (const cues of Object.values<{ kind: string }[]>(soundtrack.cues)) {
+      expect(cues[0]!.kind).toBe('open')
+      expect(cues.at(-1)!.kind).toBe('close')
+    }
+  })
+
   describe('reviewing its own cut', () => {
     it('shows the reviewer a 9:16 still of each part before rendering anything', async () => {
       const video = await queueVideo(db, { projectId: project }, async () => {})
@@ -407,6 +424,7 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
       })
       const soundtrack = JSON.parse(await readFile(join(dir, video.id, 'soundtrack.json'), 'utf8'))
       expect(soundtrack.music).toBe('score.mp3')
+      expect(Object.keys(soundtrack.cues)).toEqual(['9x16', '1x1', '16x9'])
       expect(soundtrack.voice.map((v: { file: string }) => v.file)).toEqual([
         'line-hook.mp3',
         'line-1.mp3',
@@ -443,7 +461,9 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
         status: 'warn',
         detail: expect.stringMatching(/month voice cap/),
       })
-      await expect(readFile(join(dir, video.id, 'soundtrack.json'))).rejects.toThrow(/ENOENT/)
+      const soundtrack = JSON.parse(await readFile(join(dir, video.id, 'soundtrack.json'), 'utf8'))
+      expect(soundtrack.voice).toBeUndefined()
+      expect(soundtrack.cues['9x16'][0]).toEqual({ at: 0, kind: 'open' })
     })
 
     it('renders silent, and says why, when narration is on but the instance has no key', async () => {

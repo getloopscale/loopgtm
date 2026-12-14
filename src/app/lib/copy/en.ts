@@ -1568,13 +1568,13 @@ export const en = {
     voiceMusic: 'Play a score under the voice',
     voiceOn: 'Narrate the videos',
     voiceSave: 'Save',
-    voiceOff: 'Make the videos silent',
+    voiceOff: 'Stop narrating the videos',
     voiceSaved: 'Saved. The next video is narrated.',
     voiceIsOn: (name: string) => `On, in ${name}'s voice.`,
     voiceSpent: (spent: string, cap: string) =>
-      `This month, narration spent ${spent} of ${cap} for every project together. Past the cap, videos come out silent.`,
+      `This month, narration spent ${spent} of ${cap} for every project together. Past the cap, videos come out with music and sound but no voice.`,
     voiceNoKey:
-      'This instance has no ElevenLabs key (ELEVENLABS_API_KEY), so its videos are silent.',
+      'This instance has no ElevenLabs key (ELEVENLABS_API_KEY), so its videos have music and sound but no voice.',
     nothingPosted:
       'LoopGTM posts no video on its own. Download the file and post it, or send it to the approval queue once TikTok and Instagram are connected.',
   },

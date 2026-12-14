@@ -19,8 +19,7 @@ const t: Timeline = {
     { id: 'scene-1', start: 0, end: 5, caption: window('caption-1', 2.3, 5) },
     { id: 'scene-2', start: 5, end: 9.4, caption: window('caption-2', 4.8, 9.4) },
   ],
-  close: { ...window('close', 9.4, 12), cardStart: 9.4 },
-  logo: { start: 12, end: 14 },
+  close: { ...window('close', 9.4, 14), out: 0, cardStart: 9.4 },
 }
 
 describe('the stills a video is reviewed on', () => {
@@ -29,7 +28,7 @@ describe('the stills a video is reviewed on', () => {
   })
 
   it('takes each still just before its text starts to leave, when the text is whole', () => {
-    expect(stillTimes(t).map((s) => s.at)).toEqual([2.1, 4.6, 9, 11.6])
+    expect(stillTimes(t).map((s) => s.at)).toEqual([2.1, 4.6, 9, 13.9])
   })
 
   it('never takes a still before its part has started', () => {
