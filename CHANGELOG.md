@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Changed
+
+- A video scene no longer sits still while its caption reads. Once the camera lands, it moves in on an element that stands alone in its row, when it can do so without cutting a line at the screen's sides, and otherwise drifts slowly along the page with the element whole and the edges between lines. A scene with typing keeps its field still (#169).
+
 ## [0.38.0] - 2026-12-13
 
 ### Changed
