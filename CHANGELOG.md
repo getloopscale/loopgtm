@@ -10,7 +10,7 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ### Added
 
-- The daily post metrics now read the posts of a project's LinkedIn company page from the Chrome of its bot with a LinkedIn browser profile: impressions, clicks, reactions, comments, reposts and the followers each post brought in. The analytics page and the post performance metric show the followers gained (#PRNUM).
+- The daily post metrics now read the posts of a project's LinkedIn company page from the Chrome of its bot with a LinkedIn browser profile: impressions, clicks, reactions, comments, reposts and the followers each post brought in. The analytics page and the post performance metric show the followers gained (#221).
 
 ## [0.50.0] - 2026-12-14
 
