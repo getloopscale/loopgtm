@@ -8,6 +8,12 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.50.0] - 2026-12-14
+
+### Added
+
+- The owner can change which tasks a bot may start, from checkboxes on its profile. A bot left with no task loses start_task, and gets it back with the first one (#218).
+
 ## [0.49.0] - 2026-12-14
 
 ### Added
@@ -1051,7 +1057,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.49.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.50.0...develop
+[0.50.0]: https://github.com/getloopscale/loopgtm/compare/v0.49.0...v0.50.0
 [0.49.0]: https://github.com/getloopscale/loopgtm/compare/v0.48.0...v0.49.0
 [0.48.0]: https://github.com/getloopscale/loopgtm/compare/v0.47.0...v0.48.0
 [0.47.0]: https://github.com/getloopscale/loopgtm/compare/v0.46.0...v0.47.0

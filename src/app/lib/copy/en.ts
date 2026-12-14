@@ -1366,6 +1366,7 @@ export const en = {
     role: 'Role',
     voice: 'Voice',
     instructions: 'What it does',
+    tasks: 'Tasks it can start',
     save: 'Save',
     saved: 'Saved',
     saveError: 'The profile could not be saved',

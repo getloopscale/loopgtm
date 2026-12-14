@@ -70,6 +70,22 @@ describe.skipIf(!url)('bots in Postgres', () => {
     expect(again?.instructions).toBe('Write for developers who ship agents.')
   })
 
+  it('changes the tasks a bot starts, and keeps start_task only while it has some', async () => {
+    await listBots(db, a)
+    const fewer = await updateBot(db, a, 'quill', { tasks: ['reddit-replies'] })
+    expect(fewer?.tasks).toEqual(['reddit-replies'])
+    expect(fewer?.tools).toContain('start_task')
+
+    const none = await updateBot(db, a, 'quill', { tasks: [] })
+    expect(none?.tasks).toEqual([])
+    expect(none?.tools).not.toContain('start_task')
+  })
+
+  it('refuses a task the agents do not have', async () => {
+    await listBots(db, a)
+    await expect(updateBot(db, a, 'quill', { tasks: ['post-to-x'] })).rejects.toThrow(/post-to-x/)
+  })
+
   it('refuses a tool the bots do not have', async () => {
     await listBots(db, a)
     await expect(updateBot(db, a, 'scout', { tools: ['post_to_x'] })).rejects.toThrow(BotError)
