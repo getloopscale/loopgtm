@@ -8,6 +8,12 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.40.3] - 2026-12-14
+
+### Security
+
+- The bots' screen route no longer lists the screen software's folders to the signed-in owner. `/computer/` now opens the live screen, and any other folder under it answers 404 (#184).
+
 ## [0.40.2] - 2026-12-14
 
 ### Fixed
@@ -971,7 +977,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.40.2...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.40.3...develop
+[0.40.3]: https://github.com/getloopscale/loopgtm/compare/v0.40.2...v0.40.3
 [0.40.2]: https://github.com/getloopscale/loopgtm/compare/v0.40.1...v0.40.2
 [0.40.1]: https://github.com/getloopscale/loopgtm/compare/v0.40.0...v0.40.1
 [0.40.0]: https://github.com/getloopscale/loopgtm/compare/v0.39.1...v0.40.0
