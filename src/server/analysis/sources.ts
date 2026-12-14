@@ -22,6 +22,7 @@ export function projectSources(projectId: string): AnalysisSources {
         publishedAt: p.publishedAt,
         impressions: p.impressions,
         engagements: p.engagements,
+        followers: p.followers,
       })),
     audit: async () => {
       const audit = await latestAudit(getDb(), projectId)

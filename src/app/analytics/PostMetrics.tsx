@@ -28,6 +28,7 @@ export function PostMetrics({ projectId }: { projectId: string }) {
                 <th className={TABLE.th}>{m.channel}</th>
                 <th className={`${TABLE.th} text-right`}>{m.impressions}</th>
                 <th className={`${TABLE.th} text-right`}>{m.engagements}</th>
+                <th className={`${TABLE.th} text-right`}>{m.followers}</th>
                 <th className={TABLE.th}>{m.day}</th>
               </tr>
             </thead>
@@ -49,6 +50,7 @@ export function PostMetrics({ projectId }: { projectId: string }) {
                     <td className={TABLE.td}>{post.channel === 'x' ? 'X' : post.channel}</td>
                     <td className={`${TABLE.td} text-right`}>{count(post.impressions)}</td>
                     <td className={`${TABLE.td} text-right`}>{count(post.engagements)}</td>
+                    <td className={`${TABLE.td} text-right`}>{count(post.followers)}</td>
                     <td className={TABLE.td}>{post.day}</td>
                   </tr>
                 )

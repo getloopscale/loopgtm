@@ -658,10 +658,11 @@ export const ptBR: Copy = {
     channel: 'Canal',
     impressions: 'Impressões',
     engagements: 'Interações',
+    followers: 'Seguidores ganhos',
     day: 'Lido em',
-    notSent: 'O X não enviou',
+    notSent: 'Não medido',
     empty:
-      'Nenhum post publicado tem métricas ainda. Os posts do X são lidos toda manhã por 30 dias depois que saem; o LinkedIn não entrega a apps como este os números dos posts de uma pessoa.',
+      'Nenhum post publicado tem métricas ainda. Os posts do X e os da página do projeto no LinkedIn são lidos toda manhã por 30 dias depois que saem; posts no perfil pessoal de alguém no LinkedIn não são medidos.',
   },
   ranks: {
     heading: 'Posição no Google',

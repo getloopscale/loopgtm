@@ -89,6 +89,8 @@ export type AskOptions = {
     /** The owner wrote it: what it says goes to the bot's memory, as in the owner's own chat. */
     fromOwner?: boolean
   }
+  /** Earlier exchanges from other threads the bot reads before its own, oldest first. */
+  background?: readonly HistoryMessage[]
   /** Where the bot remembers what the owner told it; LoopMem when it is set up. */
   memory?: BotMemory
   /** The models the turn runs on, the main one first; the configured ones unless given. */
@@ -170,10 +172,13 @@ export async function askBotForReply(
     )
     .orderBy(desc(botMessages.createdAt), desc(botMessages.id))
     .limit(HISTORY_READ)
-  const history = earlier.reverse().map((m) => ({
-    ...m,
-    role: m.role === 'bot' ? ('bot' as const) : ('owner' as const),
-  }))
+  const history = [
+    ...(opts.background ?? []),
+    ...earlier.reverse().map((m) => ({
+      ...m,
+      role: m.role === 'bot' ? ('bot' as const) : ('owner' as const),
+    })),
+  ]
 
   if (opts.welcome && earlier.length > 0) {
     throw new BotError(`@${handle} has greeted the owner already`)

@@ -146,6 +146,7 @@ describe('a pack of the published review', () => {
     })
     deps.metrics.posts = async () => [
       {
+        followers: null,
         draftId: 'd1',
         channel: 'x',
         body: 'Late invoices cost you a week of cash.',
