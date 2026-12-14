@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- The video agent checks its own cut before the full render. It takes a still of each part (the hook, each scene with its caption whole, the close) and looks for what a viewer would notice: text cut off or over the framed element, the wrong element lit, a caption a screen contradicts. When it finds something, it writes the script again once with what it found, and what is still wrong after that shows as a `review` warning on the video (#PRNUM).
+
 ## [0.40.3] - 2026-12-14
 
 ### Security

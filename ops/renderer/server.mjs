@@ -8,6 +8,9 @@
 //                                        and checks the file for its feed (validate_demo.py)
 //   POST /frame  { folder, ratio, at }   one still of <folder>/<ratio>/index.html at `at` seconds,
 //                                        written to <folder>/<ratio>-frame.png (brand previews)
+//   POST /stills { folder, ratio, ats }  stills of <folder>/<ratio>/index.html at each time in `ats`,
+//                                        written to <folder>/<ratio>-still-<n>.jpg (the video agent's
+//                                        review before the full render)
 // One job runs at a time; a second call waits for the first.
 import { execFile } from 'node:child_process'
 import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises'
@@ -42,6 +45,8 @@ const MAX_SCREENS = 6
 const SIZES = { '9x16': [1080, 1920], '1x1': [1080, 1080], '16x9': [1920, 1080] }
 // No composition is longer than this, so a later time is a mistake.
 const MAX_FRAME_SECONDS = 60
+// A review takes one still per part of a video: a hook, up to eight scenes and a close.
+const MAX_STILLS = 12
 // The camera draws a capture at no more than its own pixels, so 3x keeps body text sharp when a
 // scene frames one element of it.
 const VIEWPORT = { ...PHONE, isMobile: true, hasTouch: true }
@@ -196,12 +201,26 @@ async function validate(file, channel) {
   }
 }
 
-async function frame({ folder, ratio, at }) {
-  const dir = folderOf(folder)
-  if (!RATIOS.has(ratio)) throw new HttpError(400, `ratio must be one of ${[...RATIOS].join(', ')}`)
+/** A time a still is taken at, or a 400 naming what is wrong with it. */
+function stillTime(at) {
   const seconds = Number(at)
-  if (!Number.isFinite(seconds) || seconds < 0 || seconds > MAX_FRAME_SECONDS)
+  if (
+    typeof at === 'boolean' ||
+    at === null ||
+    !Number.isFinite(seconds) ||
+    seconds < 0 ||
+    seconds > MAX_FRAME_SECONDS
+  )
     throw new HttpError(400, `at must be a time from 0 to ${MAX_FRAME_SECONDS} seconds`)
+  return seconds
+}
+
+/**
+ * Opens <dir>/<ratio>/index.html in a plain page once, seeks its timeline to each time and calls
+ * `shoot(page, i)` there.
+ */
+async function atTimes(dir, ratio, times, shoot) {
+  if (!RATIOS.has(ratio)) throw new HttpError(400, `ratio must be one of ${[...RATIOS].join(', ')}`)
   const project = join(dir, ratio)
   const index = join(project, 'index.html')
   await stat(index).catch(() => {
@@ -222,26 +241,49 @@ async function frame({ folder, ratio, at }) {
     })
     await page.goto(pathToFileURL(index).href, { waitUntil: 'load', timeout: 30_000 })
     await page.evaluate(() => document.fonts.ready)
-    await page.evaluate((t) => {
-      const timeline = window.__timelines.main
-      if (!timeline) throw new Error('the composition registered no main timeline')
-      // HyperFrames shows a clip only inside its time window; a plain page has to do it here.
-      for (const el of document.querySelectorAll('.clip[data-start]')) {
-        const start = Number(el.dataset.start)
-        const end = start + Number(el.dataset.duration)
-        el.style.visibility = t >= start && t < end ? 'visible' : 'hidden'
-      }
-      timeline.seek(t, false)
-    }, seconds)
-    const file = `${ratio}-frame.png`
-    await page.screenshot({ path: join(dir, file), type: 'png' })
-    return { file }
+    for (const [i, t] of times.entries()) {
+      await page.evaluate((t) => {
+        const timeline = window.__timelines.main
+        if (!timeline) throw new Error('the composition registered no main timeline')
+        // HyperFrames shows a clip only inside its time window; a plain page has to do it here.
+        for (const el of document.querySelectorAll('.clip[data-start]')) {
+          const start = Number(el.dataset.start)
+          const end = start + Number(el.dataset.duration)
+          el.style.visibility = t >= start && t < end ? 'visible' : 'hidden'
+        }
+        timeline.seek(t, false)
+      }, t)
+      await shoot(page, i)
+    }
   } finally {
     await browser.close()
   }
 }
 
-const routes = { '/shots': shots, '/render': render, '/frame': frame }
+async function frame({ folder, ratio, at }) {
+  const dir = folderOf(folder)
+  const seconds = stillTime(at)
+  const file = `${ratio}-frame.png`
+  await atTimes(dir, ratio, [seconds], (page) =>
+    page.screenshot({ path: join(dir, file), type: 'png' }),
+  )
+  return { file }
+}
+
+async function stills({ folder, ratio, ats }) {
+  const dir = folderOf(folder)
+  if (!Array.isArray(ats) || ats.length === 0 || ats.length > MAX_STILLS)
+    throw new HttpError(400, `ats must list 1 to ${MAX_STILLS} times`)
+  const times = ats.map(stillTime)
+  const files = times.map((_, i) => `${ratio}-still-${i + 1}.jpg`)
+  // JPEG keeps a phone-sized still small enough to send to a model; the review reads, not prints.
+  await atTimes(dir, ratio, times, (page, i) =>
+    page.screenshot({ path: join(dir, files[i]), type: 'jpeg', quality: 80 }),
+  )
+  return { files }
+}
+
+const routes = { '/shots': shots, '/render': render, '/frame': frame, '/stills': stills }
 
 createServer(async (req, res) => {
   const send = (status, body) => {

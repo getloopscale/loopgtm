@@ -8,7 +8,7 @@ type Script =
 
 const runs = vi.hoisted(() => ({
   byModel: new Map<string, Script>(),
-  seen: [] as { model: string; apiKey: string | undefined }[],
+  seen: [] as { model: string; apiKey: string | undefined; images?: unknown }[],
   booked: [] as { agent: string; inputTokens: number; outputTokens: number }[],
 }))
 
@@ -28,6 +28,7 @@ vi.mock('loopzero-agents', async (importOriginal) => {
             _message: string,
             opts: {
               apiKey?: string
+              images?: unknown
               sdkTools: Tool[]
               signal?: AbortSignal
               budgetTracker?: {
@@ -36,7 +37,7 @@ vi.mock('loopzero-agents', async (importOriginal) => {
             },
           ) => {
             const model = spec.compiled.model
-            runs.seen.push({ model, apiKey: opts.apiKey })
+            runs.seen.push({ model, apiKey: opts.apiKey, images: opts.images })
             const script = runs.byModel.get(model)
             if (!script) throw new Error(`no script for ${model}`)
             if ('error' in script) throw script.error
@@ -104,6 +105,19 @@ describe('a structured model call', () => {
     expect(result).toEqual({ answer: 'hi' })
     expect(refusals).toHaveLength(1)
     expect(refusals[0]).toMatch(/answer: /)
+  })
+
+  it('sends the images with the task', async () => {
+    runs.byModel.set('main/model', { submissions: [{ answer: 'hi' }] })
+    const images = [{ data: 'aGk=', mimeType: 'image/jpeg' as const }]
+    await runForResult({ ...base, images })
+    expect(runs.seen[0]!.images).toEqual(images)
+  })
+
+  it('sends no images when the task has none', async () => {
+    runs.byModel.set('main/model', { submissions: [{ answer: 'hi' }] })
+    await runForResult(base)
+    expect(runs.seen[0]!.images).toBeUndefined()
   })
 
   it('books the tokens the provider reported for a run stopped at its valid answer', async () => {
