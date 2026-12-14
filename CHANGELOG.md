@@ -10,13 +10,13 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ### Added
 
-- Narrated short videos: on the Videos page the owner picks a voice and, optionally, a score under it. The video agent writes a spoken line for the hook, each scene and the close; each part lasts as long as its line, a highlight lights up as the voice says it, and the render service mixes the lines and the ducked score at -14 LUFS. A spoken number is one the screens show, or a round figure within 5% of it after "almost" or "over"; captions keep the exact number. Speech and music come from ElevenLabs with `ELEVENLABS_API_KEY`, are paid once per line or score, and stop at `LOOPGTM_VOICE_MONTHLY_USD` (US$10 by default), past which a video comes out silent with a warning in its checks (#PRNUM).
+- Narrated short videos: on the Videos page the owner picks a voice and, optionally, a score under it. The video agent writes a spoken line for the hook, each scene and the close; each part lasts as long as its line, a highlight lights up as the voice says it, and the render service mixes the lines and the ducked score at -14 LUFS. A spoken number is one the screens show, or a round figure within 5% of it after "almost" or "over"; captions keep the exact number. Speech and music come from ElevenLabs with `ELEVENLABS_API_KEY`, are paid once per line or score, and stop at `LOOPGTM_VOICE_MONTHLY_USD` (US$10 by default), past which a video comes out silent with a warning in its checks (#175).
 
 ### Fixed
 
-- A video's screen edges keep a few pixels clear of every line and element, and a drift ends on a position that cuts nothing the landing showed whole or came close to. Before, an edge 1 pixel past a line's measured box could cut its drawn text (#PRNUM).
-- A video's screen edges also clear painted boxes up to 64 pixels high (buttons, fields, chips, progress bars, dots and icons), not only text. Before, an edge could cut the bottom of a button or a progress fill while missing their text (#PRNUM).
-- The month cap of a paid video provider counts only the current month. Before, a booking dated in a later month counted against it (#PRNUM).
+- A video's screen edges keep a few pixels clear of every line and element, and a drift ends on a position that cuts nothing the landing showed whole or came close to. Before, an edge 1 pixel past a line's measured box could cut its drawn text (#175).
+- A video's screen edges also clear painted boxes up to 64 pixels high (buttons, fields, chips, progress bars, dots and icons), not only text. Before, an edge could cut the bottom of a button or a progress fill while missing their text (#175).
+- The month cap of a paid video provider counts only the current month. Before, a booking dated in a later month counted against it (#175).
 
 ## [0.39.1] - 2026-12-14
 
