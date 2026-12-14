@@ -7,13 +7,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Database } from '../db'
 import * as schema from '../db/schema'
 
-import { releaseFalSpend, reserveFalSpend } from './generate'
+import { releaseMonthSpend, reserveMonthSpend } from './month-spend'
 
 const url = process.env.DATABASE_URL
 // A month no other test writes fal spend in, so the sum starts at zero.
 const now = new Date('2031-03-15T12:00:00Z')
 
-describe.skipIf(!url)('the fal month cap in Postgres', () => {
+describe.skipIf(!url)('a provider month cap in Postgres', () => {
   let pool: pg.Pool
   let db: Database
   let projectId: string
@@ -35,14 +35,39 @@ describe.skipIf(!url)('the fal month cap in Postgres', () => {
   })
 
   it('lets only as many clips through as the cap holds when they ask at the same time', async () => {
-    const ask = () => reserveFalSpend(db, { projectId, model: 'm', costUsd: 0.47, capUsd: 1, now })
+    const ask = () =>
+      reserveMonthSpend(db, {
+        provider: 'fal',
+        projectId,
+        model: 'm',
+        costUsd: 0.47,
+        capUsd: 1,
+        now,
+      })
     const results = await Promise.all([ask(), ask(), ask(), ask()])
     expect(results.filter(Boolean)).toHaveLength(2)
   })
 
+  it('counts each provider against its own cap', async () => {
+    const month = new Date('2031-05-15T12:00:00Z')
+    const book = (provider: string) =>
+      reserveMonthSpend(db, {
+        provider,
+        projectId,
+        model: 'm',
+        costUsd: 0.9,
+        capUsd: 1,
+        now: month,
+      })
+    expect(await book('fal')).not.toBeNull()
+    expect(await book('elevenlabs')).not.toBeNull()
+    expect(await book('elevenlabs')).toBeNull()
+  })
+
   it('frees the room of a released reservation', async () => {
     const later = new Date('2031-04-15T12:00:00Z')
-    const first = await reserveFalSpend(db, {
+    const first = await reserveMonthSpend(db, {
+      provider: 'fal',
       projectId,
       model: 'm',
       costUsd: 0.9,
@@ -50,11 +75,25 @@ describe.skipIf(!url)('the fal month cap in Postgres', () => {
       now: later,
     })
     expect(
-      await reserveFalSpend(db, { projectId, model: 'm', costUsd: 0.9, capUsd: 1, now: later }),
+      await reserveMonthSpend(db, {
+        provider: 'fal',
+        projectId,
+        model: 'm',
+        costUsd: 0.9,
+        capUsd: 1,
+        now: later,
+      }),
     ).toBeNull()
-    await releaseFalSpend(db, first!)
+    await releaseMonthSpend(db, first!)
     expect(
-      await reserveFalSpend(db, { projectId, model: 'm', costUsd: 0.9, capUsd: 1, now: later }),
+      await reserveMonthSpend(db, {
+        provider: 'fal',
+        projectId,
+        model: 'm',
+        costUsd: 0.9,
+        capUsd: 1,
+        now: later,
+      }),
     ).not.toBeNull()
   })
 })

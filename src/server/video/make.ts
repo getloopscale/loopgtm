@@ -8,7 +8,7 @@
  * and the order, never the frames. The colours and the font come from the project's brand kit; only
  * a project without one lets the model choose them, as before kits.
  */
-import { copyFile, mkdir, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { and, desc, eq, inArray } from 'drizzle-orm'
@@ -31,7 +31,9 @@ import {
   buildComposition,
   kitVideoBrand,
   scriptSchema,
+  timeline,
   videoLogoId,
+  type Narration,
   type Ratio,
   type Shot,
   type VideoScript,
@@ -39,10 +41,13 @@ import {
 import { defaultBrowserService, type BrowserService } from '../browser/service'
 import { captureApp, deniedPhrase, type AppCaptureOptions } from './app-capture'
 import { clipGeneratorFor, type ClipGenerator } from './generate'
+import { narratorFor, type Narrator } from './narrate'
 import { ratioFolder, rendererClient, type Renderer } from './renderer'
 
 /** How far down the site page the capture goes, in phone screens. */
 const SCREENS = 6
+/** The spoken lines and score of a narrated video, read by the render service (mix.mjs). */
+const SOUNDTRACK_FILE = 'soundtrack.json'
 /** Pages of a signed-in app the tour opens after its start page. */
 const APP_PAGES = 3
 /** Enough of each strategy document to know the personas, the voice and the colours. */
@@ -74,7 +79,7 @@ type Deps = {
   write?: (
     prompt: { system: string; message: string },
     shots: Shot[],
-    opts: { generated: boolean; kit: boolean },
+    opts: { generated: boolean; kit: boolean; voice: boolean },
   ) => Promise<VideoScript>
   dir?: string
   /** The paid clip; `{ off }` when it is not configured. */
@@ -82,6 +87,8 @@ type Deps = {
   /** The bots' browser that films a signed-in app; null when the instance has none. */
   browser?: BrowserService | null
   captureApp?: (options: AppCaptureOptions) => Promise<Shot[]>
+  /** The narrator; `{ off }` when the instance has no ElevenLabs key. */
+  narrator?: Narrator | { off: string }
 }
 
 /**
@@ -248,6 +255,18 @@ export async function runMakeVideo(
     }
 
     const generated = !('off' in generator) && (await generator.available())
+    // Narration is the project's choice; without a key on the instance the video stays silent and
+    // its checks say so.
+    const warnings: string[] = []
+    const voice = project.videoVoice
+    const narrate = voice
+      ? (deps.narrator ??
+        narratorFor(db, project.id, { cacheDir: join(root, 'cache', project.id), signal }))
+      : undefined
+    if (narrate && 'off' in narrate) {
+      warnings.push(`Narration is on, but this instance cannot speak: ${narrate.off}`)
+    }
+    const voiced = Boolean(narrate && !('off' in narrate))
     const language = project.language === 'pt-BR' ? 'Brazilian Portuguese' : 'English'
     const system = [
       'You are the video agent of LoopGTM. You write the script of a short vertical video for TikTok, Instagram Reels and YouTube Shorts about the project, for one of its personas.',
@@ -269,7 +288,17 @@ export async function runMakeVideo(
             'Take the palette (ground, ink and accent as six digit hex codes) and the font family from the design guide when it names them; otherwise choose a dark ground, a light ink and one accent. Give "font" only when it is a Google Fonts family.',
           ]),
       ...(generated ? [clipInstruction(kit)] : []),
-      `Write the hook, the captions and the close in ${language}.`,
+      ...(voiced
+        ? [
+            'The video is narrated. Write what the narrator says: "hookSay" over the hook, "say" over each scene and "closeSay" over the close. Each is one or two short spoken sentences, at most 180 characters, that a person would say aloud: plain words, no symbols to read out, no list. A line adds to its caption instead of reading it out, and the highlight\'s first word is said in it, so the highlight lights up as the voice says it. A spoken number is the one a screen shows; only in speech you may round it to a round figure within 5% after "almost" or "over" (4,931 becomes "almost 5,000"). Captions and the screen keep the exact number.',
+            ...(voice?.music
+              ? [
+                  'Give "music": a prompt for an instrumental score under the voice (genre, mood, tempo, instruments), with no lyrics, no artist and no song name.',
+                ]
+              : []),
+          ]
+        : []),
+      `Write the hook, the captions and the close${voiced ? ', and the spoken lines,' : ''} in ${language}.`,
       'Finish by calling submit_result with the script.',
     ].join('\n')
     const message = [
@@ -300,7 +329,7 @@ export async function runMakeVideo(
         )
         return run.result
       })
-    const opts = { generated, kit: Boolean(kit) }
+    const opts = { generated, kit: Boolean(kit), voice: voiced }
     const parsed = scriptSchema(shots, opts).safeParse(
       await write({ system, message }, shots, opts),
     )
@@ -325,6 +354,37 @@ export async function runMakeVideo(
       await generator.make(clipScene.prompt!, join(folder, CLIP_FILE))
     }
 
+    let narration: Narration | undefined
+    await rm(join(folder, SOUNDTRACK_FILE), { force: true })
+    if (narrate && !('off' in narrate)) {
+      await extendLease(LEASE_PER_RENDER_SECONDS)
+      const spoken = await narrate.speak(
+        {
+          hook: script.hookSay!,
+          scenes: script.scenes.map((s) => s.say!),
+          close: script.closeSay!,
+        },
+        { voiceId: voice!.voiceId, dir: folder },
+      )
+      if ('silent' in spoken) warnings.push(spoken.silent)
+      else {
+        narration = spoken.narration
+        const t = timeline(script, narration.spoken)
+        const starts = [t.voice!.hook, ...t.voice!.scenes, t.voice!.close]
+        let music: string | undefined
+        if (voice!.music && script.music) {
+          const score = await narrate.score(script.music, { seconds: t.total, dir: folder })
+          if ('silent' in score) warnings.push(score.silent)
+          else music = score.file
+        }
+        const soundtrack = {
+          voice: spoken.files.map((file, i) => ({ file, at: starts[i]! })),
+          ...(music ? { music } : {}),
+        }
+        await writeFile(join(folder, SOUNDTRACK_FILE), JSON.stringify(soundtrack))
+      }
+    }
+
     const siteHost = new URL(project.siteUrl).host.replace(/^www\./, '')
     const variants: VideoVariant[] = []
     for (const ratio of Object.keys(RATIOS) as Ratio[]) {
@@ -340,6 +400,7 @@ export async function runMakeVideo(
           siteHost,
           clip: clipScene ? CLIP_FILE : undefined,
           brand,
+          narration,
         }),
       )
       for (const font of brand?.fontFiles ?? []) await writeFile(join(sub, font.file), font.bytes)
@@ -358,7 +419,11 @@ export async function runMakeVideo(
           `The ${ratio} video failed its checks: ${failed.map((c) => `${c.check}: ${c.detail}`).join('; ')}`,
         )
       }
-      variants.push({ ratio, file: rendered.file, bytes: rendered.bytes, checks: rendered.checks })
+      const checks = [
+        ...rendered.checks,
+        ...warnings.map((detail) => ({ check: 'narration', status: 'warn' as const, detail })),
+      ]
+      variants.push({ ratio, file: rendered.file, bytes: rendered.bytes, checks })
     }
     await db
       .update(videos)

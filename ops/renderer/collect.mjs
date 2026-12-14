@@ -114,8 +114,9 @@ export function collectPage({ max, bottom }) {
     seen.add(b.text)
     return true
   })
-  // Every line of text the page draws, one rect per line from a range over each text node, so the
-  // camera can keep its edges off half a line even where no offered element holds the words.
+  // Every line of text the page draws, one rect per line from a range over each text node, and
+  // every small mark painted without text, so the camera can keep its edges off half of either
+  // even where no offered element holds them.
   const lines = []
   // Inside the function: it runs in the page, where nothing from this module exists.
   const MAX_LINES = 3000
@@ -129,6 +130,25 @@ export function collectPage({ max, bottom }) {
       if (r.width < 1 || r.height < 1 || top >= bottom) continue
       lines.push({ x: r.left, y: top, w: r.width, h: r.height })
     }
+  }
+  // A small painted box (a button, a chip, a field, a progress fill, a status dot, an icon) is half
+  // shown when an edge crosses it, just as a line is, and its paint reaches past any text in it:
+  // render 11 cut a trace row's fill, and render 13 the bottom of a button.
+  const MARK_MAX_HEIGHT = 64
+  for (const el of document.body.querySelectorAll('*')) {
+    if (lines.length >= MAX_LINES) break
+    const painted =
+      ['IMG', 'SVG', 'svg', 'CANVAS', 'VIDEO'].includes(el.tagName) ||
+      drawnAsBox(el) ||
+      getComputedStyle(el).boxShadow !== 'none'
+    if (!painted) continue
+    const r = el.getBoundingClientRect()
+    const top = r.top + window.scrollY
+    if (r.width < 1 || r.height < 1 || r.height > MARK_MAX_HEIGHT || top >= bottom) continue
+    const style = getComputedStyle(el)
+    if (style.visibility === 'hidden' || style.display === 'none' || Number(style.opacity) === 0)
+      continue
+    lines.push({ x: r.left, y: top, w: r.width, h: r.height })
   }
   const links = [...document.querySelectorAll('a[href]')].map((a) => ({
     href: a.href,

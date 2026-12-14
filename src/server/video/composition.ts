@@ -34,8 +34,27 @@ import {
   type Layout,
   type Rect,
 } from './camera'
+import { spokenNumbersHold } from './narration'
+import type { SpokenWord } from './voice'
 
 export const RATIOS = FRAME
+
+/** A spoken line is at most this long, about 12 seconds of speech. */
+const SAY_MAX = 180
+
+/** The narration of a video: how long each line lasts, and the time of each word of a scene's line. */
+export type Narration = { spoken: SpokenLengths; scenes: (SpokenWord[] | undefined)[] }
+
+const bare = (word: string) => word.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+
+/**
+ * Seconds into its spoken line at which the voice says the first word of a highlight, or
+ * undefined when the line never says it.
+ */
+export function highlightSpokenAt(highlight: string, words: SpokenWord[]) {
+  const first = bare(highlight.split(/\s+/)[0] ?? '')
+  return first ? words.find((w) => bare(w.word) === first)?.start : undefined
+}
 export type Ratio = '9:16' | '1:1' | '16:9'
 
 /** Netflix's adult subtitle limit, the reading speed every line of text is held for. */
@@ -181,12 +200,22 @@ const numbersIn = (text: string) =>
  * A number in the hook, a caption or the close must be one the captures show: the video never
  * states a figure the product did not.
  */
-export function scriptSchema(shots: Shot[], opts: { generated?: boolean; kit?: boolean } = {}) {
+export function scriptSchema(
+  shots: Shot[],
+  opts: { generated?: boolean; kit?: boolean; voice?: boolean } = {},
+) {
   const byRef = new Map(shots.map((s) => [s.ref, s]))
   const refs = new Set(opts.generated ? [...byRef.keys(), GENERATED] : byRef.keys())
   const shown = shots.map((s) => s.text).join(' ')
   const knownNumber = (text: string) => numbersIn(text).every((n) => shown.includes(n))
   const NUMBER_RULE = 'Every number must be one a captured screen shows, written the same way'
+  const SPOKEN_RULE =
+    'Every spoken number must be one a captured screen shows, or a round figure within 5% of it after "almost" or "over"'
+  const spoken = z
+    .string()
+    .min(3)
+    .max(SAY_MAX)
+    .refine((line) => spokenNumbersHold(line, shown), SPOKEN_RULE)
   const elementOf = (s: { shot: string; focus?: string }) =>
     byRef.get(s.shot)?.elements.find((e) => e.id === s.focus)
   const words = z.object({
@@ -211,6 +240,8 @@ export function scriptSchema(shots: Shot[], opts: { generated?: boolean; kit?: b
             prompt: z.string().min(20).max(400).optional(),
             /** Text typed into the framed field, drawn over the capture; the app never gets it. */
             type: z.string().min(2).max(40).refine(knownNumber, NUMBER_RULE).optional(),
+            /** What the narrator says over the scene, in a narrated video. */
+            say: spoken.optional(),
           })
           .refine((s) => !s.type || elementOf(s)?.kind === 'field', {
             message: 'type goes only with a focus that is a field',
@@ -252,9 +283,25 @@ export function scriptSchema(shots: Shot[], opts: { generated?: boolean; kit?: b
         message: 'At most one scene is generated',
       }),
     close: z.string().min(3).max(48).refine(knownNumber, NUMBER_RULE),
+    /** What the narrator says over the hook and over the close, in a narrated video. */
+    hookSay: spoken.optional(),
+    closeSay: spoken.optional(),
+    /** The score under the narration, as a prompt for a music model. */
+    music: z.string().min(10).max(200).optional(),
   })
   const whole = opts.kit ? words : words.extend(scriptLook.shape)
   return whole.superRefine((script, ctx) => {
+    if (opts.voice) {
+      const missing = [
+        ...(script.hookSay ? [] : [['hookSay']]),
+        ...script.scenes.flatMap((sc, i) => (sc.say ? [] : [['scenes', i, 'say']])),
+        ...(script.closeSay ? [] : [['closeSay']]),
+      ]
+      for (const path of missing) {
+        ctx.addIssue({ code: 'custom', path, message: 'A narrated video has a spoken line here' })
+      }
+      if (missing.length > 0) return
+    }
     const brand = byRef.get(script.scenes[0]?.shot ?? '')?.opensOn
     if (brand) {
       ctx.addIssue({
@@ -286,6 +333,7 @@ export type VideoScript = Omit<z.infer<ReturnType<typeof scriptSchema>>, 'scenes
     highlight?: string
     prompt?: string
     type?: string
+    say?: string
   }[]
 } & Partial<z.infer<typeof scriptLook>>
 
@@ -443,22 +491,32 @@ export type Timeline = {
   scenes: { id: string; start: number; end: number; caption: TextWindow }[]
   close: TextWindow & { cardStart: number }
   logo: { start: number; end: number }
+  /** When each spoken line starts, for a narrated video. */
+  voice?: { hook: number; scenes: number[]; close: number }
 }
 
 /** When each part of the video starts and ends, in seconds, from how long its text takes to read. */
-export function timeline(script: VideoScript): Timeline {
+/** How long each spoken line of a narrated video lasts, in seconds, from its audio. */
+export type SpokenLengths = { hook?: number; scenes: (number | undefined)[]; close?: number }
+
+/** A line starts this long into its part, and its part lasts this long after the line ends. */
+const VOICE_LEAD = 0.3
+const VOICE_AIR = 0.3
+/** The time a part needs for its spoken line, or 0 without one. */
+const spokenNeed = (seconds?: number) => (seconds ? VOICE_LEAD + seconds + VOICE_AIR : 0)
+
+export function timeline(script: VideoScript, spoken?: SpokenLengths): Timeline {
   const hookText = script.hook.join(' ')
   // The hook is fully there at frame 0: no fade in, so the first frame is never blank.
-  const hookEnd = tenth(readSeconds(hookText) + TEXT_OUT + 0.35)
+  const hookEnd = tenth(Math.max(readSeconds(hookText) + TEXT_OUT + 0.35, spokenNeed(spoken?.hook)))
   const hook = { id: 'hook', text: hookText, start: 0, end: hookEnd, in: 0, out: TEXT_OUT }
   let at = hookEnd
   const scenes = script.scenes.map((scene, i) => {
     const base = Math.max(3, TEXT_IN + readSeconds(scene.caption) + TEXT_OUT + 0.4)
     // A tap or typing comes after the camera lands, so the scene leaves room for the longest pan.
     const acting = actingSeconds(scene)
-    const duration = tenth(
-      acting ? Math.max(base + acting, PAN_MAX + LAND_PAUSE + acting + TEXT_OUT) : base,
-    )
+    const silent = acting ? Math.max(base + acting, PAN_MAX + LAND_PAUSE + acting + TEXT_OUT) : base
+    const duration = Math.ceil(Math.max(silent, spokenNeed(spoken?.scenes[i])) * 10) / 10
     const start = i === 0 ? 0 : at
     const end = tenth(at + duration)
     const captionStart = tenth(at - CAPTION_OVERLAP)
@@ -479,7 +537,12 @@ export function timeline(script: VideoScript): Timeline {
   })
   const closeStart = at
   const closeEnd = tenth(
-    closeStart + Math.max(2.2, TEXT_IN + readSeconds(script.close) + TEXT_OUT + 0.4),
+    closeStart +
+      Math.max(
+        2.2,
+        TEXT_IN + readSeconds(script.close) + TEXT_OUT + 0.4,
+        spokenNeed(spoken?.close),
+      ),
   )
   const total = tenth(closeEnd + LOGO_SECONDS)
   return {
@@ -496,6 +559,15 @@ export function timeline(script: VideoScript): Timeline {
       cardStart: closeStart,
     },
     logo: { start: closeEnd, end: total },
+    ...(spoken
+      ? {
+          voice: {
+            hook: VOICE_LEAD,
+            scenes: scenes.map((sc) => tenth(sc.caption.start + VOICE_LEAD)),
+            close: tenth(closeStart + VOICE_LEAD),
+          },
+        }
+      : {}),
   }
 }
 
@@ -790,11 +862,13 @@ export function buildComposition(input: {
   clip?: string
   /** The project's brand kit as a video draws it; without it the script's palette is used. */
   brand?: VideoBrand
+  /** The spoken lines of a narrated video; the parts last as long as they need. */
+  narration?: Narration
 }) {
-  const { script, ratio, siteHost, shots } = input
+  const { script, ratio, siteHost, shots, narration } = input
   const { width, height } = RATIOS[ratio]
   const layout = LAYOUTS[ratio]
-  const t = timeline(script)
+  const t = timeline(script, narration?.spoken)
   const look = input.brand ? brandLook(input.brand) : modelLook(script)
   const { ground, ink, accent } = look.palette
   const { moves, marks } = cameraMoves(script, shots, ratio, t)
@@ -910,13 +984,28 @@ export function buildComposition(input: {
       return lines.join('\n')
     })
     .join('\n')
+  // In a narrated video a highlight lights up as the voice says it.
+  const spokenHighlight = (i: number) => {
+    const highlight = script.scenes[i]?.highlight
+    const words = narration?.scenes[i]
+    const lineStart = t.voice?.scenes[i]
+    if (!highlight || !words || lineStart === undefined) return undefined
+    const into = highlightSpokenAt(highlight, words)
+    return into === undefined ? undefined : tenth(lineStart + into)
+  }
   const captionMotion = t.scenes
-    .map(({ caption: w }) =>
-      [
+    .map(({ caption: w }, i) => {
+      const lit = spokenHighlight(i)
+      return [
         `      tl.from('#${w.id} p', { opacity: 0, y: 24, duration: ${TEXT_IN}, ease: 'power3.out' }, ${w.start})`,
+        ...(lit === undefined
+          ? []
+          : [
+              `      tl.fromTo('#${w.id} b', { color: '${ink}' }, { color: '${accent}', duration: 0.2 }, ${lit})`,
+            ]),
         `      tl.to('#${w.id} p', { opacity: 0, duration: ${TEXT_OUT}, ease: 'power2.in' }, ${tenth(w.end - TEXT_OUT)})`,
-      ].join('\n'),
-    )
+      ].join('\n')
+    })
     .join('\n')
 
   return `<!doctype html>

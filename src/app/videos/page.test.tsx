@@ -40,7 +40,26 @@ afterEach(() => {
 
 type AppState = { app: { appUrl: string; profile: string } | null; browser: boolean }
 
-function serve(videos: VideoView[], app: AppState = { app: null, browser: true }) {
+type VoiceState = {
+  voice: { voiceId: string; music: boolean } | null
+  voices: { id: string; name: string; note: string }[]
+  budget: { available: false } | { available: true; spentUsd: number; capUsd: number }
+}
+const VOICES = [
+  { id: 'XrExE9yKIg1WjnnlVkGX', name: 'Matilda', note: 'knowledgeable, professional' },
+  { id: 'cjVigY5qzO86Huf0OWal', name: 'Eric', note: 'smooth, trustworthy' },
+]
+const SILENT: VoiceState = {
+  voice: null,
+  voices: VOICES,
+  budget: { available: true, spentUsd: 1.234, capUsd: 10 },
+}
+
+function serve(
+  videos: VideoView[],
+  app: AppState = { app: null, browser: true },
+  voice: VoiceState = SILENT,
+) {
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     if (url === '/api/projects') return Response.json([PROJECT])
     if (url === '/api/projects/p1/video-app' && !init?.method) return Response.json(app)
@@ -48,6 +67,9 @@ function serve(videos: VideoView[], app: AppState = { app: null, browser: true }
       return Response.json(JSON.parse(String(init.body)))
     if (url === '/api/projects/p1/video-app' && init?.method === 'POST')
       return Response.json({ state: 'on', viewerUrl: 'https://gtm.test/computer/' })
+    if (url === '/api/projects/p1/video-voice' && !init?.method) return Response.json(voice)
+    if (url === '/api/projects/p1/video-voice' && init?.method === 'PUT')
+      return Response.json(JSON.parse(String(init.body)))
     if (url === '/api/projects/p1/videos' && !init?.method) return Response.json(videos)
     if (url === '/api/projects/p1/videos' && init?.method === 'POST')
       return Response.json({ id: 'v3', state: 'making' })
@@ -145,5 +167,47 @@ describe('the videos page', () => {
     mount()
     expect(await screen.findByText(t.appNoBrowser)).toBeTruthy()
     expect(screen.queryByLabelText(t.appUrl)).toBeNull()
+  })
+
+  it('turns narration on with the chosen voice and a score, and shows the month spend', async () => {
+    const fetch = serve([])
+    mount()
+    expect(await screen.findByText(t.voiceSpent('$1.23', '$10.00'))).toBeTruthy()
+    fireEvent.change(screen.getByRole('combobox', { name: t.voicePick }), {
+      target: { value: 'cjVigY5qzO86Huf0OWal' },
+    })
+    fireEvent.click(screen.getByRole('checkbox', { name: t.voiceMusic }))
+    fireEvent.click(screen.getByRole('button', { name: t.voiceOn }))
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith(
+        '/api/projects/p1/video-voice',
+        expect.objectContaining({
+          method: 'PUT',
+          body: JSON.stringify({ voice: { voiceId: 'cjVigY5qzO86Huf0OWal', music: true } }),
+        }),
+      ),
+    )
+  })
+
+  it('turns narration off', async () => {
+    const fetch = serve([], undefined, {
+      ...SILENT,
+      voice: { voiceId: 'XrExE9yKIg1WjnnlVkGX', music: false },
+    })
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: t.voiceOff }))
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith(
+        '/api/projects/p1/video-voice',
+        expect.objectContaining({ method: 'PUT', body: JSON.stringify({ voice: null }) }),
+      ),
+    )
+  })
+
+  it('says narration needs an ElevenLabs key when the instance has none', async () => {
+    serve([], undefined, { ...SILENT, budget: { available: false } })
+    mount()
+    expect(await screen.findByText(t.voiceNoKey)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: t.voiceOn })).toBeNull()
   })
 })

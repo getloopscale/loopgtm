@@ -26,6 +26,7 @@ import type { MetricResult as AnyResult } from '../../shared/analysis'
 import type { RoutineDestination } from '../bots/routine-delivery'
 import type { MmmResultView } from '../../shared/panel'
 import type { WeekStep, WeekSummary } from '../../shared/week'
+import type { VideoVoice } from '../../shared/video-voice'
 import type {
   ActionKickoff,
   ActionOutcome,
@@ -55,6 +56,8 @@ export const projects = pgTable(
      */
     videoAppUrl: text('video_app_url'),
     videoAppProfile: text('video_app_profile'),
+    /** The narration of the project's videos (voice, and a score under it); null makes them silent. */
+    videoVoice: jsonb('video_voice').$type<NonNullable<VideoVoice>>(),
     /**
      * The Cloudflare D1 database of the site's waiting list, read for sign ups on Analytics. Null
      * when the project has no sign up source connected.

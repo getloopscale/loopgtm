@@ -244,6 +244,132 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
     })
   })
 
+  describe('a narrated video', () => {
+    let voiced: string
+    const voicedScript = {
+      ...script,
+      hookSay: 'Your agent works, but only on your laptop.',
+      scenes: script.scenes.map((s) => ({ ...s, say: `${s.caption} You keep building.` })),
+      closeSay: 'Put your AI agent online.',
+      music: 'calm electronic, slow tempo, soft synth pads',
+    }
+    /** A narrator that writes its files as the real one would, without ElevenLabs. */
+    const fakeNarrator = (silent?: string) => ({
+      speak: vi.fn(async (lines: { scenes: string[] }, opts: { dir: string }) => {
+        if (silent) return { silent }
+        const files = [
+          'line-hook.mp3',
+          ...lines.scenes.map((_, i) => `line-${i + 1}.mp3`),
+          'line-close.mp3',
+        ]
+        for (const f of files) await writeFile(join(opts.dir, f), 'mp3')
+        const words = (line: string) =>
+          line.split(' ').map((word, i) => ({ word, start: i * 0.4, end: i * 0.4 + 0.3 }))
+        return {
+          narration: {
+            spoken: { hook: 2, scenes: lines.scenes.map(() => 5), close: 1.5 },
+            scenes: lines.scenes.map(words),
+          },
+          files,
+        }
+      }),
+      score: vi.fn(async (_prompt: string, opts: { dir: string }) => {
+        await writeFile(join(opts.dir, 'score.mp3'), 'mp3')
+        return { file: 'score.mp3' }
+      }),
+    })
+
+    beforeAll(async () => {
+      const [row] = await db
+        .insert(schema.projects)
+        .values({
+          name: 'Voiced',
+          siteUrl: `https://voiced-${siteHost}/`,
+          videoVoice: { voiceId: 'XrExE9yKIg1WjnnlVkGX', music: true },
+        })
+        .returning()
+      voiced = row!.id
+      kitProjects.push(voiced)
+      await db.insert(schema.documents).values({
+        projectId: voiced,
+        kind: 'marketing-strategy',
+        state: 'ready',
+        content: '## Personas\nA developer who runs agents locally.',
+      })
+    })
+
+    it('asks for spoken lines, times the parts to them and leaves the mix its lines and score', async () => {
+      const video = await queueVideo(db, { projectId: voiced }, async () => {})
+      const write = vi.fn(
+        async (prompt: { system: string }, _shots: Shot[], opts: { voice: boolean }) => {
+          expect(opts.voice).toBe(true)
+          expect(prompt.system).toContain('"hookSay"')
+          return voicedScript
+        },
+      )
+      const narrator = fakeNarrator()
+      await runMakeVideo(video.id, ctx(), { renderer: fakeRenderer(), write, dir, narrator })
+      const soundtrack = JSON.parse(await readFile(join(dir, video.id, 'soundtrack.json'), 'utf8'))
+      expect(soundtrack.music).toBe('score.mp3')
+      expect(soundtrack.voice.map((v: { file: string }) => v.file)).toEqual([
+        'line-hook.mp3',
+        'line-1.mp3',
+        'line-2.mp3',
+        'line-3.mp3',
+        'line-close.mp3',
+      ])
+      const starts = soundtrack.voice.map((v: { at: number }) => v.at)
+      expect([...starts].sort((a: number, b: number) => a - b)).toEqual(starts)
+      // Each scene's line lasts 5 s, so each scene runs past 5 s.
+      const html = await readFile(join(dir, video.id, '9x16', 'index.html'), 'utf8')
+      expect(narrator.score.mock.calls[0]![1]).toMatchObject({
+        seconds: Number(
+          /data-composition-id="[^"]*"[^>]*data-duration="([\d.]+)"/.exec(html)?.[1] ?? NaN,
+        ),
+      })
+    })
+
+    it('renders a silent video with a narration warning when the month budget is spent', async () => {
+      const video = await queueVideo(db, { projectId: voiced }, async () => {})
+      await runMakeVideo(video.id, ctx(), {
+        renderer: fakeRenderer(),
+        write: async () => voicedScript,
+        dir,
+        narrator: fakeNarrator(
+          'The narration costs US$0.02 and would pass the month voice cap of US$10',
+        ),
+      })
+      const [row] = await db.select().from(schema.videos).where(eq(schema.videos.id, video.id))
+      expect(row!.state).toBe('ready')
+      expect(row!.variants[0]!.checks).toContainEqual({
+        check: 'narration',
+        status: 'warn',
+        detail: expect.stringMatching(/month voice cap/),
+      })
+      await expect(readFile(join(dir, video.id, 'soundtrack.json'))).rejects.toThrow(/ENOENT/)
+    })
+
+    it('renders silent, and says why, when narration is on but the instance has no key', async () => {
+      const video = await queueVideo(db, { projectId: voiced }, async () => {})
+      const write = vi.fn(async (_p: unknown, _s: Shot[], opts: { voice: boolean }) => {
+        expect(opts.voice).toBe(false)
+        return script
+      })
+      await runMakeVideo(video.id, ctx(), {
+        renderer: fakeRenderer(),
+        write,
+        dir,
+        narrator: { off: 'ELEVENLABS_API_KEY is not set' },
+      })
+      const [row] = await db.select().from(schema.videos).where(eq(schema.videos.id, video.id))
+      expect(row!.variants[0]!.checks).toContainEqual({
+        check: 'narration',
+        status: 'warn',
+        detail: expect.stringMatching(/ELEVENLABS_API_KEY/),
+      })
+    })
+  })
+
   /** A render service whose first capture carries a made-up label at `y`. */
   const labelAt = (y: number) => {
     const renderer = fakeRenderer()
@@ -480,7 +606,7 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
       const write = vi.fn(async (prompt: { system: string }, _shots: Shot[], opts) => {
         for (const item of [...BANNED, ...MOTION]) expect(prompt.system).toContain(item)
         expect(prompt.system).not.toContain('design guide')
-        expect(opts).toEqual({ generated: false, kit: true })
+        expect(opts).toEqual({ generated: false, kit: true, voice: false })
         return kitScript
       })
 
