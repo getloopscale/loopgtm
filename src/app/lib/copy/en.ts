@@ -1001,6 +1001,18 @@ export const en = {
     none: 'No sign up source. Analytics shows visits only.',
     current: (id: string) => `Sign ups are read from ${id}.`,
   },
+  videoStudio: {
+    heading: 'Video studio',
+    lede: "The studio directs each video with Codex and the Astra model on the project's repository, in a Modal container, and the render service makes it when the studio cannot. Paste a Modal token from the workspace where the loopgtm-studio app is deployed.",
+    fromSetup: 'On, with the Modal token saved here.',
+    fromEnvironment: "On, with the Modal token in the server's environment.",
+    off: 'Off. Videos come from the render service.',
+    tokenId: 'Token ID',
+    tokenSecret: 'Token secret',
+    connect: 'Connect Modal',
+    disconnect: 'Remove token',
+    newToken: 'Create a token on Modal',
+  },
   siteRepository: {
     heading: (project: string) => `Repository of ${project}`,
     lede: "LoopGTM opens this project's articles and code fixes as pull requests on its GitHub repository, through the LoopGTM GitHub App. Install the App on the repository, then pick it here.",
