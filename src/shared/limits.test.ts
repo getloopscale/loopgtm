@@ -18,6 +18,16 @@ describe('what fits each channel', () => {
     expect(postIssues('x', '日'.repeat(140))).toEqual([])
   })
 
+  it('takes an X reply as one post of at most 280 characters, as X counts them', () => {
+    expect(postIssues('x-reply', 'Same here.')).toEqual([])
+    expect(postIssues('x-reply', 'a'.repeat(281))).toEqual([
+      'The X reply has 281 of 280 characters, as X counts them',
+    ])
+    expect(postIssues('x-reply', 'One\n\n---\n\nTwo')).toEqual([
+      'An X reply is one post, not a thread',
+    ])
+  })
+
   it('checks every post of an X thread, and refuses an empty one', () => {
     const thread = joinThread(['First post', 'a'.repeat(300), ' '])
     expect(postIssues('x', thread)).toEqual([

@@ -228,6 +228,21 @@ describe('the tool that lists the videos a bot may attach', () => {
   })
 })
 
+describe('the tool that queues a reply on X', () => {
+  it('comes with queue_x_post for a bot that signs in to X in its browser', () => {
+    const x = bot('quill', {
+      tools: [...bot('quill').tools, 'queue_x_post'],
+      browserProfile: 'x-luis',
+    })
+    expect(turnTools(x, 'app', 0).map((t) => t.name)).toContain('queue_x_reply')
+  })
+
+  it('stays out of the turn of a bot with no X browser profile, which has no way to send it', () => {
+    const x = bot('quill', { tools: [...bot('quill').tools, 'queue_x_post'] })
+    expect(turnTools(x, 'app', 0).map((t) => t.name)).not.toContain('queue_x_reply')
+  })
+})
+
 describe('the brand tools of a bot', () => {
   it('gives @pixel read_brand, propose_brand_change and propose_symbol bound to its own project', () => {
     const tools = turnTools(bot('pixel'), 'app', 0).filter((t) =>

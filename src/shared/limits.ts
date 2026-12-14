@@ -34,6 +34,13 @@ export function postIssues(channel: string, body: string): string[] {
             ]
           : []
       })
+    case 'x-reply': {
+      if (splitThread(body).length > 1) return ['An X reply is one post, not a thread']
+      const { weightedLength } = twitter.parseTweet(body)
+      return weightedLength > 280
+        ? [`The X reply has ${weightedLength} of 280 characters, as X counts them`]
+        : []
+    }
     case 'linkedin': {
       if (splitThread(body).length > 1) return ['A LinkedIn post is one post, not a thread']
       return body.length > LINKEDIN_MAX

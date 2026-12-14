@@ -14,8 +14,10 @@ import {
   LinkedinPostError,
   queueLinkedinPost,
   queueXPost,
+  queueXReply,
   runSocialDrafts,
   XPostError,
+  XReplyError,
 } from './drafts'
 
 const url = process.env.DATABASE_URL
@@ -158,6 +160,66 @@ describe.skipIf(!url)('the X and LinkedIn agents in Postgres', () => {
     ).rejects.toThrow(XPostError)
     const after = await db.select().from(schema.drafts).where(eq(schema.drafts.projectId, bare))
     expect(after).toHaveLength(before.length)
+  })
+
+  describe('replies on X', () => {
+    let replies: string
+    beforeAll(async () => {
+      const [p] = await db
+        .insert(schema.projects)
+        .values({ name: 'Replies', siteUrl: `https://replies-${Date.now()}.example/` })
+        .returning()
+      replies = p!.id
+    })
+    afterAll(async () => {
+      if (replies) await db.delete(schema.projects).where(eq(schema.projects.id, replies))
+    })
+    const reply = (id: string, text = 'We saw the same: cold starts were 80% of it.') =>
+      queueXReply(db, {
+        projectId: replies,
+        agent: 'talon',
+        postUrl: `https://twitter.com/someone/status/${id}?s=20`,
+        reply: text,
+        rationale: 'They asked how others cut cold starts',
+      })
+
+    it('queues a reply to a post under the bot, with the post it answers', async () => {
+      const card = await reply('100')
+      const [row] = await db.select().from(schema.drafts).where(eq(schema.drafts.id, card.id))
+      expect(row).toMatchObject({
+        agent: 'talon',
+        channel: 'x-reply',
+        status: 'draft',
+        title: 'Reply to @someone',
+        body: 'We saw the same: cold starts were 80% of it.',
+        payload: { replyTo: 'https://x.com/someone/status/100' },
+      })
+    })
+
+    it('refuses a second reply to the same post', async () => {
+      await expect(reply('100', 'Another angle on it.')).rejects.toThrow(/already/)
+    })
+
+    it('refuses a link, a hashtag or an address that is not a post', async () => {
+      await expect(reply('101', 'See https://replies.example/notes')).rejects.toThrow(XReplyError)
+      await expect(reply('102', 'Same here #devops')).rejects.toThrow(/hashtag/)
+      await expect(
+        queueXReply(db, {
+          projectId: replies,
+          agent: 'talon',
+          postUrl: 'https://x.com/someone',
+          reply: 'Hi',
+          rationale: 'r',
+        }),
+      ).rejects.toThrow(/one post on X/)
+    })
+
+    it('stops at four replies a day', async () => {
+      await reply('103')
+      await reply('104')
+      await reply('105')
+      await expect(reply('106')).rejects.toThrow(/4 replies/)
+    })
   })
 
   it('queues the LinkedIn post a bot wrote, with its link as the first comment', async () => {

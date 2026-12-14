@@ -14,6 +14,20 @@ export class PublishError extends Error {
   }
 }
 
+/**
+ * Raised by a publisher that sent nothing and wants the card held until `at`, such as a reply that
+ * would follow the last one too soon. The card is scheduled for then, and the attempt is not counted.
+ */
+export class PublishLaterError extends Error {
+  override readonly name = 'PublishLaterError'
+  constructor(
+    message: string,
+    readonly at: Date,
+  ) {
+    super(message)
+  }
+}
+
 /** Publishes one card on one channel and returns where it can be seen. */
 export type Publisher = (card: {
   id: string

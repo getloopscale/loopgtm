@@ -5,7 +5,7 @@ import { articles, brandVersions, drafts, meetingActions, projects } from '../db
 import { BRAND_CHANNEL } from '../../shared/brand'
 import { MEETING_CHANNEL, NOT_PUBLISHED_CHANNELS } from '../../shared/meetings'
 import { postIssues } from '../../shared/limits'
-import { classifyPublishError } from './publish'
+import { classifyPublishError, PublishLaterError } from './publish'
 import { tagLinks } from './utm'
 import {
   AUTOPILOT_CHANNELS,
@@ -230,6 +230,7 @@ export type PublishOutcome =
   | { state: 'published'; externalUrl: string }
   | { state: 'refused' | 'failed' | 'needs_check' | 'skipped'; reason: string }
   | { state: 'retry' }
+  | { state: 'later'; at: Date }
 
 /**
  * Publishes one card. The gate runs first, under a row lock, so a card skipped while its job waited
@@ -289,6 +290,18 @@ export async function publishDraft(
       .where(eq(drafts.id, draftId))
     return { state: 'published', externalUrl }
   } catch (error) {
+    if (error instanceof PublishLaterError) {
+      await db
+        .update(drafts)
+        .set({
+          status: 'scheduled',
+          scheduledFor: error.at,
+          error: error.message,
+          publishAttempts: sql`${drafts.publishAttempts} - 1`,
+        })
+        .where(eq(drafts.id, draftId))
+      return { state: 'later', at: error.at }
+    }
     const verdict = classifyPublishError(error, row.publishAttempts)
     const message = error instanceof Error ? error.message : String(error)
     await db

@@ -80,15 +80,30 @@ function Content({
   draft,
   editor,
   firstComment,
+  replyTo,
 }: {
   draft: DraftView
   editor?: ReactNode
   firstComment?: string
+  replyTo?: string
 }) {
   const { t } = useCopy()
   return (
     <div className="space-y-2">
       {draft.title ? <h3 className="text-sm font-semibold">{draft.title}</h3> : null}
+      {replyTo ? (
+        <p className={`text-[13px] text-muted-foreground ${READABLE}`}>
+          <span className="font-medium text-foreground/80">{t.queue.replyTo}: </span>
+          <a
+            href={replyTo}
+            target="_blank"
+            rel="noreferrer"
+            className="underline underline-offset-2"
+          >
+            {replyTo}
+          </a>
+        </p>
+      ) : null}
       {editor ?? <Body draft={draft} />}
       {draft.media.length > 0 ? (
         <ul aria-label={t.queue.media} className="flex flex-wrap gap-2">
@@ -377,7 +392,12 @@ function WaitingCard({
       ) : meeting ? (
         <MeetingActionCard entry={entry} />
       ) : (
-        <Content draft={draft} editor={editor} firstComment={entry.firstComment} />
+        <Content
+          draft={draft}
+          editor={editor}
+          firstComment={entry.firstComment}
+          replyTo={entry.replyTo}
+        />
       )}
 
       {mode === 'skip' ? (
@@ -506,7 +526,7 @@ function AttentionCard({
       {entry.brand ? (
         <BrandProposal entry={entry} />
       ) : (
-        <Content draft={draft} firstComment={entry.firstComment} />
+        <Content draft={draft} firstComment={entry.firstComment} replyTo={entry.replyTo} />
       )}
       {check ? (
         <div className={`flex flex-wrap items-end gap-2 ${READABLE}`}>
