@@ -22,6 +22,7 @@ const project = (id: string, name: string, siteUrl: string): ProjectView => ({
   siteUrl,
   language: 'en',
   linkedinLanguage: null,
+  linkedinPage: null,
   role: 'owner',
   createdAt: '2026-12-02T00:00:00Z',
 })

@@ -18,6 +18,8 @@ export type ProjectView = {
   language: 'en' | 'pt-BR'
   /** The language of its LinkedIn posts when it differs from `language`; null follows it. */
   linkedinLanguage: 'en' | 'pt-BR' | null
+  /** The LinkedIn company page the bots post on, by the id or name in its address. */
+  linkedinPage: string | null
   /** What the signed-in person may do on it. */
   role: 'owner' | 'editor' | 'viewer'
   createdAt: string

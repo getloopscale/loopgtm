@@ -24,6 +24,7 @@ const PROJECT: ProjectView = {
   siteUrl: 'https://www.getloopscale.com/',
   language: 'en',
   linkedinLanguage: null,
+  linkedinPage: null,
   role: 'owner',
   createdAt: '2026-12-02T00:00:00Z',
 }

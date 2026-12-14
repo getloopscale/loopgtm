@@ -14,7 +14,7 @@ import { profileSite } from '../../shared/browser-profile'
 import { BrowserBusyError, type BrowserService } from '../browser/service'
 import type { Database } from '../db'
 import { cardVideo } from '../../shared/card-media'
-import { bots } from '../db/schema'
+import { bots, projects } from '../db/schema'
 import { PublishError, type Publisher } from '../queue/publish'
 import { loadCardMedia, type MediaFile } from './card-media'
 
@@ -24,6 +24,8 @@ export type BrowserPoster = (input: {
   text: string
   /** The card's images, in order, or its one video; attached before Post is pressed. */
   files: MediaFile[]
+  /** The company page to post on, by the id or name in its address; the profile when absent. */
+  page?: string
 }) => Promise<{ externalUrl: string }>
 
 /** Raised by a poster that stopped before pressing Post, so LinkedIn has nothing from it. */
@@ -76,6 +78,11 @@ export function linkedinAccountPublisher(deps: AccountPublisherDeps): Publisher 
         `A LinkedIn post takes at most ${MAX_IMAGES} images, this card has ${card.media.length}`,
       )
     }
+    const [project] = await deps.db
+      .select({ page: projects.linkedinPage })
+      .from(projects)
+      .where(eq(projects.id, card.projectId))
+    const page = project?.page ?? undefined
     // Every file is read before Chrome starts, so a missing one leaves nothing on LinkedIn.
     const files: MediaFile[] = []
     for (const media of card.media) {
@@ -112,6 +119,7 @@ export function linkedinAccountPublisher(deps: AccountPublisherDeps): Publisher 
         endpoint: await deps.service.cdpEndpoint(),
         text: card.title ? `${card.title}\n\n${card.body}` : card.body,
         files,
+        ...(page ? { page } : {}),
       })
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
@@ -140,12 +148,18 @@ const pause = (page: Page, min: number, max: number) =>
   page.waitForTimeout(min + Math.random() * (max - min))
 
 /**
- * Opens the feed in a new tab, starts a post, writes the text line by line, attaches the card's
+ * Opens the feed, or the company page's admin view when the post goes on a page, in a new tab,
+ * starts a post, writes the text line by line, attaches the card's
  * files and presses Post once LinkedIn enables it, then
  * reads the address of the new post from the "View post" link LinkedIn shows. Writing a line as
  * inserted text, rather than key by key, keeps the hashtag and mention pickers closed.
  */
-export const browserPoster: BrowserPoster = async ({ endpoint, text, files }) => {
+export const browserPoster: BrowserPoster = async ({
+  endpoint,
+  text,
+  files,
+  page: companyPage,
+}) => {
   const browser = await chromium.connectOverCDP(endpoint, { timeout: 15_000 })
   const context = browser.contexts()[0] ?? (await browser.newContext())
   const page = await context.newPage()
@@ -155,18 +169,34 @@ export const browserPoster: BrowserPoster = async ({ endpoint, text, files }) =>
     .first()
   try {
     try {
-      await page.goto('https://www.linkedin.com/feed/', {
-        waitUntil: 'domcontentloaded',
-        timeout: 60_000,
-      })
+      // A page is posted on from its admin view, where Create opens the same composer as the
+      // feed's "Start a post"; an admin who lost the page's role lands elsewhere and stops here.
+      const start = companyPage
+        ? `https://www.linkedin.com/company/${companyPage}/admin/dashboard/`
+        : 'https://www.linkedin.com/feed/'
+      await page.goto(start, { waitUntil: 'domcontentloaded', timeout: 60_000 })
       await pause(page, 2_000, 4_000)
-      if (/\/(login|authwall|checkpoint|uas)/.test(new URL(page.url()).pathname)) {
+      const path = new URL(page.url()).pathname
+      if (/\/(login|authwall|checkpoint|uas)/.test(path)) {
         throw new NothingPostedError(`LinkedIn asked to sign in at ${page.url()}`)
       }
+      if (companyPage && !path.includes('/admin')) {
+        throw new NothingPostedError(
+          `The signed-in account is not an admin of the page ${companyPage} (landed on ${page.url()})`,
+        )
+      }
+      const startPost = /start a post|começar (uma )?publicação|comece uma publicação/i
+      if (companyPage) {
+        await page
+          .getByRole('link', { name: /^(create|criar)$/i })
+          .or(page.getByRole('button', { name: /^(create|criar)$/i }))
+          .first()
+          .click({ timeout: 20_000 })
+        await pause(page, 600, 1_200)
+      }
       await page
-        .getByRole('button', {
-          name: /start a post|começar (uma )?publicação|comece uma publicação/i,
-        })
+        .getByRole('button', { name: startPost })
+        .or(page.getByRole('menuitem', { name: startPost }))
         .first()
         .click({ timeout: 20_000 })
       const editor = page.locator('[role="dialog"] div[contenteditable="true"]').first()
