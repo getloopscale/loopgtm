@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- A LinkedIn post published from a bot's browser now carries the card's images or its video. A carousel of slides goes out as a multi-image post. Ledger can attach a ready presentation video from the Videos page, which it finds with the new list_videos tool. The approval queue plays the video on the card. A card with a video and images together, or with a file over 50 MB, is refused with nothing posted. A video on a card that goes through the LinkedIn API is refused too, since that path posts images only (#PRNUM).
+
 ## [0.46.0] - 2026-12-14
 
 ### Added

@@ -265,4 +265,24 @@ describe('publishing images on LinkedIn', () => {
     )
     expect(calls.filter((c) => !c.url.endsWith('/v2/userinfo'))).toHaveLength(0)
   })
+
+  it('refuses a video before calling LinkedIn: the API path posts images only', async () => {
+    await connect()
+    const { calls, fetch } = withImages({})
+    const card = {
+      ...withMedia(0),
+      media: [
+        {
+          url: '/api/projects/00000000-0000-4000-8000-0000000000bb/videos/00000000-0000-4000-8000-0000000000aa?ratio=1:1',
+          alt: 'Demo',
+        },
+      ],
+    }
+
+    const error = await linkedinPublisher({ env, fetch, image: png })(card).catch((e: unknown) => e)
+
+    expect(error).toMatchObject({ created: false, retryable: false })
+    expect((error as Error).message).toContain('video')
+    expect(calls.filter((c) => !c.url.endsWith('/v2/userinfo'))).toHaveLength(0)
+  })
 })

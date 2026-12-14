@@ -221,6 +221,13 @@ describe('the tool that queues a LinkedIn post a bot wrote', () => {
   })
 })
 
+describe('the tool that lists the videos a bot may attach', () => {
+  it('comes with queue_linkedin_post, so a bot can pick a ready video by its id', () => {
+    const writer = bot('quill', { tools: [...bot('quill').tools, 'queue_linkedin_post'] })
+    expect(turnTools(writer, 'app', 0).map((t) => t.name)).toContain('list_videos')
+  })
+})
+
 describe('the brand tools of a bot', () => {
   it('gives @pixel read_brand, propose_brand_change and propose_symbol bound to its own project', () => {
     const tools = turnTools(bot('pixel'), 'app', 0).filter((t) =>

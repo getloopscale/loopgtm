@@ -13,13 +13,17 @@ import { chromium, type Page } from 'playwright-core'
 import { profileSite } from '../../shared/browser-profile'
 import { BrowserBusyError, type BrowserService } from '../browser/service'
 import type { Database } from '../db'
+import { cardVideo } from '../../shared/card-media'
 import { bots } from '../db/schema'
 import { PublishError, type Publisher } from '../queue/publish'
+import { loadCardMedia, type MediaFile } from './card-media'
 
 /** Posts `text` on the feed of the account signed in on the Chrome at `endpoint`. */
 export type BrowserPoster = (input: {
   endpoint: string
   text: string
+  /** The card's images, in order, or its one video; attached before Post is pressed. */
+  files: MediaFile[]
 }) => Promise<{ externalUrl: string }>
 
 /** Raised by a poster that stopped before pressing Post, so LinkedIn has nothing from it. */
@@ -33,7 +37,14 @@ export type AccountPublisherDeps = {
   /** Posts as the member connected through the API. */
   api: Publisher
   post?: BrowserPoster
+  /** Reads a card's file; the library and the video studio by default. */
+  load?: (url: string) => Promise<MediaFile>
 }
+
+/** LinkedIn takes up to 20 images, or one video, on a post; never both. */
+const MAX_IMAGES = 20
+/** The most Playwright hands to a remote Chrome from memory. */
+const MAX_FILE_BYTES = 50 * 1024 * 1024
 
 const refused = (message: string, retryable = false) =>
   new PublishError(message, { created: false, retryable })
@@ -54,10 +65,34 @@ export function linkedinAccountPublisher(deps: AccountPublisherDeps): Publisher 
         `@${card.agent} posts from its browser profile ${profile}, and this instance has no browser for the bots`,
       )
     }
-    if (card.media.length > 0) {
+    const videoCount = card.media.filter((m) => cardVideo(m.url)).length
+    if (videoCount > 1 || (videoCount === 1 && card.media.length > 1)) {
       throw refused(
-        `@${card.agent} posts from its browser, which does not post images yet: remove the ${card.media.length} image(s) from the card`,
+        `A LinkedIn post takes one video alone or up to ${MAX_IMAGES} images; this card has ${videoCount} video(s) among ${card.media.length} files`,
       )
+    }
+    if (card.media.length > MAX_IMAGES) {
+      throw refused(
+        `A LinkedIn post takes at most ${MAX_IMAGES} images, this card has ${card.media.length}`,
+      )
+    }
+    // Every file is read before Chrome starts, so a missing one leaves nothing on LinkedIn.
+    const files: MediaFile[] = []
+    for (const media of card.media) {
+      let file: MediaFile
+      try {
+        file = await (deps.load ?? ((url: string) => loadCardMedia(deps.db, url)))(media.url)
+      } catch (error) {
+        throw refused(
+          `Could not read ${media.url}: ${error instanceof Error ? error.message : String(error)}`,
+        )
+      }
+      if (file.buffer.byteLength > MAX_FILE_BYTES) {
+        throw refused(
+          `${file.name} has ${Math.ceil(file.buffer.byteLength / 1024 / 1024)} MB, and the browser carries files of up to 50 MB`,
+        )
+      }
+      files.push(file)
     }
     if (!(await deps.service.signedIn(profile, 'linkedin'))) {
       throw refused(
@@ -76,6 +111,7 @@ export function linkedinAccountPublisher(deps: AccountPublisherDeps): Publisher 
       return await (deps.post ?? browserPoster)({
         endpoint: await deps.service.cdpEndpoint(),
         text: card.title ? `${card.title}\n\n${card.body}` : card.body,
+        files,
       })
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
@@ -104,14 +140,19 @@ const pause = (page: Page, min: number, max: number) =>
   page.waitForTimeout(min + Math.random() * (max - min))
 
 /**
- * Opens the feed in a new tab, starts a post, writes the text line by line and presses Post, then
+ * Opens the feed in a new tab, starts a post, writes the text line by line, attaches the card's
+ * files and presses Post once LinkedIn enables it, then
  * reads the address of the new post from the "View post" link LinkedIn shows. Writing a line as
  * inserted text, rather than key by key, keeps the hashtag and mention pickers closed.
  */
-export const browserPoster: BrowserPoster = async ({ endpoint, text }) => {
+export const browserPoster: BrowserPoster = async ({ endpoint, text, files }) => {
   const browser = await chromium.connectOverCDP(endpoint, { timeout: 15_000 })
   const context = browser.contexts()[0] ?? (await browser.newContext())
   const page = await context.newPage()
+  const post = page
+    .locator('[role="dialog"]')
+    .getByRole('button', { name: /^(post|publicar)$/i })
+    .first()
   try {
     try {
       await page.goto('https://www.linkedin.com/feed/', {
@@ -138,16 +179,37 @@ export const browserPoster: BrowserPoster = async ({ endpoint, text }) => {
         if (i < lines.length - 1) await page.keyboard.press('Enter')
         await pause(page, 150, 400)
       }
+      if (files.length > 0) {
+        // The media button opens the system file picker; Playwright answers it with the card's
+        // files, then the media editor's Next (or Done) brings them back into the post.
+        const chooser = page.waitForEvent('filechooser', { timeout: 20_000 })
+        await page
+          .locator('[role="dialog"]')
+          .getByRole('button', {
+            name: /add (a )?(media|photo|video)|adicionar (mídia|foto|vídeo)/i,
+          })
+          .first()
+          .click({ timeout: 20_000 })
+        await (
+          await chooser
+        ).setFiles(files.map((f) => ({ name: f.name, mimeType: f.mimeType, buffer: f.buffer })))
+        await pause(page, 2_000, 4_000)
+        await page
+          .getByRole('button', { name: /^(next|avançar|done|concluído|concluir)$/i })
+          .first()
+          .click({ timeout: 120_000 })
+      }
       await pause(page, 1_500, 3_000)
+      // A video is still uploading while Post stays disabled; nothing is posted until it is pressed.
+      await post.and(page.locator(':enabled')).waitFor({
+        state: 'visible',
+        timeout: files.some((f) => f.mimeType.startsWith('video/')) ? 600_000 : 30_000,
+      })
     } catch (error) {
       if (error instanceof NothingPostedError) throw error
       throw new NothingPostedError(error instanceof Error ? error.message : String(error))
     }
-    await page
-      .locator('[role="dialog"]')
-      .getByRole('button', { name: /^(post|publicar)$/i })
-      .first()
-      .click({ timeout: 15_000 })
+    await post.click({ timeout: 15_000 })
     const view = page
       .locator('a[href*="/feed/update/"]')
       .filter({ hasText: /view post|ver publicação/i })

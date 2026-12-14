@@ -12,6 +12,7 @@ import { generateOAuthState, verifyOAuthState } from 'loopzero/server/auth'
 import { readAuthFile, writeCredential, type CredentialStoreConfig } from 'loopzero-agents/auth'
 import sharp from 'sharp'
 
+import { cardVideo } from '../../shared/card-media'
 import { getDb } from '../db'
 import { readImage } from '../images/library'
 
@@ -196,6 +197,12 @@ export function linkedinPublisher(deps: Deps = {}): Publisher {
         created: false,
         retryable: false,
       })
+    }
+    if (card.media.some((m) => cardVideo(m.url))) {
+      throw new PublishError(
+        'Posting a video through the LinkedIn API is not built yet: only a bot with a LinkedIn browser profile posts videos',
+        { created: false, retryable: false },
+      )
     }
     if (card.media.length > MAX_IMAGES) {
       throw new PublishError(

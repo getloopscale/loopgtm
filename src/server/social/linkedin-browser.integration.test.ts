@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { BrowserBusyError, type BrowserService } from '../browser/service'
 import type { Database } from '../db'
 import * as schema from '../db/schema'
+import type { MediaFile } from './card-media'
 import { PublishError, type Publisher } from '../queue/publish'
 import {
   linkedinAccountPublisher,
@@ -16,6 +17,15 @@ import {
 
 const url = process.env.DATABASE_URL
 const POST = 'https://www.linkedin.com/feed/update/urn:li:activity:7/'
+const VIDEO =
+  '/api/projects/00000000-0000-4000-8000-0000000000bb/videos/00000000-0000-4000-8000-0000000000aa?ratio=1:1'
+
+/** Loads every card file as a small one, named after its address. */
+const load = async (url: string): Promise<MediaFile> => ({
+  name: url.includes('/videos/') ? 'demo.mp4' : 'slide.png',
+  mimeType: url.includes('/videos/') ? 'video/mp4' : 'image/png',
+  buffer: Buffer.from(url),
+})
 
 function fakeService(
   opts: { signedIn?: boolean; busy?: boolean } = {},
@@ -103,6 +113,7 @@ describe.skipIf(!url)(
       expect(post).toHaveBeenCalledWith({
         endpoint: 'http://10.0.0.2:9222',
         text: 'Cortamos o deploy.\n\nVocê mede o seu?\n\n#devops #agentes',
+        files: [],
       })
       expect(service.calls).toEqual([`start ${ledger} agent linkedin-mariana`, 'stop'])
       expect(api).not.toHaveBeenCalled()
@@ -158,19 +169,99 @@ describe.skipIf(!url)(
       expect(error).toMatchObject({ created: false, retryable: true })
     })
 
-    it('refuses a card with images, which the browser does not post yet', async () => {
-      const post = vi.fn<BrowserPoster>()
-      const error = await linkedinAccountPublisher({
+    it("attaches the card's images to the post, in the card's order", async () => {
+      const post = vi.fn<BrowserPoster>(async () => ({ externalUrl: POST }))
+      const media = [
+        { url: '/api/images/a', alt: 'Slide 1' },
+        { url: '/api/images/b', alt: 'Slide 2' },
+      ]
+
+      await linkedinAccountPublisher({
         db,
         service: fakeService(),
         api: vi.fn<Publisher>(),
         post,
-      })(card('ledger', { media: [{ url: '/library/a.png', alt: 'A chart' }] })).catch(
+        load,
+      })(card('ledger', { media }))
+
+      expect(post.mock.calls[0]![0].files.map((f) => f.buffer.toString())).toEqual([
+        '/api/images/a',
+        '/api/images/b',
+      ])
+    })
+
+    it("attaches the card's video to the post", async () => {
+      const post = vi.fn<BrowserPoster>(async () => ({ externalUrl: POST }))
+
+      await linkedinAccountPublisher({
+        db,
+        service: fakeService(),
+        api: vi.fn<Publisher>(),
+        post,
+        load,
+      })(card('ledger', { media: [{ url: VIDEO, alt: 'Demo' }] }))
+
+      expect(post.mock.calls[0]![0].files).toEqual([
+        { name: 'demo.mp4', mimeType: 'video/mp4', buffer: Buffer.from(VIDEO) },
+      ])
+    })
+
+    it('refuses a video together with images, which LinkedIn does not take, before Chrome starts', async () => {
+      const service = fakeService()
+      const error = await linkedinAccountPublisher({
+        db,
+        service,
+        api: vi.fn<Publisher>(),
+        post: vi.fn<BrowserPoster>(),
+        load,
+      })(
+        card('ledger', {
+          media: [
+            { url: VIDEO, alt: 'Demo' },
+            { url: '/api/images/a', alt: 'Slide' },
+          ],
+        }),
+      ).catch((e: unknown) => e)
+
+      expect(error).toMatchObject({ created: false, retryable: false })
+      expect(service.calls).toEqual([])
+    })
+
+    it('refuses a file the browser cannot carry (over 50 MB), with nothing posted', async () => {
+      const service = fakeService()
+      const big = async (): Promise<MediaFile> => ({
+        name: 'long.mp4',
+        mimeType: 'video/mp4',
+        buffer: Buffer.alloc(51 * 1024 * 1024),
+      })
+      const error = await linkedinAccountPublisher({
+        db,
+        service,
+        api: vi.fn<Publisher>(),
+        post: vi.fn<BrowserPoster>(),
+        load: big,
+      })(card('ledger', { media: [{ url: VIDEO, alt: 'Demo' }] })).catch((e: unknown) => e)
+
+      expect(error).toMatchObject({ created: false, retryable: false })
+      expect((error as Error).message).toContain('50 MB')
+      expect(service.calls).toEqual([])
+    })
+
+    it('refuses when a file of the card cannot be read, with nothing posted', async () => {
+      const error = await linkedinAccountPublisher({
+        db,
+        service: fakeService(),
+        api: vi.fn<Publisher>(),
+        post: vi.fn<BrowserPoster>(),
+        load: async () => {
+          throw new Error('The image a is not in the library')
+        },
+      })(card('ledger', { media: [{ url: '/api/images/a', alt: 'Slide' }] })).catch(
         (e: unknown) => e,
       )
 
-      expect(error).toMatchObject({ created: false, retryable: false })
-      expect(post).not.toHaveBeenCalled()
+      expect(error).toMatchObject({ created: false })
+      expect((error as Error).message).toContain('not in the library')
     })
 
     it('tells nothing was posted only when the browser stopped before pressing Post', async () => {

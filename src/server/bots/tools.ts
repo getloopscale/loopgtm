@@ -1,8 +1,11 @@
+import { and, desc, eq } from 'drizzle-orm'
 import { tool } from 'loopzero/server/define'
 import { z } from 'zod'
 
+import { VIDEO_RATIOS } from '../../shared/card-media'
 import { getDb } from '../db'
 import { jobBackend } from '../db/job-backend'
+import { videos } from '../db/schema'
 import { botMemory } from '../memory/default'
 import { LinkedinPostError, queueLinkedinPost, queueXPost, XPostError } from '../social/drafts'
 import { handOff, HandOffError } from './handoff'
@@ -245,6 +248,18 @@ export function queueLinkedinPostTool(bot: Pick<Bot, 'projectId' | 'handle'>) {
           .url()
           .optional()
           .describe('The address the post points to, posted as its first comment.'),
+        video: z
+          .object({
+            id: z.uuid().describe('The id of a ready video, from list_videos.'),
+            ratio: z
+              .enum(VIDEO_RATIOS)
+              .optional()
+              .describe('Which file of the video; the square one by default.'),
+          })
+          .optional()
+          .describe(
+            'A presentation video to post with the text. A post has one video and no images.',
+          ),
         rationale: z
           .string()
           .min(1)
@@ -252,13 +267,14 @@ export function queueLinkedinPostTool(bot: Pick<Bot, 'projectId' | 'handle'>) {
           .describe('Which item of the week plan or which request the post answers.'),
       }),
     )
-    .execute(async ({ post, link, rationale }) => {
+    .execute(async ({ post, link, video, rationale }) => {
       try {
         const card = await queueLinkedinPost(getDb(), {
           projectId: bot.projectId,
           agent: bot.handle,
           post,
           ...(link ? { link } : {}),
+          ...(video ? { video } : {}),
           rationale,
         })
         return `Queued for approval (card ${card.id}).`
@@ -267,6 +283,34 @@ export function queueLinkedinPostTool(bot: Pick<Bot, 'projectId' | 'handle'>) {
           return `Not queued: ${error.message}. Fix it and try again.`
         throw error
       }
+    })
+    .build()
+}
+
+/**
+ * The ready videos of the bot's project, newest first, so a bot that queues posts can attach one
+ * by its id. A read: it changes nothing.
+ */
+export function listVideosTool(bot: Pick<Bot, 'projectId'>) {
+  return tool('list_videos')
+    .describe(
+      "List the project's ready videos, newest first: id, title, topic, the files' ratios and when each was made. Use an id with queue_linkedin_post to post a video.",
+    )
+    .input(z.object({}))
+    .execute(async () => {
+      const rows = await getDb()
+        .select()
+        .from(videos)
+        .where(and(eq(videos.projectId, bot.projectId), eq(videos.state, 'ready')))
+        .orderBy(desc(videos.createdAt))
+        .limit(20)
+      if (rows.length === 0) return 'No ready video yet. The owner makes them on the Videos page.'
+      return rows
+        .map(
+          (v) =>
+            `- ${v.id}: ${v.title ?? v.topic ?? 'untitled'} (${v.variants.map((x) => x.ratio).join(', ')}; made ${v.createdAt.toISOString().slice(0, 10)})`,
+        )
+        .join('\n')
     })
     .build()
 }

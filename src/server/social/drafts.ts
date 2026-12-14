@@ -10,7 +10,7 @@ import { z } from 'zod'
 import type { TaskContext } from '../automations/tasks'
 import { brandStyle } from '../brand/style'
 import type { Database } from '../db'
-import { documents, drafts, projects } from '../db/schema'
+import { documents, drafts, projects, videos } from '../db/schema'
 import { saveImage, storageDir } from '../images/library'
 import { renderSlide, slideIssues, type Slide } from '../images/slide'
 import { runForResult } from '../models/run'
@@ -19,6 +19,7 @@ import { addDraft } from '../queue/store'
 import { languageName } from '../team/language'
 import type { ProjectLanguage } from '../team/store'
 
+import { videoMediaUrl, type VideoRatio } from '../../shared/card-media'
 import { joinThread, postIssues } from '../../shared/limits'
 
 import { postsWithMetrics } from './metrics'
@@ -545,8 +546,17 @@ export class LinkedinPostError extends Error {
  */
 export async function queueLinkedinPost(
   db: Database,
-  input: { projectId: string; agent: string; post: string; link?: string; rationale: string },
+  input: {
+    projectId: string
+    agent: string
+    post: string
+    link?: string
+    /** A ready video of the project, posted with the text; the square file unless `ratio` says. */
+    video?: { id: string; ratio?: VideoRatio }
+    rationale: string
+  },
 ) {
+  const media = input.video ? [await videoMedia(db, input.projectId, input.video)] : []
   let cards: SocialDraft[]
   try {
     cards = toDrafts('linkedin', [{ posts: [input.post], rationale: input.rationale }])
@@ -559,7 +569,36 @@ export async function queueLinkedinPost(
     agent: input.agent,
     channel: 'linkedin',
     body: card.body,
+    media,
     payload: { ...card.payload, ...(input.link ? { comment: input.link } : {}) },
     rationale: card.rationale,
   })
+}
+
+/** The square file plays best in the LinkedIn feed; the others follow when a video lacks it. */
+const VIDEO_PREFERENCE: VideoRatio[] = ['1:1', '16:9', '9:16']
+
+async function videoMedia(
+  db: Database,
+  projectId: string,
+  wanted: { id: string; ratio?: VideoRatio },
+): Promise<{ url: string; alt: string }> {
+  const [video] = await db
+    .select()
+    .from(videos)
+    .where(and(eq(videos.id, wanted.id), eq(videos.projectId, projectId)))
+  if (!video || video.state !== 'ready') {
+    throw new LinkedinPostError(`The video ${wanted.id} is not a ready video of this project`)
+  }
+  const ratios = video.variants.map((v) => v.ratio)
+  const ratio = wanted.ratio ?? VIDEO_PREFERENCE.find((r) => ratios.includes(r))
+  if (!ratio || !ratios.includes(ratio)) {
+    throw new LinkedinPostError(
+      `The video ${wanted.id} has no ${wanted.ratio ?? ''} file; it has ${ratios.join(', ') || 'none'}`,
+    )
+  }
+  return {
+    url: videoMediaUrl(projectId, video.id, ratio),
+    alt: video.title ?? video.topic ?? 'Video',
+  }
 }
