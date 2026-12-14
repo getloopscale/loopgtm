@@ -1,0 +1,149 @@
+import { describe, expect, it } from 'vitest'
+import type { BrandSymbol } from '../../shared/brand'
+import { testKit } from '../brand/test-kit'
+import {
+  modalStudio,
+  studioBrief,
+  studioChecks,
+  studioFiles,
+  studioResultSchema,
+  StudioError,
+  type StudioInput,
+  type StudioResult,
+} from './studio'
+
+const deploy: BrandSymbol = {
+  name: 'deploy',
+  meaning: 'shipping, deploys, going online',
+  alt: 'A hand-drawn arrow rising out of an open box',
+  seed: 7,
+  shapes: [{ kind: 'rect', x: 100, y: 220, w: 200, h: 100, fill: 'paper' }],
+}
+
+function input(over: Partial<StudioInput> = {}): StudioInput {
+  return {
+    project: { name: 'Acme', siteUrl: 'https://www.acme.dev/pricing', language: 'en' },
+    topic: null,
+    strategy: 'Persona: a developer with an agent on a laptop.',
+    kit: testKit({
+      symbols: [deploy],
+      imagery: {
+        banned: ['robots', 'isometric 3D'],
+        rules: ['A cover uses one of the kit symbols.'],
+      },
+    }),
+    fonts: [
+      {
+        role: 'sans',
+        family: 'Hanken Grotesk',
+        format: 'woff2',
+        weight: '100 900',
+        style: 'normal',
+        bytes: new Uint8Array([1, 2, 3]),
+      },
+    ],
+    logos: { onLight: { bytes: new TextEncoder().encode('<svg/>'), mimeType: 'image/svg+xml' } },
+    ...over,
+  }
+}
+
+const decode = (b64: string) => Buffer.from(b64, 'base64').toString('utf8')
+
+describe('studioFiles', () => {
+  it('draws each kit symbol as an SVG the film can animate', () => {
+    const files = studioFiles(input())
+
+    expect(decode(files['symbols/deploy.svg']!)).toMatch(/^<svg [^>]*viewBox="0 0 400 400"/)
+  })
+
+  it('names font files by family, weight and style', () => {
+    const files = studioFiles(input())
+
+    expect(files['fonts/HankenGrotesk-100-900-normal.woff2']).toBe('AQID')
+  })
+
+  it('keeps the logo with the extension of its type', () => {
+    const files = studioFiles(input())
+
+    expect(decode(files['logos/on-light.svg']!)).toBe('<svg/>')
+  })
+
+  it('lists each symbol with its meaning in brand.json', () => {
+    const brand = JSON.parse(decode(studioFiles(input())['brand.json']!))
+
+    expect(brand.symbols).toEqual([{ name: 'deploy', meaning: deploy.meaning, alt: deploy.alt }])
+  })
+
+  it('refuses a logo that is not SVG, PNG or WebP', () => {
+    const bad = input({ logos: { onDark: { bytes: new Uint8Array([0]), mimeType: 'image/gif' } } })
+
+    expect(() => studioFiles(bad)).toThrow(StudioError)
+  })
+})
+
+describe('studioBrief', () => {
+  const brief = (over: Partial<StudioInput> = {}) => {
+    const i = input(over)
+    return studioBrief(i, studioFiles(i))
+  }
+
+  it('ends on the site address without www or a path', () => {
+    expect(brief()).toContain('the call to action the site itself uses, and acme.dev.')
+  })
+
+  it('carries the kit imagery bans', () => {
+    expect(brief()).toContain('Never in a picture: robots, isometric 3D.')
+  })
+
+  it('points the film at the kit files it was given', () => {
+    expect(brief()).toContain('.loopgtm-studio/fonts/HankenGrotesk-100-900-normal.woff2')
+  })
+
+  it('asks for on-screen text in the project language', () => {
+    const pt = brief({ project: { name: 'Acme', siteUrl: 'https://acme.dev', language: 'pt-BR' } })
+
+    expect(pt).toContain('On-screen text in Brazilian Portuguese.')
+  })
+
+  it('asks for the on-screen text list the number check reads', () => {
+    expect(brief()).toContain('onscreen.json: every text the film shows')
+  })
+
+  it('names the topic when the person gave one', () => {
+    expect(brief({ topic: 'Deploys from git push' })).toContain(
+      'What the film is about: Deploys from git push',
+    )
+  })
+})
+
+describe('studioResultSchema', () => {
+  it('refuses an answer without the video bytes', () => {
+    const parsed = studioResultSchema.safeParse({ seconds: 25, checks: [] })
+
+    expect(parsed.success).toBe(false)
+  })
+})
+
+describe('studioChecks', () => {
+  it('adds which engine made the film to what the studio measured', () => {
+    const result: StudioResult = {
+      video: new Uint8Array([0]),
+      seconds: 25,
+      commit: 'f27a9b3c0de',
+      checks: [{ check: 'loudness', status: 'pass', detail: '-14.0 LUFS' }],
+      onscreen: [],
+      notes: '',
+      stills: [],
+      elapsed: 1500,
+    }
+
+    expect(studioChecks(result).map((c) => c.check)).toEqual(['loudness', 'engine'])
+    expect(studioChecks(result)[1]!.detail).toContain('on commit f27a9b3')
+  })
+})
+
+describe('modalStudio', () => {
+  it('is off unless the instance turns it on', () => {
+    expect(modalStudio({})).toEqual({ off: 'The studio is off (LOOPGTM_STUDIO is not "modal")' })
+  })
+})
