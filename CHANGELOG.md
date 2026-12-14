@@ -10,12 +10,12 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ### Fixed
 
-- A video's drift no longer ends with a nav bar, a button or a card cut at the screen's edge when the scene landed with it whole, and it moves at least 30 and at most 3 pixels a frame at 1920 high, or not at all (#PRNUM).
-- A caption that repeats its screen in plurals or with small words, such as "agent" over "agents", is now refused like any other repeat (#PRNUM).
+- A video's drift no longer ends with a nav bar, a button or a card cut at the screen's edge when the scene landed with it whole, and it moves at least 30 and at most 3 pixels a frame at 1920 high, or not at all (#172).
+- A caption that repeats its screen in plurals or with small words, such as "agent" over "agents", is now refused like any other repeat (#172).
 
 ### Changed
 
-- A scene with typing drifts once the typed text has held whole, instead of sitting still until it ends (#PRNUM).
+- A scene with typing drifts once the typed text has held whole, instead of sitting still until it ends (#172).
 
 ## [0.39.0] - 2026-12-14
 
