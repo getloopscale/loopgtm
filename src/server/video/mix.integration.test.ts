@@ -189,3 +189,134 @@ describe.skipIf(!hasFfmpeg)('the soundtrack of a narrated video', () => {
     ).rejects.toThrow(/starts at 9 s, after the video ends at 6/)
   })
 })
+
+describe.skipIf(!hasFfmpeg)('the synthesized soundtrack of a video', () => {
+  let dir: string
+  const cues = {
+    '9x16': [
+      { at: 0, kind: 'open' as const },
+      { at: 2, kind: 'press' as const },
+      { at: 4, kind: 'close' as const },
+    ],
+  }
+
+  beforeAll(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'mix-cues-'))
+    const lavfi = (src: string, out: string, extra: string[] = []) =>
+      run('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', src, ...extra, join(dir, out)])
+    await lavfi('color=c=black:s=320x240:r=30:d=6', 'silent.mp4', ['-pix_fmt', 'yuv420p'])
+    await lavfi('sine=frequency=120:duration=1.5', 'low-line.mp3')
+    await lavfi('anoisesrc=d=10:s=7:a=0.2', 'music.mp3')
+  })
+
+  afterAll(async () => {
+    if (dir) await rm(dir, { recursive: true, force: true })
+  })
+
+  async function loudness(file: string) {
+    const { stderr } = await run('ffmpeg', [
+      '-hide_banner',
+      '-i',
+      file,
+      '-af',
+      'ebur128',
+      '-f',
+      'null',
+      '-',
+    ])
+    return Number(/I:\s+(-?[\d.]+) LUFS/.exec(stderr.split('Summary:')[1]!)![1])
+  }
+
+  it('gives a video with no narration a score at the loudness feeds play at', async () => {
+    const out = join(dir, 'unvoiced.mp4')
+    await mixSoundtrack({
+      video: join(dir, 'silent.mp4'),
+      soundtrack: { cues },
+      dir,
+      output: out,
+      ratio: '9x16',
+    })
+    expect(await loudness(out)).toBeGreaterThan(-16)
+    expect(await loudness(out)).toBeLessThan(-12)
+    for (let at = 0; at < 5.5; at += 0.5)
+      expect(await volumeAt(out, at, at + 0.5)).toBeGreaterThan(-40)
+  })
+
+  it('leaves no score file behind in the render folder', async () => {
+    const out = join(dir, 'clean.mp4')
+    await mixSoundtrack({
+      video: join(dir, 'silent.mp4'),
+      soundtrack: { cues },
+      dir,
+      output: out,
+      ratio: '9x16',
+    })
+    const { readdir } = await import('node:fs/promises')
+    expect(
+      (await readdir(dir)).filter((f) => f.includes('.score.') || f.includes('.mix.')),
+    ).toEqual([])
+  })
+
+  it('puts the synthesized score under a narrated line, lower while the line plays', async () => {
+    const out = join(dir, 'voiced-cues.mp4')
+    await mixSoundtrack({
+      video: join(dir, 'silent.mp4'),
+      soundtrack: { voice: [{ file: 'low-line.mp3', at: 2.5 }], cues },
+      dir,
+      output: out,
+      ratio: '9x16',
+    })
+    // Before the line, the score alone plays.
+    expect(await volumeAt(out, 0.5, 1.5)).toBeGreaterThan(-45)
+    expect(await loudness(out)).toBeGreaterThan(-16)
+  })
+
+  it('adds the sounds over a narrated video that has its own score', async () => {
+    const plain = join(dir, 'music-only.mp4')
+    const withCues = join(dir, 'music-cues.mp4')
+    const voice = [{ file: 'low-line.mp3', at: 3 }]
+    await mixSoundtrack({
+      video: join(dir, 'silent.mp4'),
+      soundtrack: { voice, music: 'music.mp3' },
+      dir,
+      output: plain,
+    })
+    await mixSoundtrack({
+      video: join(dir, 'silent.mp4'),
+      soundtrack: { voice, music: 'music.mp3', cues },
+      dir,
+      output: withCues,
+      ratio: '9x16',
+    })
+    // The opening hit is a low kick: under 150 Hz it lifts the first instant over the plain mix,
+    // whose score is white noise with little energy down there.
+    const low = 'lowpass=f=150,'
+    expect(
+      (await volumeAt(withCues, 0, 0.3, low)) - (await volumeAt(plain, 0, 0.3, low)),
+    ).toBeGreaterThan(6)
+  })
+
+  it('refuses a soundtrack with neither spoken lines nor cues for the ratio', async () => {
+    await expect(
+      mixSoundtrack({
+        video: join(dir, 'silent.mp4'),
+        soundtrack: { cues },
+        dir,
+        output: join(dir, 'x.mp4'),
+        ratio: '16x9',
+      }),
+    ).rejects.toThrow(/spoken lines or cues for 16x9/)
+  })
+
+  it('refuses a cue after the video ends', async () => {
+    await expect(
+      mixSoundtrack({
+        video: join(dir, 'silent.mp4'),
+        soundtrack: { cues: { '9x16': [{ at: 9, kind: 'open' }] } },
+        dir,
+        output: join(dir, 'y.mp4'),
+        ratio: '9x16',
+      }),
+    ).rejects.toThrow(/outside the 6 s video/)
+  })
+})

@@ -9,7 +9,8 @@
  * The shape follows what the product demo video research measured (2026-12-09 to 12): the real
  * screen fills the frame and a camera moves inside it, the first frame already carries the hook
  * over a moving screen, every line of text stays up for max(1.5 s, characters / 17), text in 9:16
- * keeps out of the bands the feeds cover, and the film ends on the logo alone.
+ * keeps out of the bands the feeds cover, and the film ends on the logo, the call to action and the
+ * site together, still until the last frame.
  *
  * A project with a brand kit is drawn in the kit's colours, font file and logo, copied next to the
  * HTML so the renderer needs no network for them. A project without a kit gets the model's palette
@@ -102,8 +103,14 @@ function panSeconds(from: Camera, to: Camera, ratio: Ratio): number {
 const CAPTION_OVERLAP = 0
 /** A change of state on the same screen (an answer lands, a popover opens) is a short dissolve. */
 const STATE_DISSOLVE = 0.15
-/** The film ends on the logo alone for this long (35 of 35 silent launch films do, at least 2 s). */
-export const LOGO_SECONDS = 2.4
+/**
+ * The close card (logo, call to action and site) holds at least this long, still to the last frame.
+ * Paulo dropped the logo-alone ending on 2026-12-14: in a blind review of render 5442f85f the call
+ * to action and the site were gone for the last 2 s, the moment a viewer could act on them.
+ */
+const CLOSE_MIN_SECONDS = 4
+/** The logo, the close line and the site come in this far apart, all in by 0.8 s into the card. */
+const CLOSE_STAGGER = 0.15
 /** The close card fades in over the last screen this long before its text starts. */
 const CLOSE_TEXT_DELAY = 0.15
 export const MIN_SCENES = 3
@@ -495,8 +502,8 @@ export type Timeline = {
   /** The hook is on screen from frame 0, over the first scene's capture. */
   hook: TextWindow
   scenes: { id: string; start: number; end: number; caption: TextWindow }[]
+  /** The close card, from its start to the last frame. */
   close: TextWindow & { cardStart: number }
-  logo: { start: number; end: number }
   /** When each spoken line starts, for a narrated video. */
   voice?: { hook: number; scenes: number[]; close: number }
 }
@@ -628,15 +635,14 @@ export function timeline(
     }
   })
   const closeStart = at
-  const closeEnd = tenth(
+  const total = tenth(
     closeStart +
       Math.max(
-        2.2,
-        TEXT_IN + readSeconds(script.close) + TEXT_OUT + 0.4,
+        CLOSE_MIN_SECONDS,
+        TEXT_IN + readSeconds(script.close) + 1.5,
         spokenNeed(spoken?.close),
       ),
   )
-  const total = tenth(closeEnd + LOGO_SECONDS)
   return {
     total,
     hook,
@@ -645,12 +651,11 @@ export function timeline(
       id: 'close',
       text: script.close,
       start: closeStart,
-      end: closeEnd,
+      end: total,
       in: TEXT_IN,
-      out: TEXT_OUT,
+      out: 0,
       cardStart: closeStart,
     },
-    logo: { start: closeEnd, end: total },
     ...(spoken
       ? {
           voice: {
@@ -673,6 +678,11 @@ const TYPE_CPS = 12
 const TYPE_MAX_SECONDS = 2
 /** Seconds between two typed characters of a text. */
 const perChar = (text: string) => 1 / Math.max(TYPE_CPS, text.length / TYPE_MAX_SECONDS)
+/** When each character of a text typed after a press shows, in seconds. */
+const keyTimes = (press: number, text: string) =>
+  [...text].map(
+    (_, k) => Math.round((press + TYPE_AFTER_TAP + (k + 1) * perChar(text)) * 100) / 100,
+  )
 /** Typed text stays whole this long before the scene's caption goes. */
 const TYPE_HOLD = 0.5
 
@@ -732,6 +742,50 @@ export function interactions(
       },
     ]
   })
+}
+
+/**
+ * Something the viewer sees happen, `at` seconds in, that the renderer gives a sound: the opening
+ * hit, a cut to another capture, a camera pan (lasting `seconds`), the press into a field, each typed
+ * character and the close card. The renderer's score.mjs synthesizes them (its Cue type).
+ */
+export type SoundCue = {
+  at: number
+  kind: 'open' | 'cut' | 'move' | 'press' | 'key' | 'close'
+  seconds?: number
+}
+
+/** The sound cues of a video in one ratio, in time order, from the same timing as its composition. */
+export function soundCues(
+  script: VideoScript,
+  shots: Shot[],
+  ratio: Ratio,
+  t: Timeline = timeline(script),
+): SoundCue[] {
+  const cues: SoundCue[] = [{ at: 0, kind: 'open' }]
+  const { moves, marks } = cameraMoves(script, shots, ratio, t)
+  // A cut: a scene that changes capture, or a camera that jumps where a pan would be too long.
+  script.scenes.forEach((scene, i) => {
+    const start = t.scenes[i]!.start
+    const jumps = moves.some((m) => m.scene === i + 1 && m.duration === 0 && m.at === start)
+    if (i > 0 && (script.scenes[i - 1]!.shot !== scene.shot || jumps)) {
+      cues.push({ at: start, kind: 'cut' })
+    }
+  })
+  for (const mark of marks) {
+    const pan = moves.find(
+      (m) => m.scene === mark.scene && m.duration > 0 && tenth(m.at + m.duration) === mark.at,
+    )
+    if (pan) cues.push({ at: pan.at, kind: 'move', seconds: pan.duration })
+  }
+  for (const a of interactions(script, shots, ratio, t)) {
+    cues.push({ at: a.press, kind: 'press' })
+    const typed = script.scenes[a.scene - 1]!.type
+    if (!typed || !a.element.field) continue
+    for (const at of keyTimes(a.press, typed)) cues.push({ at, kind: 'key' })
+  }
+  cues.push({ at: t.close.start, kind: 'close' })
+  return cues.sort((a, b) => a.at - b.at)
 }
 
 /** A colour the page computed, only as rgb() or rgba(), so nothing else reaches a style attribute. */
@@ -971,11 +1025,9 @@ export function buildComposition(input: {
     `left:${Math.round(r.x)}px;top:${Math.round(r.y)}px;width:${Math.round(r.w)}px;height:${Math.round(r.h)}px`
   const hookPx = hookSize(layout, script.hook)
   const cardEnd = t.close.start + TEXT_IN
-  // The logo comes in once the close text has gone: together, their letters crossed for six frames
-  // in render 16. The ground between them is the same colour, so the gap shows no blank frame.
-  const logoIn = t.close.end
   // The close text comes in once its card has mostly covered the last screen, never over it.
-  const closeText = Math.round((t.close.start + CLOSE_TEXT_DELAY) * 100) / 100
+  const closeIn = (i: number) =>
+    Math.round((t.close.start + CLOSE_TEXT_DELAY + i * CLOSE_STAGGER) * 100) / 100
 
   const layers = used
     .map(
@@ -1076,11 +1128,10 @@ export function buildComposition(input: {
       ]
       const typedText = script.scenes[a.scene - 1]!.type
       if (typedText && a.element.field) {
-        const start = a.press + TYPE_AFTER_TAP
         lines.push(`      tl.set('#typed-${a.scene}', { opacity: 1 }, ${tenth(a.press)})`)
-        ;[...typedText].forEach((_, k) =>
+        keyTimes(a.press, typedText).forEach((at, k) =>
           lines.push(
-            `      tl.set('#typed-${a.scene} .ch:nth-of-type(${k + 1})', { display: 'inline' }, ${Math.round((start + (k + 1) * perChar(typedText)) * 100) / 100})`,
+            `      tl.set('#typed-${a.scene} .ch:nth-of-type(${k + 1})', { display: 'inline' }, ${at})`,
           ),
         )
         // The text stays in its field while the video stays on this screen: render 15 dropped it at
@@ -1176,13 +1227,12 @@ ${look.fontHead ? `    ${look.fontHead}\n` : ''}    <style>
       .caption b { color: var(--accent); }
       .flat { position: absolute; inset: 0; background: var(--ground); display: flex; flex-direction: column;
               align-items: center; justify-content: center; text-align: center; gap: 40px; }
-      #logo { background: transparent; }
       .flat .inner { position: absolute; ${px(ratio === '9:16' ? { x: 120, y: 288, w: 768, h: 960 } : { x: 0, y: 0, w: width, h: height })};
                      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 40px; }
       .close .line { font-size: ${Math.round(layout.captionPx * 1.15)}px; font-weight: 800; line-height: 1.15; }
       .close .host { font-size: ${Math.round(layout.captionPx * 1.25)}px; font-weight: 800; color: var(--accent); }
-      .logo { max-width: ${Math.round(Math.min(width, 1080) * 0.5)}px; max-height: ${Math.round(height * 0.2)}px; }
-      .wordmark { font-size: ${Math.round(layout.hookPx * 1.2)}px; font-weight: 800; letter-spacing: -0.03em; }
+      .logo { max-width: ${Math.round(Math.min(width, 1080) * 0.4)}px; max-height: ${Math.round(height * 0.12)}px; }
+      .wordmark { font-size: ${Math.round(layout.hookPx * 0.9)}px; font-weight: 800; letter-spacing: -0.03em; }
     </style>
   </head>
   <body>
@@ -1201,12 +1251,10 @@ ${script.hook.map((l) => `        <div class="line">${escapeHtml(l)}</div>`).joi
 ${captions}
       <section id="close" class="flat close clip" data-start="${t.close.start}" data-duration="${tenth(t.close.end - t.close.start)}" data-track-index="40">
         <div class="inner">
+          <div class="brand">${logoHtml(input)}</div>
           <div class="line">${escapeHtml(script.close)}</div>
           <div class="host">${escapeHtml(siteHost)}</div>
         </div>
-      </section>
-      <section id="logo" class="flat clip" data-start="${logoIn}" data-duration="${tenth(t.logo.end - logoIn)}" data-track-index="41">
-        <div class="inner">${logoHtml(input)}</div>
       </section>
     </div>
     <script>
@@ -1229,10 +1277,9 @@ ${actMotion}
 ${hookMotion}
 ${captionMotion}
       tl.fromTo('#close', { opacity: 0 }, { opacity: 1, duration: ${TEXT_IN}, ease: 'power2.out', immediateRender: false }, ${t.close.start})
-      tl.from('#close .line', { opacity: 0, y: 30, duration: ${TEXT_IN}, ease: 'power3.out' }, ${closeText})
-      tl.from('#close .host', { opacity: 0, y: 20, duration: ${TEXT_IN}, ease: 'power3.out' }, ${Math.round((closeText + 0.2) * 100) / 100})
-      tl.to('#close .inner', { opacity: 0, duration: ${TEXT_OUT}, ease: 'power2.in' }, ${tenth(t.close.end - TEXT_OUT)})
-      tl.from('#logo .inner', { opacity: 0, scale: 0.96, duration: 0.4, ease: 'power3.out' }, ${logoIn})
+      tl.from('#close .brand', { opacity: 0, scale: 0.96, duration: ${TEXT_IN}, ease: 'power3.out' }, ${closeIn(0)})
+      tl.from('#close .line', { opacity: 0, y: 30, duration: ${TEXT_IN}, ease: 'power3.out' }, ${closeIn(1)})
+      tl.from('#close .host', { opacity: 0, y: 20, duration: ${TEXT_IN}, ease: 'power3.out' }, ${closeIn(2)})
       window.__timelines['main'] = tl
       tl.seek(0)
       render()

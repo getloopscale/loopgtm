@@ -19,6 +19,7 @@ import {
   kitVideoBrand,
   readSeconds,
   scriptSchema,
+  soundCues,
   timeline,
   type Ratio,
   type Shot,
@@ -174,11 +175,10 @@ describe('the timeline', () => {
     expect(hook.in).toBe(0)
   })
 
-  it('ends on the logo alone for its last seconds', () => {
+  it('holds the close card until the last frame, at least 4 s', () => {
     const t = timeline(script)
-    expect(t.logo.end).toBe(t.total)
-    expect(t.logo.end - t.logo.start).toBeGreaterThanOrEqual(2)
-    expect(t.close.end).toBeLessThanOrEqual(t.logo.start)
+    expect(t.close.end).toBe(t.total)
+    expect(t.close.end - t.close.start).toBeGreaterThanOrEqual(4)
   })
 })
 
@@ -233,6 +233,13 @@ describe('the camera between two scenes', () => {
     const moves = cameraMoves(along(['S1.1', 'S1.6', 'S1.7']), [tall], '9:16').moves
     const toSixth = moves.find((m) => m.cam.cy > 5000)!
     expect(toSixth.duration).toBe(0)
+  })
+
+  it('sounds a cut where the camera jumps instead of panning, on the same capture', () => {
+    const jumping = along(['S1.1', 'S1.6', 'S1.7'])
+    const t = timeline(jumping)
+    const cuts = soundCues(jumping, [tall], '9:16', t).filter((c) => c.kind === 'cut')
+    expect(cuts.map((c) => c.at)).toEqual([t.scenes[1]!.start])
   })
 })
 
@@ -292,14 +299,18 @@ describe('a composition for each aspect ratio', () => {
     expect(html).toContain("tl.set('#layer-S1', { opacity: 1 }, 0)")
   })
 
-  it('shows nothing but the logo in its last seconds', () => {
+  it('shows only the close card, with the wordmark, the close line and the site, in its last seconds', () => {
     const html = build()
-    const { logo } = timeline(script)
+    const { close, total } = timeline(script)
     const after = clips(html)
-      .filter((c) => c.end > logo.start + 0.01)
+      .filter((c) => c.end > close.start + 0.3 + 0.01)
       .map((c) => c.id)
-    expect(after).toEqual(['logo'])
-    expect(html).toContain('<div class="wordmark">LoopZero</div>')
+    expect(after).toEqual(['close'])
+    expect(clips(html).find((c) => c.id === 'close')!.end).toBe(total)
+    const card = /<section id="close"[\s\S]*?<\/section>/.exec(html)![0]
+    expect(card).toContain('<div class="wordmark">LoopZero</div>')
+    expect(card).toContain('<div class="host">')
+    expect(card).toContain('<div class="line">')
   })
 
   it("ends on the kit's logo when the kit has one", () => {
@@ -539,6 +550,56 @@ describe('a scene that taps or types on the app', () => {
     expect(t.voice!.scenes[1]!).toBeGreaterThanOrEqual(Math.max(...starts) - 1e-9)
     expect(t.voice!.scenes[1]! - Math.max(...starts)).toBeLessThanOrEqual(0.1 + 1e-9)
     expect(t.scenes[1]!.end - (t.voice!.scenes[1]! + 2.5)).toBeLessThanOrEqual(0.6 + 1e-9)
+  })
+
+  describe('the sound cues of a video', () => {
+    const t = timeline(typing)
+    const cues = soundCues(typing, withApp, '9:16', t)
+    const html = buildComposition({
+      script: typing,
+      shots: withApp,
+      ratio: '9:16',
+      name: 'LoopZero',
+      siteHost: 'loopzero.dev',
+    })
+    const of = (kind: string) => cues.filter((c) => c.kind === kind)
+
+    it('opens with a hit on the first frame', () => {
+      expect(cues[0]).toEqual({ at: 0, kind: 'open' })
+    })
+
+    it('resolves as the close card comes in', () => {
+      expect(of('close')).toEqual([{ at: t.close.start, kind: 'close' }])
+    })
+
+    it('presses where the touch presses into the field', () => {
+      const [typed] = interactions(typing, withApp, '9:16', t)
+      expect(of('press').map((c) => c.at)).toEqual([typed!.press])
+    })
+
+    it('sounds a key the moment each typed character shows', () => {
+      const shown = [
+        ...html.matchAll(/\.ch:nth-of-type\(\d+\)', \{ display: 'inline' \}, ([\d.]+)\)/g),
+      ].map((m) => Number(m[1]))
+      expect(shown.length).toBe('refund bot'.length)
+      expect(of('key').map((c) => c.at)).toEqual(shown)
+    })
+
+    it('cuts where a scene changes capture, not where it stays on the same one', () => {
+      expect(of('cut').map((c) => c.at)).toEqual([t.scenes[1]!.start])
+    })
+
+    it('moves with each camera pan, ending as the camera lands', () => {
+      const { marks } = cameraMoves(typing, withApp, '9:16', t)
+      const ends = of('move').map((c) => Math.round((c.at + c.seconds!) * 10) / 10)
+      expect(ends).toEqual(marks.map((m) => m.at))
+    })
+
+    it('keeps every cue inside the video, in time order', () => {
+      const times = cues.map((c) => c.at)
+      expect(times).toEqual([...times].sort((a, b) => a - b))
+      expect(Math.max(...times)).toBeLessThan(t.total)
+    })
   })
 
   describe('a typing line with its word times', () => {
@@ -1177,7 +1238,7 @@ describe('the script of a narrated video', () => {
     expect(scriptSchema(shots, { voice: true }).safeParse(voiced).success).toBe(true)
   })
 
-  it('takes a script without spoken lines when the video is silent', () => {
+  it('takes a script without spoken lines when the video is not narrated', () => {
     expect(scriptSchema(shots).safeParse(script).success).toBe(true)
   })
 
@@ -1192,8 +1253,6 @@ describe('the script of a narrated video', () => {
 describe('the end of a video', () => {
   const html = build()
   const t = timeline(script)
-  const startOf = (id: string) =>
-    Number(new RegExp(`id="${id}"[^>]*data-start="([\\d.]+)"`).exec(html)![1])
 
   it('fades the close card in over the last screen, so no frame between them is empty', () => {
     expect(html).toContain(
@@ -1201,22 +1260,25 @@ describe('the end of a video', () => {
     )
   })
 
-  it('brings the logo in only once the close text is gone, so their letters never cross', () => {
-    expect(startOf('logo')).toBe(t.close.end)
-    expect(html).toContain(
-      `tl.to('#close .inner', { opacity: 0, duration: 0.25, ease: 'power2.in' }, ${Math.round((t.close.end - 0.25) * 10) / 10})`,
-    )
+  it('never fades the close card out, so the call to action is on the last frame', () => {
+    expect(html).not.toContain("tl.to('#close")
+    expect(html).not.toContain('id="logo"')
   })
 
   it('starts the close text after its card covers the last screen', () => {
-    const at = Math.round((t.close.start + 0.15) * 100) / 100
+    const at = Math.round((t.close.start + 0.3) * 100) / 100
     expect(html).toContain(
       `tl.from('#close .line', { opacity: 0, y: 30, duration: 0.3, ease: 'power3.out' }, ${at})`,
     )
   })
 
-  it('leaves the logo alone on screen for its last two seconds', () => {
-    expect(t.total - t.close.end).toBeGreaterThanOrEqual(2)
+  it('has the logo, the close line and the site all in by 0.8 s into the card, leaving 3 s still', () => {
+    const lastIn = [...html.matchAll(/tl\.from\('#close [^']+'.*, ([\d.]+)\)$/gm)].map((m) =>
+      Number(m[1]),
+    )
+    expect(lastIn.length).toBe(3)
+    expect(Math.max(...lastIn) + 0.3).toBeLessThanOrEqual(t.close.start + 0.8)
+    expect(t.total - (t.close.start + 0.8)).toBeGreaterThanOrEqual(2.7)
   })
 })
 
