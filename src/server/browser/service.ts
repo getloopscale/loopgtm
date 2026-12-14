@@ -78,6 +78,8 @@ export type BrowserService = {
     botId: string,
     mode: BrowserMode,
     profile?: string | null,
+    /** A page Chrome opens as it starts, such as the app to sign in to. */
+    url?: string,
   ): Promise<BrowserSession & { state: 'on' }>
   /** Whether a profile holds a live sign-in to a site, read from its cookies with Chrome off or on. */
   signedIn(profile: string, site: CheckedSite): Promise<boolean>
@@ -128,9 +130,14 @@ export function browserService(
     async current() {
       return sessionSchema.parse(await request('GET', '/sessions/current'))
     },
-    async start(botId, mode, profile) {
+    async start(botId, mode, profile, url) {
       const session = sessionSchema.parse(
-        await request('POST', '/sessions', { botId, mode, ...(profile ? { profile } : {}) }),
+        await request('POST', '/sessions', {
+          botId,
+          mode,
+          ...(profile ? { profile } : {}),
+          ...(url ? { url } : {}),
+        }),
       )
       if (session.state !== 'on') {
         throw new BrowserServiceError(`The browser service did not turn on Chrome for ${botId}`)

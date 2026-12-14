@@ -22,6 +22,7 @@ import { createServer as createTcpServer, connect } from 'node:net'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 
+import { chromeArgs, startPage } from './chrome-args.mjs'
 import { SIGN_IN_COOKIES, signedIn } from './sign-in.mjs'
 
 const PORT = Number(process.env.PORT ?? 8091)
@@ -167,25 +168,21 @@ async function stopChrome(reason) {
   log('browser.chrome_stopped', { botId, reason })
 }
 
-async function startChrome(botId, mode, profileName) {
+async function startChrome(botId, mode, profileName, url) {
   const profile = join(PROFILES, profileName ?? botId)
   await mkdir(profile, { recursive: true })
   // A new container has a new host name, and Chrome would take the profile as in use elsewhere.
   for (const lock of ['SingletonLock', 'SingletonSocket', 'SingletonCookie'])
     await rm(join(profile, lock), { force: true })
   await startVnc(mode === 'agent')
-  const args = [
-    `--user-data-dir=${profile}`,
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--disable-features=Translate',
-    `--window-size=${SIZE.width},${SIZE.height}`,
-    '--window-position=0,0',
-    '--start-maximized',
-  ]
-  if (mode === 'agent') args.push(`--remote-debugging-port=${CHROME_CDP_PORT}`)
-  // Taking over and giving back restart Chrome; the tabs the bot or the owner had come back.
-  args.push('--restore-last-session')
+  const args = chromeArgs({
+    profile,
+    mode,
+    url,
+    cdpPort: CHROME_CDP_PORT,
+    width: SIZE.width,
+    height: SIZE.height,
+  })
   const chrome = spawn('google-chrome', args, {
     stdio: ['ignore', 'ignore', 'ignore'],
     env: { ...process.env, DISPLAY: ':1' },
@@ -293,7 +290,13 @@ async function handle(req) {
     return [200, { signedIn: await profileSignedIn(name, site) }]
   }
   if (url.pathname === '/sessions' && req.method === 'POST') {
-    const { botId, mode, profile } = await body(req)
+    const { botId, mode, profile, url: page } = await body(req)
+    let url
+    try {
+      url = startPage(page)
+    } catch (error) {
+      throw new HttpError(400, error instanceof Error ? error.message : String(error))
+    }
     if (profile !== undefined && (typeof profile !== 'string' || !PROFILE.test(profile)))
       throw new HttpError(400, 'profile must be up to 40 lowercase letters, digits and dashes')
     if (typeof botId !== 'string' || !BOT_ID.test(botId))
@@ -309,7 +312,7 @@ async function handle(req) {
         return [200, view()]
       }
       await stopChrome(`switching to ${mode}`)
-      await startChrome(botId, mode, profile)
+      await startChrome(botId, mode, profile, url)
       return [200, view()]
     })
   }
