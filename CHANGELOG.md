@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Fixed
+
+- A bot's routine now reads the latest answer of each of its other routines from the last week, so a daily routine sees the week's plan its Monday routine wrote. Before, the daily article routine found no plan and wrote nothing (#PRNUM).
+
 ## [0.51.0] - 2026-12-14
 
 ### Added

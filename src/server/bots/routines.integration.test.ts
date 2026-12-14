@@ -205,6 +205,32 @@ describe.skipIf(!url)('bot routines in Postgres', () => {
     expect(seen.flat().join('\n')).not.toContain('favourite colour')
   })
 
+  it("reads what the bot's other routines answered this week, such as the Monday plan", async () => {
+    const plan = await createRoutine(db, projectId, 'relay', {
+      ...daily,
+      instruction: 'Plan the week of articles.',
+    })
+    const write = await createRoutine(db, projectId, 'relay', {
+      ...daily,
+      instruction: "Write today's article from the plan.",
+    })
+    const planRun = await testRoutine(db, projectId, 'relay', plan.id, async () => {})
+    await runRoutine(db, planRun, { run: async () => 'Monday: deploy times. Tuesday: billing.' })
+    const seen: string[] = []
+    const run: BotRun = async ({ history }) => {
+      seen.push(...history.map((m) => m.text))
+      return 'Writing the deploy times article.'
+    }
+
+    const writeRun = await testRoutine(db, projectId, 'relay', write.id, async () => {})
+    await runRoutine(db, writeRun, { run })
+
+    expect(seen).toContain('Plan the week of articles.')
+    expect(seen).toContain('Monday: deploy times. Tuesday: billing.')
+    const [listed] = (await listRoutines(db, projectId, 'relay')).filter((r) => r.id === write.id)
+    expect(listed?.runs[0]?.result).toBe('Writing the deploy times article.')
+  })
+
   it("leaves a routine's messages out of what the bot reads when the owner talks", async () => {
     const routine = await createRoutine(db, projectId, 'compass', daily)
     const runId = await testRoutine(db, projectId, 'compass', routine.id, async () => {})

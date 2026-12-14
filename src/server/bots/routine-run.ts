@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm'
+import { and, desc, eq, gte, ne } from 'drizzle-orm'
 
 import { answerUrl, chartImageUrl, piecePng, piecesOf, slackBlocks } from '../analysis/delivery'
 import type { Database } from '../db'
@@ -6,7 +6,7 @@ import type { BotMemory } from '../memory/bot-memory'
 import { botMemory } from '../memory/default'
 import { botRoutineRuns, botRoutines, bots, projects } from '../db/schema'
 import { publicOrigin } from '../oauth-state'
-import { askBotForReply, routineThread, type BotRun } from './conversation'
+import { askBotForReply, routineThread, type BotRun, type HistoryMessage } from './conversation'
 import { routineOutbox } from './routine-outbox'
 import { deliveryRequests, saysNothingNew, type RoutineOutbox } from './routine-delivery'
 
@@ -45,6 +45,7 @@ export async function runRoutine(
         run: opts.run,
         signal: opts.signal,
         memory,
+        background: await otherRoutines(db, row.routine.botId, row.routine.id),
       },
     )
     const result = asked.reply
@@ -66,6 +67,48 @@ export async function runRoutine(
       })
       .where(eq(botRoutineRuns.id, runId))
   }
+}
+
+/** How far back a routine reads the answers of the bot's other routines: a week, for the Monday plan. */
+const BACKGROUND_DAYS = 7
+
+/**
+ * The latest answer of each of the bot's other routines in the last week, as an exchange the run
+ * reads before its own thread. Each routine keeps its own thread, so without this the daily
+ * article never sees the week's plan the Monday routine wrote.
+ */
+async function otherRoutines(
+  db: Database,
+  botId: string,
+  routineId: string,
+): Promise<HistoryMessage[]> {
+  const rows = await db
+    .selectDistinctOn([botRoutineRuns.routineId], {
+      instruction: botRoutines.instruction,
+      result: botRoutineRuns.result,
+      finishedAt: botRoutineRuns.finishedAt,
+    })
+    .from(botRoutineRuns)
+    .innerJoin(botRoutines, eq(botRoutines.id, botRoutineRuns.routineId))
+    .where(
+      and(
+        eq(botRoutines.botId, botId),
+        ne(botRoutines.id, routineId),
+        eq(botRoutineRuns.state, 'done'),
+        gte(botRoutineRuns.finishedAt, new Date(Date.now() - BACKGROUND_DAYS * 86_400_000)),
+      ),
+    )
+    .orderBy(botRoutineRuns.routineId, desc(botRoutineRuns.finishedAt))
+  return rows
+    .sort((a, b) => (a.finishedAt?.getTime() ?? 0) - (b.finishedAt?.getTime() ?? 0))
+    .flatMap(({ instruction, result }) =>
+      result && !saysNothingNew(result)
+        ? [
+            { role: 'owner' as const, channel: 'routine', fromHandle: null, text: instruction },
+            { role: 'bot' as const, channel: 'routine', fromHandle: null, text: result },
+          ]
+        : [],
+    )
 }
 
 /** The web addresses an answer cites, in order: what a routine reported, as the next run reads it. */
