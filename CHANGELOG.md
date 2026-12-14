@@ -8,6 +8,12 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.44.0] - 2026-12-14
+
+### Added
+
+- The owner turns the video studio on from the Setup page by pasting a Modal token. LoopGTM checks with Modal that the token works and that the studio app is deployed before keeping it, stores it on the server and never shows it again. Removing the token turns the studio off (#200).
+
 ## [0.43.0] - 2026-12-14
 
 ### Added
@@ -1005,7 +1011,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.43.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.44.0...develop
+[0.44.0]: https://github.com/getloopscale/loopgtm/compare/v0.43.0...v0.44.0
 [0.43.0]: https://github.com/getloopscale/loopgtm/compare/v0.42.1...v0.43.0
 [0.42.1]: https://github.com/getloopscale/loopgtm/compare/v0.42.0...v0.42.1
 [0.42.0]: https://github.com/getloopscale/loopgtm/compare/v0.41.0...v0.42.0

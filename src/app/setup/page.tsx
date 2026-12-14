@@ -11,6 +11,7 @@ import { GoogleConnection } from './GoogleConnection'
 import { Team } from './Team'
 import { SignupSource } from './SignupSource'
 import { SiteRepository } from './SiteRepository'
+import { VideoStudio } from './VideoStudio'
 import { SlackWorkspaces } from './SlackWorkspaces'
 import { TelegramGroups } from './TelegramGroups'
 import { UsageMonth } from './UsageMonth'
@@ -119,6 +120,7 @@ export default function SetupPage() {
             <UsageMonth month={new Date().toISOString().slice(0, 7)} />
             <GoogleConnection />
             <Connections />
+            <VideoStudio />
             <Teams />
           </>
         ) : (
