@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.42.0] - 2026-12-14
+
 ### Added
 
 - Every video now has a soundtrack, narrated or not. The renderer synthesizes a score and a sound for each thing that happens on screen: the opening hit, a cut to another screen, a camera move, the press into a field, each typed key and the close card. A narrated video keeps its voice on top, with the synthesized score (or its ElevenLabs score) ducked under it (#191).
@@ -991,7 +993,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.41.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.42.0...develop
+[0.42.0]: https://github.com/getloopscale/loopgtm/compare/v0.41.0...v0.42.0
 [0.41.0]: https://github.com/getloopscale/loopgtm/compare/v0.40.3...v0.41.0
 [0.40.3]: https://github.com/getloopscale/loopgtm/compare/v0.40.2...v0.40.3
 [0.40.2]: https://github.com/getloopscale/loopgtm/compare/v0.40.1...v0.40.2
