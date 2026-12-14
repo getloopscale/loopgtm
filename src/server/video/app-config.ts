@@ -3,6 +3,7 @@
  * browser. The password never reaches LoopGTM: the owner types it into Chrome's live screen, and
  * the session stays in the browser profile.
  */
+import { viewerPage } from '../browser/computer'
 import { eq } from 'drizzle-orm'
 
 import type { VideoApp } from '../../shared/video-app'
@@ -57,6 +58,8 @@ export async function appSignIn(
   }
   const app = await readVideoApp(db, projectId)
   if (!app) throw new NoVideoAppError('Save the app and its browser profile first')
-  await service.start(VIDEO_BROWSER_HOLDER, 'login', app.profile)
-  return { state: 'on', viewerUrl: service.viewerUrl }
+  // Chrome opens on the app, so the owner signs in without typing its address into the screen.
+  await service.start(VIDEO_BROWSER_HOLDER, 'login', app.profile, app.appUrl)
+  // The viewer's own page, as the bots' screen opens it: the bare base is noVNC's file listing.
+  return { state: 'on', viewerUrl: viewerPage(service.viewerUrl, false) }
 }

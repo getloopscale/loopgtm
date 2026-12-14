@@ -47,6 +47,34 @@ describe('the browser service client', () => {
     await expect(started).rejects.toEqual(new BrowserBusyError('bot-b'))
   })
 
+  it('asks for a page to open with the session when given one', async () => {
+    const { fetch, calls } = scripted({
+      status: 200,
+      body: {
+        state: 'on',
+        botId: 'bot-a',
+        mode: 'login',
+        startedAt: '2026-12-14T00:00:00Z',
+        lastUsedAt: '2026-12-14T00:00:00Z',
+      },
+    })
+    const service = browserService(CONFIG, { fetch })
+
+    await service.start(
+      '00000000-0000-4000-8000-0000000000aa',
+      'login',
+      'app-x',
+      'https://app.x.test/',
+    )
+
+    expect(JSON.parse(calls[0]!.body!)).toEqual({
+      botId: '00000000-0000-4000-8000-0000000000aa',
+      mode: 'login',
+      profile: 'app-x',
+      url: 'https://app.x.test/',
+    })
+  })
+
   it('says which call failed and what the service answered', async () => {
     const { fetch } = scripted({
       status: 503,
