@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.40.1] - 2026-12-14
+
 ### Fixed
 
 - A narrated scene lasts as long as its line, with at most 0.6 s of still picture after the voice, and a typing scene starts its line as the touch comes in, holding only its last words until the typed text is whole in every aspect ratio. Before, a scene kept its silent length, which left up to 3.5 s with no voice (#178).
@@ -962,7 +964,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.40.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.40.1...develop
+[0.40.1]: https://github.com/getloopscale/loopgtm/compare/v0.40.0...v0.40.1
 [0.40.0]: https://github.com/getloopscale/loopgtm/compare/v0.39.1...v0.40.0
 [0.39.1]: https://github.com/getloopscale/loopgtm/compare/v0.39.0...v0.39.1
 [0.39.0]: https://github.com/getloopscale/loopgtm/compare/v0.38.0...v0.39.0
