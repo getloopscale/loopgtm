@@ -1231,7 +1231,7 @@ ${look.fontHead ? `    ${look.fontHead}\n` : ''}    <style>
                      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 40px; }
       .close .line { font-size: ${Math.round(layout.captionPx * 1.15)}px; font-weight: 800; line-height: 1.15; }
       .close .host { font-size: ${Math.round(layout.captionPx * 1.25)}px; font-weight: 800; color: var(--accent); }
-      .logo { max-width: ${Math.round(Math.min(width, 1080) * 0.4)}px; max-height: ${Math.round(height * 0.12)}px; }
+      .logo { width: ${Math.round(Math.min(width, 1080) * 0.4)}px; height: auto; max-height: ${Math.round(height * 0.12)}px; object-fit: contain; }
       .wordmark { font-size: ${Math.round(layout.hookPx * 0.9)}px; font-weight: 800; letter-spacing: -0.03em; }
     </style>
   </head>
