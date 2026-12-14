@@ -46,7 +46,22 @@ const TEMPLATES = [
   },
 ]
 
-beforeEach(() => window.localStorage.setItem(LANGUAGE_KEY, 'en'))
+/** Whether the page may animate: the letter-by-letter answer runs only when it may. */
+function allowMotion(allowed: boolean) {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: !allowed && query === '(prefers-reduced-motion: reduce)',
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }))
+}
+
+beforeEach(() => {
+  window.localStorage.setItem(LANGUAGE_KEY, 'en')
+  // Tests read whole answers: written out letter by letter, an answer takes some 17 renders, which
+  // under the load of the whole suite outlasted the wait for it (#159). One test below writes out.
+  allowMotion(false)
+})
 afterEach(() => {
   cleanup()
   window.localStorage.clear()
@@ -328,6 +343,24 @@ describe('the bots page', () => {
       ).toBe(true),
     )
     expect(await screen.findByText('scout says hi')).toBeTruthy()
+  })
+
+  it('writes a new answer out letter by letter when the owner allows motion', async () => {
+    allowMotion(true)
+    serve({ reply: Response.json({ reply: 'A longer answer that takes a moment to write.' }) })
+    mount()
+    const box = await screen.findByRole('textbox', { name: t.message('Scout') })
+    fireEvent.change(box, { target: { value: 'Hello' } })
+    fireEvent.click(screen.getByRole('button', { name: t.send }))
+    const log = await screen.findByRole('log', { name: t.conversation('Scout') })
+    // Every state the log goes through, whatever the timing: the partial ones prove the writing out.
+    const seen: string[] = []
+    const watch = new MutationObserver(() => seen.push(log.textContent ?? ''))
+    watch.observe(log, { childList: true, subtree: true, characterData: true })
+    const whole = 'A longer answer that takes a moment to write.'
+    await waitFor(() => expect(log.textContent).toContain(whole), { timeout: 15_000 })
+    watch.disconnect()
+    expect(seen.some((text) => text.includes('A lo') && !text.includes(whole))).toBe(true)
   })
 
   it('sends the answer the owner clicks among those the bot offered', async () => {
