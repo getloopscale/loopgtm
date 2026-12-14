@@ -16,6 +16,7 @@ import {
   XPostError,
   XReplyError,
 } from '../social/drafts'
+import { teamDay } from './team-day'
 import { handOff, HandOffError } from './handoff'
 import { createRoutine, INSTRUCTION_MAX, listRoutines, RoutineError } from './routines'
 import { BotError, BotNotFoundError, updateBot, type Bot } from './store'
@@ -232,6 +233,17 @@ export function queueXPostTool(bot: Pick<Bot, 'projectId' | 'handle'>) {
         throw error
       }
     })
+    .build()
+}
+
+/** The tool a bot reads what its team did in the last 24 hours with, bound to its own project. */
+export function teamDayTool(bot: Pick<Bot, 'projectId'>) {
+  return tool('team_day')
+    .describe(
+      'Read what the team did in the last 24 hours, from the database: the cards published with their links, the cards waiting for the owner, the cards that failed or need a check (last 7 days) with the error, the articles started or finished, and every routine run with its bot, instruction, state, answer and error. Report from this, not from memory. A routine whose instruction names a tool (write_article, queue_x_post) but left nothing on these lists did not do its job: say so first.',
+    )
+    .input(z.object({}))
+    .execute(async () => JSON.stringify(await teamDay(getDb(), bot.projectId)))
     .build()
 }
 

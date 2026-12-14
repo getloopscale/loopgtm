@@ -46,6 +46,7 @@ import {
   queueLinkedinPostTool,
   queueXPostTool,
   queueXReplyTool,
+  teamDayTool,
   routineTools,
 } from './tools'
 
@@ -228,6 +229,7 @@ export function turnTools(
       ? [reminderTool({ ...opts.reminders.place, channel }, { enqueue: opts.reminders.enqueue })]
       : []),
     ...(depth < MAX_HANDOFFS ? [handOffTool(bot, depth)] : []),
+    ...(bot.tools.includes('team_day') ? [teamDayTool(bot)] : []),
     ...(bot.tools.includes('queue_x_post') ? [queueXPostTool(bot)] : []),
     // Replies go out from the bot's browser only, so a bot signed in to X there gets the tool.
     ...(bot.tools.includes('queue_x_post') &&
