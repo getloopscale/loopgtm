@@ -10,7 +10,7 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ### Added
 
-- A project can stop turning each published article into a LinkedIn post, from a switch on the Setup page, so its LinkedIn specialist picks which articles to post about in the week plan. Article summaries on X are unchanged (#PRNUM).
+- A project can stop turning each published article into a LinkedIn post, from a switch on the Setup page, so its LinkedIn specialist picks which articles to post about in the week plan. Article summaries on X are unchanged (#215).
 
 ## [0.48.0] - 2026-12-14
 
