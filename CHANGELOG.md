@@ -10,7 +10,7 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ### Added
 
-- The owner can change which tasks a bot may start, from checkboxes on its profile. A bot left with no task loses start_task, and gets it back with the first one (#PRNUM).
+- The owner can change which tasks a bot may start, from checkboxes on its profile. A bot left with no task loses start_task, and gets it back with the first one (#218).
 
 ## [0.49.0] - 2026-12-14
 
