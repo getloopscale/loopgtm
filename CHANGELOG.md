@@ -8,6 +8,11 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Fixed
+
+- "Open the browser screen" in Film your app opens the live screen of the server's Chrome. Before, it opened the screen software's file listing (#PRNUM).
+- Signing in to the app to film opens the server's Chrome on the app's address. Before, it opened on an empty tab, and the address had to be typed into the remote screen (#PRNUM).
+
 ## [0.40.1] - 2026-12-14
 
 ### Fixed

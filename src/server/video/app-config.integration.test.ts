@@ -1,3 +1,4 @@
+import { viewerPage } from '../browser/computer'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
@@ -57,11 +58,19 @@ describe.skipIf(!url)('the app a project films', () => {
   it('opens the saved profile in login mode for the owner', async () => {
     await setVideoApp(db, project, { appUrl: 'https://app.x.test/', profile: 'app-x' })
     const browser = service()
-    expect(await appSignIn(db, browser, project, 'sign-in')).toEqual({
+    const signIn = await appSignIn(db, browser, project, 'sign-in')
+    // The bare /computer/ answered noVNC's file listing in production, not the screen.
+    expect(signIn).toEqual({
       state: 'on',
-      viewerUrl: 'https://gtm.test/computer/',
+      viewerUrl: viewerPage('https://gtm.test/computer/', false),
     })
-    expect(browser.start).toHaveBeenCalledWith(VIDEO_BROWSER_HOLDER, 'login', 'app-x')
+    // Chrome opens on the app, not on a new tab the owner has to type the address into.
+    expect(browser.start).toHaveBeenCalledWith(
+      VIDEO_BROWSER_HOLDER,
+      'login',
+      'app-x',
+      'https://app.x.test/',
+    )
   })
 
   it('refuses to open a sign-in when no app is saved', async () => {
