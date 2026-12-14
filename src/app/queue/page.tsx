@@ -1,3 +1,4 @@
+import { cardVideo } from '../../shared/card-media'
 import { Alert, Button, Input, Textarea } from '@getloopscale/ui'
 import { Markdown } from 'loopzero-ui/markdown'
 import { CheckCheck, CircleAlert, ExternalLink, Inbox } from 'lucide-react'
@@ -93,12 +94,22 @@ function Content({
         <ul aria-label={t.queue.media} className="flex flex-wrap gap-2">
           {draft.media.map((m) => (
             <li key={m.url}>
-              <img
-                src={m.url}
-                alt={m.alt}
-                loading="lazy"
-                className="h-24 max-w-48 rounded-md border border-border object-cover"
-              />
+              {cardVideo(m.url) ? (
+                <video
+                  src={m.url}
+                  aria-label={m.alt}
+                  controls
+                  preload="metadata"
+                  className="h-48 max-w-80 rounded-md border border-border bg-black"
+                />
+              ) : (
+                <img
+                  src={m.url}
+                  alt={m.alt}
+                  loading="lazy"
+                  className="h-24 max-w-48 rounded-md border border-border object-cover"
+                />
+              )}
             </li>
           ))}
         </ul>

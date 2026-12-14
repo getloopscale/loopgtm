@@ -140,6 +140,25 @@ describe('the queue page', () => {
     expect(line?.textContent).toBe(`${en.queue.firstComment}: https://acme.dev/blog/deploys/`)
   })
 
+  it('plays the video a LinkedIn post carries, so the owner approves what will be posted', async () => {
+    const url =
+      '/api/projects/00000000-0000-4000-8000-0000000000bb/videos/00000000-0000-4000-8000-0000000000aa?ratio=1:1'
+    const linkedin = entry(
+      draft('v1', 'draft', {
+        channel: 'linkedin',
+        body: 'Veja o time.',
+        media: [{ url, alt: 'Demo of the team' }],
+      }),
+    )
+    serve({ 'GET /api/queue': { body: [linkedin] } })
+    const { container } = mount()
+    await section(en.queue.waiting)
+    const video = container.querySelector('video')
+    expect(video?.getAttribute('src')).toBe(url)
+    expect(video?.getAttribute('aria-label')).toBe('Demo of the team')
+    expect(container.querySelector(`img[src="${url}"]`)).toBeNull()
+  })
+
   it('shows a brand proposal with swatches, before and after images, and no Edit', async () => {
     const proposal: QueueEntry = {
       ...entry(
