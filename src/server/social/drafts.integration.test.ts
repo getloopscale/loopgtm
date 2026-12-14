@@ -191,4 +191,61 @@ describe.skipIf(!url)('the X and LinkedIn agents in Postgres', () => {
     const after = await db.select().from(schema.drafts).where(eq(schema.drafts.projectId, bare))
     expect(after).toHaveLength(before.length)
   })
+
+  it('attaches a ready video of the project to a LinkedIn post a bot wrote', async () => {
+    const [video] = await db
+      .insert(schema.videos)
+      .values({
+        projectId: project,
+        state: 'ready',
+        title: 'Demo',
+        variants: [
+          { ratio: '9:16', file: 'a.mp4', bytes: 10 },
+          { ratio: '1:1', file: 'b.mp4', bytes: 10 },
+        ],
+      })
+      .returning()
+
+    const card = await queueLinkedinPost(db, {
+      projectId: project,
+      agent: 'ledger',
+      post: 'Veja o time trabalhando.\n\n#agentes #infra',
+      video: { id: video!.id },
+      rationale: 'Plano da semana: prova',
+    })
+
+    expect(card.media).toEqual([
+      { url: `/api/projects/${project}/videos/${video!.id}?ratio=1:1`, alt: 'Demo' },
+    ])
+  })
+
+  it('refuses a video that is not ready, or not of the project, and queues nothing', async () => {
+    const [making] = await db
+      .insert(schema.videos)
+      .values({ projectId: project, state: 'making' })
+      .returning()
+    const [other] = await db
+      .insert(schema.videos)
+      .values({
+        projectId: bare,
+        state: 'ready',
+        variants: [{ ratio: '1:1', file: 'b.mp4', bytes: 10 }],
+      })
+      .returning()
+    const before = await db.select().from(schema.drafts).where(eq(schema.drafts.projectId, project))
+
+    for (const id of [making!.id, other!.id]) {
+      await expect(
+        queueLinkedinPost(db, {
+          projectId: project,
+          agent: 'ledger',
+          post: 'Veja.\n\n#a #b',
+          video: { id },
+          rationale: 'r',
+        }),
+      ).rejects.toThrow(LinkedinPostError)
+    }
+    const after = await db.select().from(schema.drafts).where(eq(schema.drafts.projectId, project))
+    expect(after).toHaveLength(before.length)
+  })
 })

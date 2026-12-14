@@ -40,6 +40,7 @@ import { botMeetingTool, botMeetingTrigger } from '../meetings/tools'
 import {
   handOffTool,
   instructionTool,
+  listVideosTool,
   profileTool,
   queueLinkedinPostTool,
   queueXPostTool,
@@ -226,7 +227,9 @@ export function turnTools(
       : []),
     ...(depth < MAX_HANDOFFS ? [handOffTool(bot, depth)] : []),
     ...(bot.tools.includes('queue_x_post') ? [queueXPostTool(bot)] : []),
-    ...(bot.tools.includes('queue_linkedin_post') ? [queueLinkedinPostTool(bot)] : []),
+    ...(bot.tools.includes('queue_linkedin_post')
+      ? [queueLinkedinPostTool(bot), listVideosTool(bot)]
+      : []),
     ...brandBotTools(bot),
     ...(opts.browser && usesBrowser(bot, channel) ? browserTools(bot, opts.browser) : []),
     // A hand-off never calls a meeting, so an action's kickoff cannot start another one.
