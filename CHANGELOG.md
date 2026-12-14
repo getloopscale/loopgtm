@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.40.0] - 2026-12-14
+
 ### Added
 
 - Narrated short videos: on the Videos page the owner picks a voice and, optionally, a score under it. The video agent writes a spoken line for the hook, each scene and the close; each part lasts as long as its line, a highlight lights up as the voice says it, and the render service mixes the lines and the ducked score at -14 LUFS. A spoken number is one the screens show, or a round figure within 5% of it after "almost" or "over"; captions keep the exact number. Speech and music come from ElevenLabs with `ELEVENLABS_API_KEY`, are paid once per line or score, and stop at `LOOPGTM_VOICE_MONTHLY_USD` (US$10 by default), past which a video comes out silent with a warning in its checks (#175).
@@ -951,7 +953,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.39.1...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.40.0...develop
+[0.40.0]: https://github.com/getloopscale/loopgtm/compare/v0.39.1...v0.40.0
 [0.39.1]: https://github.com/getloopscale/loopgtm/compare/v0.39.0...v0.39.1
 [0.39.0]: https://github.com/getloopscale/loopgtm/compare/v0.38.0...v0.39.0
 [0.38.0]: https://github.com/getloopscale/loopgtm/compare/v0.37.1...v0.38.0
