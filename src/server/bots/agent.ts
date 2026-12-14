@@ -1,3 +1,4 @@
+import { profileSite } from '../../shared/browser-profile'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 
@@ -44,6 +45,7 @@ import {
   profileTool,
   queueLinkedinPostTool,
   queueXPostTool,
+  queueXReplyTool,
   routineTools,
 } from './tools'
 
@@ -227,6 +229,12 @@ export function turnTools(
       : []),
     ...(depth < MAX_HANDOFFS ? [handOffTool(bot, depth)] : []),
     ...(bot.tools.includes('queue_x_post') ? [queueXPostTool(bot)] : []),
+    // Replies go out from the bot's browser only, so a bot signed in to X there gets the tool.
+    ...(bot.tools.includes('queue_x_post') &&
+    bot.browserProfile &&
+    profileSite(bot.browserProfile) === 'x'
+      ? [queueXReplyTool(bot)]
+      : []),
     ...(bot.tools.includes('queue_linkedin_post')
       ? [queueLinkedinPostTool(bot), listVideosTool(bot)]
       : []),

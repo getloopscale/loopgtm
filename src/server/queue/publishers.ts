@@ -6,6 +6,7 @@ import { getDb } from '../db'
 import { linkedinPublisher } from '../social/linkedin'
 import { linkedinAccountPublisher } from '../social/linkedin-browser'
 import { xPublisher } from '../social/x'
+import { xReplyPublisher } from '../social/x-reply'
 import type { Publisher } from './publish'
 
 /**
@@ -28,6 +29,8 @@ const PUBLISHERS: Record<string, Publisher> = {
       api: linkedinApi,
     })(card),
   x: xPublisher(),
+  // A reply on someone else's post, typed by the Chrome of the bot that wrote it.
+  'x-reply': (card) => xReplyPublisher({ db: getDb(), service: defaultBrowserService() })(card),
 }
 
 export function publisherFor(channel: string): Publisher | undefined {

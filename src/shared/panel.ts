@@ -220,6 +220,8 @@ export type QueueEntry = {
   articleUrls?: string[]
   /** For a LinkedIn card, the link its bot posts as the first comment once it is published. */
   firstComment?: string
+  /** For an X reply, the address of the post it answers. */
+  replyTo?: string
   /** For a brand card, the kit change it proposes and its renders before and after. */
   brand?: BrandProposalView
   /** For a meeting card, the action behind it. */

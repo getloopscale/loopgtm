@@ -29,6 +29,7 @@ export const GET = route()
       const proposal = brand.get(draft.id)
       const action = meeting.get(draft.id)
       const comment = draft.channel === 'linkedin' ? draft.payload?.comment : undefined
+      const replyTo = draft.channel === 'x-reply' ? draft.payload?.replyTo : undefined
       return {
         draft,
         projectName,
@@ -36,6 +37,7 @@ export const GET = route()
         ...(proposal ? { brand: proposal } : {}),
         ...(action ? { meeting: action } : {}),
         ...(typeof comment === 'string' ? { firstComment: comment } : {}),
+        ...(typeof replyTo === 'string' ? { replyTo } : {}),
       }
     })
   })

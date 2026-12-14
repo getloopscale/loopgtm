@@ -402,6 +402,7 @@ export const en = {
     confirmSkip: 'Skip the card',
     rationale: 'Why the agent wrote it',
     firstComment: 'First comment, posted right after the post',
+    replyTo: 'Replies to',
     media: 'Images',
     written: 'Written',
     scheduledFor: 'Goes out',
