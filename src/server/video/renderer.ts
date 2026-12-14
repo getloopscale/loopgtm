@@ -83,6 +83,26 @@ export function rendererClient({
       }
       return file
     },
+    /**
+     * Stills of `<folder>/<ratio>/index.html`, one per time in `ats`, as JPEGs written next to the
+     * ratio folder; the answer names the files inside `<folder>`, in the order of `ats`.
+     */
+    async stills(folder: string, ratio: Ratio, ats: number[]): Promise<string[]> {
+      const { files } = await call<{ files: unknown }>('/stills', {
+        folder,
+        ratio: ratioFolder(ratio),
+        ats,
+      })
+      const named = Array.isArray(files)
+        ? files.filter((f): f is string => typeof f === 'string' && /^[0-9a-z-]+\.jpg$/.test(f))
+        : []
+      if (!Array.isArray(files) || named.length !== files.length || named.length !== ats.length) {
+        throw new RendererError(
+          `The render service answered ${ats.length} stills with unexpected files: ${JSON.stringify(files)}`,
+        )
+      }
+      return named
+    },
     /** Renders `<folder>/<ratio>/index.html` to `<folder>/<ratio>.mp4`. */
     render(folder: string, ratio: Ratio) {
       return call<RenderedFile>('/render', { folder, ratio: ratioFolder(ratio) })

@@ -18,6 +18,8 @@ import { BrandFontError } from '../images/brand-style'
 import type { Shot, VideoScript } from './composition'
 import { VideoQualityError, queueVideo, runMakeVideo } from './make'
 import type { RenderCheck, Renderer } from './renderer'
+import type { StillReview } from './review'
+import type { ModelImage } from '../models/run'
 
 const url = process.env.DATABASE_URL
 
@@ -78,6 +80,15 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
   const kitProjects: string[] = []
   const ctx = () => ({ db, signal: new AbortController().signal, extendLease: async () => {} })
 
+  /** A reviewer that finds nothing wrong in the stills. */
+  const passing = vi.fn(async (): Promise<StillReview> => ({ verdict: 'ok', problems: [] }))
+  const covered: StillReview = {
+    verdict: 'fix',
+    problems: [
+      { part: 'scene 2', what: 'The caption covers the line it is about', fix: 'Frame S1.1' },
+    ],
+  }
+
   const PASSED: RenderCheck[] = [
     { check: 'legibility', status: 'pass', detail: 'readable in 11 of 11 frames' },
   ]
@@ -86,10 +97,15 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
   const fakeRenderer = (
     fail?: string,
     checks: RenderCheck[] = PASSED,
-  ): Pick<Renderer, 'shots' | 'render'> => ({
+  ): Pick<Renderer, 'shots' | 'render' | 'stills'> => ({
     shots: vi.fn(async (folder: string) => {
       for (const n of [1, 2]) await writeFile(join(dir, folder, `shot-${n}.png`), 'png')
       return SHOTS
+    }),
+    stills: vi.fn(async (folder: string, ratio, ats: number[]) => {
+      const files = ats.map((_, i) => `${ratio.replace(':', 'x')}-still-${i + 1}.jpg`)
+      for (const f of files) await writeFile(join(dir, folder, f), `still ${f}`)
+      return files
     }),
     render: vi.fn(async (_folder: string, ratio) => {
       if (fail) throw new Error(fail)
@@ -143,7 +159,7 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
       return script
     })
 
-    const result = await runMakeVideo(video.id, ctx(), { renderer, write, dir })
+    const result = await runMakeVideo(video.id, ctx(), { review: passing, renderer, write, dir })
 
     expect(result).toBe('Rendered "Put your agent online" in 9:16, 1:1 and 16:9.')
     const [row] = await db.select().from(schema.videos).where(eq(schema.videos.id, video.id))
@@ -153,6 +169,76 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
     expect(html).toContain('<b>without running servers</b>')
     expect(html).toContain(siteHost)
     expect(await readFile(join(dir, video.id, '16x9', 'shot-2.png'), 'utf8')).toBe('png')
+  })
+
+  describe('reviewing its own cut', () => {
+    it('shows the reviewer a 9:16 still of each part before rendering anything', async () => {
+      const video = await queueVideo(db, { projectId: project }, async () => {})
+      const renderer = fakeRenderer()
+      const review = vi.fn(
+        async (_input: { images: ModelImage[]; parts: string[] }): Promise<StillReview> => ({
+          verdict: 'ok',
+          problems: [],
+        }),
+      )
+
+      await runMakeVideo(video.id, ctx(), { renderer, write: async () => script, dir, review })
+
+      expect(renderer.stills).toHaveBeenCalledTimes(1)
+      const [folder, ratio, ats] = vi.mocked(renderer.stills).mock.calls[0]!
+      expect([folder, ratio, ats.length]).toEqual([video.id, '9:16', 5])
+      const asked = review.mock.calls[0]![0]
+      expect(asked.parts).toEqual(['hook', 'scene 1', 'scene 2', 'scene 3', 'close'])
+      expect(asked.images).toHaveLength(5)
+      expect(Buffer.from(asked.images[1]!.data, 'base64').toString()).toBe('still 9x16-still-2.jpg')
+      expect(asked.images[1]!.mimeType).toBe('image/jpeg')
+      expect(vi.mocked(renderer.stills).mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(renderer.render).mock.invocationCallOrder[0]!,
+      )
+    })
+
+    it('writes the script again once with what the review found, and renders the rewrite', async () => {
+      const video = await queueVideo(db, { projectId: project }, async () => {})
+      const rewrite: VideoScript = { ...script, title: 'Put your agent online, fixed' }
+      const write = vi
+        .fn<(prompt: { system: string; message: string }) => Promise<VideoScript>>()
+        .mockResolvedValueOnce(script)
+        .mockResolvedValueOnce(rewrite)
+      const review = vi
+        .fn(async (): Promise<StillReview> => ({ verdict: 'ok', problems: [] }))
+        .mockResolvedValueOnce(covered)
+
+      await runMakeVideo(video.id, ctx(), { renderer: fakeRenderer(), write, dir, review })
+
+      expect(write).toHaveBeenCalledTimes(2)
+      expect(write.mock.calls[1]![0].message).toContain(
+        '- scene 2: The caption covers the line it is about. Fix: Frame S1.1',
+      )
+      expect(review).toHaveBeenCalledTimes(2)
+      const [row] = await db.select().from(schema.videos).where(eq(schema.videos.id, video.id))
+      expect(row).toMatchObject({ state: 'ready', title: 'Put your agent online, fixed' })
+      expect(row!.variants[0]!.checks!.some((c) => c.check === 'review')).toBe(false)
+    })
+
+    it('renders after one rewrite, with what is still wrong as a warning', async () => {
+      const video = await queueVideo(db, { projectId: project }, async () => {})
+      const write = vi.fn(async () => script)
+      const review = vi.fn(async (): Promise<StillReview> => covered)
+
+      await runMakeVideo(video.id, ctx(), { renderer: fakeRenderer(), write, dir, review })
+
+      expect(write).toHaveBeenCalledTimes(2)
+      expect(review).toHaveBeenCalledTimes(2)
+      const [row] = await db.select().from(schema.videos).where(eq(schema.videos.id, video.id))
+      expect(row!.state).toBe('ready')
+      for (const variant of row!.variants) {
+        expect(variant.checks).toContainEqual({
+          check: 'review',
+          status: 'warn',
+          detail: 'scene 2: The caption covers the line it is about',
+        })
+      }
+    })
   })
 
   describe('with an app to film', () => {
@@ -213,6 +299,7 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
       })
 
       await runMakeVideo(video.id, ctx(), {
+        review: passing,
         renderer: fakeRenderer(),
         write,
         dir,
@@ -233,6 +320,7 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
       const video = await queueVideo(db, { projectId: appProject }, async () => {})
       await expect(
         runMakeVideo(video.id, ctx(), {
+          review: passing,
           renderer: fakeRenderer(),
           write: async () => script,
           dir,
@@ -310,7 +398,13 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
         },
       )
       const narrator = fakeNarrator()
-      await runMakeVideo(video.id, ctx(), { renderer: fakeRenderer(), write, dir, narrator })
+      await runMakeVideo(video.id, ctx(), {
+        review: passing,
+        renderer: fakeRenderer(),
+        write,
+        dir,
+        narrator,
+      })
       const soundtrack = JSON.parse(await readFile(join(dir, video.id, 'soundtrack.json'), 'utf8'))
       expect(soundtrack.music).toBe('score.mp3')
       expect(soundtrack.voice.map((v: { file: string }) => v.file)).toEqual([
@@ -334,6 +428,7 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
     it('renders a silent video with a narration warning when the month budget is spent', async () => {
       const video = await queueVideo(db, { projectId: voiced }, async () => {})
       await runMakeVideo(video.id, ctx(), {
+        review: passing,
         renderer: fakeRenderer(),
         write: async () => voicedScript,
         dir,
@@ -358,6 +453,7 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
         return script
       })
       await runMakeVideo(video.id, ctx(), {
+        review: passing,
         renderer: fakeRenderer(),
         write,
         dir,
@@ -427,9 +523,9 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
       ]
     })
     const write = vi.fn(async () => script)
-    await expect(runMakeVideo(video.id, ctx(), { renderer, write, dir })).rejects.toThrow(
-      /Acme Labs/,
-    )
+    await expect(
+      runMakeVideo(video.id, ctx(), { review: passing, renderer, write, dir }),
+    ).rejects.toThrow(/Acme Labs/)
     expect(write).not.toHaveBeenCalled()
   })
 
@@ -439,14 +535,19 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
       expect(prompt.message).not.toContain('made-up data')
       return script
     })
-    await runMakeVideo(video.id, ctx(), { renderer: labelAt(2200), write, dir })
+    await runMakeVideo(video.id, ctx(), { review: passing, renderer: labelAt(2200), write, dir })
     expect(write).toHaveBeenCalled()
   })
 
   it('fails a script whose framing would show a made-up label, naming the scene', async () => {
     const video = await queueVideo(db, { projectId: project }, async () => {})
     await expect(
-      runMakeVideo(video.id, ctx(), { renderer: labelAt(900), write: async () => script, dir }),
+      runMakeVideo(video.id, ctx(), {
+        review: passing,
+        renderer: labelAt(900),
+        write: async () => script,
+        dir,
+      }),
     ).rejects.toThrow(/Scene 1 would show "made-up data"/)
   })
 
@@ -468,7 +569,13 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
         ],
       }
     })
-    await runMakeVideo(video.id, ctx(), { renderer: fakeRenderer(), write, dir, generator })
+    await runMakeVideo(video.id, ctx(), {
+      review: passing,
+      renderer: fakeRenderer(),
+      write,
+      dir,
+      generator,
+    })
     expect(make).toHaveBeenCalledTimes(1)
     expect(make.mock.calls[0]![0]).toBe(
       'A laptop on a desk at night, its screen glowing, slow push in',
@@ -488,6 +595,7 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
       return script
     })
     await runMakeVideo(video.id, ctx(), {
+      review: passing,
       renderer: fakeRenderer(),
       write,
       dir,
@@ -500,6 +608,7 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
     const video = await queueVideo(db, { projectId: project }, async () => {})
     await expect(
       runMakeVideo(video.id, ctx(), {
+        review: passing,
         renderer: fakeRenderer('hyperframes render failed: out of memory'),
         write: async () => script,
         dir,
@@ -522,6 +631,7 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
     ]
     await expect(
       runMakeVideo(video.id, ctx(), {
+        review: passing,
         renderer: fakeRenderer(undefined, checks),
         write: async () => script,
         dir,
@@ -536,6 +646,7 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
   it('keeps the checks of every rendered ratio with the video', async () => {
     const video = await queueVideo(db, { projectId: project }, async () => {})
     await runMakeVideo(video.id, ctx(), {
+      review: passing,
       renderer: fakeRenderer(),
       write: async () => script,
       dir,
@@ -613,6 +724,7 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
       })
 
       await runMakeVideo(video.id, ctx(), {
+        review: passing,
         renderer: fakeRenderer(),
         write,
         dir,
@@ -642,6 +754,7 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
       const video = await queueVideo(db, { projectId }, async () => {})
 
       await runMakeVideo(video.id, ctx(), {
+        review: passing,
         renderer: fakeRenderer(),
         write: async () => kitScript,
         dir,
@@ -667,6 +780,7 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
         return kitScript
       })
       await runMakeVideo(video.id, ctx(), {
+        review: passing,
         renderer: fakeRenderer(),
         write,
         dir,
@@ -684,7 +798,7 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
       const write = vi.fn(async () => kitScript)
 
       await expect(
-        runMakeVideo(video.id, ctx(), { renderer: fakeRenderer(), write, dir }),
+        runMakeVideo(video.id, ctx(), { review: passing, renderer: fakeRenderer(), write, dir }),
       ).rejects.toThrow(BrandFontError)
 
       expect(write).not.toHaveBeenCalled()

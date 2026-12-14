@@ -8,7 +8,7 @@
  * and the order, never the frames. The colours and the font come from the project's brand kit; only
  * a project without one lets the model choose them, as before kits.
  */
-import { copyFile, mkdir, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { and, desc, eq, inArray } from 'drizzle-orm'
@@ -19,7 +19,7 @@ import type { TaskContext } from '../automations/tasks'
 import { activeKitFonts } from '../brand/style'
 import type { Database } from '../db'
 import { documents, geoProfiles, projects, videos, type VideoVariant } from '../db/schema'
-import { runForResult } from '../models/run'
+import { runForResult, type ModelImage } from '../models/run'
 import { retryOnNoResult } from '../models/settle'
 import { readAsset } from '../brand/store'
 import {
@@ -32,6 +32,7 @@ import {
   kitVideoBrand,
   scriptSchema,
   narratedTimeline,
+  timeline,
   videoLogoId,
   type Narration,
   type Ratio,
@@ -43,6 +44,14 @@ import { captureApp, deniedPhrase, type AppCaptureOptions } from './app-capture'
 import { clipGeneratorFor, type ClipGenerator } from './generate'
 import { narratorFor, type Narrator } from './narrate'
 import { ratioFolder, rendererClient, type Renderer } from './renderer'
+import {
+  reviewPrompt,
+  reviewSchema,
+  reviewWarnings,
+  revisionNote,
+  stillTimes,
+  type StillReview,
+} from './review'
 
 /** How far down the site page the capture goes, in phone screens. */
 const SCREENS = 6
@@ -75,7 +84,7 @@ export async function queueVideo(
 }
 
 type Deps = {
-  renderer?: Pick<Renderer, 'shots' | 'render'>
+  renderer?: Pick<Renderer, 'shots' | 'render' | 'stills'>
   write?: (
     prompt: { system: string; message: string },
     shots: Shot[],
@@ -89,6 +98,13 @@ type Deps = {
   captureApp?: (options: AppCaptureOptions) => Promise<Shot[]>
   /** The narrator; `{ off }` when the instance has no ElevenLabs key. */
   narrator?: Narrator | { off: string }
+  /** Looks at a still of each part of the cut, in `parts` order, and says what to fix. */
+  review?: (input: {
+    system: string
+    message: string
+    images: ModelImage[]
+    parts: string[]
+  }) => Promise<StillReview>
 }
 
 /**
@@ -330,87 +346,151 @@ export async function runMakeVideo(
         return run.result
       })
     const opts = { generated, kit: Boolean(kit), voice: voiced }
-    const parsed = scriptSchema(shots, opts).safeParse(
-      await write({ system, message }, shots, opts),
-    )
-    if (!parsed.success) {
-      throw new Error(`The video script was refused: ${z.prettifyError(parsed.error)}`)
-    }
-    const script = parsed.data
-    await db
-      .update(videos)
-      .set({
-        title: script.title,
-        persona: script.persona,
-        brief: script.brief,
-        script,
-        updatedAt: new Date(),
-      })
-      .where(eq(videos.id, video.id))
-
-    const clipScene = script.scenes.find((s) => s.shot === GENERATED)
-    if (clipScene && !('off' in generator)) {
-      await extendLease(LEASE_PER_RENDER_SECONDS * 2)
-      await generator.make(clipScene.prompt!, join(folder, CLIP_FILE))
-    }
-
-    let narration: Narration | undefined
-    await rm(join(folder, SOUNDTRACK_FILE), { force: true })
-    if (narrate && !('off' in narrate)) {
-      await extendLease(LEASE_PER_RENDER_SECONDS)
-      const spoken = await narrate.speak(
-        {
-          hook: script.hookSay!,
-          scenes: script.scenes.map((s) => s.say!),
-          close: script.closeSay!,
-        },
-        { voiceId: voice!.voiceId, dir: folder },
+    const writeScript = async (text: string) => {
+      const parsed = scriptSchema(shots, opts).safeParse(
+        await write({ system, message: text }, shots, opts),
       )
-      if ('silent' in spoken) warnings.push(spoken.silent)
-      else {
-        narration = spoken.narration
-        const t = narratedTimeline(script, shots, narration.spoken, narration.scenes)
-        const starts = [t.voice!.hook, ...t.voice!.scenes, t.voice!.close]
-        let music: string | undefined
-        if (voice!.music && script.music) {
-          const score = await narrate.score(script.music, { seconds: t.total, dir: folder })
-          if ('silent' in score) warnings.push(score.silent)
-          else music = score.file
-        }
-        const soundtrack = {
-          voice: spoken.files.map((file, i) => ({ file, at: starts[i]! })),
-          ...(music ? { music } : {}),
-        }
-        await writeFile(join(folder, SOUNDTRACK_FILE), JSON.stringify(soundtrack))
+      if (!parsed.success) {
+        throw new Error(`The video script was refused: ${z.prettifyError(parsed.error)}`)
       }
+      const script = parsed.data
+      await db
+        .update(videos)
+        .set({
+          title: script.title,
+          persona: script.persona,
+          brief: script.brief,
+          script,
+          updatedAt: new Date(),
+        })
+        .where(eq(videos.id, video.id))
+      return script
     }
 
     const siteHost = new URL(project.siteUrl).host.replace(/^www\./, '')
+    /**
+     * Makes a script's clip and soundtrack and writes its composition in every ratio, ready for
+     * stills and renders. Returns the narration the compositions follow and what it had to warn.
+     */
+    const cut = async (script: VideoScript) => {
+      const notes: string[] = []
+      const clipScene = script.scenes.find((s) => s.shot === GENERATED)
+      if (clipScene && !('off' in generator)) {
+        await extendLease(LEASE_PER_RENDER_SECONDS * 2)
+        await generator.make(clipScene.prompt!, join(folder, CLIP_FILE))
+      }
+
+      let narration: Narration | undefined
+      await rm(join(folder, SOUNDTRACK_FILE), { force: true })
+      if (narrate && !('off' in narrate)) {
+        await extendLease(LEASE_PER_RENDER_SECONDS)
+        const spoken = await narrate.speak(
+          {
+            hook: script.hookSay!,
+            scenes: script.scenes.map((s) => s.say!),
+            close: script.closeSay!,
+          },
+          { voiceId: voice!.voiceId, dir: folder },
+        )
+        if ('silent' in spoken) notes.push(spoken.silent)
+        else {
+          narration = spoken.narration
+          const t = narratedTimeline(script, shots, narration.spoken, narration.scenes)
+          const starts = [t.voice!.hook, ...t.voice!.scenes, t.voice!.close]
+          let music: string | undefined
+          if (voice!.music && script.music) {
+            const score = await narrate.score(script.music, { seconds: t.total, dir: folder })
+            if ('silent' in score) notes.push(score.silent)
+            else music = score.file
+          }
+          const soundtrack = {
+            voice: spoken.files.map((file, i) => ({ file, at: starts[i]! })),
+            ...(music ? { music } : {}),
+          }
+          await writeFile(join(folder, SOUNDTRACK_FILE), JSON.stringify(soundtrack))
+        }
+      }
+
+      for (const ratio of Object.keys(RATIOS) as Ratio[]) {
+        const sub = join(folder, ratioFolder(ratio))
+        await mkdir(sub, { recursive: true })
+        await writeFile(
+          join(sub, 'index.html'),
+          buildComposition({
+            script,
+            shots,
+            ratio,
+            name: project.name,
+            siteHost,
+            clip: clipScene ? CLIP_FILE : undefined,
+            brand,
+            narration,
+          }),
+        )
+        for (const font of brand?.fontFiles ?? []) await writeFile(join(sub, font.file), font.bytes)
+        if (brand?.logo) await writeFile(join(sub, brand.logo.file), brand.logo.bytes)
+        const files = new Set(
+          script.scenes.map((scene) =>
+            scene.shot === GENERATED ? CLIP_FILE : shots.find((s) => s.ref === scene.shot)!.file,
+          ),
+        )
+        for (const file of files) await copyFile(join(folder, file), join(sub, file))
+      }
+      return { narration, notes }
+    }
+
+    const review =
+      deps.review ??
+      (async ({ system, message, images, parts }) => {
+        const run = await retryOnNoResult(
+          () =>
+            runForResult({
+              name: 'video-review',
+              ledger: { agent: 'video', projectId: project.id },
+              system,
+              message,
+              images,
+              schema: reviewSchema(parts),
+              signal,
+            }),
+          { signal },
+        )
+        return run.result
+      })
+    /** The review of a cut, from a 9:16 still of each part at the moment its text is whole. */
+    const look = async (script: VideoScript, narration: Narration | undefined) => {
+      const t = narration
+        ? narratedTimeline(script, shots, narration.spoken, narration.scenes)
+        : timeline(script)
+      const stills = stillTimes(t)
+      await extendLease(LEASE_PER_RENDER_SECONDS)
+      const files = await renderer.stills(
+        video.id,
+        '9:16',
+        stills.map((s) => s.at),
+      )
+      const images = await Promise.all(
+        files.map(async (file) => ({
+          data: (await readFile(join(folder, file))).toString('base64'),
+          mimeType: 'image/jpeg' as const,
+        })),
+      )
+      return review({ ...reviewPrompt(script, stills), images, parts: stills.map((s) => s.part) })
+    }
+
+    // The cut is looked at before the full render; one rewrite at most, so a reviewer that is never
+    // satisfied costs one more script, not a loop, and what it still sees goes on the video.
+    let script = await writeScript(message)
+    let made = await cut(script)
+    let looked = await look(script, made.narration)
+    if (looked.verdict === 'fix') {
+      script = await writeScript(message + revisionNote(looked.problems))
+      made = await cut(script)
+      looked = await look(script, made.narration)
+    }
+
     const variants: VideoVariant[] = []
     for (const ratio of Object.keys(RATIOS) as Ratio[]) {
-      const sub = join(folder, ratioFolder(ratio))
-      await mkdir(sub, { recursive: true })
-      await writeFile(
-        join(sub, 'index.html'),
-        buildComposition({
-          script,
-          shots,
-          ratio,
-          name: project.name,
-          siteHost,
-          clip: clipScene ? CLIP_FILE : undefined,
-          brand,
-          narration,
-        }),
-      )
-      for (const font of brand?.fontFiles ?? []) await writeFile(join(sub, font.file), font.bytes)
-      if (brand?.logo) await writeFile(join(sub, brand.logo.file), brand.logo.bytes)
-      const files = new Set(
-        script.scenes.map((scene) =>
-          scene.shot === GENERATED ? CLIP_FILE : shots.find((s) => s.ref === scene.shot)!.file,
-        ),
-      )
-      for (const file of files) await copyFile(join(folder, file), join(sub, file))
       await extendLease(LEASE_PER_RENDER_SECONDS)
       const rendered = await renderer.render(video.id, ratio)
       const failed = rendered.checks.filter((c) => c.status === 'fail')
@@ -421,7 +501,12 @@ export async function runMakeVideo(
       }
       const checks = [
         ...rendered.checks,
-        ...warnings.map((detail) => ({ check: 'narration', status: 'warn' as const, detail })),
+        ...[...warnings, ...made.notes].map((detail) => ({
+          check: 'narration',
+          status: 'warn' as const,
+          detail,
+        })),
+        ...reviewWarnings(looked),
       ]
       variants.push({ ratio, file: rendered.file, bytes: rendered.bytes, checks })
     }
