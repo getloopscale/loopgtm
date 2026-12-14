@@ -26,7 +26,7 @@ RUN npm ci --no-audit --no-fund && chown -R node:node /renderer && mkdir -p /vid
 USER node
 # Chrome is downloaded into the image once, so a render never waits for it.
 RUN node_modules/.bin/hyperframes browser ensure
-COPY --chown=node:node server.mjs collect.mjs mix.mjs validate_demo.py ./
+COPY --chown=node:node server.mjs collect.mjs mix.mjs score.mjs validate_demo.py ./
 
 EXPOSE 8090
 CMD ["node", "server.mjs"]

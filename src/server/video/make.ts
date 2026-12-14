@@ -32,11 +32,13 @@ import {
   kitVideoBrand,
   scriptSchema,
   narratedTimeline,
+  soundCues,
   timeline,
   videoLogoId,
   type Narration,
   type Ratio,
   type Shot,
+  type SoundCue,
   type VideoScript,
 } from './composition'
 import { defaultBrowserService, type BrowserService } from '../browser/service'
@@ -57,6 +59,12 @@ import {
 const SCREENS = 6
 /** The spoken lines and score of a narrated video, read by the render service (mix.mjs). */
 const SOUNDTRACK_FILE = 'soundtrack.json'
+/** What the renderer mixes into each ratio's render, as its mix.mjs reads soundtrack.json. */
+type Soundtrack = {
+  voice?: { file: string; at: number }[]
+  music?: string
+  cues: Record<string, SoundCue[]>
+}
 /** Pages of a signed-in app the tour opens after its start page. */
 const APP_PAGES = 3
 /** Enough of each strategy document to know the personas, the voice and the colours. */
@@ -381,6 +389,7 @@ export async function runMakeVideo(
       }
 
       let narration: Narration | undefined
+      let spokenTrack: Pick<Soundtrack, 'voice' | 'music'> = {}
       await rm(join(folder, SOUNDTRACK_FILE), { force: true })
       if (narrate && !('off' in narrate)) {
         await extendLease(LEASE_PER_RENDER_SECONDS)
@@ -403,13 +412,27 @@ export async function runMakeVideo(
             if ('silent' in score) notes.push(score.silent)
             else music = score.file
           }
-          const soundtrack = {
+          spokenTrack = {
             voice: spoken.files.map((file, i) => ({ file, at: starts[i]! })),
             ...(music ? { music } : {}),
           }
-          await writeFile(join(folder, SOUNDTRACK_FILE), JSON.stringify(soundtrack))
         }
       }
+      // Every video has a soundtrack: the sounds of what happens on screen in each ratio, which the
+      // renderer synthesizes into a score, with the spoken lines and score of a narrated one.
+      const t = narration
+        ? narratedTimeline(script, shots, narration.spoken, narration.scenes)
+        : timeline(script)
+      const soundtrack: Soundtrack = {
+        ...spokenTrack,
+        cues: Object.fromEntries(
+          (Object.keys(RATIOS) as Ratio[]).map((ratio) => [
+            ratioFolder(ratio),
+            soundCues(script, shots, ratio, t),
+          ]),
+        ),
+      }
+      await writeFile(join(folder, SOUNDTRACK_FILE), JSON.stringify(soundtrack))
 
       for (const ratio of Object.keys(RATIOS) as Ratio[]) {
         const sub = join(folder, ratioFolder(ratio))

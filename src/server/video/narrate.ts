@@ -2,7 +2,7 @@
  * The narration of a video: each spoken line and the score, made with ElevenLabs into the video's
  * folder. A line or a score is paid for once (a cache keyed by what makes it), and its cost is
  * booked under the voice month cap before ElevenLabs is asked, so a cap that is spent leaves the
- * video silent instead of passing it.
+ * video unnarrated instead of passing it.
  */
 import { createHash } from 'node:crypto'
 import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises'
@@ -50,7 +50,7 @@ export function narrator(config: Pricing, deps: NarratorDeps) {
   return {
     /**
      * Speaks every line into `dir` (line-hook.mp3, line-1.mp3..., line-close.mp3), or returns why
-     * the video stays silent.
+     * the video has no voice.
      */
     async speak(
       lines: SpokenLines,
@@ -72,7 +72,7 @@ export function narrator(config: Pricing, deps: NarratorDeps) {
         const reservation = await deps.reserve(cost)
         if (!reservation) {
           return {
-            silent: `The narration costs US$${cost} and would pass ${cap}, so the video is silent`,
+            silent: `The narration costs US$${cost} and would pass ${cap}, so the video has no voice`,
           }
         }
         let spokeAny = false
