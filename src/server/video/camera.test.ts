@@ -209,3 +209,23 @@ describe('an edge next to a line', () => {
     }
   })
 })
+
+describe('an edge near a button, with room around it', () => {
+  it('keeps a margin from the button, not only clear of it, so it never sits flush with the card', () => {
+    for (const ratio of ratios) {
+      const layout = LAYOUTS[ratio]
+      const framed: Rect = { x: 72, y: 4000, w: 1150, h: 150 }
+      const ideal = focusCamera(layout, framed, capture)
+      const top = viewport(layout, ideal).y
+      // A button ending 12 px above the screen: clear of the 8 px rule, but flush to the eye.
+      const button: Rect = { x: 48, y: top - 12 - 140, w: 1200, h: 140 }
+      const view = viewport(layout, snapToGaps(layout, ideal, framed, [framed, button], capture))
+      const gap = Math.min(
+        ...[view.y, view.y + view.h].map((e) =>
+          Math.min(Math.abs(e - button.y), Math.abs(e - (button.y + button.h))),
+        ),
+      )
+      expect(gap, ratio).toBeGreaterThanOrEqual(24)
+    }
+  })
+})

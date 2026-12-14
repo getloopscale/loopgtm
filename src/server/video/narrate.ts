@@ -114,6 +114,7 @@ export function narrator(config: Pricing, deps: NarratorDeps) {
             scenes: scenes.map((s) => s.seconds),
             close: said.at(-1)!.seconds,
           },
+          hook: said[0]!.words,
           scenes: scenes.map((s) => s.words),
         },
         files: said.map((s) => s.file),
