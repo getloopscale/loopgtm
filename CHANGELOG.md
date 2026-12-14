@@ -10,7 +10,7 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ### Fixed
 
-- A video's close card shows the brand kit's logo again. A kit logo in SVG with no size of its own was drawn 0 px wide next to the call to action and the site (#PRNUM).
+- A video's close card shows the brand kit's logo again. A kit logo in SVG with no size of its own was drawn 0 px wide next to the call to action and the site (#194).
 
 ## [0.42.0] - 2026-12-14
 
