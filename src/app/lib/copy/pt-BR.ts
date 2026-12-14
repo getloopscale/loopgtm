@@ -1380,6 +1380,7 @@ export const ptBR: Copy = {
     role: 'Papel',
     voice: 'Voz',
     instructions: 'O que ele faz',
+    tasks: 'Tarefas que pode iniciar',
     save: 'Salvar',
     saved: 'Salvo',
     saveError: 'Não foi possível salvar o perfil',

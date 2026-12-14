@@ -2,7 +2,7 @@ import { and, asc, eq, sql } from 'drizzle-orm'
 
 import type { Database } from '../db'
 import { bots } from '../db/schema'
-import { START_TASKS } from '../agents/tools/cmo'
+import { START_TASKS } from '../../shared/tasks'
 import type { BotLook } from '../../shared/bot-look'
 import { BOT_HANDLE, BOT_STAGES, BOT_TOOLS, PRESET_BOTS } from './presets'
 import { findTemplate } from './templates'
@@ -34,6 +34,8 @@ export type BotChange = {
   voice?: string
   instructions?: string
   tools?: string[]
+  /** The tasks it may start; start_task comes and goes with them. */
+  tasks?: string[]
   enabled?: boolean
   /** The face the owner picked; null goes back to the one its handle and stage give it. */
   look?: BotLook | null
@@ -86,6 +88,12 @@ function checkChange(change: BotChange) {
   if (unknown.length > 0) {
     throw new BotError(`There is no tool called ${unknown.map((t) => `"${t}"`).join(', ')}`)
   }
+  const unknownTasks = (change.tasks ?? []).filter(
+    (t) => !(START_TASKS as readonly string[]).includes(t),
+  )
+  if (unknownTasks.length > 0) {
+    throw new BotError(`There is no task called ${unknownTasks.map((t) => `"${t}"`).join(', ')}`)
+  }
 }
 
 /** Changes one bot of the project, or returns null when the project has no bot with that handle. */
@@ -101,6 +109,16 @@ export async function updateBot(
       .filter(([, v]) => v !== undefined)
       .map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v]),
   )
+  if (change.tasks !== undefined) {
+    const [current] = await db
+      .select({ tools: bots.tools })
+      .from(bots)
+      .where(and(eq(bots.projectId, projectId), eq(bots.handle, handle)))
+    if (!current) return null
+    const others = (change.tools ?? current.tools).filter((t) => t !== 'start_task')
+    values.tools = change.tasks.length > 0 ? [...others, 'start_task'] : others
+    values.tasks = [...new Set(change.tasks)]
+  }
   const [row] = await db
     .update(bots)
     .set({ ...values, updatedAt: sql`now()` })

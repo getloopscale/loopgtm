@@ -23,6 +23,7 @@ export const PATCH = route()
       voice: text.optional(),
       instructions: text.optional(),
       tools: z.array(z.string().max(60)).max(30).optional(),
+      tasks: z.array(z.string().max(60)).max(30).optional(),
       enabled: z.boolean().optional(),
       look: botLookSchema.nullable().optional(),
       browserProfile: browserProfileSchema.nullable().optional(),
