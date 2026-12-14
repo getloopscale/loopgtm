@@ -10,7 +10,7 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ### Added
 
-- A project can name its LinkedIn company page on the Setup page, and bots then post LinkedIn cards on that page from their browser, through an account that is an admin of the page. Before typing anything, the browser checks that the account can reach the page's admin view, and when it cannot, nothing is posted. Without a page, posts still go on the profile signed in on the bot's Chrome. The first comment with the link still comes from that profile (#PRNUM).
+- A project can name its LinkedIn company page on the Setup page, and bots then post LinkedIn cards on that page from their browser, through an account that is an admin of the page. Before typing anything, the browser checks that the account can reach the page's admin view, and when it cannot, nothing is posted. Without a page, posts still go on the profile signed in on the bot's Chrome. The first comment with the link still comes from that profile (#212).
 
 ## [0.47.0] - 2026-12-14
 
