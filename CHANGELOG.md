@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.39.0] - 2026-12-14
+
 ### Changed
 
 - A video scene no longer sits still while its caption reads. Once the camera lands, it moves in on an element that stands alone in its row, when it can do so without cutting a line at the screen's sides, and otherwise drifts slowly along the page with the element whole and the edges between lines. A scene with typing keeps its field still (#169).
@@ -928,7 +930,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.38.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.39.0...develop
+[0.39.0]: https://github.com/getloopscale/loopgtm/compare/v0.38.0...v0.39.0
 [0.38.0]: https://github.com/getloopscale/loopgtm/compare/v0.37.1...v0.38.0
 [0.37.1]: https://github.com/getloopscale/loopgtm/compare/v0.37.0...v0.37.1
 [0.37.0]: https://github.com/getloopscale/loopgtm/compare/v0.36.0...v0.37.0
