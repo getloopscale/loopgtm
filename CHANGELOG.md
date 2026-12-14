@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.52.0] - 2026-12-14
+
 ### Added
 
 - A bot that signs in to X in its browser can reply to other people's posts: queue_x_reply puts the reply in the approval queue with the post it answers, shown on the card in the queue and in Slack. Once the owner approves it, the bot's Chrome types it under the post. A project sends at most 4 replies a day, at least 12 minutes apart; a reply that comes too soon waits instead of failing, and every reply stops for a day once X shows a captcha or a lock (#224).
@@ -1071,7 +1073,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.51.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.52.0...develop
+[0.52.0]: https://github.com/getloopscale/loopgtm/compare/v0.51.0...v0.52.0
 [0.51.0]: https://github.com/getloopscale/loopgtm/compare/v0.50.0...v0.51.0
 [0.50.0]: https://github.com/getloopscale/loopgtm/compare/v0.49.0...v0.50.0
 [0.49.0]: https://github.com/getloopscale/loopgtm/compare/v0.48.0...v0.49.0
