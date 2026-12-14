@@ -10,11 +10,11 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ### Added
 
-- Every video now has a soundtrack, narrated or not. The renderer synthesizes a score and a sound for each thing that happens on screen: the opening hit, a cut to another screen, a camera move, the press into a field, each typed key and the close card. A narrated video keeps its voice on top, with the synthesized score (or its ElevenLabs score) ducked under it (#PRNUM).
+- Every video now has a soundtrack, narrated or not. The renderer synthesizes a score and a sound for each thing that happens on screen: the opening hit, a cut to another screen, a camera move, the press into a field, each typed key and the close card. A narrated video keeps its voice on top, with the synthesized score (or its ElevenLabs score) ducked under it (#191).
 
 ### Changed
 
-- A video now ends on its logo, its call to action and the site address together, held still until the last frame for at least 4 seconds. Before, the call to action and the address left 2.4 seconds before the end and the logo closed alone (#PRNUM).
+- A video now ends on its logo, its call to action and the site address together, held still until the last frame for at least 4 seconds. Before, the call to action and the address left 2.4 seconds before the end and the logo closed alone (#191).
 
 ## [0.41.0] - 2026-12-14
 
