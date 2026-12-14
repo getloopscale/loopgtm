@@ -54,6 +54,8 @@ export const BOT_TOOLS = [
   'propose_symbol',
   // Calls a meeting the bot leads; its actions wait in the approval queue as cards.
   'call_meeting',
+  // Reads what the team did in the last 24 hours, so a report states facts.
+  'team_day',
 ] as const
 
 export type BotTool = (typeof BOT_TOOLS)[number]
@@ -69,6 +71,7 @@ export const TURN_BUILT_TOOLS: readonly BotTool[] = [
   'propose_symbol',
   // The chat's names the project; a bot's leads with the bot, from its own conversation.
   'call_meeting',
+  'team_day',
 ]
 
 export type PresetBot = {

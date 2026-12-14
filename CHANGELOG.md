@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- A bot given team_day reads what the team did in the last 24 hours from the database: the cards published with their links, the cards waiting for the owner, the cards that failed or need a check, the articles, and every routine run with its answer or error. A daily report can state facts and name a routine that did not do its job (#227).
+
 ## [0.52.0] - 2026-12-14
 
 ### Added
