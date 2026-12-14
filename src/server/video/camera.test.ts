@@ -191,3 +191,21 @@ describe('the edges of the screen', () => {
     }
   })
 })
+
+describe('an edge next to a line', () => {
+  it('moves off a line it misses by a few pixels, since drawn text runs past its measured box', () => {
+    for (const ratio of ratios) {
+      const layout = LAYOUTS[ratio]
+      const framed: Rect = { x: 72, y: 4000, w: 1150, h: 150 }
+      const ideal = focusCamera(layout, framed, capture)
+      const bottom = viewport(layout, ideal).y + viewport(layout, ideal).h
+      const line: Rect = { x: 48, y: bottom + 3, w: 1200, h: 50 }
+      const view = viewport(layout, snapToGaps(layout, ideal, framed, [framed, line], capture))
+      const edges = [view.y, view.y + view.h]
+      expect(
+        edges.some((e) => e > line.y - 8 && e < line.y + line.h + 8),
+        ratio,
+      ).toBe(false)
+    }
+  })
+})

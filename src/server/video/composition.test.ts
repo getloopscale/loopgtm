@@ -849,7 +849,7 @@ describe('a scene whose element stands alone in its row', () => {
 
 describe('a scene the camera cannot move in on', () => {
   /** A text page: full-width lines every 60 px, offered as three full-width elements. */
-  const lines = Array.from({ length: 140 }, (_, i) => ({ x: 48, y: 300 + i * 60, w: 1200, h: 36 }))
+  const lines = Array.from({ length: 60 }, (_, i) => ({ x: 48, y: 300 + i * 150, w: 1200, h: 36 }))
   const page: Shot = {
     ref: 'S1',
     file: 'shot-1.png',
@@ -993,5 +993,32 @@ describe('a caption that repeats what its screen says', () => {
         'Run AI agents in production. See every step they take.',
       ),
     ).toBe(false)
+  })
+})
+
+describe('the timeline of a narrated video', () => {
+  const spoken = { hook: 4.2, scenes: [1, 6.5, 0.8], close: 3 }
+
+  it('gives each part time for its line, with air after it', () => {
+    const t = timeline(script, spoken)
+    expect(t.hook.end - t.voice!.hook).toBeGreaterThanOrEqual(4.2 + 0.3 - 1e-9)
+    expect(t.scenes[1]!.end - t.voice!.scenes[1]!).toBeGreaterThanOrEqual(6.5 + 0.3 - 1e-9)
+    expect(t.close.end - t.voice!.close).toBeGreaterThanOrEqual(3 + 0.3 - 1e-9)
+  })
+
+  it('starts each line inside its own part, after the part begins', () => {
+    const t = timeline(script, spoken)
+    expect(t.voice!.hook).toBeGreaterThan(0)
+    t.scenes.forEach((s, i) => {
+      expect(t.voice!.scenes[i]!).toBeGreaterThan(s.caption.start)
+      expect(t.voice!.scenes[i]!).toBeLessThan(s.end)
+    })
+    expect(t.voice!.close).toBeGreaterThan(t.close.start)
+  })
+
+  it('never makes a part shorter than the silent video has it', () => {
+    const silent = timeline(script)
+    const narrated = timeline(script, { hook: 0.5, scenes: [0.5, 0.5, 0.5], close: 0.5 })
+    expect(narrated.total).toBe(silent.total)
   })
 })

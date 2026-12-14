@@ -443,22 +443,32 @@ export type Timeline = {
   scenes: { id: string; start: number; end: number; caption: TextWindow }[]
   close: TextWindow & { cardStart: number }
   logo: { start: number; end: number }
+  /** When each spoken line starts, for a narrated video. */
+  voice?: { hook: number; scenes: number[]; close: number }
 }
 
 /** When each part of the video starts and ends, in seconds, from how long its text takes to read. */
-export function timeline(script: VideoScript): Timeline {
+/** How long each spoken line of a narrated video lasts, in seconds, from its audio. */
+export type SpokenLengths = { hook?: number; scenes: (number | undefined)[]; close?: number }
+
+/** A line starts this long into its part, and its part lasts this long after the line ends. */
+const VOICE_LEAD = 0.3
+const VOICE_AIR = 0.3
+/** The time a part needs for its spoken line, or 0 without one. */
+const spokenNeed = (seconds?: number) => (seconds ? VOICE_LEAD + seconds + VOICE_AIR : 0)
+
+export function timeline(script: VideoScript, spoken?: SpokenLengths): Timeline {
   const hookText = script.hook.join(' ')
   // The hook is fully there at frame 0: no fade in, so the first frame is never blank.
-  const hookEnd = tenth(readSeconds(hookText) + TEXT_OUT + 0.35)
+  const hookEnd = tenth(Math.max(readSeconds(hookText) + TEXT_OUT + 0.35, spokenNeed(spoken?.hook)))
   const hook = { id: 'hook', text: hookText, start: 0, end: hookEnd, in: 0, out: TEXT_OUT }
   let at = hookEnd
   const scenes = script.scenes.map((scene, i) => {
     const base = Math.max(3, TEXT_IN + readSeconds(scene.caption) + TEXT_OUT + 0.4)
     // A tap or typing comes after the camera lands, so the scene leaves room for the longest pan.
     const acting = actingSeconds(scene)
-    const duration = tenth(
-      acting ? Math.max(base + acting, PAN_MAX + LAND_PAUSE + acting + TEXT_OUT) : base,
-    )
+    const silent = acting ? Math.max(base + acting, PAN_MAX + LAND_PAUSE + acting + TEXT_OUT) : base
+    const duration = Math.ceil(Math.max(silent, spokenNeed(spoken?.scenes[i])) * 10) / 10
     const start = i === 0 ? 0 : at
     const end = tenth(at + duration)
     const captionStart = tenth(at - CAPTION_OVERLAP)
@@ -479,7 +489,12 @@ export function timeline(script: VideoScript): Timeline {
   })
   const closeStart = at
   const closeEnd = tenth(
-    closeStart + Math.max(2.2, TEXT_IN + readSeconds(script.close) + TEXT_OUT + 0.4),
+    closeStart +
+      Math.max(
+        2.2,
+        TEXT_IN + readSeconds(script.close) + TEXT_OUT + 0.4,
+        spokenNeed(spoken?.close),
+      ),
   )
   const total = tenth(closeEnd + LOGO_SECONDS)
   return {
@@ -496,6 +511,15 @@ export function timeline(script: VideoScript): Timeline {
       cardStart: closeStart,
     },
     logo: { start: closeEnd, end: total },
+    ...(spoken
+      ? {
+          voice: {
+            hook: VOICE_LEAD,
+            scenes: scenes.map((sc) => tenth(sc.caption.start + VOICE_LEAD)),
+            close: tenth(closeStart + VOICE_LEAD),
+          },
+        }
+      : {}),
   }
 }
 

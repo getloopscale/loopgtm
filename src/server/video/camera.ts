@@ -199,9 +199,16 @@ export function contains(outer: Rect, inner: Rect): boolean {
   )
 }
 
+/**
+ * How close, in capture pixels, an edge of the screen may come to a box: drawn text runs a few
+ * pixels past the box the page measures for it (descenders, line height), and an edge 1 px from
+ * the box cut "Refunded $49.00" in the eleventh render.
+ */
+const EDGE_CLEARANCE = 8
+
 /** How many blocks the screen's top or bottom edge runs through. */
 function edgeCuts(view: Rect, blocks: Rect[]) {
-  const inside = (y: number, b: Rect) => y > b.y && y < b.y + b.h
+  const inside = (y: number, b: Rect) => y > b.y - EDGE_CLEARANCE && y < b.y + b.h + EDGE_CLEARANCE
   return blocks.filter((b) => inside(view.y, b) || inside(view.y + view.h, b)).length
 }
 
@@ -280,9 +287,12 @@ export function punchCamera(
   return undefined
 }
 
-/** The boxes an edge of the screen runs through: an edge crossing one shows half of it. */
-function cutAt(view: Rect, boxes: Rect[]) {
-  const inside = (y: number, b: Rect) => y > b.y && y < b.y + b.h
+/**
+ * The boxes an edge of the screen runs through: an edge crossing one shows half of it. With
+ * `clearance`, an edge that only comes close counts as well.
+ */
+function cutAt(view: Rect, boxes: Rect[], clearance = 0) {
+  const inside = (y: number, b: Rect) => y > b.y - clearance && y < b.y + b.h + clearance
   return new Set(boxes.filter((b) => inside(view.y, b) || inside(view.y + view.h, b)))
 }
 
@@ -315,7 +325,8 @@ export function driftCamera(
       const moved = clampToCapture({ ...from, cy: from.cy + sign * d }, layout.card, image)
       const there = viewport(layout, moved)
       if (Math.abs(moved.cy - from.cy) < least || !contains(there, framed)) continue
-      if ([...cutAt(there, boxes)].every((b) => landed.has(b))) return moved
+      // Only what the landing really cut may be cut at the end; coming close counts as a cut there.
+      if ([...cutAt(there, boxes, EDGE_CLEARANCE)].every((b) => landed.has(b))) return moved
     }
   }
   return undefined

@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Fixed
+
+- A video's screen edges keep a few pixels clear of every line and element, and a drift ends on a position that cuts nothing the landing showed whole or came close to. Before, an edge 1 pixel past a line's measured box could cut its drawn text (#PRNUM).
+
 ## [0.39.1] - 2026-12-14
 
 ### Fixed
