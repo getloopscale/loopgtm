@@ -8,6 +8,12 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.43.0] - 2026-12-14
+
+### Added
+
+- A studio can direct each video. Codex with the Astra model works on a fresh clone of the project's repository in a Modal container and makes a 9:16 film in the look of the brand kit: flat colour grounds, the kit's hand-drawn symbols drawn on stroke by stroke, and real screens shown flat. Before the film is ready, every number on screen must be written the same way in the repository, the audio must measure -14 LUFS, the last 2.5 seconds must stay still, and a reviewer looks at its stills against the kit's imagery rules. A studio film comes in 9:16 only. When the studio is off, the project has no repository, or the film fails a check, the render service makes the video as before and the video says why. Turn it on with `LOOPGTM_STUDIO=modal` and a Modal token in `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET` (#197).
+
 ## [0.42.1] - 2026-12-14
 
 ### Fixed
@@ -999,7 +1005,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.42.1...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.43.0...develop
+[0.43.0]: https://github.com/getloopscale/loopgtm/compare/v0.42.1...v0.43.0
 [0.42.1]: https://github.com/getloopscale/loopgtm/compare/v0.42.0...v0.42.1
 [0.42.0]: https://github.com/getloopscale/loopgtm/compare/v0.41.0...v0.42.0
 [0.41.0]: https://github.com/getloopscale/loopgtm/compare/v0.40.3...v0.41.0

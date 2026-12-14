@@ -45,6 +45,10 @@ import { defaultBrowserService, type BrowserService } from '../browser/service'
 import { captureApp, deniedPhrase, type AppCaptureOptions } from './app-capture'
 import { clipGeneratorFor, type ClipGenerator } from './generate'
 import { narratorFor, type Narrator } from './narrate'
+import { filmInStudio } from './studio-film'
+import { modalStudio, StudioError, type Studio } from './studio'
+import { projectSiteRepo } from '../publishers/project-repo'
+import type { GitHubRepo } from '../publishers/github'
 import { ratioFolder, rendererClient, type Renderer } from './renderer'
 import {
   reviewPrompt,
@@ -107,6 +111,10 @@ type Deps = {
   /** The narrator; `{ off }` when the instance has no ElevenLabs key. */
   narrator?: Narrator | { off: string }
   /** Looks at a still of each part of the cut, in `parts` order, and says what to fix. */
+  /** The studio that directs a film on Modal; `{ off }` when the instance has none. */
+  studio?: Studio | { off: string }
+  /** The project's repository with a token, for the studio to clone. */
+  siteRepo?: (db: Database, projectId: string) => Promise<GitHubRepo | { missing: string }>
   review?: (input: {
     system: string
     message: string
@@ -237,6 +245,57 @@ export async function runMakeVideo(
       throw new Error(
         'The marketing strategy, with its personas, is not written yet: run the strategy agent first',
       )
+    }
+
+    const review =
+      deps.review ??
+      (async ({ system, message, images, parts }) => {
+        const run = await retryOnNoResult(
+          () =>
+            runForResult({
+              name: 'video-review',
+              ledger: { agent: 'video', projectId: project.id },
+              system,
+              message,
+              images,
+              schema: reviewSchema(parts),
+              signal,
+            }),
+          { signal },
+        )
+        return run.result
+      })
+
+    // The studio directs the film when the instance has it and the project has a kit and a
+    // repository; whatever it cannot do, the render service below still does, and says why.
+    let studioNote: string | undefined
+    const studio = deps.studio ?? modalStudio()
+    if (!('off' in studio) && kit) {
+      const repo = await (deps.siteRepo ?? projectSiteRepo)(db, project.id)
+      if ('missing' in repo) {
+        studioNote = `The studio needs the project's repository, so the render service made this video: ${repo.missing}`
+      } else {
+        try {
+          return await filmInStudio({
+            db,
+            video,
+            project,
+            kit,
+            strategy: ready
+              .find((d) => d.kind === 'marketing-strategy')!
+              .content!.slice(0, DOCUMENT_CHARS),
+            repo,
+            studio,
+            folder,
+            review,
+            signal,
+            extendLease,
+          })
+        } catch (error) {
+          if (!(error instanceof StudioError)) throw error
+          studioNote = `The studio could not make this video, so the render service did: ${error.message}`
+        }
+      }
     }
 
     await mkdir(folder, { recursive: true })
@@ -462,24 +521,6 @@ export async function runMakeVideo(
       return { narration, notes }
     }
 
-    const review =
-      deps.review ??
-      (async ({ system, message, images, parts }) => {
-        const run = await retryOnNoResult(
-          () =>
-            runForResult({
-              name: 'video-review',
-              ledger: { agent: 'video', projectId: project.id },
-              system,
-              message,
-              images,
-              schema: reviewSchema(parts),
-              signal,
-            }),
-          { signal },
-        )
-        return run.result
-      })
     /** The review of a cut, from a 9:16 still of each part at the moment its text is whole. */
     const look = async (script: VideoScript, narration: Narration | undefined) => {
       const t = narration
@@ -524,6 +565,7 @@ export async function runMakeVideo(
       }
       const checks = [
         ...rendered.checks,
+        ...(studioNote ? [{ check: 'engine', status: 'warn' as const, detail: studioNote }] : []),
         ...[...warnings, ...made.notes].map((detail) => ({
           check: 'narration',
           status: 'warn' as const,
