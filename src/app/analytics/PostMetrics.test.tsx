@@ -32,7 +32,7 @@ const mount = () =>
   )
 
 describe('post metrics on the analytics page', () => {
-  it('lists each measured post with its link, impressions and engagements', async () => {
+  it('lists each measured post with its link, impressions, engagements and the followers a page post gained', async () => {
     serve([
       {
         draftId: 'd1',
@@ -43,6 +43,18 @@ describe('post metrics on the analytics page', () => {
         day: '2026-12-05',
         impressions: 900,
         engagements: 18,
+        followers: null,
+      },
+      {
+        draftId: 'd3',
+        channel: 'linkedin',
+        body: 'Cortamos o deploy',
+        url: 'https://www.linkedin.com/feed/update/urn:li:activity:1/',
+        publishedAt: '2026-12-04T12:00:00.000Z',
+        day: '2026-12-05',
+        impressions: 120,
+        engagements: 10,
+        followers: 4,
       },
       {
         draftId: 'd2',
@@ -53,6 +65,7 @@ describe('post metrics on the analytics page', () => {
         day: '2026-12-05',
         impressions: null,
         engagements: null,
+        followers: null,
       },
     ])
     mount()
@@ -62,14 +75,16 @@ describe('post metrics on the analytics page', () => {
     expect(within(first).getByText('900')).toBeTruthy()
     expect(within(first).getByText('18')).toBeTruthy()
     const second = within(table).getByRole('row', { name: /Quiet post/ })
-    expect(within(second).getAllByText('Not sent by X')).toHaveLength(2)
+    expect(within(second).getAllByText('Not measured')).toHaveLength(3)
+    const page = within(table).getByRole('row', { name: /Cortamos o deploy/ })
+    expect(within(page).getByText('4')).toBeTruthy()
   })
 
   it('says what is measured when nothing is yet', async () => {
     serve([])
     mount()
     await screen.findByText(
-      "No published post has metrics yet. X posts are read every morning for 30 days after they go out; LinkedIn does not give apps like this one the numbers of a member's posts.",
+      "No published post has metrics yet. X posts and the posts of the project's LinkedIn page are read every morning for 30 days after they go out; posts on a member's own LinkedIn profile are not measured.",
     )
   })
 })

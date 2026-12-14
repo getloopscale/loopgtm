@@ -657,10 +657,11 @@ export const en = {
     channel: 'Channel',
     impressions: 'Impressions',
     engagements: 'Engagements',
+    followers: 'Followers gained',
     day: 'Read on',
-    notSent: 'Not sent by X',
+    notSent: 'Not measured',
     empty:
-      "No published post has metrics yet. X posts are read every morning for 30 days after they go out; LinkedIn does not give apps like this one the numbers of a member's posts.",
+      "No published post has metrics yet. X posts and the posts of the project's LinkedIn page are read every morning for 30 days after they go out; posts on a member's own LinkedIn profile are not measured.",
   },
   ranks: {
     heading: 'Google position',
