@@ -8,6 +8,14 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Fixed
+
+- A narrated scene lasts as long as its line, with at most 0.6 s of still picture after the voice, and a typing scene starts its line with the typing in every aspect ratio. Before, a scene kept its silent length, which left up to 3.5 s with no voice (#PRNUM).
+- Text typed into a field stays there while the video stays on that screen; only the caret goes when the scene ends. Before, the field showed its placeholder again in the next scene (#PRNUM).
+- The close card fades in over the last screen, its text starts after it, and the logo comes in once the close text is gone. Before, the video showed two blank frames before the close, and the close text and the logo overlapped (#PRNUM).
+- The spotlight keeps the page dimmed while the camera moves between two elements of the same screen. Before, the dim lifted during the move (#PRNUM).
+- The screen's top and bottom edges keep about 20 pixels of margin from a button or a line wherever the page has room. Before, a button could sit flush with the card's edge (#PRNUM).
+
 ## [0.40.0] - 2026-12-14
 
 ### Added

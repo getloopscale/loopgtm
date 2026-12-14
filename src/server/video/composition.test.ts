@@ -12,6 +12,7 @@ import {
   echoes,
   cameraMoves,
   interactions,
+  narratedTimeline,
   openingHeadline,
   fullyVisible,
   hookSize,
@@ -527,6 +528,19 @@ describe('a scene that taps or types on the app', () => {
     ],
   }
 
+  it('in a narrated video, starts the line of a typing scene with the typing, in every ratio', () => {
+    const spoken = { hook: 2, scenes: [2, 2.5, 2], close: 1.5 }
+    const t = narratedTimeline(typing, withApp, spoken)
+    const starts = (['9:16', '1:1', '16:9'] as const).map((ratio) => {
+      const [typed] = interactions(typing, withApp, ratio, t)
+      return typed!.press + 0.25
+    })
+    // The soundtrack is shared by every ratio, so the line waits for the latest typing.
+    expect(t.voice!.scenes[1]!).toBeGreaterThanOrEqual(Math.max(...starts) - 1e-9)
+    expect(t.voice!.scenes[1]! - Math.max(...starts)).toBeLessThanOrEqual(0.1 + 1e-9)
+    expect(t.scenes[1]!.end - (t.voice!.scenes[1]! + 2.5)).toBeLessThanOrEqual(0.6 + 1e-9)
+  })
+
   it('accepts typing into a field', () => {
     expect(scriptSchema(withApp).safeParse(typing).success).toBe(true)
   })
@@ -546,6 +560,29 @@ describe('a scene that taps or types on the app', () => {
     }
     const parsed = scriptSchema(withApp).safeParse(tapping)
     expect(parsed.success && 'tap' in parsed.data.scenes[2]!).toBe(false)
+  })
+
+  it('keeps the typed text in its field while the next scene stays on the same screen', () => {
+    const html = build({ script: typing, shots: withApp })
+    expect(html).not.toContain("tl.to('#typed-2', { opacity: 0")
+    const end = Math.round((timeline(typing).scenes[1]!.end - 0.25) * 10) / 10
+    expect(html).toContain(`tl.set('#typed-2 .caret', { display: 'none' }, ${end})`)
+  })
+
+  it('takes the typed text away with its screen when the video cuts to another one', () => {
+    const away: VideoScript = {
+      ...typing,
+      scenes: [
+        typing.scenes[0]!,
+        typing.scenes[1]!,
+        { shot: 'S1', focus: 'S1.2', caption: 'Live in 3 commands.' },
+      ],
+    }
+    const html = build({ script: away, shots: withApp })
+    const cut = timeline(away).scenes[2]!.start
+    expect(html).toContain(
+      `tl.to('#typed-2', { opacity: 0, duration: 0.15, ease: 'power2.inOut' }, ${cut})`,
+    )
   })
 
   it('types a long input in two seconds at most', () => {
@@ -1016,10 +1053,18 @@ describe('the timeline of a narrated video', () => {
     expect(t.voice!.close).toBeGreaterThan(t.close.start)
   })
 
-  it('never makes a part shorter than the silent video has it', () => {
-    const silent = timeline(script)
-    const narrated = timeline(script, { hook: 0.5, scenes: [0.5, 0.5, 0.5], close: 0.5 })
-    expect(narrated.total).toBe(silent.total)
+  it('fits a narrated scene to its line, with no long still tail after it', () => {
+    const lines = { hook: 2, scenes: [2.1, 1.9, 2.2], close: 1.5 }
+    const t = timeline(script, lines)
+    t.scenes.forEach((scene, i) => {
+      const lineEnd = t.voice!.scenes[i]! + lines.scenes[i]!
+      expect(scene.end - lineEnd, `scene ${i + 1}`).toBeLessThanOrEqual(0.6 + 1e-9)
+    })
+  })
+
+  it('still gives a short line time to read its caption', () => {
+    const t = timeline(script, { hook: 0.5, scenes: [0.5, 0.5, 0.5], close: 0.5 })
+    for (const scene of t.scenes) expect(scene.end - scene.start).toBeGreaterThanOrEqual(2.4 - 1e-9)
   })
 })
 
@@ -1079,6 +1124,52 @@ describe('the script of a narrated video', () => {
     const scenes = voiced.scenes.map((s, i) => (i === 1 ? { ...s, say: 'Live in 5 commands.' } : s))
     expect(scriptSchema(shots, { voice: true }).safeParse({ ...voiced, scenes }).success).toBe(
       false,
+    )
+  })
+})
+
+describe('the end of a video', () => {
+  const html = build()
+  const t = timeline(script)
+  const startOf = (id: string) =>
+    Number(new RegExp(`id="${id}"[^>]*data-start="([\\d.]+)"`).exec(html)![1])
+
+  it('fades the close card in over the last screen, so no frame between them is empty', () => {
+    expect(html).toContain(
+      `tl.fromTo('#close', { opacity: 0 }, { opacity: 1, duration: 0.3, ease: 'power2.out', immediateRender: false }, ${t.close.start})`,
+    )
+  })
+
+  it('brings the logo in only once the close text is gone, so their letters never cross', () => {
+    expect(startOf('logo')).toBe(t.close.end)
+    expect(html).toContain(
+      `tl.to('#close .inner', { opacity: 0, duration: 0.25, ease: 'power2.in' }, ${Math.round((t.close.end - 0.25) * 10) / 10})`,
+    )
+  })
+
+  it('starts the close text after its card covers the last screen', () => {
+    const at = Math.round((t.close.start + 0.15) * 100) / 100
+    expect(html).toContain(
+      `tl.from('#close .line', { opacity: 0, y: 30, duration: 0.3, ease: 'power3.out' }, ${at})`,
+    )
+  })
+
+  it('leaves the logo alone on screen for its last two seconds', () => {
+    expect(t.total - t.close.end).toBeGreaterThanOrEqual(2)
+  })
+})
+
+describe('the spotlight between two scenes on one screen', () => {
+  it('keeps the page dimmed through the move: the next ring comes in as the last one goes', () => {
+    const html = build()
+    const t = timeline(script)
+    // Scenes 1 and 2 frame elements of the same capture (S1).
+    const out = Math.round((t.scenes[0]!.end - 0.25) * 10) / 10
+    expect(html).toContain(
+      `tl.to('#mark-1', { opacity: 0, duration: 0.25, ease: 'power2.in' }, ${out})`,
+    )
+    expect(html).toContain(
+      `tl.fromTo('#mark-2', { opacity: 0 }, { opacity: 1, duration: 0.25, ease: 'power2.out', immediateRender: false }, ${out})`,
     )
   })
 })

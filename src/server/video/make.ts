@@ -31,7 +31,7 @@ import {
   buildComposition,
   kitVideoBrand,
   scriptSchema,
-  timeline,
+  narratedTimeline,
   videoLogoId,
   type Narration,
   type Ratio,
@@ -290,7 +290,7 @@ export async function runMakeVideo(
       ...(generated ? [clipInstruction(kit)] : []),
       ...(voiced
         ? [
-            'The video is narrated. Write what the narrator says: "hookSay" over the hook, "say" over each scene and "closeSay" over the close. Each is one or two short spoken sentences, at most 180 characters, that a person would say aloud: plain words, no symbols to read out, no list. A line adds to its caption instead of reading it out, and the highlight\'s first word is said in it, so the highlight lights up as the voice says it. A spoken number is the one a screen shows; only in speech you may round it to a round figure within 5% after "almost" or "over" (4,931 becomes "almost 5,000"). Captions and the screen keep the exact number.',
+            'The video is narrated. Write what the narrator says: "hookSay" over the hook, "say" over each scene and "closeSay" over the close. Each is one or two short spoken sentences, at most 180 characters, that a person would say aloud: plain words, no symbols to read out, no list. A line adds to its caption instead of reading it out, and the highlight\'s first word is said in it, so the highlight lights up as the voice says it. A line talks about what its scene shows while it plays, never about something the video does not show: a scene that types starts its line as the typing starts, so it says first what is typed and only then what comes of it, and a line never promises a result no screen shows. A scene\'s caption and its line make the same point, the caption in fewer words: when you change one, change the other, so the screen never claims what the voice does not. A spoken number is the one a screen shows; only in speech you may round it to a round figure within 5% after "almost" or "over" (4,931 becomes "almost 5,000"). Captions and the screen keep the exact number.',
             ...(voice?.music
               ? [
                   'Give "music": a prompt for an instrumental score under the voice (genre, mood, tempo, instruments), with no lyrics, no artist and no song name.',
@@ -369,7 +369,7 @@ export async function runMakeVideo(
       if ('silent' in spoken) warnings.push(spoken.silent)
       else {
         narration = spoken.narration
-        const t = timeline(script, narration.spoken)
+        const t = narratedTimeline(script, shots, narration.spoken)
         const starts = [t.voice!.hook, ...t.voice!.scenes, t.voice!.close]
         let music: string | undefined
         if (voice!.music && script.music) {

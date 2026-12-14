@@ -100,6 +100,8 @@ const CAPTION_OVERLAP = 0
 const STATE_DISSOLVE = 0.15
 /** The film ends on the logo alone for this long (35 of 35 silent launch films do, at least 2 s). */
 export const LOGO_SECONDS = 2.4
+/** The close card fades in over the last screen this long before its text starts. */
+const CLOSE_TEXT_DELAY = 0.15
 export const MIN_SCENES = 3
 /** Room around the spotlit element, in capture pixels. */
 const MARK_PAD = 12
@@ -502,24 +504,78 @@ export type SpokenLengths = { hook?: number; scenes: (number | undefined)[]; clo
 /** A line starts this long into its part, and its part lasts this long after the line ends. */
 const VOICE_LEAD = 0.3
 const VOICE_AIR = 0.3
+/** A narrated scene with a short line still stays this long, so its caption can be read. */
+const NARRATED_MIN_SECONDS = 2.4
 /** The time a part needs for its spoken line, or 0 without one. */
 const spokenNeed = (seconds?: number) => (seconds ? VOICE_LEAD + seconds + VOICE_AIR : 0)
 
-export function timeline(script: VideoScript, spoken?: SpokenLengths): Timeline {
+/**
+ * The timeline of a narrated video: a typing scene's line starts with its typing, which comes once
+ * the camera has landed. Landings differ by ratio and the soundtrack is shared, so each scene takes
+ * its latest landing across the ratios. Pans do not depend on the timeline, so one draft is enough.
+ */
+export function narratedTimeline(
+  script: VideoScript,
+  shots: Shot[],
+  spoken: SpokenLengths,
+): Timeline {
+  const draft = timeline(script, spoken)
+  const ratios = Object.keys(FRAME) as Ratio[]
+  const byRatio = ratios.map((r) => cameraMoves(script, shots, r, draft).marks)
+  const landings = script.scenes.map((_, i) => {
+    const from = i === 0 ? draft.hook.end : draft.scenes[i]!.start
+    const landed = byRatio.flatMap((marks) => marks.filter((m) => m.scene === i + 1))
+    return landed.length ? Math.max(...landed.map((m) => m.at - from)) : PAN_MAX
+  })
+  return timeline(script, spoken, landings)
+}
+
+/**
+ * When each part starts and ends. `landings` is, per scene, how long after its place in the
+ * timeline the camera lands (the longest pan when not given).
+ */
+export function timeline(
+  script: VideoScript,
+  spoken?: SpokenLengths,
+  landings?: number[],
+): Timeline {
   const hookText = script.hook.join(' ')
   // The hook is fully there at frame 0: no fade in, so the first frame is never blank.
   const hookEnd = tenth(Math.max(readSeconds(hookText) + TEXT_OUT + 0.35, spokenNeed(spoken?.hook)))
   const hook = { id: 'hook', text: hookText, start: 0, end: hookEnd, in: 0, out: TEXT_OUT }
   let at = hookEnd
+  const voiceStarts: number[] = []
   const scenes = script.scenes.map((scene, i) => {
     const base = Math.max(3, TEXT_IN + readSeconds(scene.caption) + TEXT_OUT + 0.4)
     // A tap or typing comes after the camera lands, so the scene leaves room for the longest pan.
     const acting = actingSeconds(scene)
     const silent = acting ? Math.max(base + acting, PAN_MAX + LAND_PAUSE + acting + TEXT_OUT) : base
-    const duration = Math.ceil(Math.max(silent, spokenNeed(spoken?.scenes[i])) * 10) / 10
+    const captionStart = tenth(at - CAPTION_OVERLAP)
+    const line = spoken?.scenes[i]
+    let duration: number
+    if (line) {
+      // A narrated scene lasts its line, not its silent reading time: a long still tail after the
+      // voice stops reads as a frozen video. A typing scene starts its line with the typing, so it
+      // says what is typed while it is typed and what comes of it after: in render 15 "you are in
+      // the first wave" played before the typing ended, and in render 16 a line that waited for the
+      // longest pan left 3 s with no voice.
+      const voiceAt = acting
+        ? Math.ceil(
+            (tenth(tenth(tenth(at + (landings?.[i] ?? PAN_MAX)) + LAND_PAUSE) + TOUCH_TRAVEL) +
+              TYPE_AFTER_TAP) *
+              10 -
+              1e-6,
+          ) / 10
+        : tenth(captionStart + VOICE_LEAD)
+      voiceStarts.push(voiceAt)
+      const needs = acting ? PAN_MAX + LAND_PAUSE + acting + TEXT_OUT : NARRATED_MIN_SECONDS
+      duration = Math.ceil(Math.max(needs, voiceAt + line + VOICE_AIR - at) * 10) / 10
+    } else {
+      voiceStarts.push(tenth(captionStart + VOICE_LEAD))
+      duration = Math.ceil(silent * 10) / 10
+    }
     const start = i === 0 ? 0 : at
     const end = tenth(at + duration)
-    const captionStart = tenth(at - CAPTION_OVERLAP)
     at = end
     return {
       id: `scene-${i + 1}`,
@@ -563,7 +619,7 @@ export function timeline(script: VideoScript, spoken?: SpokenLengths): Timeline 
       ? {
           voice: {
             hook: VOICE_LEAD,
-            scenes: scenes.map((sc) => tenth(sc.caption.start + VOICE_LEAD)),
+            scenes: voiceStarts,
             close: tenth(closeStart + VOICE_LEAD),
           },
         }
@@ -868,7 +924,7 @@ export function buildComposition(input: {
   const { script, ratio, siteHost, shots, narration } = input
   const { width, height } = RATIOS[ratio]
   const layout = LAYOUTS[ratio]
-  const t = timeline(script, narration?.spoken)
+  const t = narration ? narratedTimeline(script, shots, narration.spoken) : timeline(script)
   const look = input.brand ? brandLook(input.brand) : modelLook(script)
   const { ground, ink, accent } = look.palette
   const { moves, marks } = cameraMoves(script, shots, ratio, t)
@@ -877,6 +933,11 @@ export function buildComposition(input: {
     `left:${Math.round(r.x)}px;top:${Math.round(r.y)}px;width:${Math.round(r.w)}px;height:${Math.round(r.h)}px`
   const hookPx = hookSize(layout, script.hook)
   const cardEnd = t.close.start + TEXT_IN
+  // The logo comes in once the close text has gone: together, their letters crossed for six frames
+  // in render 16. The ground between them is the same colour, so the gap shows no blank frame.
+  const logoIn = t.close.end
+  // The close text comes in once its card has mostly covered the last screen, never over it.
+  const closeText = Math.round((t.close.start + CLOSE_TEXT_DELAY) * 100) / 100
 
   const layers = used
     .map(
@@ -948,8 +1009,15 @@ export function buildComposition(input: {
   const markMotion = marks
     .map((m) => {
       const end = t.scenes[m.scene - 1]!.end
+      // After a spotlight on the same screen, this one comes in as that one goes, so the page
+      // stays dimmed through the move and only the ring changes place: in render 16 the dim lifted
+      // during the pan and lit a bright button for a moment.
+      const before = marks.find((o) => o.scene === m.scene - 1 && o.layer === m.layer)
+      const fadeIn = before
+        ? `      tl.fromTo('#mark-${m.scene}', { opacity: 0 }, { opacity: 1, duration: ${TEXT_OUT}, ease: 'power2.out', immediateRender: false }, ${tenth(t.scenes[before.scene - 1]!.end - TEXT_OUT)})`
+        : `      tl.fromTo('#mark-${m.scene}', { opacity: 0 }, { opacity: 1, duration: 0.2, ease: 'power2.out', immediateRender: false }, ${m.at})`
       return [
-        `      tl.fromTo('#mark-${m.scene}', { opacity: 0 }, { opacity: 1, duration: 0.2, ease: 'power2.out', immediateRender: false }, ${m.at})`,
+        fadeIn,
         `      tl.to('#mark-${m.scene}', { opacity: 0, duration: 0.25, ease: 'power2.in' }, ${tenth(end - TEXT_OUT)})`,
       ].join('\n')
     })
@@ -977,9 +1045,16 @@ export function buildComposition(input: {
             `      tl.set('#typed-${a.scene} .ch:nth-of-type(${k + 1})', { display: 'inline' }, ${Math.round((start + (k + 1) * perChar(typedText)) * 100) / 100})`,
           ),
         )
-        lines.push(
-          `      tl.to('#typed-${a.scene}', { opacity: 0, duration: 0.25, ease: 'power2.in' }, ${end})`,
-        )
+        // The text stays in its field while the video stays on this screen: render 15 dropped it at
+        // the scene's end, and the next scene showed the field empty again, as if the form had lost
+        // it. Only the caret goes, as the field loses focus; the text leaves with its screen.
+        lines.push(`      tl.set('#typed-${a.scene} .caret', { display: 'none' }, ${end})`)
+        const cut = script.scenes.findIndex((sc, k) => k >= a.scene && sc.shot !== a.layer)
+        if (cut >= 0) {
+          lines.push(
+            `      tl.to('#typed-${a.scene}', { opacity: 0, duration: ${STATE_DISSOLVE}, ease: 'power2.inOut' }, ${t.scenes[cut]!.start})`,
+          )
+        }
       }
       return lines.join('\n')
     })
@@ -1044,6 +1119,7 @@ ${look.fontHead ? `    ${look.fontHead}\n` : ''}    <style>
       .caption b { color: var(--accent); }
       .flat { position: absolute; inset: 0; background: var(--ground); display: flex; flex-direction: column;
               align-items: center; justify-content: center; text-align: center; gap: 40px; }
+      #logo { background: transparent; }
       .flat .inner { position: absolute; ${px(ratio === '9:16' ? { x: 120, y: 288, w: 768, h: 960 } : { x: 0, y: 0, w: width, h: height })};
                      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 40px; }
       .close .line { font-size: ${Math.round(layout.captionPx * 1.15)}px; font-weight: 800; line-height: 1.15; }
@@ -1072,7 +1148,7 @@ ${captions}
           <div class="host">${escapeHtml(siteHost)}</div>
         </div>
       </section>
-      <section id="logo" class="flat clip" data-start="${t.logo.start}" data-duration="${tenth(t.logo.end - t.logo.start)}" data-track-index="41">
+      <section id="logo" class="flat clip" data-start="${logoIn}" data-duration="${tenth(t.logo.end - logoIn)}" data-track-index="41">
         <div class="inner">${logoHtml(input)}</div>
       </section>
     </div>
@@ -1094,10 +1170,11 @@ ${markMotion}
 ${actMotion}
       tl.to('#hook', { opacity: 0, y: -30, duration: ${TEXT_OUT}, ease: 'power2.in' }, ${tenth(t.hook.end - TEXT_OUT)})
 ${captionMotion}
-      tl.from('#close .line', { opacity: 0, y: 30, duration: ${TEXT_IN}, ease: 'power3.out' }, ${t.close.start})
-      tl.from('#close .host', { opacity: 0, y: 20, duration: ${TEXT_IN}, ease: 'power3.out' }, ${tenth(t.close.start + 0.2)})
+      tl.fromTo('#close', { opacity: 0 }, { opacity: 1, duration: ${TEXT_IN}, ease: 'power2.out', immediateRender: false }, ${t.close.start})
+      tl.from('#close .line', { opacity: 0, y: 30, duration: ${TEXT_IN}, ease: 'power3.out' }, ${closeText})
+      tl.from('#close .host', { opacity: 0, y: 20, duration: ${TEXT_IN}, ease: 'power3.out' }, ${Math.round((closeText + 0.2) * 100) / 100})
       tl.to('#close .inner', { opacity: 0, duration: ${TEXT_OUT}, ease: 'power2.in' }, ${tenth(t.close.end - TEXT_OUT)})
-      tl.from('#logo .inner', { opacity: 0, scale: 0.96, duration: 0.4, ease: 'power3.out' }, ${t.logo.start})
+      tl.from('#logo .inner', { opacity: 0, scale: 0.96, duration: 0.4, ease: 'power3.out' }, ${logoIn})
       window.__timelines['main'] = tl
       tl.seek(0)
       render()
