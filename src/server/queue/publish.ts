@@ -17,6 +17,9 @@ export class PublishError extends Error {
 /** Publishes one card on one channel and returns where it can be seen. */
 export type Publisher = (card: {
   id: string
+  /** The card's project and the handle of the bot or agent that wrote it, when the account depends on them. */
+  projectId?: string
+  agent?: string
   title: string | null
   body: string
   media: { url: string; alt: string }[]

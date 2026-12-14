@@ -8,6 +8,12 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.46.0] - 2026-12-14
+
+### Added
+
+- A LinkedIn post written by a bot with a LinkedIn browser profile is published from that bot's Chrome, in the account signed in there, so a partner of the company can post from their own profile. Other LinkedIn posts still go through the API in the account connected on Setup. When the profile is signed out, the post fails with a message to sign in again rather than going out from another account. Posts with images still need the API (#206).
+
 ## [0.45.0] - 2026-12-14
 
 ### Added
@@ -1027,7 +1033,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.45.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.46.0...develop
+[0.46.0]: https://github.com/getloopscale/loopgtm/compare/v0.45.0...v0.46.0
 [0.45.0]: https://github.com/getloopscale/loopgtm/compare/v0.44.0...v0.45.0
 [0.44.0]: https://github.com/getloopscale/loopgtm/compare/v0.43.0...v0.44.0
 [0.43.0]: https://github.com/getloopscale/loopgtm/compare/v0.42.1...v0.43.0
