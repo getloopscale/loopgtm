@@ -10,7 +10,7 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ### Added
 
-- A bot that signs in to X in its browser can reply to other people's posts: queue_x_reply puts the reply in the approval queue with the post it answers, shown on the card in the queue and in Slack. Once the owner approves it, the bot's Chrome types it under the post. A project sends at most 4 replies a day, at least 12 minutes apart; a reply that comes too soon waits instead of failing, and every reply stops for a day once X shows a captcha or a lock (#PRNUM).
+- A bot that signs in to X in its browser can reply to other people's posts: queue_x_reply puts the reply in the approval queue with the post it answers, shown on the card in the queue and in Slack. Once the owner approves it, the bot's Chrome types it under the post. A project sends at most 4 replies a day, at least 12 minutes apart; a reply that comes too soon waits instead of failing, and every reply stops for a day once X shows a captcha or a lock (#224).
 
 ## [0.51.0] - 2026-12-14
 
