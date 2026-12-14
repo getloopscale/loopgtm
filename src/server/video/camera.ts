@@ -280,26 +280,30 @@ export function punchCamera(
   return undefined
 }
 
-/** How far a hold drifts at most and at least, in frame pixels: enough to read as alive, no more. */
-const DRIFT_MAX = 96
-const DRIFT_MIN = 16
+/** The boxes an edge of the screen runs through: an edge crossing one shows half of it. */
+function cutAt(view: Rect, boxes: Rect[]) {
+  const inside = (y: number, b: Rect) => y > b.y && y < b.y + b.h
+  return new Set(boxes.filter((b) => inside(view.y, b) || inside(view.y + view.h, b)))
+}
 
 /**
- * The camera a still scene drifts to while its caption reads: the same scale, a little further down
- * the page (or up, when the element would leave the screen), the element whole and the edges off
- * every line, at least as well as where it landed. Undefined when no such camera moves far enough.
+ * The camera a still scene drifts to while its caption reads: the same scale, between `least` and
+ * `most` frame pixels further down the page (or up, when the element would leave the screen),
+ * with the element whole, and cutting no line or element (a nav bar, a button) that the landing
+ * showed whole. Undefined when no such camera moves at least `least`.
  */
 export function driftCamera(
   layout: Layout,
   from: Camera,
   framed: Rect,
-  lines: Rect[],
+  boxes: Rect[],
   image: { width: number; height: number },
+  reach: { most: number; least: number },
 ): Camera | undefined {
   const view = viewport(layout, from)
-  const allowed = edgeCuts(view, lines)
-  const most = DRIFT_MAX / from.scale
-  const least = DRIFT_MIN / from.scale
+  const landed = cutAt(view, boxes)
+  const most = reach.most / from.scale
+  const least = reach.least / from.scale
   // Down moves the view down the page; it may go until the element's top meets the pad.
   const down = Math.min(most, framed.y - FRAME_PAD - view.y)
   const up = Math.min(most, view.y + view.h - FRAME_PAD - (framed.y + framed.h))
@@ -311,7 +315,7 @@ export function driftCamera(
       const moved = clampToCapture({ ...from, cy: from.cy + sign * d }, layout.card, image)
       const there = viewport(layout, moved)
       if (Math.abs(moved.cy - from.cy) < least || !contains(there, framed)) continue
-      if (edgeCuts(there, lines) <= allowed) return moved
+      if ([...cutAt(there, boxes)].every((b) => landed.has(b))) return moved
     }
   }
   return undefined
