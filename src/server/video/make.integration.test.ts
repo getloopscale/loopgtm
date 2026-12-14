@@ -304,6 +304,8 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
         async (prompt: { system: string }, _shots: Shot[], opts: { voice: boolean }) => {
           expect(opts.voice).toBe(true)
           expect(prompt.system).toContain('"hookSay"')
+          expect(prompt.system).toContain('says first what is typed')
+          expect(prompt.system).toContain('caption and its line make the same point')
           return voicedScript
         },
       )
