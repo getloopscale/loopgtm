@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Security
+
+- The bots' screen route no longer lists the screen software's folders to the signed-in owner. `/computer/` now opens the live screen, and any other folder under it answers 404 (#184).
+
 ## [0.40.2] - 2026-12-14
 
 ### Fixed

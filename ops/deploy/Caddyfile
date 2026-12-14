@@ -6,13 +6,22 @@
 	# A bot's screen (noVNC, ops/browser). The app answers whether the one asking is the signed-in
 	# owner and a bot's Chrome is on; anyone else gets its refusal and no frame.
 	handle_path /computer/* {
-		forward_auth app:3000 {
-			uri /api/computer/viewer-access
-			# The screen's WebSocket asks too; the check itself is a plain request.
-			header_up -Upgrade
-			header_up -Connection
+		# route keeps this order: Caddy would otherwise run redir and respond before forward_auth.
+		route {
+			forward_auth app:3000 {
+				uri /api/computer/viewer-access
+				# The screen's WebSocket asks too; the check itself is a plain request.
+				header_up -Upgrade
+				header_up -Connection
+			}
+			# websockify serves noVNC's folder and lists any directory with no index.html, and it
+			# has no switch to stop that. The root goes to the viewer page; other directories are
+			# not served at all.
+			redir / /computer/vnc.html?autoconnect=1&reconnect=1&reconnect_delay=1000&resize=scale&view_only=0&path=computer%2Fwebsockify 302
+			@directory path_regexp /$
+			respond @directory 404
+			reverse_proxy browser:6080
 		}
-		reverse_proxy browser:6080
 	}
 	reverse_proxy app:3000
 }
