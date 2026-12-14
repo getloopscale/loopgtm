@@ -1,0 +1,239 @@
+/**
+ * Replies on other people's X posts, typed by the Chrome of the bot that wrote them. X's API stops
+ * programmatic replies to posts that did not mention the account (since February 2026, as X's
+ * docs say), so the owner chose the browser, knowing X may lock or suspend an account that looks
+ * automated (decided 2026-12-11). The guardrails are his: only approved cards, at most four a day,
+ * spaced out, at a person's typing pace, and a full stop for a day once X asks the account for a
+ * check.
+ */
+import { and, desc, eq, gte, isNotNull } from 'drizzle-orm'
+import { chromium, type Page } from 'playwright-core'
+
+import { profileSite } from '../../shared/browser-profile'
+import { xStatus } from '../../shared/x-status'
+import { BrowserBusyError, type BrowserService } from '../browser/service'
+import type { Database } from '../db'
+import { bots, drafts } from '../db/schema'
+import { PublishError, PublishLaterError, type Publisher } from '../queue/publish'
+import { X_REPLIES_PER_DAY } from './drafts'
+
+/** Types `text` as a reply under the post at `postUrl`, on the Chrome at `endpoint`. */
+export type BrowserReplier = (input: {
+  endpoint: string
+  postUrl: string
+  text: string
+}) => Promise<{ externalUrl: string }>
+
+/** Raised when X shows a captcha, a lock or a sign-in wall instead of the post. Nothing was sent. */
+export class XBlockedError extends Error {
+  override name = 'XBlockedError'
+}
+
+/** Raised by a replier that stopped before pressing Reply, so X has nothing from it. */
+export class NoReplySentError extends Error {
+  override name = 'NoReplySentError'
+}
+
+/** Replies of one project at least this far apart, plus a random wait, so they do not come in a burst. */
+const MIN_GAP_MS = 12 * 60_000
+const MAX_JITTER_MS = 6 * 60_000
+const DAY_MS = 86_400_000
+/** How a card failed because X asked for a check starts; later replies look for it. */
+const BLOCKED = 'X asked the account for a check'
+
+export type XReplyDeps = {
+  db: Database
+  service: BrowserService | null
+  reply?: BrowserReplier
+  now?: () => Date
+  /** The random wait added to the gap, in milliseconds. */
+  jitter?: () => number
+}
+
+const refused = (message: string, retryable = false) =>
+  new PublishError(message, { created: false, retryable })
+
+export function xReplyPublisher(deps: XReplyDeps): Publisher {
+  return async (card) => {
+    const now = (deps.now ?? (() => new Date()))()
+    if (!card.projectId || !card.agent)
+      throw refused('An X reply needs the project and the bot that wrote it')
+    const target = xStatus(typeof card.payload?.replyTo === 'string' ? card.payload.replyTo : '')
+    if (!target) throw refused('The card does not say which post on X it replies to')
+    const [bot] = await deps.db
+      .select({ id: bots.id, profile: bots.browserProfile })
+      .from(bots)
+      .where(and(eq(bots.projectId, card.projectId), eq(bots.handle, card.agent)))
+    const profile = bot?.profile
+    if (!bot || !profile || profileSite(profile) !== 'x') {
+      throw refused(
+        `@${card.agent} has no X browser profile, and replies go out only from a bot's browser`,
+      )
+    }
+
+    const dayAgo = new Date(now.getTime() - DAY_MS)
+    const recent = await deps.db
+      .select({ status: drafts.status, error: drafts.error, publishedAt: drafts.publishedAt })
+      .from(drafts)
+      .where(
+        and(
+          eq(drafts.projectId, card.projectId),
+          eq(drafts.channel, 'x-reply'),
+          gte(drafts.createdAt, dayAgo),
+        ),
+      )
+      .orderBy(desc(drafts.createdAt))
+    const block = recent.find((r) => r.status === 'failed' && r.error?.startsWith(BLOCKED))
+    if (block) {
+      throw refused(
+        `Replies are paused for a day because ${block.error?.charAt(0).toLowerCase()}${block.error?.slice(1)}`,
+      )
+    }
+    const published = (
+      await deps.db
+        .select({ at: drafts.publishedAt })
+        .from(drafts)
+        .where(
+          and(
+            eq(drafts.projectId, card.projectId),
+            eq(drafts.channel, 'x-reply'),
+            isNotNull(drafts.publishedAt),
+            gte(drafts.publishedAt, dayAgo),
+          ),
+        )
+        .orderBy(drafts.publishedAt)
+    ).flatMap((r) => (r.at ? [r.at] : []))
+    if (published.length >= X_REPLIES_PER_DAY) {
+      throw new PublishLaterError(
+        `${X_REPLIES_PER_DAY} replies went out in the last 24 hours; this one waits for the oldest to turn a day old`,
+        new Date(published[0]!.getTime() + DAY_MS),
+      )
+    }
+    const last = published.at(-1)
+    if (last && now.getTime() - last.getTime() < MIN_GAP_MS) {
+      const jitter = (deps.jitter ?? (() => Math.random() * MAX_JITTER_MS))()
+      throw new PublishLaterError(
+        'The last reply went out a few minutes ago; this one waits so replies do not come in a burst',
+        new Date(last.getTime() + MIN_GAP_MS + jitter),
+      )
+    }
+
+    if (!deps.service) throw refused('This instance has no browser for the bots')
+    if (!(await deps.service.signedIn(profile, 'x'))) {
+      throw refused(
+        `The X account in the browser profile ${profile} is signed out: sign in again on @${card.agent}'s Computer tab`,
+      )
+    }
+    try {
+      await deps.service.start(bot.id, 'agent', profile)
+    } catch (error) {
+      if (error instanceof BrowserBusyError)
+        throw refused(`The bots' Chrome is busy: ${error.message}`, true)
+      throw error
+    }
+    try {
+      return await (deps.reply ?? browserReplier)({
+        endpoint: await deps.service.cdpEndpoint(),
+        postUrl: target.url,
+        text: card.body,
+      })
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      console.error(
+        JSON.stringify({ event: 'x_browser_reply_failed', cardId: card.id, profile, message }),
+      )
+      if (error instanceof XBlockedError) {
+        throw refused(
+          `${BLOCKED} (${message}); sign in on @${card.agent}'s Computer tab and clear it`,
+        )
+      }
+      if (error instanceof NoReplySentError) throw refused(`The browser sent nothing: ${message}`)
+      throw new PublishError(
+        `The browser failed after pressing Reply (${message}); check the account's replies before publishing again`,
+        { created: 'unknown' },
+      )
+    } finally {
+      await deps.service.stop()
+    }
+  }
+}
+
+const pause = (page: Page, min: number, max: number) =>
+  page.waitForTimeout(min + Math.random() * (max - min))
+
+const WALL = /\/(account\/access|i\/flow\/login|login)\b/
+const WALL_TEXT =
+  /unusual activity|account (is|has been) (temporarily )?locked|account is suspended|verify you are human|atividade incomum|conta (está|foi) (temporariamente )?bloqueada|conta (está|foi) suspensa/i
+
+/** Raises XBlockedError when X shows anything but the post a person would see. */
+async function checkWall(page: Page) {
+  if (WALL.test(new URL(page.url()).pathname)) {
+    throw new XBlockedError(`X sent the browser to ${page.url()}`)
+  }
+  if ((await page.locator('iframe[src*="arkoselabs"], iframe[src*="captcha"]').count()) > 0) {
+    throw new XBlockedError('X shows a captcha')
+  }
+  const text = await page
+    .locator('body')
+    .innerText({ timeout: 5_000 })
+    .catch(() => '')
+  const wall = WALL_TEXT.exec(text)
+  if (wall) throw new XBlockedError(`X says "${wall[0]}"`)
+}
+
+/** Opens the post, types the reply at a person's pace, presses Reply and reads the new post's address. */
+export const browserReplier: BrowserReplier = async ({ endpoint, postUrl, text }) => {
+  const browser = await chromium.connectOverCDP(endpoint)
+  try {
+    const context = browser.contexts()[0] ?? (await browser.newContext())
+    const page = await context.newPage()
+    try {
+      await page.goto(postUrl, { waitUntil: 'domcontentloaded', timeout: 60_000 })
+      await pause(page, 2_000, 5_000)
+      await checkWall(page)
+      try {
+        await page.locator('[data-testid="tweet"]').first().waitFor({ timeout: 30_000 })
+      } catch (error) {
+        throw new NoReplySentError(`${postUrl} shows no post; it may be deleted or private`, {
+          cause: error,
+        })
+      }
+      const box = page.locator('[data-testid="tweetTextarea_0"]').first()
+      try {
+        await box.click({ timeout: 15_000 })
+      } catch (error) {
+        throw new NoReplySentError(`${postUrl} shows no reply box; replies may be limited`, {
+          cause: error,
+        })
+      }
+      await pause(page, 800, 2_000)
+      const lines = text.split('\n')
+      for (const [i, line] of lines.entries()) {
+        if (line) await page.keyboard.type(line, { delay: 40 + Math.random() * 50 })
+        if (i < lines.length - 1) await page.keyboard.press('Shift+Enter')
+      }
+      await pause(page, 1_500, 4_000)
+      await checkWall(page)
+      const send = page.locator('[data-testid="tweetButtonInline"]').first()
+      try {
+        await send.waitFor({ timeout: 10_000 })
+        if (await send.isDisabled()) throw new Error('the Reply button stays disabled')
+      } catch (error) {
+        throw new NoReplySentError(
+          `The Reply button could not be pressed: ${error instanceof Error ? error.message : String(error)}`,
+          { cause: error },
+        )
+      }
+      await send.click()
+      const view = page.locator('[data-testid="toast"] a[href*="/status/"]').first()
+      await view.waitFor({ timeout: 20_000 })
+      const href = await view.getAttribute('href')
+      if (!href) throw new Error('the confirmation has no link to the reply')
+      return { externalUrl: new URL(href, 'https://x.com').toString() }
+    } finally {
+      await page.close()
+    }
+  } finally {
+    await browser.close()
+  }
+}

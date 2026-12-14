@@ -399,6 +399,7 @@ export const ptBR: Copy = {
     confirmSkip: 'Pular o card',
     rationale: 'Por que o agente escreveu',
     firstComment: 'Primeiro comentário, publicado logo depois do post',
+    replyTo: 'Responde a',
     media: 'Imagens',
     written: 'Escrito',
     scheduledFor: 'Sai em',

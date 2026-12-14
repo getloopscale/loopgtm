@@ -21,6 +21,7 @@ import type { ProjectLanguage } from '../team/store'
 
 import { videoMediaUrl, type VideoRatio } from '../../shared/card-media'
 import { joinThread, postIssues } from '../../shared/limits'
+import { xStatus } from '../../shared/x-status'
 
 import { postsWithMetrics } from './metrics'
 
@@ -531,6 +532,72 @@ export async function queueXPost(
     body: card.body,
     payload: card.payload,
     rationale: card.rationale,
+  })
+}
+
+/** An X reply a bot wrote that cannot go to the queue; the message says what to fix. */
+export class XReplyError extends Error {
+  override readonly name = 'XReplyError'
+}
+
+/**
+ * Replies a project's bots may queue in a day, and publish (`social/x-reply.ts`): the owner accepted
+ * the risk of replying from the browser with this cap (decided 2026-12-11).
+ */
+export const X_REPLIES_PER_DAY = 4
+
+/**
+ * Puts a reply a bot wrote to someone's post on X in the approval queue, under the bot. A reply is
+ * one post with no link and no hashtag, one per post, and at most four a day. Nothing is sent here;
+ * the bot's browser posts it once the owner approves (`social/x-reply.ts`).
+ */
+export async function queueXReply(
+  db: Database,
+  input: { projectId: string; agent: string; postUrl: string; reply: string; rationale: string },
+  now = new Date(),
+) {
+  const target = xStatus(input.postUrl)
+  if (!target) {
+    throw new XReplyError(
+      `${input.postUrl} is not one post on X; give its address, as https://x.com/<account>/status/<id>`,
+    )
+  }
+  const text = input.reply.trim()
+  const issues = [
+    ...postIssues('x-reply', text),
+    ...(twitter.extractUrls(text).length || /https?:\/\//i.test(text)
+      ? ['A reply carries no link']
+      : []),
+    ...(twitter.extractHashtags(text).length ? ['A reply carries no hashtag'] : []),
+  ]
+  if (issues.length) throw new XReplyError(issues.join('; '))
+  const recent = await db
+    .select({ payload: drafts.payload, status: drafts.status })
+    .from(drafts)
+    .where(
+      and(
+        eq(drafts.projectId, input.projectId),
+        eq(drafts.channel, 'x-reply'),
+        gte(drafts.createdAt, new Date(now.getTime() - 86_400_000)),
+      ),
+    )
+  const live = recent.filter((r) => r.status !== 'skipped')
+  if (live.some((r) => r.payload.replyTo === target.url)) {
+    throw new XReplyError(`There is already a reply to ${target.url} in the queue`)
+  }
+  if (live.length >= X_REPLIES_PER_DAY) {
+    throw new XReplyError(
+      `${X_REPLIES_PER_DAY} replies were queued in the last 24 hours, the most a day allows; pick the best ones and try tomorrow`,
+    )
+  }
+  return addDraft(db, {
+    projectId: input.projectId,
+    agent: input.agent,
+    channel: 'x-reply',
+    title: `Reply to @${target.user}`,
+    body: text,
+    payload: { replyTo: target.url },
+    rationale: input.rationale,
   })
 }
 

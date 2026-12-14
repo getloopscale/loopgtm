@@ -66,6 +66,8 @@ export function slackCardMessage(
 ): { text: string; blocks: CardBlock[] } {
   const brand = card.channel === BRAND_CHANNEL
   const agenda = cardAgenda(card)
+  // A reply is no post of its own; the owner reads where it goes as plain words.
+  const where = card.channel === 'x-reply' ? 'X' : card.channel
   const what = card.title
     ? `*${card.title}*`
     : brand
@@ -80,8 +82,8 @@ export function slackCardMessage(
         ? `*${opts.sender}*: still waiting for you, a brand kit change for ${card.projectName}.`
         : `*${opts.sender}*: ${what} for ${card.projectName}. The kit changes only when you tap Publish; the previews are in the queue.`
       : opts.reminder
-        ? `*${opts.sender}*: still waiting for you, ${what.charAt(0).toLowerCase()}${what.slice(1)} for ${card.projectName} on ${card.channel}.`
-        : `*${opts.sender}*: ${what} for ${card.projectName} is ready for ${card.channel}. It goes out only when you tap Publish.`
+        ? `*${opts.sender}*: still waiting for you, ${what.charAt(0).toLowerCase()}${what.slice(1)} for ${card.projectName} on ${where}.`
+        : `*${opts.sender}*: ${what} for ${card.projectName} is ready to go out on ${where}. It goes out only when you tap Publish.`
   const blocks: CardBlock[] = [{ type: 'section', text: { type: 'mrkdwn', text: head } }]
   if (card.article) {
     blocks.push({
@@ -93,6 +95,13 @@ export function slackCardMessage(
     type: 'section',
     text: { type: 'mrkdwn', text: fit(quote(card.body), SECTION_MAX) },
   })
+  const replyTo = card.channel === 'x-reply' ? card.payload?.replyTo : undefined
+  if (typeof replyTo === 'string') {
+    blocks.push({
+      type: 'context',
+      elements: [{ type: 'mrkdwn', text: `Replies to: ${replyTo}` }],
+    })
+  }
   const comment = card.channel === 'linkedin' ? card.payload?.comment : undefined
   if (typeof comment === 'string') {
     blocks.push({

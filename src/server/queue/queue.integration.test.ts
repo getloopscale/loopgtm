@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import type { Database } from '../db'
 import * as schema from '../db/schema'
-import { PublishError } from './publish'
+import { PublishError, PublishLaterError } from './publish'
 import {
   addDraft,
   approveForAutopilot,
@@ -153,6 +153,24 @@ describe.skipIf(!url)('the approval queue in Postgres', () => {
     expect(await statusOf(unknown.id)).toMatchObject({
       status: 'needs_check',
       error: 'socket hang up',
+    })
+  })
+
+  it('moves a card the platform asked to hold to the time it gave, without using up an attempt', async () => {
+    const paced = await card()
+    await decideDraft(db, enqueue, paced.id, { action: 'approve' })
+    const at = new Date(Date.now() + 10 * 60_000)
+
+    const outcome = await publishDraft(db, paced.id, 1, async () => {
+      throw new PublishLaterError('the last reply went out 2 minutes ago', at)
+    })
+
+    expect(outcome).toEqual({ state: 'later', at })
+    expect(await statusOf(paced.id)).toMatchObject({
+      status: 'scheduled',
+      scheduledFor: at,
+      publishAttempts: 0,
+      error: 'the last reply went out 2 minutes ago',
     })
   })
 

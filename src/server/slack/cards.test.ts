@@ -53,6 +53,24 @@ describe('a social card sent to the owner in Slack', () => {
     })
   })
 
+  it('shows the post on X a reply answers, so it is approved with what it answers', () => {
+    const message = slackCardMessage(
+      {
+        ...card,
+        channel: 'x-reply',
+        title: 'Reply to @someone',
+        article: null,
+        payload: { replyTo: 'https://x.com/someone/status/100' },
+      },
+      { sender: 'Luis', queueUrl: 'https://gtm.example/queue' },
+    )
+    expect(message.text).toContain('ready to go out on X')
+    expect(message.blocks).toContainEqual({
+      type: 'context',
+      elements: [{ type: 'mrkdwn', text: 'Replies to: https://x.com/someone/status/100' }],
+    })
+  })
+
   it('says a brand card changes the kit on Publish, and links its previews', () => {
     const brand: SlackCard = {
       ...card,

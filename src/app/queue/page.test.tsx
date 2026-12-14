@@ -140,6 +140,26 @@ describe('the queue page', () => {
     expect(line?.textContent).toBe(`${en.queue.firstComment}: https://acme.dev/blog/deploys/`)
   })
 
+  it('links the post on X a reply answers', async () => {
+    const reply: QueueEntry = {
+      ...entry(
+        draft('r1', 'draft', {
+          channel: 'x-reply',
+          title: 'Reply to @someone',
+          body: 'Same here.',
+        }),
+      ),
+      replyTo: 'https://x.com/someone/status/100',
+    }
+    serve({ 'GET /api/queue': { body: [reply] } })
+    mount()
+    const card = within(await section(en.queue.waiting))
+    expect(
+      card.getByRole('link', { name: 'https://x.com/someone/status/100' }).getAttribute('href'),
+    ).toBe('https://x.com/someone/status/100')
+    expect(card.getByText(en.queue.replyTo, { exact: false })).toBeDefined()
+  })
+
   it('plays the video a LinkedIn post carries, so the owner approves what will be posted', async () => {
     const url =
       '/api/projects/00000000-0000-4000-8000-0000000000bb/videos/00000000-0000-4000-8000-0000000000aa?ratio=1:1'

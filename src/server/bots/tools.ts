@@ -7,7 +7,15 @@ import { getDb } from '../db'
 import { jobBackend } from '../db/job-backend'
 import { videos } from '../db/schema'
 import { botMemory } from '../memory/default'
-import { LinkedinPostError, queueLinkedinPost, queueXPost, XPostError } from '../social/drafts'
+import {
+  LinkedinPostError,
+  queueLinkedinPost,
+  queueXPost,
+  queueXReply,
+  X_REPLIES_PER_DAY,
+  XPostError,
+  XReplyError,
+} from '../social/drafts'
 import { handOff, HandOffError } from './handoff'
 import { createRoutine, INSTRUCTION_MAX, listRoutines, RoutineError } from './routines'
 import { BotError, BotNotFoundError, updateBot, type Bot } from './store'
@@ -221,6 +229,47 @@ export function queueXPostTool(bot: Pick<Bot, 'projectId' | 'handle'>) {
       } catch (error) {
         if (error instanceof XPostError)
           return `Not queued: ${error.message}. Fix it and try again.`
+        throw error
+      }
+    })
+    .build()
+}
+
+/**
+ * The tool a bot answers someone's post on X with: the reply goes to the approval queue, and once
+ * the owner approves it the bot's browser types it under the post (`social/x-reply.ts`).
+ */
+export function queueXReplyTool(bot: Pick<Bot, 'projectId' | 'handle'>) {
+  return tool('queue_x_reply')
+    .describe(
+      `Put a reply you wrote to someone else's post on X in the approval queue. Once the owner approves it, your browser posts it under that post. At most ${X_REPLIES_PER_DAY} replies a day and one per post. A reply is one post of at most 280 characters with no link and no hashtag: add something the post did not say (a number you measured, what you tried, a sharp question), never praise alone or a pitch.`,
+    )
+    .input(
+      z.object({
+        postUrl: z
+          .string()
+          .min(1)
+          .describe('The address of the post you answer, as https://x.com/<account>/status/<id>.'),
+        reply: z.string().min(1).describe('The text of the reply.'),
+        rationale: z
+          .string()
+          .min(1)
+          .max(400)
+          .describe('Why this post, and what the reply adds to it.'),
+      }),
+    )
+    .execute(async ({ postUrl, reply, rationale }) => {
+      try {
+        const card = await queueXReply(getDb(), {
+          projectId: bot.projectId,
+          agent: bot.handle,
+          postUrl,
+          reply,
+          rationale,
+        })
+        return `Queued for approval (card ${card.id}).`
+      } catch (error) {
+        if (error instanceof XReplyError) return `Not queued: ${error.message}.`
         throw error
       }
     })
