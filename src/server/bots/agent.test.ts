@@ -228,6 +228,14 @@ describe('the tool that lists the videos a bot may attach', () => {
   })
 })
 
+describe("the tool that reads the team's last day", () => {
+  it('is in the turn of a bot given team_day', () => {
+    const reporter = bot('quill', { tools: [...bot('quill').tools, 'team_day'] })
+    expect(turnTools(reporter, 'app', 0).map((t) => t.name)).toContain('team_day')
+    expect(turnTools(bot('quill'), 'app', 0).map((t) => t.name)).not.toContain('team_day')
+  })
+})
+
 describe('the tool that queues a reply on X', () => {
   it('comes with queue_x_post for a bot that signs in to X in its browser', () => {
     const x = bot('quill', {

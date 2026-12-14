@@ -8,6 +8,12 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.53.0] - 2026-12-14
+
+### Added
+
+- A bot given team_day reads what the team did in the last 24 hours from the database: the cards published with their links, the cards waiting for the owner, the cards that failed or need a check, the articles, and every routine run with its answer or error. A daily report can state facts and name a routine that did not do its job (#227).
+
 ## [0.52.0] - 2026-12-14
 
 ### Added
@@ -1073,7 +1079,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.52.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.53.0...develop
+[0.53.0]: https://github.com/getloopscale/loopgtm/compare/v0.52.0...v0.53.0
 [0.52.0]: https://github.com/getloopscale/loopgtm/compare/v0.51.0...v0.52.0
 [0.51.0]: https://github.com/getloopscale/loopgtm/compare/v0.50.0...v0.51.0
 [0.50.0]: https://github.com/getloopscale/loopgtm/compare/v0.49.0...v0.50.0
