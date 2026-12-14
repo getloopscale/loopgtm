@@ -32,6 +32,8 @@ export default defineJob('publish-draft', {
       }
       return publish({
         id: card.id,
+        projectId: card.projectId,
+        agent: card.agent,
         title: card.title,
         body: card.body,
         media: card.media,

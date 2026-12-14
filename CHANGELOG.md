@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- A LinkedIn post written by a bot with a LinkedIn browser profile is published from that bot's Chrome, in the account signed in there, so a partner of the company can post from their own profile. Other LinkedIn posts still go through the API in the account connected on Setup. When the profile is signed out, the post fails with a message to sign in again rather than going out from another account. Posts with images still need the API (#PRNUM).
+
 ## [0.45.0] - 2026-12-14
 
 ### Added
