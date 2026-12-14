@@ -101,6 +101,27 @@ describe.skipIf(!url)('the X summary of a published blog article, in Postgres', 
     expect(card!.agent).toBe('talon')
   })
 
+  it('writes no LinkedIn summary when the project leaves its LinkedIn plan to the specialist', async () => {
+    await db
+      .update(schema.projects)
+      .set({ linkedinArticleSummaries: false })
+      .where(eq(schema.projects.id, project))
+    const write = vi.fn(async (_prompt: { system: string; message: string }) => [
+      { posts: ['We cut deploys.\n\n#devops #agents'], rationale: 'Blog: deploys' },
+    ])
+    try {
+      expect(await queueArticleSummary(db, article, 'linkedin', { signal, generate: write })).toBe(
+        0,
+      )
+    } finally {
+      await db
+        .update(schema.projects)
+        .set({ linkedinArticleSummaries: true })
+        .where(eq(schema.projects.id, project))
+    }
+    expect(write).not.toHaveBeenCalled()
+  })
+
   it('queues one LinkedIn post under the bot that writes LinkedIn posts, with the article in its first comment', async () => {
     await db.insert(schema.bots).values({
       projectId: project,

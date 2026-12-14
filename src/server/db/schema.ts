@@ -62,6 +62,11 @@ export const projects = pgTable(
      */
     linkedinPage: text('linkedin_page'),
     /**
+     * Whether each published article becomes a LinkedIn post on its own. Off, the LinkedIn
+     * specialist picks which articles to post about in its week plan (decided 2026-12-14).
+     */
+    linkedinArticleSummaries: boolean('linkedin_article_summaries').notNull().default(true),
+    /**
      * The signed-in app the video agent films besides the site, and the shared browser profile
      * the owner signed in to it with (ops/browser login mode). Both or neither.
      */

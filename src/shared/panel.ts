@@ -20,6 +20,8 @@ export type ProjectView = {
   linkedinLanguage: 'en' | 'pt-BR' | null
   /** The LinkedIn company page the bots post on, by the id or name in its address. */
   linkedinPage: string | null
+  /** Whether each published article becomes a LinkedIn post on its own. */
+  linkedinArticleSummaries: boolean
   /** What the signed-in person may do on it. */
   role: 'owner' | 'editor' | 'viewer'
   createdAt: string

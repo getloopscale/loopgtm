@@ -1040,6 +1040,7 @@ export const en = {
     linkedinPageHint:
       'The bots post here from their browser. Empty: on the profile signed in there.',
     savePage: 'Save page',
+    articleSummaries: 'Turn each published article into a LinkedIn post',
     sameAsProject: 'Same as the project',
     table: 'Team members',
     login: 'GitHub login',
