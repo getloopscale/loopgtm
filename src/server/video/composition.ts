@@ -141,8 +141,24 @@ const scriptLook = z.object({
     .optional(),
 })
 
-/** The words of a text that carry meaning: three letters or more, lower case. */
-const wordsOf = (text: string) => new Set(text.toLowerCase().match(/\p{L}{3,}/gu) ?? [])
+/** Short words that say nothing of the screen, in the languages videos are written in. */
+const FILLER = new Set(
+  (
+    'the and for with you your our one they them their this that from are its has have was were will can all any ' +
+    'seu sua seus suas que com para uma dos das nos nas por como isso este esta nosso nossa você vocês eles elas'
+  ).split(' '),
+)
+
+/**
+ * The words of a text that carry meaning: three letters or more, lower case, without filler, and
+ * without a plural "s", so "agents" on the screen and "agent" in a caption are one word.
+ */
+const wordsOf = (text: string) =>
+  new Set(
+    (text.toLowerCase().match(/\p{L}{3,}/gu) ?? [])
+      .filter((w) => !FILLER.has(w))
+      .map((w) => (w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w)),
+  )
 
 /**
  * Whether a caption mostly repeats the element it frames: more than 60% of its words are on the
@@ -631,24 +647,49 @@ export function cameraMoves(
     moves.push({ at: tenth(at), duration: tenth(duration), layer: shot.ref, cam, scene: i + 1 })
     marks.push({ scene: i + 1, layer: shot.ref, box: framed, at: tenth(at + duration) })
     last = cam
-    // An element alone in its row gets a slow move in once the camera has landed, so the scene
-    // does not sit still for its whole caption; a scene with typing keeps the field where it is.
-    if (scene.type || !aloneInRow(framed, shot)) return
     const lines = shot.lines?.length ? shot.lines : blocks
-    const start = tenth(at + duration + PUNCH_DELAY)
-    const closer = punchCamera(layout, cam, framed, lines, shot)
-    const travel = closer ? panSeconds(cam, closer, ratio) : 0
-    const length = Math.max(PUNCH_MIN_SECONDS, travel)
-    if (closer && travel > 0 && seg.end - (start + length) >= PUNCH_HOLD) {
-      moves.push({ at: start, duration: tenth(length), layer: shot.ref, cam: closer, scene: i + 1 })
-      last = closer
-      return
+    const landed = tenth(at + duration)
+    // A scene with typing keeps its field still until the typed text has held whole; the others
+    // start moving soon after landing.
+    let start = tenth(landed + PUNCH_DELAY)
+    if (scene.type) {
+      const press = tenth(tenth(landed + LAND_PAUSE) + TOUCH_TRAVEL)
+      const done = press + TYPE_AFTER_TAP + scene.type.length * perChar(scene.type)
+      start = Math.ceil((done + TYPE_HOLD) * 10) / 10
+    } else if (aloneInRow(framed, shot)) {
+      // An element alone in its row gets a slow move in, when one fits.
+      const closer = punchCamera(layout, cam, framed, lines, shot)
+      const travel = closer ? panSeconds(cam, closer, ratio) : 0
+      const length = Math.max(PUNCH_MIN_SECONDS, travel)
+      if (closer && travel > 0 && seg.end - (start + length) >= PUNCH_HOLD) {
+        moves.push({
+          at: start,
+          duration: tenth(length),
+          layer: shot.ref,
+          cam: closer,
+          scene: i + 1,
+        })
+        last = closer
+        return
+      }
     }
     // Otherwise, as on most phone pages where the text already spans the card, the page drifts
     // slowly under the caption instead of sitting still for it.
-    const drifted = driftCamera(layout, cam, framed, lines, shot)
     const drift = tenth(seg.end - DRIFT_END_GAP - start)
-    if (!drifted || drift < DRIFT_MIN_SECONDS) return
+    if (drift < DRIFT_MIN_SECONDS) return
+    // Slow enough to read through (at most DRIFT_PEAK px a frame at 1920 high, at the ease's peak),
+    // and long enough to read as meant rather than as jitter.
+    const at1920 = FRAME[ratio].height / 1920
+    const reach = {
+      most: Math.min(DRIFT_MAX_AT_1920, (DRIFT_PEAK_AT_1920 * FPS * drift) / EASE_PEAK) * at1920,
+      least: DRIFT_LEAST_AT_1920 * at1920,
+    }
+    const watched = [
+      ...lines,
+      ...shot.elements.flatMap((e) => (e.group ? [e.box, e.group] : [e.box])),
+    ]
+    const drifted = driftCamera(layout, cam, framed, watched, shot, reach)
+    if (!drifted) return
     moves.push({ at: start, duration: drift, layer: shot.ref, cam: drifted, scene: i + 1 })
     last = drifted
   })
@@ -662,6 +703,10 @@ const PUNCH_HOLD = 0.8
 /** A drift ends this long before its scene does, and is not worth doing in less than this. */
 const DRIFT_END_GAP = 0.1
 const DRIFT_MIN_SECONDS = 1.2
+/** A drift's reach in frame pixels at 1920 high: at most, at least, and its peak speed a frame. */
+const DRIFT_MAX_AT_1920 = 96
+const DRIFT_LEAST_AT_1920 = 30
+const DRIFT_PEAK_AT_1920 = 3
 
 /** Whether no other element of the capture sits beside the framed one, at the same height. */
 function aloneInRow(framed: Rect, shot: Shot) {
