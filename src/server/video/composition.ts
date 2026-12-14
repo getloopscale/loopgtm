@@ -23,7 +23,9 @@ import { BrandFontError } from '../images/brand-style'
 import {
   FRAME,
   LAYOUTS,
+  driftCamera,
   focusCamera,
+  punchCamera,
   snapToGaps,
   textColumn,
   viewport,
@@ -629,8 +631,46 @@ export function cameraMoves(
     moves.push({ at: tenth(at), duration: tenth(duration), layer: shot.ref, cam, scene: i + 1 })
     marks.push({ scene: i + 1, layer: shot.ref, box: framed, at: tenth(at + duration) })
     last = cam
+    // An element alone in its row gets a slow move in once the camera has landed, so the scene
+    // does not sit still for its whole caption; a scene with typing keeps the field where it is.
+    if (scene.type || !aloneInRow(framed, shot)) return
+    const lines = shot.lines?.length ? shot.lines : blocks
+    const start = tenth(at + duration + PUNCH_DELAY)
+    const closer = punchCamera(layout, cam, framed, lines, shot)
+    const travel = closer ? panSeconds(cam, closer, ratio) : 0
+    const length = Math.max(PUNCH_MIN_SECONDS, travel)
+    if (closer && travel > 0 && seg.end - (start + length) >= PUNCH_HOLD) {
+      moves.push({ at: start, duration: tenth(length), layer: shot.ref, cam: closer, scene: i + 1 })
+      last = closer
+      return
+    }
+    // Otherwise, as on most phone pages where the text already spans the card, the page drifts
+    // slowly under the caption instead of sitting still for it.
+    const drifted = driftCamera(layout, cam, framed, lines, shot)
+    const drift = tenth(seg.end - DRIFT_END_GAP - start)
+    if (!drifted || drift < DRIFT_MIN_SECONDS) return
+    moves.push({ at: start, duration: drift, layer: shot.ref, cam: drifted, scene: i + 1 })
+    last = drifted
   })
   return { moves, marks }
+}
+
+/** How long after landing a move in starts, how long it takes at least, and how long it then holds. */
+const PUNCH_DELAY = 0.4
+const PUNCH_MIN_SECONDS = 0.8
+const PUNCH_HOLD = 0.8
+/** A drift ends this long before its scene does, and is not worth doing in less than this. */
+const DRIFT_END_GAP = 0.1
+const DRIFT_MIN_SECONDS = 1.2
+
+/** Whether no other element of the capture sits beside the framed one, at the same height. */
+function aloneInRow(framed: Rect, shot: Shot) {
+  return !shot.elements.some(
+    ({ box: b }) =>
+      b.y < framed.y + framed.h &&
+      b.y + b.h > framed.y &&
+      (b.x + b.w <= framed.x || b.x >= framed.x + framed.w),
+  )
 }
 
 const overlaps = (a: Rect, b: Rect) =>

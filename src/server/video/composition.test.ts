@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { BrandKit } from '../../shared/brand'
 import { testKit } from '../brand/test-kit'
-import { LAYOUTS, inVerticalSafeArea, viewport } from './camera'
+import { LAYOUTS, MAX_SCALE, contains, inVerticalSafeArea, viewport } from './camera'
 import {
   CAMERA_EASE,
   RATIOS,
@@ -773,5 +773,149 @@ describe('the headline a video opens on', () => {
       scenes: [opening.scenes[1]!, opening.scenes[2]!, opening.scenes[0]!],
     }
     expect(scriptSchema([banned, other]).safeParse(later).success).toBe(true)
+  })
+})
+
+describe('a scene whose element stands alone in its row', () => {
+  /** A page: a narrow button alone in its row, and two cards side by side lower down. */
+  const page: Shot = {
+    ref: 'S1',
+    file: 'shot-1.png',
+    text: 'page',
+    width: 1296,
+    height: 9216,
+    elements: [
+      { id: 'S1.1', text: 'A heading at the top', box: { x: 48, y: 600, w: 1200, h: 200 } },
+      { id: 'S1.2', text: 'Start free', box: { x: 408, y: 1500, w: 480, h: 140 } },
+      { id: 'S1.3', text: 'Left card', box: { x: 48, y: 2400, w: 560, h: 160 } },
+      { id: 'S1.4', text: 'Right card', box: { x: 688, y: 2400, w: 560, h: 160 } },
+    ],
+  }
+  const run: VideoScript = {
+    ...script,
+    scenes: ['S1.1', 'S1.2', 'S1.3'].map((focus) => ({
+      shot: 'S1',
+      focus,
+      caption: 'A caption long enough to read.',
+    })),
+  }
+
+  for (const ratio of ['9:16', '1:1', '16:9'] as const) {
+    it(`moves in on it after landing, keeps it whole and holds before the scene ends (${ratio})`, () => {
+      const t = timeline(run)
+      const { moves } = cameraMoves(run, [page], ratio, t)
+      const [land, punch] = moves.filter((m) => m.scene === 2)
+      expect(punch, 'no punch-in').toBeDefined()
+      expect(punch!.at).toBeGreaterThanOrEqual(land!.at + land!.duration)
+      expect(punch!.cam.scale).toBeGreaterThan(land!.cam.scale)
+      expect(punch!.cam.scale).toBeLessThanOrEqual(MAX_SCALE)
+      expect(contains(viewport(LAYOUTS[ratio], punch!.cam), page.elements[1]!.box)).toBe(true)
+      expect(t.scenes[1]!.end - (punch!.at + punch!.duration)).toBeGreaterThanOrEqual(0.8)
+    })
+  }
+
+  it('backs off before a line the screen shows would run past its sides', () => {
+    // Full-width lines just above and below the button: any zoom in would cut them at the sides.
+    const tight: Shot = {
+      ...page,
+      lines: [
+        { x: 48, y: 1300, w: 1200, h: 60 },
+        page.elements[1]!.box,
+        { x: 48, y: 1780, w: 1200, h: 60 },
+      ],
+    }
+    for (const ratio of ['9:16', '1:1', '16:9'] as const) {
+      const { moves } = cameraMoves(run, [tight], ratio)
+      for (const m of moves.filter((m) => m.scene === 2)) {
+        const view = viewport(LAYOUTS[ratio], m.cam)
+        const cut = tight.lines!.filter(
+          (l) =>
+            l.y < view.y + view.h &&
+            l.y + l.h > view.y &&
+            (l.x < view.x - 1 || l.x + l.w > view.x + view.w + 1),
+        )
+        expect(cut, ratio).toEqual([])
+      }
+    }
+  })
+
+  it('does not move in on an element that shares its row', () => {
+    const { moves } = cameraMoves(run, [page], '9:16')
+    expect(moves.filter((m) => m.scene === 3)).toHaveLength(1)
+  })
+})
+
+describe('a scene the camera cannot move in on', () => {
+  /** A text page: full-width lines every 60 px, offered as three full-width elements. */
+  const lines = Array.from({ length: 140 }, (_, i) => ({ x: 48, y: 300 + i * 60, w: 1200, h: 36 }))
+  const page: Shot = {
+    ref: 'S1',
+    file: 'shot-1.png',
+    text: 'page',
+    width: 1296,
+    height: 9216,
+    elements: ['S1.1', 'S1.2', 'S1.3'].map((id, i) => ({
+      id,
+      text: `paragraph ${i + 1}`,
+      box: { x: 48, y: 1200 + i * 1200, w: 1200, h: 216 },
+    })),
+    lines,
+  }
+  const run: VideoScript = {
+    ...script,
+    scenes: ['S1.1', 'S1.2', 'S1.3'].map((focus) => ({
+      shot: 'S1',
+      focus,
+      caption: 'A caption long enough to read.',
+    })),
+  }
+
+  for (const ratio of ['9:16', '1:1', '16:9'] as const) {
+    it(`drifts slowly down the page while it holds, the element whole and no line cut (${ratio})`, () => {
+      const t = timeline(run)
+      const { moves } = cameraMoves(run, [page], ratio, t)
+      const [land, drift] = moves.filter((m) => m.scene === 2)
+      expect(drift, 'no drift').toBeDefined()
+      expect(drift!.at).toBeGreaterThanOrEqual(land!.at + land!.duration)
+      expect(drift!.at + drift!.duration).toBeLessThanOrEqual(t.scenes[1]!.end)
+      expect(drift!.cam.scale).toBe(land!.cam.scale)
+      expect(Math.abs(drift!.cam.cy - land!.cam.cy) * drift!.cam.scale).toBeGreaterThanOrEqual(16)
+      const view = viewport(LAYOUTS[ratio], drift!.cam)
+      expect(contains(view, page.elements[1]!.box)).toBe(true)
+      const cut = lines.filter(
+        (b) =>
+          (view.y > b.y && view.y < b.y + b.h) ||
+          (view.y + view.h > b.y && view.y + view.h < b.y + b.h),
+      )
+      expect(cut).toEqual([])
+    })
+  }
+
+  it('keeps a field still while text is typed into it', () => {
+    const typing: VideoScript = {
+      ...run,
+      scenes: run.scenes.map((s, i) => (i === 1 ? { ...s, type: 'hello there' } : s)),
+    }
+    const withField: Shot = {
+      ...page,
+      elements: page.elements.map((e, i) =>
+        i === 1
+          ? {
+              ...e,
+              kind: 'field' as const,
+              field: {
+                background: 'rgb(0, 0, 0)',
+                color: 'rgb(255, 255, 255)',
+                font: 'Inter',
+                fontPx: 48,
+                padPx: 24,
+              },
+            }
+          : e,
+      ),
+    }
+    expect(
+      cameraMoves(typing, [withField], '9:16').moves.filter((m) => m.scene === 2),
+    ).toHaveLength(1)
   })
 })

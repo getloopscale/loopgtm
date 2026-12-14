@@ -236,3 +236,83 @@ export function snapToGaps(
   }
   return best
 }
+
+/** A move in has to enlarge the element by at least this much, or it reads as a wobble. */
+const PUNCH_MIN_GAIN = 1.08
+
+/**
+ * The camera a scene moves in to once it has landed on an element alone in its row: as close as
+ * MAX_SCALE and FRAME_PAD allow, its edges between lines, and backed off until no line the screen
+ * shows runs past its sides (the words beside a zoom would be cut). Undefined when no such camera
+ * enlarges the element enough over `from`.
+ */
+export function punchCamera(
+  layout: Layout,
+  from: Camera,
+  framed: Rect,
+  lines: Rect[],
+  image: { width: number; height: number },
+): Camera | undefined {
+  const { card } = layout
+  const top = Math.min(
+    MAX_SCALE,
+    card.w / (framed.w + 2 * FRAME_PAD),
+    card.h / (framed.h + 2 * FRAME_PAD),
+  )
+  const bottom = from.scale * PUNCH_MIN_GAIN
+  for (let scale = top; scale >= bottom; scale -= 0.01) {
+    const centred = clampToCapture(
+      { cx: framed.x + framed.w / 2, cy: framed.y + framed.h / 2, scale },
+      card,
+      image,
+    )
+    const cam = snapToGaps(layout, centred, framed, lines, image)
+    const view = viewport(layout, cam)
+    if (!contains(view, framed)) continue
+    const sideCut = lines.some(
+      (l) =>
+        l.y < view.y + view.h &&
+        l.y + l.h > view.y &&
+        (l.x < view.x - 1 || l.x + l.w > view.x + view.w + 1),
+    )
+    if (!sideCut) return cam
+  }
+  return undefined
+}
+
+/** How far a hold drifts at most and at least, in frame pixels: enough to read as alive, no more. */
+const DRIFT_MAX = 96
+const DRIFT_MIN = 16
+
+/**
+ * The camera a still scene drifts to while its caption reads: the same scale, a little further down
+ * the page (or up, when the element would leave the screen), the element whole and the edges off
+ * every line, at least as well as where it landed. Undefined when no such camera moves far enough.
+ */
+export function driftCamera(
+  layout: Layout,
+  from: Camera,
+  framed: Rect,
+  lines: Rect[],
+  image: { width: number; height: number },
+): Camera | undefined {
+  const view = viewport(layout, from)
+  const allowed = edgeCuts(view, lines)
+  const most = DRIFT_MAX / from.scale
+  const least = DRIFT_MIN / from.scale
+  // Down moves the view down the page; it may go until the element's top meets the pad.
+  const down = Math.min(most, framed.y - FRAME_PAD - view.y)
+  const up = Math.min(most, view.y + view.h - FRAME_PAD - (framed.y + framed.h))
+  for (const [room, sign] of [
+    [down, 1],
+    [up, -1],
+  ] as const) {
+    for (let d = room; d >= least; d -= 2) {
+      const moved = clampToCapture({ ...from, cy: from.cy + sign * d }, layout.card, image)
+      const there = viewport(layout, moved)
+      if (Math.abs(moved.cy - from.cy) < least || !contains(there, framed)) continue
+      if (edgeCuts(there, lines) <= allowed) return moved
+    }
+  }
+  return undefined
+}
