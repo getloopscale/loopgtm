@@ -45,6 +45,12 @@ describe.skipIf(!hasFfmpeg)('the soundtrack of a narrated video', () => {
     await lavfi('sine=frequency=660:duration=1', 'line-2.mp3')
     await lavfi('anoisesrc=d=10:a=0.2', 'music.mp3')
     await lavfi('sine=frequency=120:duration=1.5', 'low-line.mp3')
+    // Short loud bursts over near silence, like syllables: a loudness pass alone lets their peaks
+    // through (-0.3 dBFS before the limiter; the real narration of render 15 reached -1.2).
+    await lavfi(
+      "anoisesrc=d=4:c=white:a=0.9,volume='if(lt(mod(t,0.3),0.06),1,0.03)':eval=frame",
+      'loud-line.mp3',
+    )
   })
 
   afterAll(async () => {
@@ -128,6 +134,28 @@ describe.skipIf(!hasFfmpeg)('the soundtrack of a narrated video', () => {
     const integrated = Number(/I:\s+(-?[\d.]+) LUFS/.exec(stderr.split('Summary:')[1]!)![1])
     expect(integrated).toBeGreaterThan(-16)
     expect(integrated).toBeLessThan(-12)
+  })
+
+  it('keeps the true peak at -1 dBTP or under, after the audio is encoded', async () => {
+    const out = join(dir, 'peak.mp4')
+    await mixSoundtrack({
+      video: join(dir, 'silent.mp4'),
+      soundtrack: { voice: [{ file: 'loud-line.mp3', at: 1 }], music: 'music.mp3' },
+      dir,
+      output: out,
+    })
+    const { stderr } = await run('ffmpeg', [
+      '-hide_banner',
+      '-i',
+      out,
+      '-af',
+      'ebur128=peak=true',
+      '-f',
+      'null',
+      '-',
+    ])
+    const peak = Number(/Peak:\s+(-?[\d.]+) dBFS/.exec(stderr.split('Summary:')[1]!)![1])
+    expect(peak).toBeLessThanOrEqual(-1)
   })
 
   it('refuses a line that starts past the end of the video', async () => {

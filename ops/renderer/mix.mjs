@@ -1,6 +1,6 @@
 // The soundtrack of a narrated video, mixed into the silent render with FFmpeg: each spoken line at
 // its time, an optional score under them that ducks while a line plays, and the whole mix brought to
-// -14 LUFS with peaks under -1.5 dBTP, the loudness the short-video feeds play at.
+// -14 LUFS with peaks under -1 dBTP, the loudness the short-video feeds play at.
 import { execFile } from 'node:child_process'
 import { rename } from 'node:fs/promises'
 import { basename, join } from 'node:path'
@@ -10,6 +10,11 @@ const run = promisify(execFile)
 
 /** Seconds the score fades out over at the end of the video. */
 const MUSIC_FADE_OUT = 1.5
+/**
+ * The limiter's ceiling as a linear level: -3 dBFS. AAC adds up to 1.6 dB on short loud bursts,
+ * so the encoded file stays under -1 dBTP, the ceiling the feeds ask for.
+ */
+const PEAK_LIMIT = 0.7
 /** The score's level under the narration, before ducking. */
 const MUSIC_GAIN = 0.35
 
@@ -80,7 +85,12 @@ export async function mixSoundtrack({ video, soundtrack, dir, output }) {
     )
     mixed = '[both]'
   }
-  parts.push(`${mixed}loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[out]`)
+  // loudnorm alone lets short loud syllables through (-1.2 dBFS on a real narration, against its
+  // -1.5 target), so a limiter at 4x the sample rate, to see the peaks between samples, holds them
+  // under with room for AAC.
+  parts.push(
+    `${mixed}loudnorm=I=-14:TP=-1.5:LRA=11,aresample=192000,alimiter=limit=${PEAK_LIMIT}:attack=1:release=50:level=disabled,aresample=48000[out]`,
+  )
   const tmp = `${output}.mixing.mp4`
   await run(
     'ffmpeg',
