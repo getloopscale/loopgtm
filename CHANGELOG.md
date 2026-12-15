@@ -8,6 +8,14 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- GitHub release webhook at `POST /api/channels/github`, signed with `GITHUB_APP_WEBHOOK_SECRET`: a published release queues the release posts of every project that follows its repository right away, instead of waiting for the daily run. Setup is in `docs/ACCOUNTS.md` (#233).
+
+### Changed
+
+- In a monorepo that tags each package on its own (`loopzero@0.7.0`, `loopclaw@0.3.0`), the newest release of each package now gets its posts, instead of only the newest release of the whole repository. Release posts name the product by its own name, taken from the tag or the brand voice (#233).
+
 ## [0.54.0] - 2026-12-14
 
 ### Added

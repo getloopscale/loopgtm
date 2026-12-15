@@ -25,9 +25,20 @@ const CHANNELS: SocialChannel[] = ['x', 'linkedin']
 export type ReleaseSeen = GitHubRelease
 
 /**
- * Which of a repository's releases to write about now. Only the newest new release becomes posts:
- * a repository that shipped four versions in a day gets one pair of posts, not four, and the older
- * ones are marked superseded. Drafts and pre-releases are left alone, unmarked, so they still count
+ * The package a release tag belongs to: the part before the version in a monorepo tag
+ * (`loopclaw@0.3.0` is `loopclaw`, `@loopzero/ui@1.0.0` is `@loopzero/ui`), and the empty name for
+ * a plain version tag such as `v0.54.0`, which covers the whole repository.
+ */
+export function releasePackage(tag: string): string {
+  const at = tag.lastIndexOf('@')
+  return at > 0 ? tag.slice(0, at) : ''
+}
+
+/**
+ * Which of a repository's releases to write about now. Only the newest new release of each package
+ * becomes posts: a repository that shipped four versions in a day gets one set of posts, not four,
+ * and the older ones are marked superseded. A monorepo tags each package on its own
+ * (`loopzero@0.7.0`, `loopclaw@0.3.0`), so each package keeps its own newest release. Drafts and pre-releases are left alone, unmarked, so they still count
  * once they become a full release.
  */
 export function releasesToWrite(releases: GitHubRelease[], seen: Set<number>, now: Date) {
@@ -36,9 +47,20 @@ export function releasesToWrite(releases: GitHubRelease[], seen: Set<number>, no
     .filter((r) => !r.draft && !r.prerelease && r.published_at && !seen.has(r.id))
     .sort((a, b) => Date.parse(b.published_at!) - Date.parse(a.published_at!))
   const recent = fresh.filter((r) => Date.parse(r.published_at!) >= since)
+  const packages = new Set<string>()
+  const write: GitHubRelease[] = []
+  const superseded: GitHubRelease[] = []
+  for (const r of recent) {
+    const name = releasePackage(r.tag_name)
+    if (packages.has(name)) superseded.push(r)
+    else {
+      packages.add(name)
+      write.push(r)
+    }
+  }
   return {
-    write: recent.slice(0, 1),
-    superseded: recent.slice(1),
+    write,
+    superseded,
     tooOld: fresh.filter((r) => Date.parse(r.published_at!) < since),
   }
 }

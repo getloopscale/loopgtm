@@ -65,6 +65,7 @@ export function releaseChangesPrompt(input: {
     'Each post:',
     '- Opens with what changed, in one plain sentence, in the present tense ("X now does Y").',
     '- Then who gets it (which product, plan or setup) and how to use it or turn it off, when the notes say so.',
+    '- Names the product by its own name. In a monorepo the version tag starts with the package (`loopclaw@0.3.0` is a LoopClaw release); when the brand voice gives a product a name other than its repository or package, use that name.',
     '- States only what the notes say. Never invent a number, a date, a flag or a benefit.',
     '- Carries no link and no hashtag: the release address goes as the first reply on its own.',
     '- No version number at the start, no "Introducing", no hype words, no exclamation marks, no emoji, no em dashes.',

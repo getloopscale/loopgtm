@@ -14,6 +14,7 @@ import { runReleasePosts } from './releases'
 import {
   followRepos,
   GitHubRepoError,
+  projectsFollowing,
   readGitHubMetrics,
   repoSummaries,
   unfollowRepo,
@@ -96,6 +97,11 @@ describe.skipIf(!url)('GitHub repositories of a project in Postgres', () => {
     const other = (await repoSummaries(db, project)).find((r) => r.fullName === 'acme/other')!
     expect(await unfollowRepo(db, project, other.id)).toBe(true)
     expect((await repoSummaries(db, project)).map((r) => r.fullName)).toEqual(['acme/tool'])
+  })
+
+  it('names the projects that follow a repository, so a release webhook reaches each of them', async () => {
+    expect(await projectsFollowing(db, 'acme/tool')).toContain(project)
+    expect(await projectsFollowing(db, 'acme/nobody-follows-this')).toEqual([])
   })
 
   it('turns a new release into one X and one LinkedIn card, only once', async () => {
