@@ -420,6 +420,7 @@ export const ptBR: Copy = {
     wentOut: 'Saiu',
     didNotGoOut: 'Não saiu: enviar de novo',
     failedTitle: 'A publicação falhou',
+    tryAgain: 'Tentar de novo agora',
     attempts: (n: number) => (n === 1 ? '1 tentativa' : `${n} tentativas`),
     conflict: 'Este card mudou enquanto isso',
     brand: {

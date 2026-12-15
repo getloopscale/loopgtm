@@ -487,6 +487,23 @@ describe('the queue page', () => {
     )
   })
 
+  it('sends a failed post again when the owner asks', async () => {
+    const failed = entry(draft('f1', 'failed', { approvedBy: 'owner', error: 'No compose box' }))
+    const calls = serve({
+      'GET /api/queue': { body: [failed] },
+      'POST /api/queue/f1': { body: { ...failed.draft, status: 'approved', version: 2 } },
+    })
+    mount()
+    const card = within(await section(en.queue.attention))
+    fireEvent.click(card.getByRole('button', { name: en.queue.tryAgain }))
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === 'POST')).toMatchObject({
+        url: '/api/queue/f1',
+        body: JSON.stringify({ action: 'try-again' }),
+      }),
+    )
+  })
+
   it('shows who approved each decided card, the skip reason, and the link to what went out', async () => {
     serve({
       'GET /api/queue': {

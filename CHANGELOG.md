@@ -8,6 +8,16 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.60.0] - 2026-12-15
+
+### Added
+
+- A card whose publish failed has a button in the approval queue to try again. Before, it could not go out any more (#254).
+
+### Fixed
+
+- A post from a bot's browser waits up to 45 seconds for the compose box of X, instead of 15, and when none comes the card says what the page showed (#254).
+
 ## [0.59.0] - 2026-12-15
 
 ### Added
@@ -1156,7 +1166,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.59.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.60.0...develop
+[0.60.0]: https://github.com/getloopscale/loopgtm/compare/v0.59.0...v0.60.0
 [0.59.0]: https://github.com/getloopscale/loopgtm/compare/v0.58.0...v0.59.0
 [0.58.0]: https://github.com/getloopscale/loopgtm/compare/v0.57.1...v0.58.0
 [0.57.1]: https://github.com/getloopscale/loopgtm/compare/v0.57.0...v0.57.1

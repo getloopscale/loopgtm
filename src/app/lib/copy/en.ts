@@ -423,6 +423,7 @@ export const en = {
     wentOut: 'It went out',
     didNotGoOut: 'It did not go out: send again',
     failedTitle: 'The publish failed',
+    tryAgain: 'Try again now',
     attempts: (n: number) => (n === 1 ? '1 attempt' : `${n} attempts`),
     conflict: 'This card changed in the meantime',
     brand: {

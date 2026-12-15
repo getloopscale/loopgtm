@@ -101,6 +101,19 @@ describe('decide', () => {
     })
   })
 
+  it('sends a failed card again under a new version, and no card in any other state', () => {
+    const failed = draft({ status: 'failed', approvedBy: 'owner', version: 2 })
+    expect(decide(failed, { action: 'try-again' }, now)).toEqual({
+      status: 'approved',
+      approvedBy: 'owner',
+      publishAt: now,
+      version: 3,
+    })
+    for (const status of ['draft', 'published', 'needs_check', 'skipped'] as const) {
+      expect(() => decide(draft({ status }), { action: 'try-again' }, now)).toThrow(/failed/)
+    }
+  })
+
   it('takes a channel check only for a card that is waiting for one, and only a web address', () => {
     expect(() => decide(draft(), { action: 'confirm-not-published' }, now)).toThrow(
       /not waiting for a check/,
