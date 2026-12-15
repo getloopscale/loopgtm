@@ -58,4 +58,31 @@ describe('which releases become posts', () => {
     expect(write.map((r) => r.id)).toEqual([4])
     expect(superseded.map((r) => r.id)).toEqual([3, 2, 1])
   })
+
+  it('writes about the newest release of each package of a monorepo, not one for the whole repo', () => {
+    const tagged = (id: number, tag: string, days: number) =>
+      release(id, daysAgo(days), { tag_name: tag, name: tag })
+    const { write, superseded } = releasesToWrite(
+      [
+        tagged(1, 'loopzero@0.6.0', 3),
+        tagged(2, 'loopzero@0.7.0', 1),
+        tagged(3, 'loopclaw@0.3.0', 2),
+        tagged(4, 'create-loopzero@0.2.2', 2),
+      ],
+      new Set(),
+      now,
+    )
+    expect(write.map((r) => r.id).sort()).toEqual([2, 3, 4])
+    expect(superseded.map((r) => r.id)).toEqual([1])
+  })
+
+  it('keeps scoped package tags apart from each other', () => {
+    const tagged = (id: number, tag: string) => release(id, daysAgo(1), { tag_name: tag })
+    const { write } = releasesToWrite(
+      [tagged(1, '@loopzero/ui@1.0.0'), tagged(2, '@loopzero/sdk@2.0.0')],
+      new Set(),
+      now,
+    )
+    expect(write.map((r) => r.id).sort()).toEqual([1, 2])
+  })
 })

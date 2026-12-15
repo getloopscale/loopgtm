@@ -493,6 +493,21 @@ GITHUB_APP_PRIVATE_KEY_FILE=/path/to/loopgtm.private-key.pem
    `https://github.com/apps/<slug>/installations/new`, then pick the repository in Setup. Setup
    refuses a repository the App is not installed on, or a base branch the repository does not have.
 
+### Release webhook
+
+The release posts run once a day by themselves. To have them written as soon as a version is out,
+send GitHub's `release` events to `https://<your-host>/api/channels/github`. Either the App's
+webhook or an organization webhook works; the organization one needs no new permission and covers
+every repository of the organization.
+
+1. Make a secret: `openssl rand -hex 32`. Put it in `.env` as `GITHUB_APP_WEBHOOK_SECRET=`.
+2. In the App settings (or the organization's **Settings**, **Webhooks**), set the payload URL to
+   the address above, the content type to `application/json`, and the same secret.
+3. Pick **Let me select individual events** and tick **Releases** only.
+
+GitHub sends a ping when the webhook is saved; a green check on it means the secret matches. Only a
+full release that is published (`released`) queues posts; drafts and pre-releases wait.
+
 For local development without an App, leave `GITHUB_APP_ID` empty and set `GITHUB_TOKEN` to a
 [fine-grained token](https://github.com/settings/personal-access-tokens) with **Contents** and **Pull
 requests** read and write on the repositories you connect. A project still needs its repository

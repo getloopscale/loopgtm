@@ -28,10 +28,11 @@ function publicWriteRoutes(): string[] {
 }
 
 describe('routes anyone can write to', () => {
-  it('are only the four that loopzero.config.ts allows, each with its own check', () => {
+  it('are only the five that loopzero.config.ts allows, each with its own check', () => {
     // A new entry here means a new open endpoint on the public address: give it a real policy,
     // or add it to the comment on `allowUnauthenticatedWrites` with the check that guards it.
     expect(publicWriteRoutes()).toEqual([
+      'channels/github.ts',
       'channels/slack-interactions.ts',
       'channels/slack.ts',
       'channels/telegram.ts',
