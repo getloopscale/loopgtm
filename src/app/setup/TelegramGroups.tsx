@@ -1,8 +1,8 @@
 import { Button } from '@getloopscale/ui'
-import { Send } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import type { ProjectView, TelegramGroupsView, TelegramInviteView } from '../../shared/panel'
+import { PlatformMark } from '../components/ui/PlatformMark'
 import { Quiet, Surface, TABLE } from '../components/ui/Surface'
 import { del, post } from '../lib/api'
 import { useCopy } from '../lib/copy'
@@ -70,7 +70,12 @@ export function TelegramGroups({ project }: { project: ProjectView }) {
   const lede = data?.botUsername ? c.lede(data.botUsername) : c.ledeUnknown
   return (
     <div ref={block} id={anchor} className="scroll-mt-4">
-      <Surface title={c.heading(project.name)} icon={Send} lede={lede} padded>
+      <Surface
+        title={c.heading(project.name)}
+        mark={<PlatformMark platform="telegram" size="sm" />}
+        lede={lede}
+        padded
+      >
         {view.error ? <Quiet>{view.error}</Quiet> : null}
         {data && !data.configured ? <Quiet>{c.notConfigured}</Quiet> : null}
         {data?.configured && data.groups.length === 0 ? <Quiet>{c.empty}</Quiet> : null}

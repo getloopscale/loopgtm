@@ -1,8 +1,8 @@
 import { Button } from '@getloopscale/ui'
-import { Hash } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import type { ProjectView, SlackWorkspacesView } from '../../shared/panel'
+import { PlatformMark } from '../components/ui/PlatformMark'
 import { Quiet, Surface, TABLE } from '../components/ui/Surface'
 import { del, patch } from '../lib/api'
 import { useCopy } from '../lib/copy'
@@ -69,7 +69,12 @@ export function SlackWorkspaces({ project }: { project: ProjectView }) {
   const data = view.data
   return (
     <div ref={block} id={anchor} className="scroll-mt-4">
-      <Surface title={c.heading(project.name)} icon={Hash} lede={c.lede} padded>
+      <Surface
+        title={c.heading(project.name)}
+        mark={<PlatformMark platform="slack" size="sm" />}
+        lede={c.lede}
+        padded
+      >
         {outcome ? (
           <p
             role={outcome === 'connected' ? 'status' : 'alert'}

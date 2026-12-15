@@ -105,6 +105,7 @@ export function Pane({ children, label }: { children: ReactNode; label?: string 
 export function SurfaceHeading({
   title,
   icon: Icon,
+  mark,
   tone,
   count,
   lede,
@@ -114,6 +115,8 @@ export function SurfaceHeading({
 }: {
   title: ReactNode
   icon?: LucideIcon
+  /** The logo of the service the block is about, in place of `icon`. */
+  mark?: ReactNode
   /** A dot in this colour before the name, for a group that means a state. */
   tone?: Tone
   count?: number
@@ -130,6 +133,7 @@ export function SurfaceHeading({
       {tone ? (
         <span aria-hidden className={`size-2.5 shrink-0 rounded-full ${TONE_DOT[tone]}`} />
       ) : null}
+      {mark}
       {Icon ? <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" /> : null}
       {/* On a phone a long name wraps, so the action keeps its full width and the gap stays between them. */}
       <Tag className="min-w-0 text-sm font-semibold break-words">{title}</Tag>
@@ -156,6 +160,7 @@ export function SurfaceHeading({
 export function Surface({
   title,
   icon,
+  mark,
   tone,
   count,
   lede,
@@ -170,6 +175,7 @@ export function Surface({
   fill?: boolean
   title?: ReactNode
   icon?: LucideIcon
+  mark?: ReactNode
   tone?: Tone
   count?: number
   lede?: ReactNode
@@ -188,6 +194,7 @@ export function Surface({
         <SurfaceHeading
           title={title}
           icon={icon}
+          mark={mark}
           tone={tone}
           count={count}
           lede={lede}

@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Changed
+
+- The Setup page shows the logo of each platform (X, LinkedIn, Slack, Telegram, Discord, GitHub, Google and ChatGPT) and the face of each bot beside its name (#269).
+
 ## [0.60.4] - 2026-12-15
 
 ### Fixed
