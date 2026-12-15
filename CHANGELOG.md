@@ -8,6 +8,12 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.57.0] - 2026-12-15
+
+### Added
+
+- The daily backup can now be copied outside the server, to Cloudflare R2 or another S3 service. `ops/deploy/offsite.sh` encrypts each file with age before sending it, and `ops/deploy/offsite-setup.sh` configures it from the owner's machine (#242).
+
 ## [0.56.0] - 2026-12-15
 
 ### Added
@@ -1117,7 +1123,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.56.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.57.0...develop
+[0.57.0]: https://github.com/getloopscale/loopgtm/compare/v0.56.0...v0.57.0
 [0.56.0]: https://github.com/getloopscale/loopgtm/compare/v0.55.1...v0.56.0
 [0.55.1]: https://github.com/getloopscale/loopgtm/compare/v0.55.0...v0.55.1
 [0.55.0]: https://github.com/getloopscale/loopgtm/compare/v0.54.0...v0.55.0

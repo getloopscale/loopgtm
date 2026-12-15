@@ -236,8 +236,13 @@ loopmem's database and embedding model, and the bots' Chrome profiles. `docker c
 them and `down -v` deletes them. Before every deploy, run
 `./backup.sh /root/backups before-<revision>`, which dumps both databases and archives the Chrome
 profiles. For the same backup every day, kept for 7 days, install the schedule once with
-`install -m 644 backup.cron /etc/cron.d/loopgtm-backup`. These files stay on the server's own disk,
-so copy them elsewhere to survive the loss of the server. To restore
+`install -m 644 backup.cron /etc/cron.d/loopgtm-backup`. These files stay on the server's own disk.
+To keep a copy outside it, create a private bucket on Cloudflare R2 or another S3 service with a rule
+that deletes old objects, install [age](https://github.com/FiloSottile/age) on your machine and on
+the server, and run `./offsite-setup.sh <ssh host> <s3 endpoint> <bucket>` in a terminal on your
+machine. The daily schedule then sends each backup encrypted. The private key never reaches the
+server, so keep it in a password manager: without it the copies cannot be opened. To open one,
+download it and run `age -d -i loopgtm-backup-key.txt -o <file> <file>.age`. To restore
 loopmem, load its dump as the superuser into an empty `loopmem` database owned by `loopmem`. On a
 new `loopmem-models` volume, loopmem downloads the model first and answers 500 until
 `GET /v1/health` answers 200.
