@@ -23,6 +23,7 @@ describe('writeArticle', () => {
       plan: 'Publish a worksheet.',
       pages: [page, { ...page, url: 'https://site.example/gone/', status: 404 }],
       voice: 'Plain words.',
+      rules: 'Never state a price.',
       topics: [],
       kit: null,
       search: async (q) => {
@@ -57,6 +58,7 @@ describe('writeArticle', () => {
     })
     expect(asked).toEqual(['What does an always-on agent cost?'])
     expect(prompts[0]).toContain('Plain words.')
+    expect(prompts[0]).toContain('Never state a price.')
     expect(prompts[1]).toContain('Publish a worksheet.')
     expect(prompts[1]).toContain('Rival costs $25 a month for one service.')
     expect(result.slug).toBe('what-an-always-on-agent-costs')
@@ -82,6 +84,7 @@ describe('writeArticle', () => {
       plan: null,
       pages: [page],
       voice: null,
+      rules: null,
       topics: [],
       kit: null,
       search: async () => [{ url: 'https://docs.example/start', title: 'Start', snippet: '' }],
@@ -133,6 +136,7 @@ describe('writeArticle', () => {
       plan: null,
       pages: [page],
       voice: null,
+      rules: null,
       topics: [],
       kit: null,
       search: async () => [],
@@ -163,6 +167,7 @@ describe('writeArticle', () => {
       plan: null,
       pages: [page],
       voice: null,
+      rules: null,
       topics: [],
       kit: null,
       search: async () => [],
@@ -187,6 +192,7 @@ describe('writeArticle', () => {
       plan: null,
       pages: [page],
       voice: null,
+      rules: null,
       topics: [
         { slug: 'ai-agents', label: 'AI agents' },
         { slug: 'guides', label: 'Guides' },
@@ -221,6 +227,7 @@ describe('writeArticle', () => {
       plan: null,
       pages: [page],
       voice: null,
+      rules: null,
       topics: [],
       kit: null,
       search: async () => [],
@@ -276,6 +283,7 @@ describe('writeArticle', () => {
         plan: null,
         pages: [page],
         voice: null,
+        rules: null,
         topics: input.topics,
         kit,
         search: async () => [],
@@ -359,6 +367,7 @@ describe('writeArticle', () => {
       plan: null,
       pages: [page],
       voice: null,
+      rules: null,
       topics: [],
       kit: testKit({ imagery: { banned: ['neon glow', 'stock handshakes'], rules: [] } }),
       search: async () => [],
@@ -392,6 +401,7 @@ describe('writeArticle', () => {
       plan: null,
       pages: [page],
       voice: null,
+      rules: null,
       topics: [],
       kit: null,
       search: async () => [],

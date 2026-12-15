@@ -23,6 +23,7 @@ import type { BrandKit, BrandOrigin, BrandVersionState } from '../../shared/bran
 import type { BotLook } from '../../shared/bot-look'
 import type { MetricQuery, MetricResult } from '../analysis/catalog'
 import type { MetricResult as AnyResult } from '../../shared/analysis'
+import type { ToolDecision } from '../bots/runtime-turn'
 import type { RoutineDestination } from '../bots/routine-delivery'
 import type { MmmResultView } from '../../shared/panel'
 import type { WeekStep, WeekSummary } from '../../shared/week'
@@ -1032,6 +1033,8 @@ export const botApprovals = pgTable(
     channel: text('channel').notNull(),
     /** The group thread the conversation is in, or null for the owner's own conversation. */
     chatKey: text('chat_key'),
+    /** The answer to this request, kept while other requests of the same turn still wait for theirs. */
+    decision: jsonb('decision').$type<ToolDecision>(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('bot_approvals_bot_idx').on(t.botId)],

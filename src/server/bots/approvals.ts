@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { asc, eq } from 'drizzle-orm'
 import type { DeliveryRequest } from 'loopzero-gateway'
 import {
   createPostgresApprovalStore,
@@ -165,8 +165,11 @@ export async function askForApproval(
   )
 }
 
-/** Resumes the turn that asked, with the owner's answer, and delivers what the bot says then. */
-export type ResumeApproval = (pending: PendingApproval, decision: ToolDecision) => Promise<unknown>
+/** Resumes the turn that asked, with the owner's answers, and delivers what the bot says then. */
+export type ResumeApproval = (
+  pending: PendingApproval,
+  decisions: readonly ToolDecision[],
+) => Promise<unknown>
 
 /**
  * Applies the owner's answer to a request: the record is taken from the store first, so two taps
@@ -201,6 +204,12 @@ export async function settleExpiredRequests(
   )
 }
 
+/**
+ * Keeps one answer and resumes the turn once every request it made has one. A model can ask for two
+ * tasks in one step, and the runtime resumes only with a decision for each; the answer that
+ * completes the set is the one that resumes. The rows are locked while the answer is written, so two
+ * taps at the same moment cannot both see the other one missing.
+ */
 async function resumeKept(
   db: Database,
   approvalId: string,
@@ -212,8 +221,21 @@ async function resumeKept(
     .from(botApprovals)
     .where(eq(botApprovals.approvalId, approvalId))
   if (!pending) throw new ApprovalError(`No conversation is kept for request ${approvalId}`)
-  await resume(pending, decision)
-  await db.delete(botApprovals).where(eq(botApprovals.approvalId, approvalId))
+  const sameTurn = eq(botApprovals.sessionId, pending.sessionId)
+  const decisions = await db.transaction(async (tx) => {
+    const asked = await tx
+      .select({ approvalId: botApprovals.approvalId, decision: botApprovals.decision })
+      .from(botApprovals)
+      .where(sameTurn)
+      .orderBy(asc(botApprovals.approvalId))
+      .for('update')
+    await tx.update(botApprovals).set({ decision }).where(eq(botApprovals.approvalId, approvalId))
+    return asked.map((a) => (a.approvalId === approvalId ? decision : a.decision))
+  })
+  const answered = decisions.filter((d) => d !== null)
+  if (answered.length < decisions.length) return
+  await resume(pending, answered)
+  await db.delete(botApprovals).where(sameTurn)
 }
 
 /** What asking the owner needs: the approval store, the outbox and the owner's Telegram chat. */

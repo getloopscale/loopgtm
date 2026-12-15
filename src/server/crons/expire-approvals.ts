@@ -14,7 +14,7 @@ export default defineCron('expire-approvals', {
     const db = getDb()
     const settled = await settleExpiredRequests(db, {
       store: await approvalStore(),
-      resume: (pending, decision) => resumeBotTurn(db, pending, decision),
+      resume: (pending, decisions) => resumeBotTurn(db, pending, decisions),
     })
     if (settled > 0) console.log(JSON.stringify({ event: 'bot_approvals_expired', settled }))
   },

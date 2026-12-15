@@ -493,6 +493,7 @@ describe.skipIf(!url)('a bot proposing a brand kit change', () => {
         plan: null,
         pages: [],
         voice: null,
+        rules: null,
         topics: [],
         kit,
         search: async () => [{ url: 'https://docs.example/a', title: 'A', snippet: 'Get ready.' }],

@@ -123,8 +123,8 @@ describe.skipIf(!url)('a task a bot starts from a chat', () => {
     const outcome = await scripted([{ text: 'The crawl is running.' }], () =>
       answerApproval(db, approvalId, approved, {
         store: deps.store,
-        resume: (pending, decision) =>
-          resumeBotTurn(db, pending, decision, { approvals: deps, choices, record }),
+        resume: (pending, decisions) =>
+          resumeBotTurn(db, pending, decisions, { approvals: deps, choices, record }),
       }),
     )
     expect(outcome).toBe('settled')
@@ -166,12 +166,57 @@ describe.skipIf(!url)('a task a bot starts from a chat', () => {
     await scripted([{ text: 'Understood, I did not start the crawl.' }], () =>
       answerApproval(db, approvalId, approved, {
         store: deps.store,
-        resume: (pending, decision) =>
-          resumeBotTurn(db, pending, decision, { approvals: deps, choices, record }),
+        resume: (pending, decisions) =>
+          resumeBotTurn(db, pending, decisions, { approvals: deps, choices, record }),
       }),
     )
     expect(await crawlJobs()).toBe(before)
     expect(sent[0]!.request.text).toContain('Understood, I did not start the crawl.')
+  })
+
+  it('waits for every answer when a turn asks for two tasks, then starts what was approved', async () => {
+    sent = []
+    const task = (name: string) => ({ name: 'start_task', input: { projectId, task: name } })
+    await scripted([{ toolCalls: [task('crawl'), task('geo')] }], () =>
+      askBot(db, projectId, 'atlas', 'Crawl the site and check the AI answers.', {
+        channel: 'telegram',
+        choices,
+        record,
+        approvals: deps,
+      }),
+    )
+    const idOf = (name: string) => {
+      const action = sent.find((s) => s.request.text.includes(`*${name}*`))!.request
+        .buttons![0]![0]!.action
+      return readApprovalData(action.kind === 'callback' ? action.data : '')!.approvalId
+    }
+    const [crawl, geo] = [idOf('crawl'), idOf('geo')]
+    const answer = (id: string, approved: boolean) =>
+      answerApproval(db, id, approved, {
+        store: deps.store,
+        resume: (pending, decisions) =>
+          resumeBotTurn(db, pending, decisions, { approvals: deps, choices, record }),
+      })
+    const before = await crawlJobs()
+    sent = []
+
+    expect(await scripted([], () => answer(crawl, true))).toBe('settled')
+    expect(await crawlJobs()).toBe(before)
+    expect(sent).toEqual([])
+
+    expect(
+      await scripted([{ text: 'The crawl is running; I left the GEO check.' }], () =>
+        answer(geo, false),
+      ),
+    ).toBe('settled')
+    expect(await crawlJobs()).toBe(before + 1)
+    expect(queued.some((j) => j.name === 'geo-run')).toBe(false)
+    expect(sent[0]!.request.text).toContain('The crawl is running; I left the GEO check.')
+    expect(
+      (await db.select().from(schema.botApprovals)).filter((r) =>
+        [crawl, geo].includes(r.approvalId),
+      ),
+    ).toEqual([])
   })
 
   it('lets a task start at once in the app, where there is no button', async () => {

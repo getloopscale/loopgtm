@@ -247,14 +247,14 @@ export async function askBotForReply(
 }
 
 /**
- * Resumes a turn that stopped for the owner's approval, with the owner's answer: the bot runs the
+ * Resumes a turn that stopped for the owner's approval, with the owner's answers: the bot runs each
  * call or not, says what came of it, and the answer is kept and sent to the conversation the bot
  * was asked in.
  */
 export async function resumeBotTurn(
   db: Database,
   pending: PendingApproval,
-  decision: ToolDecision,
+  decisions: readonly ToolDecision[],
   opts: {
     approvals?: ApprovalDeps
     choices?: readonly ModelChoice[]
@@ -294,7 +294,7 @@ export async function resumeBotTurn(
     ...(opts.signal ? { signal: opts.signal } : {}),
     ...(opts.choices ? { choices: opts.choices } : {}),
     ...(opts.record ? { record: opts.record } : {}),
-    resume: { sessionId: pending.sessionId, decision },
+    resume: { sessionId: pending.sessionId, decisions },
   })
   const replyId = await storeAnswer(db, {
     projectId: row.projectId,

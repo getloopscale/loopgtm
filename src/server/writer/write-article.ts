@@ -1,5 +1,6 @@
 import type { BrandKit, BrandSymbol } from '../../shared/brand'
 import { sourcePack, type SearchResult, type SourcePage } from '../strategy/sources'
+import { teamRulesSection } from '../team/rules'
 import { numberCitations, slugify, type ArticleSource } from './article'
 import { bannedImagery, DEFAULT_BANNED_IMAGERY, listOr } from './cover'
 import { imagePathsOf, placeFigures, type Figure } from './figures'
@@ -53,6 +54,7 @@ export const ARTICLE_SYSTEM = (
   topics: readonly SiteTopic[],
   symbols: readonly CoverChoice[] = [],
   banned: readonly string[] = DEFAULT_BANNED_IMAGERY,
+  rules: string | null = null,
 ) => `You are the writer of LoopGTM, writing one article for a company's blog.
 The reader asked the article's question in a search engine or an AI assistant. Answer it in the first paragraph, then give what they need to act.
 
@@ -68,7 +70,7 @@ Rules:
 - Between 700 and 1500 words. Start with a "## " heading, not with the title.
 - For any image you describe or choose: never ${listOr(banned)}.
 ${coverRules(symbols)}${topicRule(topics)}- Finish by calling submit_result with title, description, markdown (the article body), ${symbols.length ? 'symbol' : 'coverPrompt, coverAlt'}${topics.length ? ', topics' : ''} and figures (an empty list when there are none).
-${voice ? `\nThe brand voice to follow:\n${voice}` : ''}`
+${voice ? `\nThe brand voice to follow:\n${voice}` : ''}${teamRulesSection(rules)}`
 
 const LINK = /\]\((https?:\/\/[^)\s]+)\)/g
 const linksOf = (md: string) => [...md.matchAll(LINK)].map((m) => m[1]).sort()
@@ -78,6 +80,8 @@ export async function writeArticle(input: {
   plan: string | null
   pages: SourcePage[]
   voice: string | null
+  /** The owner's rules for everything written for the project; null when there are none. */
+  rules: string | null
   /** The topics the site lists; the writer picks the article's topics from them. */
   topics: readonly SiteTopic[]
   /**
@@ -141,7 +145,13 @@ export async function writeArticle(input: {
   ].join('\n')
   const symbols = input.kit?.symbols ?? []
   const written = await input.generate({
-    system: ARTICLE_SYSTEM(input.voice, input.topics, symbols, bannedImagery(input.kit)),
+    system: ARTICLE_SYSTEM(
+      input.voice,
+      input.topics,
+      symbols,
+      bannedImagery(input.kit),
+      input.rules,
+    ),
     message,
     refs: new Set(pack.sources.map((s) => s.ref)),
     sourceBodies: pack.bodies,

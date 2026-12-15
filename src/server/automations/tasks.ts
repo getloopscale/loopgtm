@@ -13,6 +13,7 @@ import { DOCUMENT_KINDS, type DocumentKind } from '../strategy/kinds'
 import { markWriting, saveOutcome } from '../strategy/pg-documents'
 import { collectStyles } from '../strategy/styles'
 import { writeDocuments } from '../strategy/write-documents'
+import { withTeamRules } from '../team/rules'
 
 /** What a running task may use from its job. */
 export type TaskContext = {
@@ -79,7 +80,12 @@ export async function runWriteDocuments(
     kinds,
     search: { adapter: search.adapter, offReason: search.offReason },
     styles: () => collectStyles(project.siteUrl, (url) => screenedFetch(url, { signal })),
-    generate: (prompt) => generateMarkdown(prompt, project.id, signal),
+    generate: async (prompt) =>
+      generateMarkdown(
+        { ...prompt, system: await withTeamRules(db, project.id, prompt.system) },
+        project.id,
+        signal,
+      ),
     language: project.language === 'pt-BR' ? 'pt-BR' : 'en',
     save: async (outcome) => {
       states.push(`${outcome.kind} ${outcome.state}`)

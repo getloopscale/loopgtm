@@ -421,6 +421,13 @@
       "when": 1797285488582,
       "tag": "0059_post_metrics_clicks_followers",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1797304819157,
+      "tag": "0060_bot_approval_decision",
+      "breakpoints": true
     }
   ]
 }

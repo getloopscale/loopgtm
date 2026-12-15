@@ -17,7 +17,7 @@ export default defineJob(APPROVAL_JOB, {
     const db = getDb()
     const outcome = await answerApproval(db, input.approvalId, input.approved, {
       store: await approvalStore(),
-      resume: (pending, decision) => resumeBotTurn(db, pending, decision, { signal }),
+      resume: (pending, decisions) => resumeBotTurn(db, pending, decisions, { signal }),
     })
     console.log(
       JSON.stringify({
