@@ -58,4 +58,28 @@ describe.skipIf(!url)('crawling getloopscale.com into Postgres', () => {
     const second = await crawlSite({ projectId, siteUrl: SITE, fetch, store })
     expect(second).toMatchObject({ found: first.found, new: 0, changed: 0, failed: 0 })
   }, 120_000)
+
+  it('removes only the missing pages of the project it was asked about', async () => {
+    const store = postgresPageStore(db)
+    const [other] = await db
+      .insert(schema.projects)
+      .values({ name: `other ${Date.now()}`, siteUrl: `${SITE}?other=${Date.now()}` })
+      .returning()
+    const otherId = other!.id
+    try {
+      await db.delete(schema.pages).where(eq(schema.pages.projectId, projectId))
+      await db.insert(schema.pages).values([
+        { projectId, url: SITE, contentHash: 'a' },
+        { projectId, url: `${SITE}pricing/`, contentHash: 'b' },
+        { projectId: otherId, url: `${SITE}pricing/`, contentHash: 'b' },
+      ])
+
+      expect(await store.removeMissing(projectId, [SITE])).toBe(1)
+
+      expect([...(await store.existingHashes(projectId)).keys()]).toEqual([SITE])
+      expect([...(await store.existingHashes(otherId)).keys()]).toEqual([`${SITE}pricing/`])
+    } finally {
+      await db.delete(schema.projects).where(eq(schema.projects.id, otherId))
+    }
+  })
 })
