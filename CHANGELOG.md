@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Fixed
+
+- A card with a video or images goes out on X with its files. The text used to go out alone, with no warning. Connect X again on the Setup page to allow uploads (#266).
+
 ## [0.60.3] - 2026-12-15
 
 ### Fixed
