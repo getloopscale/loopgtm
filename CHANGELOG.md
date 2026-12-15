@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Fixed
+
+- A card goes out on a LinkedIn company page again. LinkedIn turned "Start a post" in the page's Create menu into a link, and the bot's browser did not find it (#257).
+
 ## [0.60.0] - 2026-12-15
 
 ### Added
