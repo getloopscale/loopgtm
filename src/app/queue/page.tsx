@@ -556,7 +556,11 @@ function AttentionCard({
             {t.queue.didNotGoOut}
           </Button>
         </div>
-      ) : null}
+      ) : (
+        <Button size="sm" disabled={busy} onClick={() => void act({ action: 'try-again' })}>
+          {t.queue.tryAgain}
+        </Button>
+      )}
       {message ? (
         <p role="alert" className="text-sm text-destructive">
           {message}

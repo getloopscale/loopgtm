@@ -8,6 +8,14 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- A card whose publish failed has a button in the approval queue to try again. Before, it could not go out any more (#254).
+
+### Fixed
+
+- A post from a bot's browser waits up to 45 seconds for the compose box of X, instead of 15, and when none comes the card says what the page showed (#254).
+
 ## [0.59.0] - 2026-12-15
 
 ### Added

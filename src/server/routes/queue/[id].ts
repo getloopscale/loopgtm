@@ -17,11 +17,13 @@ const decision = z.discriminatedUnion('action', [
   z.object({ action: z.literal('skip'), reason: z.string().trim().min(1).max(500) }),
   z.object({ action: z.literal('confirm-published'), url: z.string().trim().min(1).max(2000) }),
   z.object({ action: z.literal('confirm-not-published') }),
+  z.object({ action: z.literal('try-again') }),
 ])
 
 /**
  * The owner approves, edits or skips one card, or says what the channel shows for a card whose
- * publish may have happened. Approving, or saying the post did not go out, queues its publish.
+ * publish may have happened. Approving, saying the post did not go out, or trying a failed card
+ * again queues its publish.
  */
 export const POST = route()
   .policy(editCard)

@@ -5,7 +5,7 @@
  * replies under it, at a person's typing pace. Cards of the API's own account keep the API.
  */
 import { and, eq } from 'drizzle-orm'
-import { chromium } from 'playwright-core'
+import { chromium, type Page } from 'playwright-core'
 
 import { splitThread } from '../../shared/limits'
 import { BrowserBusyError, type BrowserService } from '../browser/service'
@@ -132,6 +132,26 @@ export function xAccountPublisher(deps: XAccountPublisherDeps): Publisher {
   }
 }
 
+/** The first load of the day brings the whole X app down before the box takes a click. */
+const COMPOSE_WAIT_MS = 45_000
+
+/** Clicks into the compose box, or raises what the page showed in its place. */
+export async function openComposeBox(page: Page, timeout = COMPOSE_WAIT_MS) {
+  try {
+    await page.locator('[data-testid="tweetTextarea_0"]').first().click({ timeout })
+  } catch (error) {
+    const text = await page
+      .locator('body')
+      .innerText({ timeout: 5_000 })
+      .catch(() => '')
+    const shown = text.replace(/\s+/g, ' ').trim().slice(0, 200)
+    throw new NoReplySentError(
+      `X gave no compose box to click in ${Math.round(timeout / 1000)} seconds; the page ${shown ? `showed "${shown}"` : 'was empty'}`,
+      { cause: error },
+    )
+  }
+}
+
 /** Opens the compose box, types the post at a person's pace, presses Post and reads its address. */
 export const browserPoster: BrowserPoster = async ({ endpoint, text }) => {
   const browser = await chromium.connectOverCDP(endpoint)
@@ -145,12 +165,7 @@ export const browserPoster: BrowserPoster = async ({ endpoint, text }) => {
       })
       await pause(page, 2_000, 5_000)
       await checkWall(page)
-      const box = page.locator('[data-testid="tweetTextarea_0"]').first()
-      try {
-        await box.click({ timeout: 15_000 })
-      } catch (error) {
-        throw new NoReplySentError('X shows no compose box', { cause: error })
-      }
+      await openComposeBox(page)
       await pause(page, 800, 2_000)
       await typeLikeAPerson(page, text)
       await pause(page, 1_500, 4_000)
