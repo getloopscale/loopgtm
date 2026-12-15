@@ -59,6 +59,7 @@ export const ARTICLE_SYSTEM = (
 The reader asked the article's question in a search engine or an AI assistant. Answer it in the first paragraph, then give what they need to act.
 
 Rules:
+- Write the article once, in English only, even when the brief asks for another language or for two: the Portuguese version is translated from yours afterwards.
 - Use only the numbered sources. A fact about the company comes only from its own pages (P); a fact about anything else comes from a source too.
 - End every line that states a fact with the reference of its source, like [P3] or [S1]. Headings need none.
 - Never write a testimonial, a customer, a usage number or a result the sources do not state.
