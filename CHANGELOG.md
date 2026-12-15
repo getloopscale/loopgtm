@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.59.0] - 2026-12-15
+
 ### Added
 
 - Setup opens with a table of every account a project posts from: who uses it, whether its sign-in still works and the last post that went out there. The usage of the month moved to the end of the page (#251).
@@ -1154,7 +1156,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.58.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.59.0...develop
+[0.59.0]: https://github.com/getloopscale/loopgtm/compare/v0.58.0...v0.59.0
 [0.58.0]: https://github.com/getloopscale/loopgtm/compare/v0.57.1...v0.58.0
 [0.57.1]: https://github.com/getloopscale/loopgtm/compare/v0.57.0...v0.57.1
 [0.57.0]: https://github.com/getloopscale/loopgtm/compare/v0.56.0...v0.57.0
