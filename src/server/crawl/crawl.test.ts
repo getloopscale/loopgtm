@@ -32,6 +32,11 @@ class MemoryStore implements PageStore {
   async savePages(_projectId: string, saved: SavedPage[]) {
     for (const row of saved) this.rows.set(row.url, row)
   }
+  async removeMissing(_projectId: string, keep: string[]) {
+    const gone = [...this.rows.keys()].filter((url) => !keep.includes(url))
+    for (const url of gone) this.rows.delete(url)
+    return gone.length
+  }
 }
 
 const sitemap = (urls: string[]) =>
@@ -96,7 +101,7 @@ describe('crawlSite', () => {
     const { fetch } = fakeFetch(routes)
     const result = await crawlSite({ projectId: 'p', siteUrl: SITE, fetch, store })
 
-    expect(result).toEqual({ found: 4, new: 3, changed: 0, unchanged: 0, failed: 1 })
+    expect(result).toEqual({ found: 4, new: 3, changed: 0, unchanged: 0, failed: 1, removed: 0 })
     expect([...store.rows.keys()].sort()).toEqual([...urls].sort())
     expect(store.rows.get(`${SITE}pricing`)).toMatchObject({
       status: 200,
@@ -123,6 +128,7 @@ describe('crawlSite', () => {
     const saved: SavedPage[] = []
     const watching: PageStore = {
       existingHashes: () => store.existingHashes(),
+      removeMissing: (id, keep) => store.removeMissing(id, keep),
       savePages: async (id, rows) => {
         saved.push(...rows)
         await store.savePages(id, rows)
@@ -135,12 +141,42 @@ describe('crawlSite', () => {
       store: watching,
     })
 
-    expect(result).toEqual({ found: 4, new: 0, changed: 1, unchanged: 2, failed: 1 })
+    expect(result).toEqual({ found: 4, new: 0, changed: 1, unchanged: 2, failed: 1, removed: 0 })
     expect(saved.filter((r) => r.change !== 'unchanged').map((r) => r.url)).toEqual([
       `${SITE}pricing`,
       `${SITE}broken`,
     ])
     expect(store.rows.get(`${SITE}pricing`)?.text).toBe('Pricing New plan')
+  })
+
+  it('drops a page the sitemap no longer lists, so nothing keeps reading a page the site removed', async () => {
+    const store = new MemoryStore()
+    await crawlSite({ projectId: 'p', siteUrl: SITE, fetch: fakeFetch(routes).fetch, store })
+    const without = {
+      ...routes,
+      [`${SITE}sitemap.xml`]: { body: sitemap(urls.filter((u) => u !== `${SITE}pricing`)) },
+    }
+
+    const result = await crawlSite({
+      projectId: 'p',
+      siteUrl: SITE,
+      fetch: fakeFetch(without).fetch,
+      store,
+    })
+
+    expect(result.removed).toBe(1)
+    expect(store.rows.has(`${SITE}pricing`)).toBe(false)
+    expect(store.rows.has(SITE)).toBe(true)
+  })
+
+  it('removes nothing when the sitemap cannot be read', async () => {
+    const store = new MemoryStore()
+    await crawlSite({ projectId: 'p', siteUrl: SITE, fetch: fakeFetch(routes).fetch, store })
+    const { fetch } = fakeFetch({ [`${SITE}robots.txt`]: { body: '' } })
+
+    await expect(crawlSite({ projectId: 'p', siteUrl: SITE, fetch, store })).rejects.toThrow()
+
+    expect(store.rows.size).toBe(4)
   })
 
   it('fails loudly when the site has no readable sitemap', async () => {

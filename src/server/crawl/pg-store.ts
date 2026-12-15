@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, notInArray, sql } from 'drizzle-orm'
 
 import type { Database } from '../db'
 import { crawlRuns, pages } from '../db/schema'
@@ -13,6 +13,14 @@ export function postgresPageStore(db: Database): PageStore {
         .from(pages)
         .where(eq(pages.projectId, projectId))
       return new Map(rows.map((r) => [r.url, r.contentHash]))
+    },
+
+    async removeMissing(projectId, keep) {
+      const removed = await db
+        .delete(pages)
+        .where(and(eq(pages.projectId, projectId), notInArray(pages.url, keep)))
+        .returning({ url: pages.url })
+      return removed.length
     },
 
     async savePages(projectId, saved) {

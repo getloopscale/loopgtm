@@ -24,6 +24,8 @@ export type SavedPage = {
 export interface PageStore {
   existingHashes(projectId: string): Promise<Map<string, string>>
   savePages(projectId: string, pages: SavedPage[]): Promise<void>
+  /** Deletes the stored pages whose address is not in `keep`; returns how many went. */
+  removeMissing(projectId: string, keep: string[]): Promise<number>
 }
 
 export type CrawlResult = {
@@ -32,6 +34,8 @@ export type CrawlResult = {
   changed: number
   unchanged: number
   failed: number
+  /** Stored pages the sitemap no longer lists, removed from the store. */
+  removed: number
 }
 
 /** Thrown when no sitemap of the site could be read, so there is nothing to crawl. */
@@ -109,7 +113,9 @@ async function fetchPage(
 
 /**
  * Reads the site's sitemap, fetches every page on it and stores what each one says. A page whose
- * content hash did not change since the last crawl is counted as unchanged.
+ * content hash did not change since the last crawl is counted as unchanged. A stored page the
+ * sitemap no longer lists is removed: the site took it down, and documents and bots read the store,
+ * so a removed pricing page would otherwise keep being quoted.
  */
 export async function crawlSite(args: {
   projectId: string
@@ -138,11 +144,14 @@ export async function crawlSite(args: {
     }
   }
   await store.savePages(projectId, saved)
+  // An empty sitemap is more likely a broken build than a site with no pages: keep what is stored.
+  const removed = urls.length ? await store.removeMissing(projectId, urls) : 0
   return {
     found: saved.length,
     new: saved.filter((p) => p.change === 'new').length,
     changed: saved.filter((p) => p.change === 'changed').length,
     unchanged: saved.filter((p) => p.change === 'unchanged').length,
     failed: saved.filter((p) => p.change === 'failed').length,
+    removed,
   }
 }

@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Fixed
+
+- A page taken off the site now leaves the project's page index on the next crawl. It used to stay there, so strategy documents and bots kept quoting pages that no longer exist (#236).
+
 ## [0.55.0] - 2026-12-14
 
 ### Added
