@@ -10,12 +10,12 @@
 import { and, eq } from 'drizzle-orm'
 import { chromium, type Page } from 'playwright-core'
 
-import { profileSite } from '../../shared/browser-profile'
 import { BrowserBusyError, type BrowserService } from '../browser/service'
 import type { Database } from '../db'
 import { cardVideo } from '../../shared/card-media'
 import { bots, projects } from '../db/schema'
 import { PublishError, type Publisher } from '../queue/publish'
+import { linkedinPostingProfile } from './accounts'
 import { loadCardMedia, type MediaFile } from './card-media'
 
 /** Posts `text` on the feed of the account signed in on the Chrome at `endpoint`. */
@@ -59,8 +59,21 @@ export function linkedinAccountPublisher(deps: AccountPublisherDeps): Publisher 
       .select({ id: bots.id, profile: bots.browserProfile })
       .from(bots)
       .where(and(eq(bots.projectId, card.projectId), eq(bots.handle, card.agent)))
-    const profile = bot?.profile
-    if (!bot || !profile || profileSite(profile) !== 'linkedin') return deps.api(card)
+    const [project] = await deps.db
+      .select({ page: projects.linkedinPage })
+      .from(projects)
+      .where(eq(projects.id, card.projectId))
+    const page = project?.page ?? undefined
+    const profile = linkedinPostingProfile(bot?.profile)
+    if (!bot || !profile) {
+      // The connection posts as a person, so a company page chosen in Setup rules it out.
+      if (page) {
+        throw refused(
+          `This project posts on its LinkedIn company page, and @${card.agent} has no LinkedIn browser profile to post there from; the personal profile connected in Setup is never used instead`,
+        )
+      }
+      return deps.api(card)
+    }
 
     if (!deps.service) {
       throw refused(
@@ -78,11 +91,6 @@ export function linkedinAccountPublisher(deps: AccountPublisherDeps): Publisher 
         `A LinkedIn post takes at most ${MAX_IMAGES} images, this card has ${card.media.length}`,
       )
     }
-    const [project] = await deps.db
-      .select({ page: projects.linkedinPage })
-      .from(projects)
-      .where(eq(projects.id, card.projectId))
-    const page = project?.page ?? undefined
     // Every file is read before Chrome starts, so a missing one leaves nothing on LinkedIn.
     const files: MediaFile[] = []
     for (const media of card.media) {

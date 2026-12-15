@@ -13,6 +13,8 @@ import type { SlackMessageRef } from './owner'
 /** A social card as the owner reads it in Slack. */
 export type SlackCard = {
   id: string
+  /** The handle of the bot that wrote it. */
+  agent: string
   channel: string
   title: string | null
   body: string
@@ -97,7 +99,14 @@ function mediaBlocks(card: SlackCard, queueUrl: string): CardBlock[] {
  */
 export function slackCardMessage(
   card: SlackCard,
-  opts: { sender: string; queueUrl: string; reminder?: boolean; mention?: string },
+  opts: {
+    sender: string
+    queueUrl: string
+    reminder?: boolean
+    mention?: string
+    /** The account the post goes out from, see `social/accounts.ts`. */
+    account?: string | null
+  },
 ): { text: string; blocks: CardBlock[] } {
   const brand = card.channel === BRAND_CHANNEL
   const agenda = cardAgenda(card)
@@ -123,6 +132,12 @@ export function slackCardMessage(
         : `*${opts.sender}*: ${what} for ${card.projectName} is ready to go out on ${where}. It goes out only when you tap Publish.`
   const head = `${mention}${words}`
   const blocks: CardBlock[] = [{ type: 'section', text: { type: 'mrkdwn', text: head } }]
+  if (opts.account) {
+    blocks.push({
+      type: 'context',
+      elements: [{ type: 'mrkdwn', text: `Goes out from: *${opts.account}*` }],
+    })
+  }
   if (card.article) {
     blocks.push({
       type: 'context',
@@ -312,13 +327,20 @@ export async function cardsToRemind(db: Database, now = new Date()): Promise<{ i
 /** Where the owner reads a project's cards in Slack: the workspace and the owner's direct messages. */
 export type OwnerSlack = { teamId: string; ownerUserId: string }
 
-/** What a card's Slack message shows: the same value means the message is up to date. */
-const shown = sql<string>`${drafts.status} || ':' || ${drafts.version}`
+/**
+ * What a card's Slack message shows: the same value means the message is up to date. A waiting card
+ * also names its account, so a change of the bot's account or of the LinkedIn page counts too.
+ */
+const shown = sql<string>`${drafts.status} || ':' || ${drafts.version} || case when ${drafts.status} = 'draft' then coalesce((
+  select ':' || md5(concat_ws('|', b.browser_profile, b.posts_with_x_connection, p.linkedin_page))
+  from bots b join projects p on p.id = b.project_id
+  where b.project_id = "drafts"."project_id" and b.handle = "drafts"."agent"), '') else '' end`
 
 async function cardRow(db: Database, cardId: string) {
   const [row] = await db
     .select({
       id: drafts.id,
+      agent: drafts.agent,
       channel: drafts.channel,
       title: drafts.title,
       body: drafts.body,
@@ -356,6 +378,7 @@ function cardOf(row: CardRow): SlackCard {
   const article = row.payload?.article
   return {
     id: row.id,
+    agent: row.agent,
     channel: row.channel,
     title: row.title,
     body: row.body,
@@ -437,7 +460,10 @@ export async function cardsToRefresh(db: Database): Promise<{ id: string; shown:
 export async function refreshSlackCard(
   db: Database,
   cardId: string,
-  opts: { queueUrl: string },
+  opts: {
+    queueUrl: string
+    account: (card: { projectId: string; agent: string; channel: string }) => Promise<string | null>
+  },
   update: (
     teamId: string,
     ref: SlackMessageRef,
@@ -454,7 +480,11 @@ export async function refreshSlackCard(
     row.teamId,
     ref,
     row.status === 'draft'
-      ? slackCardMessage(card, { ...opts, sender: await leadBotName(db, row.projectId) })
+      ? slackCardMessage(card, {
+          queueUrl: opts.queueUrl,
+          sender: await leadBotName(db, row.projectId),
+          account: await opts.account(row),
+        })
       : slackDecidedMessage(card, row, opts),
   )
   await db.update(drafts).set({ slackShown: row.shown }).where(eq(drafts.id, row.id))

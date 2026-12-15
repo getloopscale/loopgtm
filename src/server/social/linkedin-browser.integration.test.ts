@@ -131,6 +131,25 @@ describe.skipIf(!url)(
       expect(post).not.toHaveBeenCalled()
     })
 
+    it('never posts on the personal profile of the API once the project has a company page', async () => {
+      const api = vi.fn<Publisher>()
+      const ofProject = eq(schema.projects.id, project)
+      await db.update(schema.projects).set({ linkedinPage: '42' }).where(ofProject)
+      let error: unknown
+      try {
+        error = await linkedinAccountPublisher({ db, service: fakeService(), api })(
+          card('releases'),
+        ).catch((e: unknown) => e)
+      } finally {
+        await db.update(schema.projects).set({ linkedinPage: null }).where(ofProject)
+      }
+
+      expect(error).toBeInstanceOf(PublishError)
+      expect(error).toMatchObject({ created: false, retryable: false })
+      expect((error as Error).message).toContain('company page')
+      expect(api).not.toHaveBeenCalled()
+    })
+
     it("never falls back to the API account when the bot's profile is signed out", async () => {
       const api = vi.fn<Publisher>()
       const publish = linkedinAccountPublisher({

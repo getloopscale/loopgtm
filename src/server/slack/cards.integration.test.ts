@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import pg from 'pg'
@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Database } from '../db'
 import * as schema from '../db/schema'
 import { addDraft } from '../queue/store'
+import { cardAccount } from '../social/accounts'
 import {
   announceArticle,
   articlesToAnnounce,
@@ -158,7 +159,7 @@ describe.skipIf(!url)('the social cards the owner reads in Slack', () => {
     await decide(post.id, { status: 'published', externalUrl: 'https://x.com/a/status/1' })
     expect(ids(await cardsToRefresh(db))).toContain(post.id)
     const updates: { ref: unknown; message: unknown }[] = []
-    const opts = { queueUrl: 'https://gtm.example/queue' }
+    const opts = { queueUrl: 'https://gtm.example/queue', account: async () => null }
     const update = async (_team: string, ref: unknown, message: unknown) => {
       updates.push({ ref, message })
     }
@@ -180,11 +181,51 @@ describe.skipIf(!url)('the social cards the owner reads in Slack', () => {
     await decide(post.id, { body: 'New text', version: 2 })
 
     let text = ''
-    await refreshSlackCard(db, post.id, { queueUrl: 'https://gtm.example/queue' }, async (...a) => {
-      text = JSON.stringify(a[2])
-    })
+    await refreshSlackCard(
+      db,
+      post.id,
+      { queueUrl: 'https://gtm.example/queue', account: async () => null },
+      async (...a) => {
+        text = JSON.stringify(a[2])
+      },
+    )
     expect(text).toContain('New text')
     expect(text).toContain(`card:publish:${post.id}`)
+  })
+
+  it('names the new account on a waiting card when the bot starts posting as another one', async () => {
+    const bot = { projectId, stage: 'content', role: 'X', voice: 'Plain.', instructions: 'Post.' }
+    await db.insert(schema.bots).values({
+      ...bot,
+      handle: 'poster',
+      name: 'Poster',
+      tools: [],
+      tasks: [],
+      browserProfile: 'x-someperson',
+    })
+    const post = await addDraft(db, { projectId, agent: 'poster', channel: 'x', body: 'Hi' })
+    await sendCard(post.id)
+    expect(ids(await cardsToRefresh(db))).not.toContain(post.id)
+
+    await db
+      .update(schema.bots)
+      .set({ postsWithXConnection: true })
+      .where(and(eq(schema.bots.projectId, projectId), eq(schema.bots.handle, 'poster')))
+    expect(ids(await cardsToRefresh(db))).toContain(post.id)
+
+    let text = ''
+    const account = (card: Parameters<typeof cardAccount>[1]) =>
+      cardAccount(db, card, async () => 'acme')
+    await refreshSlackCard(
+      db,
+      post.id,
+      { queueUrl: 'https://g.example/', account },
+      async (...a) => {
+        text = JSON.stringify(a[2])
+      },
+    )
+    expect(text).toContain('Goes out from: *@acme on X*')
+    expect(ids(await cardsToRefresh(db))).not.toContain(post.id)
   })
 
   it('announces an article once, when it is online and only with a publishing channel', async () => {

@@ -26,6 +26,7 @@ function bot(handle: string, name: string): Bot {
     enabled: true,
     look: null,
     browserProfile: null,
+    postsWithXConnection: false,
     lastReadAt: new Date(),
     createdAt: new Date(),
     updatedAt: new Date(),

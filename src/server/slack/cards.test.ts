@@ -4,6 +4,7 @@ import { readCardPress, slackCardMessage, slackDecidedMessage, type SlackCard } 
 
 const CARD = '0b5c9a8e-1f00-4c1e-9d2a-3f4b5c6d7e8f'
 const card: SlackCard = {
+  agent: 'talon',
   id: CARD,
   channel: 'x',
   title: null,

@@ -5,6 +5,8 @@ import { getDb } from '../db'
 import { publicOrigin } from '../oauth-state'
 import { deliverSlackCard, slackCardMessage } from '../slack/cards'
 import { postToChannel, postToChannelOrOwner, postToOwner } from '../slack/owner'
+import { cardAccount } from '../social/accounts'
+import { xApiAccount } from '../social/x'
 import { slackOwnerIdFrom } from '../team-chat/inbox'
 
 /**
@@ -18,7 +20,8 @@ export default defineJob('slack-card', {
   maxAttempts: 5,
   async handler({ input }) {
     const ownerId = slackOwnerIdFrom()
-    await deliverSlackCard(getDb(), input, async (target, card, sender) => {
+    const db = getDb()
+    await deliverSlackCard(db, input, async (target, card, sender) => {
       if (target.under) {
         return postToChannel(
           target.teamId,
@@ -33,6 +36,11 @@ export default defineJob('slack-card', {
         sender,
         queueUrl: `${publicOrigin(process.env)}/queue`,
         reminder: input.reminder,
+        account: await cardAccount(
+          db,
+          { projectId: target.projectId, agent: card.agent, channel: card.channel },
+          xApiAccount,
+        ),
         ...(target.channelId && ownerId ? { mention: ownerId } : {}),
       })
       return target.channelId

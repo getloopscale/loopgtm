@@ -29,6 +29,7 @@ function bot(handle: string, change: Partial<Bot> = {}): Bot {
     enabled: true,
     look: null,
     browserProfile: null,
+    postsWithXConnection: false,
     lastReadAt: new Date(),
     createdAt: new Date(),
     updatedAt: new Date(),
