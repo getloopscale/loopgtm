@@ -20,6 +20,7 @@ import {
   repoSummaries,
   unfollowRepo,
 } from './store'
+import { acceptsStory, STORY } from '../story/story-fixture'
 
 const url = process.env.DATABASE_URL
 const now = new Date('2026-12-09T12:00:00Z')
@@ -124,10 +125,16 @@ describe.skipIf(!url)('GitHub repositories of a project in Postgres', () => {
     const generate = vi.fn(async (prompt: { system: string; message: string }) => {
       expect(prompt.message).toContain('Adds feature 7.')
       const tags = prompt.system.includes('LinkedIn agent') ? ' #tools #release' : ''
-      return [{ posts: [`Feature 7 is out.${tags}`], rationale: 'Release v1.7.0 of acme/tool' }]
+      return [
+        {
+          posts: [`Feature 7 is out.${tags}`],
+          story: STORY,
+          rationale: 'Release v1.7.0 of acme/tool',
+        },
+      ]
     })
     const queue: typeof queueSocialPosts = (database, id, channel, deps) =>
-      queueSocialPosts(database, id, channel, { ...deps, generate })
+      queueSocialPosts(database, id, channel, { ...deps, generate, review: acceptsStory })
     const api = fakeApi({
       releases: async () => [
         release(7, daysAgo(1)),
@@ -172,9 +179,11 @@ describe.skipIf(!url)('GitHub repositories of a project in Postgres', () => {
       if (channel === 'linkedin' && calls === 2) throw new Error('model timed out')
       return queueSocialPosts(database, id, channel, {
         ...deps,
+        review: acceptsStory,
         generate: async () => [
           {
             posts: [`${channel} about 9${channel === 'linkedin' ? ' #a #b' : ''}`],
+            story: STORY,
             rationale: 'v1.9.0',
           },
         ],
@@ -207,9 +216,11 @@ describe.skipIf(!url)('GitHub repositories of a project in Postgres', () => {
     const queue: typeof queueSocialPosts = (database, id, channel, deps) =>
       queueSocialPosts(database, id, channel, {
         ...deps,
+        review: acceptsStory,
         generate: async () => [
           {
             posts: [`${channel} about 10${channel === 'linkedin' ? ' #a #b' : ''}`],
+            story: STORY,
             rationale: 'v1.10.0',
           },
         ],
@@ -262,12 +273,12 @@ describe.skipIf(!url)('GitHub repositories of a project in Postgres', () => {
       const generate = vi.fn<GenerateChanges>(async (prompt) => {
         expect(prompt.message).toContain('Adds feature 11.')
         return [
-          { post: 'The CLI now deploys from a tag.', rationale: 'Adds feature 11.' },
-          { post: 'Logs now show the run id.', rationale: 'Adds feature 11.' },
+          { post: 'The CLI now deploys from a tag.', story: STORY, rationale: 'Adds feature 11.' },
+          { post: 'Logs now show the run id.', story: STORY, rationale: 'Adds feature 11.' },
         ]
       })
       const changes: typeof queueReleaseChanges = (database, id, deps) =>
-        queueReleaseChanges(database, id, { ...deps, generate })
+        queueReleaseChanges(database, id, { ...deps, generate, review: acceptsStory })
       const queue = vi.fn<typeof queueSocialPosts>()
       const api = fakeApi({ releases: async () => [release(11, daysAgo(0))] })
 
@@ -289,7 +300,7 @@ describe.skipIf(!url)('GitHub repositories of a project in Postgres', () => {
       await herald()
       const generate = vi.fn<GenerateChanges>(async () => [])
       const changes: typeof queueReleaseChanges = (database, id, deps) =>
-        queueReleaseChanges(database, id, { ...deps, generate })
+        queueReleaseChanges(database, id, { ...deps, generate, review: acceptsStory })
       const api = fakeApi({ releases: async () => [release(12, daysAgo(0))] })
 
       expect(await runReleasePosts(project, ctx(), { api, now, changes })).toBe(
@@ -317,8 +328,9 @@ describe.skipIf(!url)('GitHub repositories of a project in Postgres', () => {
       const changes: typeof queueReleaseChanges = (database, id, deps) =>
         queueReleaseChanges(database, id, {
           ...deps,
+          review: acceptsStory,
           generate: async () => [
-            { post: `The CLI now deploys from a tag: ${notes(13)}`, rationale: 'x' },
+            { post: `The CLI now deploys from a tag: ${notes(13)}`, story: STORY, rationale: 'x' },
           ],
         })
       const api = fakeApi({ releases: async () => [release(13, daysAgo(0))] })
@@ -340,7 +352,7 @@ describe.skipIf(!url)('GitHub repositories of a project in Postgres', () => {
       })
       const generate = vi.fn<GenerateChanges>(async () => [])
       const changes: typeof queueReleaseChanges = (database, id, deps) =>
-        queueReleaseChanges(database, id, { ...deps, generate })
+        queueReleaseChanges(database, id, { ...deps, generate, review: acceptsStory })
       const api = fakeApi({ releases: async () => [release(14, daysAgo(0))] })
 
       await runReleasePosts(project, ctx(), { api, now, changes })

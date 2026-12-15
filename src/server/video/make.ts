@@ -15,6 +15,16 @@ import { and, desc, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 
 import type { BrandKit } from '../../shared/brand'
+import { storySchema } from '../../shared/story'
+import { STORY_FIELD, storyMethod } from '../story/method'
+import { storyPlanner, type PlanStory } from '../story/plan'
+import {
+  storyLines,
+  StoryRefusedError,
+  storyReviewer,
+  writeReviewed,
+  type ReviewStory,
+} from '../story/review'
 import type { TaskContext } from '../automations/tasks'
 import { activeKitFonts } from '../brand/style'
 import type { Database } from '../db'
@@ -82,6 +92,20 @@ export function videosDir(env: NodeJS.ProcessEnv = process.env) {
   return env.LOOPGTM_VIDEOS_DIR ?? join(process.cwd(), 'storage', 'videos')
 }
 
+/** A script as its viewer gets it: what is on screen, then what is said. */
+function scriptText(script: VideoScript): string {
+  return [
+    `Hook: ${script.hook.join(' ')}`,
+    ...(script.hookSay ? [`Said: ${script.hookSay}`] : []),
+    ...script.scenes.flatMap((scene, i) => [
+      `Scene ${i + 1} (${scene.shot}${scene.focus ? ` ${scene.focus}` : ''}): ${scene.caption}`,
+      ...(scene.say ? [`Said: ${scene.say}`] : []),
+    ]),
+    `Close: ${script.close}`,
+    ...(script.closeSay ? [`Said: ${script.closeSay}`] : []),
+  ].join('\n')
+}
+
 /** Records a video to make and starts the job that makes it. */
 export async function queueVideo(
   db: Database,
@@ -101,8 +125,12 @@ type Deps = {
   write?: (
     prompt: { system: string; message: string },
     shots: Shot[],
-    opts: { generated: boolean; kit: boolean; voice: boolean },
+    opts: { generated: boolean; kit: boolean; voice: boolean; story: boolean },
   ) => Promise<VideoScript>
+  /** Who reads the story of a script; the instance's model by default. */
+  reviewStory?: ReviewStory
+  /** Who plans the story of a studio film; the instance's model by default. */
+  planStory?: PlanStory
   dir?: string
   /** The paid clip; `{ off }` when it is not configured. */
   generator?: ClipGenerator | { off: string }
@@ -285,6 +313,8 @@ export async function runMakeVideo(
             strategy: ready
               .find((d) => d.kind === 'marketing-strategy')!
               .content!.slice(0, DOCUMENT_CHARS),
+            storySources: ready.map((d) => `### Document: ${d.kind}\n${d.content!}`).join('\n\n'),
+            planStory: deps.planStory ?? storyPlanner({ review: deps.reviewStory }),
             repo,
             studio,
             folder,
@@ -383,7 +413,10 @@ export async function runMakeVideo(
           ]
         : []),
       `Write the hook, the captions and the close${voiced ? ', and the spoken lines,' : ''} in ${language}.`,
+      `- ${STORY_FIELD}`,
       'Finish by calling submit_result with the script.',
+      '',
+      storyMethod('film'),
     ].join('\n')
     const system = await withTeamRules(db, project.id, instructions)
     const message = [
@@ -414,21 +447,36 @@ export async function runMakeVideo(
         )
         return run.result
       })
-    const opts = { generated, kit: Boolean(kit), voice: voiced }
-    const writeScript = async (text: string) => {
+    const opts = { generated, kit: Boolean(kit), voice: voiced, story: true }
+    const reviewStory = deps.reviewStory ?? storyReviewer({ projectId: project.id, signal })
+    const draftScript = async (text: string): Promise<VideoScript> => {
       const parsed = scriptSchema(shots, opts).safeParse(
         await write({ system, message: text }, shots, opts),
       )
       if (!parsed.success) {
         throw new Error(`The video script was refused: ${z.prettifyError(parsed.error)}`)
       }
-      const script = parsed.data
+      return parsed.data
+    }
+    /** A script whose story the reviewer accepted, saved on the video. */
+    const writeScript = async (text: string) => {
+      const { written: script, problems } = await writeReviewed<VideoScript>({
+        write: (feedback) => draftScript(feedback ? `${text}\n${feedback}` : text),
+        piece: (s) => ({
+          format: 'film',
+          text: scriptText(s),
+          story: storySchema.parse(s.story),
+          sources: message,
+        }),
+        review: reviewStory,
+      })
+      if (problems.length > 0) throw new StoryRefusedError(problems)
       await db
         .update(videos)
         .set({
           title: script.title,
           persona: script.persona,
-          brief: script.brief,
+          brief: `${script.brief}\n\n${storyLines(storySchema.parse(script.story))}`,
           script,
           updatedAt: new Date(),
         })

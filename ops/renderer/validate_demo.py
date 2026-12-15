@@ -33,6 +33,7 @@ from pathlib import Path
 CHANNELS = {
     "hero": {"aspects": ["16:9", "16:10", "21:9"], "duration": (5, 30), "display_width_pt": 800, "max_mb": 4, "vertical_safe_zone": False},
     "feed": {"aspects": ["9:16", "4:5", "1:1"], "duration": (15, 60), "display_width_pt": 390, "max_mb": 30, "vertical_safe_zone": True},
+    "launch": {"aspects": ["9:16", "4:5", "1:1"], "duration": (45, 90), "display_width_pt": 390, "max_mb": 30, "vertical_safe_zone": True},
     "feed-landscape": {"aspects": ["16:9"], "duration": (15, 60), "display_width_pt": 550, "max_mb": 30, "vertical_safe_zone": False},
     "product-hunt": {"aspects": ["16:9"], "duration": (30, 120), "display_width_pt": 800, "max_mb": 60, "vertical_safe_zone": False},
     "youtube": {"aspects": ["16:9"], "duration": (20, 300), "display_width_pt": 1280, "max_mb": 300, "vertical_safe_zone": False},

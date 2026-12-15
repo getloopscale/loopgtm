@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { storySchema } from '../../shared/story'
 import { checkCitations } from '../strategy/citations'
 import { checkFigures, figureSchema, withoutFigureMarks } from './figures'
 import { checkOneLanguage, checkReaderText } from './reader-text'
@@ -27,6 +28,7 @@ export function articleResultSchema(input: {
     markdown: z.string().min(1),
     figures: z.array(figureSchema).max(8),
     topics,
+    story: storySchema,
   }
   const [first, ...rest] = input.symbols.map((s) => s.name)
   const shape = first

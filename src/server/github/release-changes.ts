@@ -11,10 +11,13 @@ import { and, desc, eq } from 'drizzle-orm'
 import { z } from 'zod'
 
 import { joinThread, postIssues } from '../../shared/limits'
+import { storySchema, type Story } from '../../shared/story'
 import type { Database } from '../db'
 import { documents, drafts, projects } from '../db/schema'
 import { runForResult } from '../models/run'
-import { addDraft } from '../queue/store'
+import { addDraft, recordRefused } from '../queue/store'
+import { STORY_FIELD, storyMethod } from '../story/method'
+import { storyReviewer, writeReviewed, type ReviewStory } from '../story/review'
 import { X_WRITING_RULES, type ReleaseInput } from '../social/drafts'
 import { languageName } from '../team/language'
 import { withTeamRules } from '../team/rules'
@@ -26,7 +29,7 @@ export const CHANGES_PER_RELEASE = 2
 /** Release notes past this length are cut: the bot needs what changed, not the whole changelog. */
 const NOTES_CHARS = 4000
 
-export type ReleaseChange = { post: string; rationale: string }
+export type ReleaseChange = { post: string; story: Story; rationale: string }
 
 /** Why this post cannot go out as one change of a release; empty when it can. */
 export function changeIssues(post: string): string[] {
@@ -42,7 +45,13 @@ export function changeIssues(post: string): string[] {
 const answerSchema = z
   .object({
     changes: z
-      .array(z.object({ post: z.string().trim().min(1), rationale: z.string().min(1).max(400) }))
+      .array(
+        z.object({
+          post: z.string().trim().min(1),
+          story: storySchema,
+          rationale: z.string().min(1).max(400),
+        }),
+      )
       .max(CHANGES_PER_RELEASE),
   })
   .superRefine((value, ctx) => {
@@ -74,7 +83,10 @@ export function releaseChangesPrompt(input: {
     '- Skip what only maintainers notice: tests, CI, refactors, dependency bumps, documentation, internal tooling. When the release holds nothing a user notices, answer with no changes.',
     '- Do not announce a change one of "Your recent posts" already announced.',
     '- "rationale" quotes the line of the notes the post comes from.',
-    'Finish by calling submit_result with "changes": each has "post" and "rationale"; an empty list when nothing is for users.',
+    'Finish by calling submit_result with "changes": each has "post", "story" and "rationale"; an empty list when nothing is for users.',
+    `- ${STORY_FIELD}`,
+    '',
+    storyMethod('change'),
   ].join('\n')
   const message = [
     '## The release',
@@ -105,7 +117,13 @@ export type GenerateChanges = (prompt: {
 export async function queueReleaseChanges(
   db: Database,
   projectId: string,
-  deps: { release: ReleaseInput; agent: string; signal: AbortSignal; generate?: GenerateChanges },
+  deps: {
+    release: ReleaseInput
+    agent: string
+    signal: AbortSignal
+    generate?: GenerateChanges
+    review?: ReviewStory
+  },
 ): Promise<number> {
   const [project] = await db
     .select({ language: projects.language })
@@ -144,14 +162,47 @@ export async function queueReleaseChanges(
       })
       return run.result.changes
     })
-  const changes = await generate({
-    ...prompt,
-    system: await withTeamRules(db, projectId, prompt.system),
-  })
-  const issues = changes.flatMap((c, i) => changeIssues(c.post).map((m) => `Change ${i + 1}: ${m}`))
-  if (changes.length > CHANGES_PER_RELEASE) {
-    issues.push(`${changes.length} changes; a release gets at most ${CHANGES_PER_RELEASE}`)
+  const system = await withTeamRules(db, projectId, prompt.system)
+  const first = await generate({ system, message: prompt.message })
+  if (first.length > CHANGES_PER_RELEASE) {
+    throw new Error(
+      `The posts about ${deps.release.tag} cannot go out: ${first.length} changes; a release gets at most ${CHANGES_PER_RELEASE}`,
+    )
   }
+  const review = deps.review ?? storyReviewer({ projectId, signal: deps.signal })
+  const changes: ReleaseChange[] = []
+  for (const change of first) {
+    const { written, problems } = await writeReviewed<ReleaseChange>({
+      write: async (feedback) => {
+        if (!feedback) return change
+        const [again] = await generate({
+          system,
+          message: `${prompt.message}\n${feedback}\nSubmit exactly 1 change: this post, rewritten.`,
+        })
+        return again ?? change
+      },
+      piece: (c) => ({
+        format: 'change',
+        text: c.post,
+        story: c.story,
+        sources: prompt.message,
+      }),
+      review,
+    })
+    if (problems.length === 0) changes.push(written)
+    else {
+      await recordRefused(db, {
+        projectId,
+        agent: deps.agent,
+        channel: 'x',
+        body: written.post,
+        rationale: written.rationale,
+        payload: { story: written.story, release: deps.release.url },
+        problems,
+      })
+    }
+  }
+  const issues = changes.flatMap((c, i) => changeIssues(c.post).map((m) => `Change ${i + 1}: ${m}`))
   if (issues.length) {
     throw new Error(`The posts about ${deps.release.tag} cannot go out: ${issues.join('; ')}`)
   }
@@ -162,7 +213,7 @@ export async function queueReleaseChanges(
       agent: deps.agent,
       channel: 'x',
       body: joinThread(thread),
-      payload: { thread, release: deps.release.url },
+      payload: { thread, story: change.story, release: deps.release.url },
       rationale: change.rationale,
     })
   }

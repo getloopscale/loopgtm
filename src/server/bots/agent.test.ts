@@ -49,6 +49,22 @@ describe('the prompt of a bot', () => {
     expect(prompt).toContain(quill.instructions)
   })
 
+  it('names the language of LinkedIn posts when it is not the one of the project', () => {
+    const prompt = botSystemPrompt(bot('quill'), { ...project, linkedinLanguage: 'pt-BR' })
+    expect(prompt).toContain('LinkedIn posts are written in Brazilian Portuguese')
+    expect(botSystemPrompt(bot('quill'), project)).not.toContain('LinkedIn posts are written in')
+  })
+
+  it('teaches a bot that writes for readers to tell a story, whoever made it', () => {
+    expect(botSystemPrompt(bot('quill'), project)).toContain('## The story')
+    const own = bot('scout', { handle: 'talon', preset: false, tools: ['queue_x_post'] })
+    expect(botSystemPrompt(own, project)).toContain('## The story')
+  })
+
+  it('keeps the story method out of a bot that writes nothing for readers', () => {
+    expect(botSystemPrompt(bot('gauge'), project)).not.toContain('## The story')
+  })
+
   it('names the project it works for, so no tool call needs to guess the id', () => {
     expect(botSystemPrompt(bot('scout'), project)).toContain(project.id)
   })

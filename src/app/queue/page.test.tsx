@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { BRAVE_SUBMIT_URL } from '../../shared/brave'
 import type { DraftStatus, DraftView, QueueEntry } from '../../shared/panel'
+import { STORY } from '../../server/story/story-fixture'
 import { CopyProvider, LANGUAGE_KEY } from '../lib/copy'
 import { en } from '../lib/copy/en'
 
@@ -103,6 +104,17 @@ describe('the parts of the queue', () => {
 })
 
 describe('the queue page', () => {
+  it('shows the story of a card, and says when it offers nothing', async () => {
+    serve({ 'GET /api/queue': { body: [{ ...WAITING, story: STORY }] } })
+    mount()
+    const waiting = await section(en.queue.waiting)
+    const story = await within(waiting).findByLabelText(en.queue.story.label)
+    for (const text of [STORY.reader, STORY.pain, STORY.turn, STORY.proof, STORY.source]) {
+      expect(within(story).getByText(text)).toBeDefined()
+    }
+    expect(within(story).getByText(en.queue.story.noOffer)).toBeDefined()
+  })
+
   it('says honestly that no agent writes drafts yet', async () => {
     serve({ 'GET /api/queue': { body: [] } })
     mount()

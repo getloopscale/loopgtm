@@ -33,6 +33,9 @@ import { browserDeps, browserTools, type BrowserToolDeps } from './browser-tools
 import { runOnRuntime, type DeferredCall, type ToolDecision } from './runtime-turn'
 import type { BotChannel, HistoryMessage } from './conversation'
 import type { Bot } from './store'
+import { storyMethod } from '../story/method'
+import { languageName } from '../team/language'
+import { LANGUAGES } from '../team/store'
 import { MAX_HANDOFFS } from './handoff'
 import { jobBackend } from '../db/job-backend'
 import { reminderTool, type ReminderPlace, type ReminderQueue } from './reminders'
@@ -59,6 +62,8 @@ export type BotProject = {
   id: string
   name: string
   language: string
+  /** The language of its LinkedIn posts; null or absent follows `language`. */
+  linkedinLanguage?: string | null
   /** The owner's rules for how the team works; null or absent keeps DEFAULT_TEAM_RULES. */
   teamRules?: string | null
 }
@@ -116,6 +121,14 @@ const ROUTINE_RULES = `## Running a routine
 - This message is one of your routines, on its schedule. Your answer may be sent to a Slack channel or a Telegram topic as it is, so write it for the whole team.
 - When there is nothing new since your last run, answer exactly ${NOTHING_NEW} and nothing else: then nothing is sent.`
 
+/** The tools that put words in front of the project's readers. */
+const COPY_TOOLS = ['queue_x_post', 'queue_linkedin_post', 'write_article', 'make_video']
+
+/** Whether a bot writes for the project's readers, so its prompt carries the story method. */
+export function writesCopy(bot: Pick<Bot, 'stage' | 'tools'>): boolean {
+  return bot.stage === 'content' || COPY_TOOLS.some((t) => bot.tools.includes(t))
+}
+
 /**
  * The system prompt of one bot: who it is, how it talks, what it does, the shared rules, and the
  * rules of the channel the turn comes from. Only the app shows answers the owner can click.
@@ -128,11 +141,16 @@ export function botSystemPrompt(
   memory?: RememberedNotes,
 ): string {
   const team = teammates.filter((h) => h !== bot.handle)
+  const linkedin = LANGUAGES.find((l) => l === project.linkedinLanguage && l !== project.language)
   return [
     `You are ${bot.name} (@${bot.handle}), part of the LoopGTM marketing team of the project "${project.name}". Your job: ${bot.role}.`,
     `The project id is ${project.id} and its language is "${project.language}". Use this id in every tool call.`,
+    linkedin
+      ? `LinkedIn posts are written in ${languageName(linkedin)}, whatever language the conversation or the sources are in.`
+      : '',
     `## Your voice\n${bot.voice}`,
     `## What you do\n${bot.instructions}`,
+    writesCopy(bot) ? storyMethod('post', 'article') : '',
     team.length > 0 ? `## Your teammates\n${team.map((h) => `@${h}`).join(', ')}` : '',
     memory ? rememberedSection(memory) : '',
     SHARED_RULES,

@@ -67,6 +67,32 @@ export async function addDraft(
   return row
 }
 
+/**
+ * Keeps a text the story reviewer refused twice, as a card already skipped with the reason: the
+ * owner is never asked about it, and what was refused and why stays on record.
+ */
+export async function recordRefused(
+  db: Pick<Database, 'insert'>,
+  input: {
+    projectId: string
+    agent: string
+    channel: string
+    body: string
+    rationale: string
+    payload: Record<string, unknown>
+    problems: readonly string[]
+  },
+  now = new Date(),
+) {
+  const { problems, ...card } = input
+  await db.insert(drafts).values({
+    ...card,
+    status: 'skipped',
+    skipReason: `Story review: ${problems.join(' ')}`,
+    decidedAt: now,
+  })
+}
+
 /** Channels whose cards are not posts in a feed: no slot gap, no tagged links, no calendar. */
 const NOT_A_FEED: readonly string[] = ['blog', BRAND_CHANNEL, MEETING_CHANNEL]
 

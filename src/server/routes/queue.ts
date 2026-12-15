@@ -3,6 +3,7 @@ import { route } from 'loopzero/server/define'
 import { BRAND_CHANNEL } from '../../shared/brand'
 import { blogArticleUrls } from '../../shared/brave'
 import { MEETING_CHANNEL } from '../../shared/meetings'
+import { storyOf } from '../../shared/story'
 import { brandProposalViews } from '../brand/queue-view'
 import { getDb } from '../db'
 import { meetingActionViews } from '../meetings/store'
@@ -30,6 +31,7 @@ export const GET = route()
       const action = meeting.get(draft.id)
       const comment = draft.channel === 'linkedin' ? draft.payload?.comment : undefined
       const replyTo = draft.channel === 'x-reply' ? draft.payload?.replyTo : undefined
+      const story = storyOf(draft.payload?.story)
       return {
         draft,
         projectName,
@@ -38,6 +40,7 @@ export const GET = route()
         ...(action ? { meeting: action } : {}),
         ...(typeof comment === 'string' ? { firstComment: comment } : {}),
         ...(typeof replyTo === 'string' ? { replyTo } : {}),
+        ...(story ? { story } : {}),
       }
     })
   })
