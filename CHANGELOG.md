@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- The daily backup can now be copied outside the server, to Cloudflare R2 or another S3 service. `ops/deploy/offsite.sh` encrypts each file with age before sending it, and `ops/deploy/offsite-setup.sh` configures it from the owner's machine (#242).
+
 ## [0.56.0] - 2026-12-15
 
 ### Added
