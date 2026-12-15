@@ -16,6 +16,11 @@ export const browserProfileSchema = z
 export const CHECKED_SITES = ['x', 'linkedin', 'google'] as const
 export type CheckedSite = (typeof CHECKED_SITES)[number]
 
+/** The account a profile is signed in to, read from its name (`x-acme` is the account acme). */
+export function profileAccount(profile: string): string {
+  return profile.slice(profile.indexOf('-') + 1)
+}
+
 /** The site a profile is for, read from its name (`x-acme` is for X), or null for any other. */
 export function profileSite(profile: string): CheckedSite | null {
   const site = profile.split('-')[0]

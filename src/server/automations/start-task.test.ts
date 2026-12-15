@@ -31,6 +31,12 @@ describe('starting a task', () => {
     ])
   })
 
+  it('writes the posts about new releases of the followed repositories', async () => {
+    const { jobs, queue } = recorder()
+    await enqueueStartTask(PROJECT, 'release-posts', undefined, {}, queue)
+    expect(jobs).toEqual([{ name: 'release-posts', input: { projectId: PROJECT } }])
+  })
+
   it('drafts posts on the channel the task names', async () => {
     const { jobs, queue } = recorder()
     await enqueueStartTask(PROJECT, 'linkedin-posts', undefined, {}, queue)

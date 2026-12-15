@@ -36,6 +36,8 @@ function jobOf(projectId: string, task: StartTask, kinds: readonly DocumentKind[
       return { name: 'find-creators', input: { projectId } }
     case 'reddit-replies':
       return { name: 'reddit-replies', input: { projectId } }
+    case 'release-posts':
+      return { name: 'release-posts', input: { projectId } }
     case 'brand':
       return { name: 'generate-brand', input: { projectId } }
     case 'x-posts':

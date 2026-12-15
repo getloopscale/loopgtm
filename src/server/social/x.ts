@@ -206,6 +206,35 @@ export class XNotConnectedError extends Error {
   }
 }
 
+/** The user name of each connected account id, read once per process: an account keeps its id. */
+const accountNames = new Map<string, string>()
+
+/**
+ * The user name, lowercase and without the @, of the X account the API connection posts as, or
+ * null when X is not connected. A bot whose browser profile names another account posts from its
+ * own Chrome instead (`social/x-browser-post.ts`).
+ */
+export async function xApiAccount(deps: Deps = {}): Promise<string | null> {
+  const env = deps.env ?? process.env
+  const fetch = deps.fetch ?? globalThis.fetch
+  const id = readStoredOAuth(X_STORE, env)?.account_id
+  if (!id) return null
+  const known = accountNames.get(id)
+  if (known) return known
+  const token = await xAccessToken(deps)
+  const res = await fetch(`${API}/users/me`, { headers: { authorization: `Bearer ${token}` } })
+  const { data } = (await res.json().catch(() => ({}))) as { data?: { username?: string } }
+  if (!res.ok || !data?.username) {
+    throw new XTokenError(
+      `X users/me failed while reading the connected account: HTTP ${res.status}`,
+      res.status,
+    )
+  }
+  const name = data.username.toLowerCase()
+  accountNames.set(id, name)
+  return name
+}
+
 /**
  * Refreshes in flight, by credential file. X may rotate the refresh token on use, so two refreshes
  * with the same one could leave the second holding a dead token; concurrent callers share one.

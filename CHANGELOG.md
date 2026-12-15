@@ -8,6 +8,13 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.54.0] - 2026-12-14
+
+### Added
+
+- A bot that holds the new release-posts task writes the posts about the releases of the followed repositories for its own X account, in the format of a developer updates account: one post per change a user notices, saying what changed, who gets it and how to use it, with the release link as the first reply. Changes only maintainers notice get no post, and a release made only of those is marked as internal. The Herald template now holds this task (#230).
+- An X card of a bot whose browser profile is signed in to another account than the one the X API posts as goes out from that bot's Chrome: the first post from the compose box, the rest of the thread as replies under it (#230).
+
 ## [0.53.0] - 2026-12-14
 
 ### Added
@@ -1079,7 +1086,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.53.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.54.0...develop
+[0.54.0]: https://github.com/getloopscale/loopgtm/compare/v0.53.0...v0.54.0
 [0.53.0]: https://github.com/getloopscale/loopgtm/compare/v0.52.0...v0.53.0
 [0.52.0]: https://github.com/getloopscale/loopgtm/compare/v0.51.0...v0.52.0
 [0.51.0]: https://github.com/getloopscale/loopgtm/compare/v0.50.0...v0.51.0
