@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.60.1] - 2026-12-15
+
 ### Fixed
 
 - A card goes out on a LinkedIn company page again. LinkedIn turned "Start a post" in the page's Create menu into a link, and the bot's browser did not find it (#257).
@@ -1170,7 +1172,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.60.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.60.1...develop
+[0.60.1]: https://github.com/getloopscale/loopgtm/compare/v0.60.0...v0.60.1
 [0.60.0]: https://github.com/getloopscale/loopgtm/compare/v0.59.0...v0.60.0
 [0.59.0]: https://github.com/getloopscale/loopgtm/compare/v0.58.0...v0.59.0
 [0.58.0]: https://github.com/getloopscale/loopgtm/compare/v0.57.1...v0.58.0
