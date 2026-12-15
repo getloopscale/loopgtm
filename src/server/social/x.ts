@@ -22,6 +22,7 @@ import { splitThread } from '../../shared/limits'
 import { cookieValue, publicOrigin, redirect, stateCookie } from '../oauth-state'
 import { PublishError, type Publisher } from '../queue/publish'
 
+import { uploadCardMedia, type XMediaDeps } from './x-media'
 import { ownPosts } from './x-posts'
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>
@@ -38,8 +39,8 @@ export const X_STATE_COOKIE = 'loopgtm_x_state'
 const CALLBACK = '/api/connect/x/callback'
 const API = 'https://api.x.com/2'
 const TOKEN_URL = `${API}/oauth2/token`
-/** Post and read posts as the owner; `offline.access` is what grants a refresh token. */
-const SCOPES = ['tweet.read', 'tweet.write', 'users.read', 'offline.access']
+/** Post, read posts and upload files as the owner; `offline.access` is what grants a refresh token. */
+const SCOPES = ['tweet.read', 'tweet.write', 'users.read', 'media', 'offline.access']
 /** Refresh a minute before expiry, so a call never leaves with a dead token. */
 const SKEW_MS = 60_000
 /** How far back to look for a post whose answer was lost: the request left moments ago. */
@@ -386,7 +387,7 @@ async function checkLive(url: string, fetch: NonNullable<Deps['fetch']>) {
   )
 }
 
-export function xPublisher(deps: Deps = {}): Publisher {
+export function xPublisher(deps: Deps & Pick<XMediaDeps, 'load' | 'sleep'> = {}): Publisher {
   return async (card) => {
     const env = deps.env ?? process.env
     const fetch = deps.fetch ?? globalThis.fetch
@@ -447,6 +448,11 @@ export function xPublisher(deps: Deps = {}): Publisher {
       }
     }
 
+    // The files go on the first post; once that one is out, there is nothing left to attach.
+    const mediaIds = out.length
+      ? []
+      : await uploadCardMedia(card.media, { token, fetch, load: deps.load, sleep: deps.sleep })
+
     for (let i = out.length; i < posts.length; i++) {
       const label = `post ${i + 1} of ${posts.length}`
       const parent = out.at(-1)
@@ -458,6 +464,7 @@ export function xPublisher(deps: Deps = {}): Publisher {
           headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
           body: JSON.stringify({
             text: posts[i],
+            ...(i === 0 && mediaIds.length ? { media: { media_ids: mediaIds } } : {}),
             ...(parent ? { reply: { in_reply_to_tweet_id: parent } } : {}),
           }),
         })

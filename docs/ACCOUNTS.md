@@ -109,7 +109,7 @@ X_CLIENT_ID=
 X_CLIENT_SECRET=
 ```
 
-Scopes: `tweet.read tweet.write users.read offline.access`.
+Scopes: `tweet.read tweet.write users.read media offline.access`.
 
 4. Buy credits at console.x.com, then open the Setup page and click **Connect X**. Approved cards on
    the `x` channel then publish as that account, a thread as replies to its first post.

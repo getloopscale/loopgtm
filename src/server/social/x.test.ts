@@ -63,7 +63,9 @@ describe('connecting the X account', () => {
     expect(`${url.origin}${url.pathname}`).toBe('https://x.com/i/oauth2/authorize')
     expect(url.searchParams.get('client_id')).toBe('client')
     expect(url.searchParams.get('redirect_uri')).toBe('https://gtm.example/api/connect/x/callback')
-    expect(url.searchParams.get('scope')).toBe('tweet.read tweet.write users.read offline.access')
+    expect(url.searchParams.get('scope')).toBe(
+      'tweet.read tweet.write users.read media offline.access',
+    )
     expect(url.searchParams.get('code_challenge_method')).toBe('S256')
     const cookie = start.headers.get('set-cookie')!
     expect(cookie).toContain(`${X_STATE_COOKIE}=`)
@@ -258,6 +260,146 @@ describe('publishing on X', () => {
       { text: 'Two', reply: { in_reply_to_tweet_id: '100' } },
       { text: 'Three', reply: { in_reply_to_tweet_id: '101' } },
     ])
+  })
+
+  describe('a card with files', () => {
+    const ID = '00000000-0000-4000-8000-000000000000'
+    const VIDEO = { url: `/api/projects/${ID}/videos/${ID}?ratio=1:1`, alt: 'A film' }
+    const CHUNK = 4 * 1024 * 1024
+    const film =
+      (bytes = CHUNK + 10) =>
+      async () => ({
+        name: 'film.mp4',
+        mimeType: 'video/mp4',
+        buffer: Buffer.alloc(bytes, 7),
+      })
+    /** X's upload endpoints in front of the posting ones; `states` answers finalize, then each status. */
+    function uploads(
+      api: ReturnType<typeof x>,
+      states: (string | undefined)[] = [undefined],
+      initialize: () => Response = () => Response.json({ data: { id: '900' } }),
+    ) {
+      const calls: Call[] = []
+      let n = 0
+      const answer = () => {
+        const state = states[Math.min(n++, states.length - 1)]
+        const processing_info = state && { state, check_after_secs: 3 }
+        return Response.json({ data: { id: '900', ...(state ? { processing_info } : {}) } })
+      }
+      const fetch: Fetch = async (url, init) => {
+        if (!url.startsWith('https://api.x.com/2/media/upload')) return api.fetch(url, init)
+        calls.push({ url, init })
+        if (url.endsWith('/initialize')) return initialize()
+        if (url.endsWith('/append')) return Response.json({ data: { expires_at: 1 } })
+        return answer()
+      }
+      return { calls, fetch }
+    }
+    const publish = (
+      fetch: Fetch,
+      over: Partial<Parameters<typeof xPublisher>[0]> = {},
+      media = [VIDEO],
+      attempt = 1,
+    ) =>
+      xPublisher({ env, fetch, now: () => NOW, load: film(), sleep: async () => {}, ...over })({
+        ...card(joinThread(['One', 'Two']), attempt),
+        media,
+      })
+
+    it('uploads the video in chunks and attaches it to the first post only', async () => {
+      const api = x({ posts: [created('100'), created('101')] })
+      const up = uploads(api)
+      await publish(up.fetch)
+      expect(bodyOf(up.calls[0]!)).toEqual({
+        media_type: 'video/mp4',
+        total_bytes: CHUNK + 10,
+        media_category: 'tweet_video',
+      })
+      const parts = up.calls.filter((c) => c.url.endsWith('/900/append'))
+      const forms = parts.map((c) => c.init!.body as FormData)
+      expect(forms.map((f) => f.get('segment_index'))).toEqual(['0', '1'])
+      expect(forms.map((f) => (f.get('media') as Blob).size)).toEqual([CHUNK, 10])
+      expect(up.calls.at(-1)!.url).toBe('https://api.x.com/2/media/upload/900/finalize')
+      expect(api.creates().map(bodyOf)).toEqual([
+        { text: 'One', media: { media_ids: ['900'] } },
+        { text: 'Two', reply: { in_reply_to_tweet_id: '100' } },
+      ])
+    })
+
+    it('waits as long as X asks while the video is processed, then posts', async () => {
+      const api = x({ posts: [created('100'), created('101')] })
+      const up = uploads(api, ['pending', 'in_progress', 'succeeded'])
+      const waits: number[] = []
+      await publish(up.fetch, { sleep: async (ms) => void waits.push(ms) })
+      expect(waits).toEqual([3000, 3000])
+      expect(up.calls.at(-1)!.url).toBe(
+        'https://api.x.com/2/media/upload?command=STATUS&media_id=900',
+      )
+      expect(api.creates()).toHaveLength(2)
+    })
+
+    it.each([
+      ['X cannot process the video', ['failed'], undefined, /could not process film\.mp4/, false],
+      [
+        'the connection may not upload files',
+        [undefined],
+        () => Response.json({ detail: 'Forbidden' }, { status: 403 }),
+        /connect X again on the Setup page/,
+        false,
+      ],
+      [
+        'X is down while the file uploads',
+        [undefined],
+        () => new Response('', { status: 503 }),
+        /HTTP 503/,
+        true,
+      ],
+    ])('posts nothing when %s', async (_, states, initialize, message, retryable) => {
+      const api = x({ posts: [] })
+      const error = await publish(uploads(api, states, initialize).fetch).catch((e: unknown) => e)
+      expect(error).toMatchObject({
+        created: false,
+        retryable,
+        message: expect.stringMatching(message),
+      })
+      expect(api.creates()).toEqual([])
+    })
+
+    it('gives up on a video X never finishes processing, with nothing posted', async () => {
+      const api = x({ posts: [] })
+      const error = await publish(uploads(api, ['in_progress']).fetch).catch((e: unknown) => e)
+      expect(error).toMatchObject({ created: false, retryable: true })
+      expect(api.creates()).toEqual([])
+    })
+
+    it('refuses a file it cannot read and a mix X does not take, before any call', async () => {
+      const api = x({ posts: [] })
+      const up = uploads(api)
+      const unreadable = await publish(up.fetch, {
+        load: async () => Promise.reject(new Error('no ready 1:1 file')),
+      }).catch((e: unknown) => e)
+      expect(unreadable).toMatchObject({
+        created: false,
+        retryable: false,
+        message: expect.stringContaining('no ready 1:1 file'),
+      })
+      const two = await publish(up.fetch, {}, [VIDEO, VIDEO]).catch((e: unknown) => e)
+      expect(two).toMatchObject({ created: false, retryable: false })
+      expect([...up.calls, ...api.calls]).toEqual([])
+    })
+
+    it('does not upload again when an earlier attempt already put the first post out', async () => {
+      const api = x({
+        posts: [created('101')],
+        timeline: () => Response.json({ data: [{ id: '100', text: 'One' }], meta: {} }),
+      })
+      const up = uploads(api)
+      await publish(up.fetch, {}, [VIDEO], 2)
+      expect(up.calls).toEqual([])
+      expect(api.creates().map(bodyOf)).toEqual([
+        { text: 'Two', reply: { in_reply_to_tweet_id: '100' } },
+      ])
+    })
   })
 
   it('says a refused first post created nothing, and that a rate limit can be tried again', async () => {
