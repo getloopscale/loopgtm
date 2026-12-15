@@ -7,12 +7,12 @@
 import { and, eq } from 'drizzle-orm'
 import { chromium } from 'playwright-core'
 
-import { profileAccount, profileSite } from '../../shared/browser-profile'
 import { splitThread } from '../../shared/limits'
 import { BrowserBusyError, type BrowserService } from '../browser/service'
 import type { Database } from '../db'
 import { bots } from '../db/schema'
 import { PublishError, type Publisher } from '../queue/publish'
+import { xPostingProfile } from './accounts'
 import {
   browserReplier,
   checkWall,
@@ -47,21 +47,24 @@ export function xAccountPublisher(deps: XAccountPublisherDeps): Publisher {
   return async (card) => {
     if (!card.projectId || !card.agent) return deps.api(card)
     const [bot] = await deps.db
-      .select({ id: bots.id, profile: bots.browserProfile })
+      .select({
+        id: bots.id,
+        browserProfile: bots.browserProfile,
+        postsWithXConnection: bots.postsWithXConnection,
+      })
       .from(bots)
       .where(and(eq(bots.projectId, card.projectId), eq(bots.handle, card.agent)))
-    const profile = bot?.profile
-    if (!bot || !profile || profileSite(profile) !== 'x') return deps.api(card)
-    let apiAccount: string | null
+    if (!bot) return deps.api(card)
+    let profile: string | null
     try {
-      apiAccount = await deps.apiAccount()
+      profile = await xPostingProfile(bot, deps.apiAccount)
     } catch (error) {
       throw refused(
         `Could not read which account the X API posts as, so nothing was sent: ${error instanceof Error ? error.message : String(error)}`,
         true,
       )
     }
-    if (apiAccount === profileAccount(profile)) return deps.api(card)
+    if (!profile) return deps.api(card)
 
     if (card.media.length) {
       throw refused(

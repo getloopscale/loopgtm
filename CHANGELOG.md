@@ -8,6 +8,19 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- Setup opens with a table of every account a project posts from: who uses it, whether its sign-in still works and the last post that went out there. The usage of the month moved to the end of the page (#251).
+- A card in Slack says which account the post goes out from, and updates when that account changes (#251).
+
+### Changed
+
+- A project with a LinkedIn company page never posts on the personal profile connected in Setup. A card from a bot that cannot post on the page fails and says why (#251).
+
+### Fixed
+
+- A bot that browses X as one account can post as the connected one again. Since 0.54.0 its posts went out from the account of its browser profile; Setup now has the choice for each bot (#251).
+
 ## [0.58.0] - 2026-12-15
 
 ### Added

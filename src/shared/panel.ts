@@ -122,6 +122,40 @@ export type ChatgptLogin =
   | { status: 'waiting'; userCode: string; verificationUri: string }
   | { status: 'error'; message: string }
 
+/** One place the approved cards of a project go out to, as the top of Setup lists it. */
+export type PublishingAccount = {
+  platform: 'x' | 'linkedin' | 'blog'
+  /** `@acme`, the company page or the site; null when the platform does not tell the name. */
+  name: string | null
+  url: string | null
+  /** How it goes out: the connection of Setup, a bot's browser, or the site's repository. */
+  via: 'connection' | 'browser' | 'repository'
+  /** The browser profile that holds the sign-in. */
+  profile: string | null
+  /** Who uses it, by bot name, and for what. */
+  bots: { name: string; use: 'posts' | 'replies' | 'browses' }[]
+  /** `blocked` is connected and never used, because the project posts elsewhere. */
+  status: 'ready' | 'signed_out' | 'not_connected' | 'blocked' | 'unknown'
+  lastPost: { url: string | null; at: string } | null
+  /** Where to sign in again, when that is what it needs. */
+  fixPath: string | null
+}
+
+/** A bot that browses X as one account and may post as that one or as the connected one. */
+export type XPostingChoice = {
+  handle: string
+  name: string
+  browserAccount: string
+  withConnection: boolean
+}
+
+export type PublishingAccountsView = {
+  accounts: PublishingAccount[]
+  /** The account of the X connection, such as `acme`; null when it could not be read. */
+  xConnection: string | null
+  choices: XPostingChoice[]
+}
+
 /** What `GET /api/panel/chatgpt` answers. */
 export type ChatgptConnection = { connected: boolean; login: ChatgptLogin }
 

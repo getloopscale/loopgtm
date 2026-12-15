@@ -1,0 +1,1 @@
+ALTER TABLE "bots" ADD COLUMN "posts_with_x_connection" boolean DEFAULT false NOT NULL;

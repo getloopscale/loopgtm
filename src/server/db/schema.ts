@@ -840,6 +840,11 @@ export const bots = pgTable(
      * there (`x-luisgutenberg`), so one sign-in serves every bot that names it. Null keeps its own.
      */
     browserProfile: text('browser_profile'),
+    /**
+     * True for a bot that browses X as one account and posts as another: its posts go out with the
+     * X connection of Setup. False posts them as the account of its browser profile.
+     */
+    postsWithXConnection: boolean('posts_with_x_connection').notNull().default(false),
     /** When the owner last opened the conversation: later replies count as unread. */
     lastReadAt: timestamp('last_read_at', { withTimezone: true }).notNull().defaultNow(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

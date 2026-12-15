@@ -92,6 +92,7 @@ function presetBot(handle: string): Bot {
     enabled: true,
     look: null,
     browserProfile: null,
+    postsWithXConnection: false,
     lastReadAt: now,
     createdAt: now,
     updatedAt: now,
