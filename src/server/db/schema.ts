@@ -252,6 +252,11 @@ export const drafts = pgTable(
     slackSentAt: timestamp('slack_sent_at', { withTimezone: true }),
     /** When the owner was reminded in Slack of the card, which happens once. */
     slackRemindedAt: timestamp('slack_reminded_at', { withTimezone: true }),
+    /** The Slack message that shows the card, so it can be updated and the reminder goes under it. */
+    slackChannelId: text('slack_channel_id'),
+    slackTs: text('slack_ts'),
+    /** The `status:version` that message shows; when the card moves on, the message is updated. */
+    slackShown: text('slack_shown'),
   },
   (t) => [
     index('drafts_status_idx').on(t.status, t.createdAt),
@@ -969,6 +974,11 @@ export const slackWorkspaces = pgTable('slack_workspaces', {
    * direct messages. Set it when the workspace has people who must not reach the team.
    */
   answerChannelId: text('answer_channel_id'),
+  /**
+   * The channel that gets what goes out to the public: the posts waiting for the owner and the
+   * articles that went online. Null sends the posts to the owner's direct messages.
+   */
+  publishChannelId: text('publish_channel_id'),
   installedAt: timestamp('installed_at', { withTimezone: true }).notNull().defaultNow(),
 })
 

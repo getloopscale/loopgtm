@@ -34,6 +34,7 @@ function serve({ configured = true } = {}) {
       teamId: 'T1',
       name: 'Acme',
       answerChannelId: null as string | null,
+      publishChannelId: null as string | null,
       installedAt: '2026-12-06T16:35:00Z',
     },
   ]
@@ -53,8 +54,8 @@ function serve({ configured = true } = {}) {
       return new Response(null, { status: 204 })
     }
     if (url.startsWith(`${BASE}/workspaces/`) && method === 'PATCH') {
-      const { answerChannelId } = JSON.parse(String(init?.body))
-      workspaces = workspaces.map((x) => ({ ...x, answerChannelId }))
+      const channels = JSON.parse(String(init?.body))
+      workspaces = workspaces.map((x) => ({ ...x, ...channels }))
       return new Response(null, { status: 204 })
     }
     return Response.json({ message: 'no route' }, { status: 404 })
@@ -143,6 +144,25 @@ describe('the Slack workspaces of a project', () => {
     expect(calls.filter((c) => c.method === 'PATCH')).toEqual([
       { method: 'PATCH', url: `${BASE}/workspaces/T1`, body: { answerChannelId: 'C0CQ7RJ4XL2' } },
       { method: 'PATCH', url: `${BASE}/workspaces/T1`, body: { answerChannelId: null } },
+    ])
+  })
+
+  it('sends the publications to a channel the owner picks', async () => {
+    const calls = serve()
+    renderBlock()
+    expect(await screen.findByText('Your direct messages')).toBeTruthy()
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Choose the channel publications go to on Acme' }),
+    )
+    fireEvent.change(screen.getByRole('textbox', { name: 'Publishing channel ID' }), {
+      target: { value: 'C0CQ7RJ4XL2' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByText('Only C0CQ7RJ4XL2')).toBeTruthy()
+    expect(calls.filter((c) => c.method === 'PATCH')).toEqual([
+      { method: 'PATCH', url: `${BASE}/workspaces/T1`, body: { publishChannelId: 'C0CQ7RJ4XL2' } },
     ])
   })
 

@@ -2,9 +2,10 @@ import { Button, Input } from '@getloopscale/ui'
 import { useState } from 'react'
 
 import { useCopy } from '../lib/copy'
+import type { Copy } from '../lib/copy/en'
 
 type Props = {
-  /** The one channel the team answers in, or null for any channel. */
+  /** The chosen channel, or null for none. */
   value: string | null
   /** The workspace or server, for the controls' names. */
   place: string
@@ -12,16 +13,18 @@ type Props = {
   pattern: RegExp
   /** Where the owner finds the channel ID on this platform. */
   hint: string
-  save: (answerChannelId: string | null) => Promise<void>
+  save: (channelId: string | null) => Promise<void>
+  /** What the channel is for, in words; by default, the one the team answers in. */
+  words?: Copy['answerChannel']
 }
 
 /**
  * The channel a workspace or server answers in, and the controls that lock it to one channel or
  * open it again. An ID that does not look like one is refused here, before any request.
  */
-export function AnswerChannel({ value, place, pattern, hint, save }: Props) {
+export function AnswerChannel({ value, place, pattern, hint, save, words }: Props) {
   const { t } = useCopy()
-  const c = t.answerChannel
+  const c = words ?? t.answerChannel
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)

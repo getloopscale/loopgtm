@@ -428,6 +428,13 @@
       "when": 1797304819157,
       "tag": "0060_bot_approval_decision",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1797342782169,
+      "tag": "0061_slack_publishing_channel",
+      "breakpoints": true
     }
   ]
 }

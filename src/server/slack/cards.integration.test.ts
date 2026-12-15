@@ -7,7 +7,17 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Database } from '../db'
 import * as schema from '../db/schema'
 import { addDraft } from '../queue/store'
-import { cardsToRemind, cardsToSend, deliverSlackCard, REMIND_AFTER_MS } from './cards'
+import {
+  announceArticle,
+  articlesToAnnounce,
+  cardsToRefresh,
+  cardsToRemind,
+  cardsToSend,
+  deliverSlackCard,
+  refreshSlackCard,
+  REMIND_AFTER_MS,
+  type CardTarget,
+} from './cards'
 
 const url = process.env.DATABASE_URL
 
@@ -82,6 +92,7 @@ describe.skipIf(!url)('the social cards the owner reads in Slack', () => {
     const sent: { teamId: string; sender: string; cardId: string }[] = []
     const send = async (target: { teamId: string }, card: { id: string }, sender: string) => {
       sent.push({ teamId: target.teamId, sender, cardId: card.id })
+      return { channelId: 'D1', ts: '1.1' }
     }
 
     expect(await deliverSlackCard(db, { cardId: post.id, reminder: false }, send)).toBe('sent')
@@ -96,6 +107,121 @@ describe.skipIf(!url)('the social cards the owner reads in Slack', () => {
     expect(ids(await cardsToRemind(db, later))).toContain(post.id)
     expect(await deliverSlackCard(db, { cardId: post.id, reminder: true }, send)).toBe('sent')
     expect(ids(await cardsToRemind(db, later))).not.toContain(post.id)
+  })
+
+  const publishIn = (publishChannelId: string | null) =>
+    db
+      .update(schema.slackWorkspaces)
+      .set({ publishChannelId })
+      .where(eq(schema.slackWorkspaces.teamId, teamId))
+  const decide = (id: string, set: Partial<typeof schema.drafts.$inferInsert>) =>
+    db.update(schema.drafts).set(set).where(eq(schema.drafts.id, id))
+
+  /** Sends a card and returns where it went. */
+  async function sendCard(cardId: string, reminder = false) {
+    const targets: CardTarget[] = []
+    await deliverSlackCard(db, { cardId, reminder }, async (target) => {
+      targets.push(target)
+      return { channelId: target.channelId ?? 'D1', ts: '42.1' }
+    })
+    return targets[0]
+  }
+
+  it('sends posts to the publishing channel, and what changes the project to direct messages', async () => {
+    const post = await addDraft(db, { projectId, agent: 'talon', channel: 'x', body: 'Hi' })
+    const action = await addDraft(db, {
+      projectId,
+      agent: 'atlas',
+      channel: 'meeting',
+      body: 'Do it',
+    })
+    await publishIn('CPUB')
+    try {
+      expect((await sendCard(post.id))?.channelId).toBe('CPUB')
+      expect((await sendCard(action.id))?.channelId).toBeNull()
+    } finally {
+      await publishIn(null)
+    }
+  })
+
+  it('reminds under the card it sent, instead of showing the post twice', async () => {
+    const post = await addDraft(db, { projectId, agent: 'talon', channel: 'x', body: 'Hi' })
+    expect((await sendCard(post.id))?.under).toBeNull()
+    expect((await sendCard(post.id, true))?.under).toEqual({ channelId: 'D1', ts: '42.1' })
+  })
+
+  it('updates the message once the card is decided, with the link of the post and no buttons', async () => {
+    const post = await addDraft(db, { projectId, agent: 'talon', channel: 'x', body: 'Hello X' })
+    await sendCard(post.id)
+    expect(ids(await cardsToRefresh(db))).not.toContain(post.id)
+
+    await decide(post.id, { status: 'published', externalUrl: 'https://x.com/a/status/1' })
+    expect(ids(await cardsToRefresh(db))).toContain(post.id)
+    const updates: { ref: unknown; message: unknown }[] = []
+    const opts = { queueUrl: 'https://gtm.example/queue' }
+    const update = async (_team: string, ref: unknown, message: unknown) => {
+      updates.push({ ref, message })
+    }
+    expect(await refreshSlackCard(db, post.id, opts, update)).toBe('updated')
+    expect(await refreshSlackCard(db, post.id, opts, update)).toBe('up_to_date')
+
+    expect(updates).toHaveLength(1)
+    expect(updates[0]!.ref).toEqual({ channelId: 'D1', ts: '42.1' })
+    const text = JSON.stringify(updates[0]!.message)
+    expect(text).toContain('https://x.com/a/status/1')
+    expect(text).toContain('Hello X')
+    expect(text).not.toContain('"button"')
+    expect(ids(await cardsToRefresh(db))).not.toContain(post.id)
+  })
+
+  it('shows the new text, buttons kept, when a waiting card was edited in the queue', async () => {
+    const post = await addDraft(db, { projectId, agent: 'talon', channel: 'x', body: 'Old text' })
+    await sendCard(post.id)
+    await decide(post.id, { body: 'New text', version: 2 })
+
+    let text = ''
+    await refreshSlackCard(db, post.id, { queueUrl: 'https://gtm.example/queue' }, async (...a) => {
+      text = JSON.stringify(a[2])
+    })
+    expect(text).toContain('New text')
+    expect(text).toContain(`card:publish:${post.id}`)
+  })
+
+  it('announces an article once, when it is online and only with a publishing channel', async () => {
+    const card = await addDraft(db, {
+      projectId,
+      agent: 'writer',
+      channel: 'blog',
+      title: 'Pilot brief',
+      body: 'Text',
+    })
+    await decide(card.id, { status: 'published', publishedAt: new Date() })
+    await db.insert(schema.articles).values({
+      projectId,
+      topic: 'Pilot brief',
+      state: 'ready',
+      slug: 'pilot-brief',
+      draftId: card.id,
+    })
+    const mine = async (isLive: () => Promise<boolean>, now?: Date) =>
+      (await articlesToAnnounce(db, isLive, now)).filter((a) => a.draftId === card.id)
+
+    expect(await mine(live)).toEqual([])
+    await publishIn('CPUB')
+    try {
+      expect(await mine(async () => false)).toEqual([])
+      expect(await mine(live, new Date(Date.now() + 2 * 86_400_000))).toEqual([])
+      const [article] = await mine(live)
+      const posts: string[] = []
+      await announceArticle(db, article!, async (_team, channel, message) => {
+        posts.push(`${channel} ${message.text}`)
+      })
+      expect(posts).toHaveLength(1)
+      expect(posts[0]).toMatch(/^CPUB .*Pilot brief.*\n.*\/blog\/pilot-brief\/$/s)
+      expect(await mine(live)).toEqual([])
+    } finally {
+      await publishIn(null)
+    }
   })
 
   it('leaves the cards of a project off autopilot alone', async () => {

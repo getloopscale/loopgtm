@@ -70,6 +70,7 @@ export async function listWorkspaces(db: Database, projectId: string) {
       teamId: slackWorkspaces.teamId,
       name: slackWorkspaces.name,
       answerChannelId: slackWorkspaces.answerChannelId,
+      publishChannelId: slackWorkspaces.publishChannelId,
       installedAt: slackWorkspaces.installedAt,
     })
     .from(slackWorkspaces)
@@ -78,18 +79,19 @@ export async function listWorkspaces(db: Database, projectId: string) {
 }
 
 /**
- * Sets the one channel a project's workspace answers in, or null to answer anywhere again; true when
- * the workspace is linked to that project.
+ * Sets the one channel a project's workspace answers in (null to answer anywhere again), the channel
+ * its publications go to (null for the owner's direct messages), or both; true when the workspace is
+ * linked to that project.
  */
-export async function setWorkspaceChannel(
+export async function setWorkspaceChannels(
   db: Database,
   projectId: string,
   teamId: string,
-  answerChannelId: string | null,
+  channels: { answerChannelId?: string | null; publishChannelId?: string | null },
 ): Promise<boolean> {
   const updated = await db
     .update(slackWorkspaces)
-    .set({ answerChannelId })
+    .set(channels)
     .where(and(eq(slackWorkspaces.projectId, projectId), eq(slackWorkspaces.teamId, teamId)))
     .returning({ teamId: slackWorkspaces.teamId })
   return updated.length > 0
