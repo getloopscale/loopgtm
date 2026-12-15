@@ -21,6 +21,7 @@ export const GET = route()
       teamId: w.teamId,
       name: w.name,
       answerChannelId: w.answerChannelId,
+      publishChannelId: w.publishChannelId,
       installedAt: w.installedAt.toISOString(),
     })),
   }))

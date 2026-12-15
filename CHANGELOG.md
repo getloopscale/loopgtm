@@ -8,6 +8,16 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- Setup has a publishing channel for each Slack workspace. The posts waiting for approval go there, and so does a notice with the links of each article that went online. Brand kit changes and meeting actions stay in direct messages (#248).
+- A card in Slack names the video or image that goes out with the post and links to it (#248).
+
+### Changed
+
+- A card in Slack keeps its text after the decision and says what happened to it: the link of the published post, the time it goes out, or why it was skipped. Editing a waiting card in the queue updates its message (#248).
+- The reminder of a waiting card goes in the thread of that card, so the post no longer appears twice (#248).
+
 ## [0.57.1] - 2026-12-15
 
 ### Fixed

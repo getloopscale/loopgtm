@@ -1,11 +1,14 @@
-import { and, asc, eq, isNotNull, isNull, lte, notInArray, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, isNotNull, isNull, lte, ne, notInArray, sql } from 'drizzle-orm'
 import { z } from 'zod'
 
 import { BRAND_CHANNEL } from '../../shared/brand'
-import { AGENDA_NAMES, cardAgenda } from '../../shared/meetings'
+import { blogArticleUrls } from '../../shared/brave'
+import { cardVideo } from '../../shared/card-media'
+import { AGENDA_NAMES, cardAgenda, NOT_PUBLISHED_CHANNELS } from '../../shared/meetings'
 import type { Database } from '../db'
-import { bots, drafts, projects, slackWorkspaces } from '../db/schema'
+import { articles, bots, drafts, projects, slackWorkspaces } from '../db/schema'
 import { AUTOPILOT_CHANNELS } from '../queue/rules'
+import type { SlackMessageRef } from './owner'
 
 /** A social card as the owner reads it in Slack. */
 export type SlackCard = {
@@ -19,6 +22,17 @@ export type SlackCard = {
   article: string | null
   /** What the channel's publisher reads; a meeting card names its agenda here. */
   payload?: Record<string, unknown> | null
+  /** The images and videos that go out with the post. */
+  media?: readonly { url: string; alt: string }[]
+}
+
+/** What became of a card, as its Slack message tells it once it no longer waits. */
+export type CardOutcome = {
+  status: string
+  externalUrl: string | null
+  skipReason: string | null
+  scheduledFor: Date | null
+  error: string | null
 }
 
 type TextObject = { type: 'mrkdwn'; text: string }
@@ -55,6 +69,27 @@ function fit(text: string, room: number) {
   return text.length <= room ? text : text.slice(0, room - CUT.length) + CUT
 }
 
+/** The cards that stay in the owner's direct messages: they change the project, nothing goes out. */
+const PRIVATE_CHANNELS: ReadonlySet<string> = new Set(NOT_PUBLISHED_CHANNELS)
+
+/** One line per file that goes out with the post, with a link to see it before deciding. */
+function mediaBlocks(card: SlackCard, queueUrl: string): CardBlock[] {
+  return (card.media ?? []).map((file) => {
+    const video = cardVideo(file.url)
+    const kind = video ? `Video (${video.ratio})` : 'Image'
+    const name = file.alt.replace(/[<>|&]/g, ' ')
+    return {
+      type: 'context',
+      elements: [
+        {
+          type: 'mrkdwn',
+          text: `${kind} that goes out with it: <${new URL(file.url, queueUrl).toString()}|${name || 'open'}>`,
+        },
+      ],
+    }
+  })
+}
+
 /**
  * The message for one card: who sends it, what it is, the text as it will go out, why it was
  * written, and the buttons. Publish and Skip decide the card; Adjust opens the queue, where the
@@ -62,7 +97,7 @@ function fit(text: string, room: number) {
  */
 export function slackCardMessage(
   card: SlackCard,
-  opts: { sender: string; queueUrl: string; reminder?: boolean },
+  opts: { sender: string; queueUrl: string; reminder?: boolean; mention?: string },
 ): { text: string; blocks: CardBlock[] } {
   const brand = card.channel === BRAND_CHANNEL
   const agenda = cardAgenda(card)
@@ -73,7 +108,9 @@ export function slackCardMessage(
     : brand
       ? 'A brand kit change'
       : `A ${card.channel} post`
-  const head = agenda
+  // A channel stays silent for most people unless the message names them.
+  const mention = opts.mention ? `<@${opts.mention}> ` : ''
+  const words = agenda
     ? opts.reminder
       ? `*${opts.sender}*: still waiting for you, an action from the ${AGENDA_NAMES[agenda]} meeting for ${card.projectName}.`
       : `*${opts.sender}*: Action from the ${AGENDA_NAMES[agenda]} meeting for ${card.projectName}: ${what}. It starts only when you tap Publish.`
@@ -84,6 +121,7 @@ export function slackCardMessage(
       : opts.reminder
         ? `*${opts.sender}*: still waiting for you, ${what.charAt(0).toLowerCase()}${what.slice(1)} for ${card.projectName} on ${where}.`
         : `*${opts.sender}*: ${what} for ${card.projectName} is ready to go out on ${where}. It goes out only when you tap Publish.`
+  const head = `${mention}${words}`
   const blocks: CardBlock[] = [{ type: 'section', text: { type: 'mrkdwn', text: head } }]
   if (card.article) {
     blocks.push({
@@ -95,6 +133,7 @@ export function slackCardMessage(
     type: 'section',
     text: { type: 'mrkdwn', text: fit(quote(card.body), SECTION_MAX) },
   })
+  blocks.push(...mediaBlocks(card, opts.queueUrl))
   const replyTo = card.channel === 'x-reply' ? card.payload?.replyTo : undefined
   if (typeof replyTo === 'string') {
     blocks.push({
@@ -140,6 +179,50 @@ export function slackCardMessage(
     ],
   })
   return { text: head, blocks }
+}
+
+/** The time in the reader's own time zone, with UTC for a client that cannot show it. */
+const slackTime = (at: Date) =>
+  `<!date^${Math.floor(at.getTime() / 1000)}^{time}|${at.toISOString().slice(11, 16)} UTC>`
+
+function outcomeText(card: SlackCard, outcome: CardOutcome, queueUrl: string): string {
+  const where = card.channel === 'x-reply' ? 'X' : card.channel
+  switch (outcome.status) {
+    case 'published':
+      return PRIVATE_CHANNELS.has(card.channel)
+        ? '*Approved.*'
+        : `*Published* on ${where}${outcome.externalUrl ? `: ${outcome.externalUrl}` : '.'}`
+    case 'skipped':
+      return `*Skipped.* It will not go out.${outcome.skipReason ? ` Reason: ${outcome.skipReason}` : ''}`
+    case 'scheduled':
+      return `*Approved.* It goes out${outcome.scheduledFor ? ` at ${slackTime(outcome.scheduledFor)}` : ' later'}.`
+    case 'failed':
+      return `*Not published.* ${outcome.error ?? 'The channel refused it.'} See it in the queue: ${queueUrl}`
+    case 'needs_check':
+      return `*Check the channel.* The post may or may not be there. Say which in the queue: ${queueUrl}`
+    default:
+      return '*Approved.* It goes out now.'
+  }
+}
+
+/** The message of a card that was decided: what happened, then the text, with no buttons left. */
+export function slackDecidedMessage(
+  card: SlackCard,
+  outcome: CardOutcome,
+  opts: { queueUrl: string },
+): { text: string; blocks: CardBlock[] } {
+  const text = fit(outcomeText(card, outcome, opts.queueUrl), SECTION_MAX)
+  return {
+    text,
+    blocks: [
+      { type: 'section', text: { type: 'mrkdwn', text } },
+      {
+        type: 'section',
+        text: { type: 'mrkdwn', text: fit(quote(card.body), SECTION_MAX) },
+      },
+      ...mediaBlocks(card, opts.queueUrl),
+    ],
+  }
 }
 
 const UUID = z.uuid()
@@ -229,19 +312,10 @@ export async function cardsToRemind(db: Database, now = new Date()): Promise<{ i
 /** Where the owner reads a project's cards in Slack: the workspace and the owner's direct messages. */
 export type OwnerSlack = { teamId: string; ownerUserId: string }
 
-/**
- * Sends one card to the owner, if it still waits, and marks it sent or reminded once Slack took
- * it. A failed send rises with the card unmarked, so the job tries again.
- */
-export async function deliverSlackCard(
-  db: Database,
-  input: { cardId: string; reminder: boolean },
-  send: (
-    target: { teamId: string; projectId: string },
-    card: SlackCard,
-    sender: string,
-  ) => Promise<void>,
-): Promise<'sent' | 'not_waiting'> {
+/** What a card's Slack message shows: the same value means the message is up to date. */
+const shown = sql<string>`${drafts.status} || ':' || ${drafts.version}`
+
+async function cardRow(db: Database, cardId: string) {
   const [row] = await db
     .select({
       id: drafts.id,
@@ -250,37 +324,224 @@ export async function deliverSlackCard(
       body: drafts.body,
       rationale: drafts.rationale,
       payload: drafts.payload,
+      media: drafts.media,
+      status: drafts.status,
+      externalUrl: drafts.externalUrl,
+      skipReason: drafts.skipReason,
+      scheduledFor: drafts.scheduledFor,
+      error: drafts.error,
       projectId: drafts.projectId,
       projectName: projects.name,
       sentAt: drafts.slackSentAt,
       remindedAt: drafts.slackRemindedAt,
+      slackChannelId: drafts.slackChannelId,
+      slackTs: drafts.slackTs,
+      slackShown: drafts.slackShown,
+      shown,
       teamId: slackWorkspaces.teamId,
+      publishChannelId: slackWorkspaces.publishChannelId,
     })
     .from(drafts)
     .innerJoin(projects, eq(projects.id, drafts.projectId))
     .innerJoin(slackWorkspaces, eq(slackWorkspaces.projectId, drafts.projectId))
-    .where(and(eq(drafts.id, input.cardId), eq(drafts.status, 'draft')))
+    .where(eq(drafts.id, cardId))
     .orderBy(asc(slackWorkspaces.installedAt))
     .limit(1)
-  if (!row || (input.reminder ? row.remindedAt : row.sentAt)) return 'not_waiting'
+  return row
+}
+
+type CardRow = NonNullable<Awaited<ReturnType<typeof cardRow>>>
+
+function cardOf(row: CardRow): SlackCard {
   const article = row.payload?.article
-  await send(
-    { teamId: row.teamId, projectId: row.projectId },
+  return {
+    id: row.id,
+    channel: row.channel,
+    title: row.title,
+    body: row.body,
+    rationale: row.rationale,
+    projectName: row.projectName,
+    article: typeof article === 'string' ? article : null,
+    payload: row.payload,
+    media: row.media,
+  }
+}
+
+const messageOf = (row: CardRow): SlackMessageRef | null =>
+  row.slackChannelId && row.slackTs ? { channelId: row.slackChannelId, ts: row.slackTs } : null
+
+/** Where a card goes: the publishing channel, or null for the owner's direct messages. */
+export type CardTarget = {
+  teamId: string
+  projectId: string
+  channelId: string | null
+  /** For a reminder, the card's own message, which the reminder goes under. */
+  under: SlackMessageRef | null
+}
+
+/**
+ * Sends one card to the owner, if it still waits, and marks it sent or reminded once Slack took
+ * it. What goes out to the public is sent to the workspace's publishing channel when it has one.
+ * A failed send rises with the card unmarked, so the job tries again.
+ */
+export async function deliverSlackCard(
+  db: Database,
+  input: { cardId: string; reminder: boolean },
+  send: (target: CardTarget, card: SlackCard, sender: string) => Promise<SlackMessageRef>,
+): Promise<'sent' | 'not_waiting'> {
+  const row = await cardRow(db, input.cardId)
+  if (!row || row.status !== 'draft' || (input.reminder ? row.remindedAt : row.sentAt)) {
+    return 'not_waiting'
+  }
+  const under = input.reminder ? messageOf(row) : null
+  const sent = await send(
     {
-      id: row.id,
-      channel: row.channel,
-      title: row.title,
-      body: row.body,
-      rationale: row.rationale,
-      projectName: row.projectName,
-      article: typeof article === 'string' ? article : null,
-      payload: row.payload,
+      teamId: row.teamId,
+      projectId: row.projectId,
+      channelId: PRIVATE_CHANNELS.has(row.channel) ? null : row.publishChannelId,
+      under,
     },
+    cardOf(row),
     await leadBotName(db, row.projectId),
   )
+  // A reminder under the card is only a nudge; the card's own message stays the one to update.
+  const message = under
+    ? {}
+    : { slackChannelId: sent.channelId, slackTs: sent.ts, slackShown: row.shown }
   await db
     .update(drafts)
-    .set(input.reminder ? { slackRemindedAt: sql`now()` } : { slackSentAt: sql`now()` })
+    .set({
+      ...message,
+      ...(input.reminder ? { slackRemindedAt: sql`now()` } : { slackSentAt: sql`now()` }),
+    })
     .where(eq(drafts.id, row.id))
   return 'sent'
+}
+
+/** The cards whose Slack message no longer says where they are: decided, published or edited since. */
+export async function cardsToRefresh(db: Database): Promise<{ id: string; shown: string }[]> {
+  return db
+    .select({ id: drafts.id, shown })
+    .from(drafts)
+    .where(
+      and(
+        isNotNull(drafts.slackTs),
+        // On its way out for a few seconds; what it becomes is what the message should say.
+        ne(drafts.status, 'publishing'),
+        sql`${drafts.slackShown} is distinct from ${shown}`,
+      ),
+    )
+}
+
+/** Updates a card's Slack message to where the card is now, so the channel keeps the history. */
+export async function refreshSlackCard(
+  db: Database,
+  cardId: string,
+  opts: { queueUrl: string },
+  update: (
+    teamId: string,
+    ref: SlackMessageRef,
+    message: ReturnType<typeof slackCardMessage>,
+  ) => Promise<void>,
+): Promise<'updated' | 'up_to_date'> {
+  const row = await cardRow(db, cardId)
+  const ref = row ? messageOf(row) : null
+  if (!row || !ref || row.status === 'publishing' || row.slackShown === row.shown) {
+    return 'up_to_date'
+  }
+  const card = cardOf(row)
+  await update(
+    row.teamId,
+    ref,
+    row.status === 'draft'
+      ? slackCardMessage(card, { ...opts, sender: await leadBotName(db, row.projectId) })
+      : slackDecidedMessage(card, row, opts),
+  )
+  await db.update(drafts).set({ slackShown: row.shown }).where(eq(drafts.id, row.id))
+  return 'updated'
+}
+
+/** How long after its publish an article may still be announced; an older one is no news. */
+const ANNOUNCE_WITHIN_MS = 24 * 3_600_000
+
+/** An article that went online, and the publishing channel that should hear of it. */
+export type LiveArticle = {
+  draftId: string
+  teamId: string
+  channelId: string
+  projectId: string
+  projectName: string
+  title: string
+  urls: string[]
+}
+
+/**
+ * The blog articles that went online in the last day and were not announced yet, in projects on
+ * autopilot with a publishing channel. They publish with no approval, so this is where the owner
+ * sees them.
+ */
+export async function articlesToAnnounce(
+  db: Database,
+  isLive: (url: string) => Promise<boolean>,
+  now = new Date(),
+): Promise<LiveArticle[]> {
+  const rows = await db
+    .select({
+      draftId: drafts.id,
+      teamId: slackWorkspaces.teamId,
+      channelId: slackWorkspaces.publishChannelId,
+      projectId: projects.id,
+      projectName: projects.name,
+      siteUrl: projects.siteUrl,
+      title: drafts.title,
+      slug: articles.slug,
+      versions: articles.versions,
+    })
+    .from(drafts)
+    .innerJoin(projects, eq(projects.id, drafts.projectId))
+    .innerJoin(slackWorkspaces, eq(slackWorkspaces.projectId, projects.id))
+    .innerJoin(articles, eq(articles.draftId, drafts.id))
+    .where(
+      and(
+        eq(projects.autopilot, true),
+        isNotNull(slackWorkspaces.publishChannelId),
+        eq(drafts.channel, 'blog'),
+        eq(drafts.status, 'published'),
+        isNull(drafts.slackSentAt),
+        gte(drafts.publishedAt, new Date(now.getTime() - ANNOUNCE_WITHIN_MS)),
+      ),
+    )
+  const live: LiveArticle[] = []
+  for (const row of rows) {
+    if (!row.slug || !row.channelId) continue
+    const [en, pt] = blogArticleUrls(row.siteUrl, row.slug)
+    const urls = [en!, ...(row.versions?.['pt-br'] ? [pt!] : [])]
+    if (!(await isLive(en!))) continue
+    live.push({
+      draftId: row.draftId,
+      teamId: row.teamId,
+      channelId: row.channelId,
+      projectId: row.projectId,
+      projectName: row.projectName,
+      title: row.title ?? row.slug,
+      urls,
+    })
+  }
+  return live
+}
+
+/** Announces one article in the publishing channel, once. */
+export async function announceArticle(
+  db: Database,
+  article: LiveArticle,
+  post: (teamId: string, channelId: string, message: { text: string }) => Promise<unknown>,
+): Promise<void> {
+  const sender = await leadBotName(db, article.projectId)
+  await post(article.teamId, article.channelId, {
+    text: `*${sender}*: a new article is online for ${article.projectName}: *${article.title}*\n${article.urls.join('\n')}`,
+  })
+  await db
+    .update(drafts)
+    .set({ slackSentAt: sql`now()` })
+    .where(eq(drafts.id, article.draftId))
 }

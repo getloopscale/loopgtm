@@ -58,6 +58,8 @@ export type SlackWorkspacesView = {
     name: string
     /** The one channel the team answers in, or null for any channel and direct messages. */
     answerChannelId: string | null
+    /** Where the posts waiting for the owner and the new articles go, or null for direct messages. */
+    publishChannelId: string | null
     installedAt: string
   }[]
 }

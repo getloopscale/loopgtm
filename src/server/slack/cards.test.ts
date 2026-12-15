@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { readCardPress, slackCardMessage, type SlackCard } from './cards'
+import { readCardPress, slackCardMessage, slackDecidedMessage, type SlackCard } from './cards'
 
 const CARD = '0b5c9a8e-1f00-4c1e-9d2a-3f4b5c6d7e8f'
 const card: SlackCard = {
@@ -105,6 +105,54 @@ describe('a social card sent to the owner in Slack', () => {
     })
 
     expect(message.text).toMatch(/still waiting/i)
+  })
+
+  it('names the video that goes out with the post and links it, so it is seen before Publish', () => {
+    const url = `/api/projects/${CARD}/videos/${CARD}?ratio=1:1`
+    const message = slackCardMessage(
+      { ...card, channel: 'linkedin', media: [{ url, alt: 'Follow a refund run' }] },
+      { sender: 'Luis', queueUrl: 'https://gtm.example/queue' },
+    )
+    expect(message.blocks).toContainEqual({
+      type: 'context',
+      elements: [
+        {
+          type: 'mrkdwn',
+          text: `Video (1:1) that goes out with it: <https://gtm.example${url}|Follow a refund run>`,
+        },
+      ],
+    })
+  })
+
+  it('names the owner in a channel, so Slack notifies them', () => {
+    const message = slackCardMessage(card, {
+      sender: 'Luis',
+      queueUrl: 'https://gtm.example/queue',
+      mention: 'UOWNER',
+    })
+    expect(message.text.startsWith('<@UOWNER> ')).toBe(true)
+  })
+
+  it.each([
+    ['skipped', /Skipped.*not go out.*Off topic/],
+    ['failed', /Not published.*Rate limited/],
+    ['needs_check', /may or may not be there/],
+    ['approved', /goes out now/],
+    ['scheduled', /<!date\^1797343200\^\{time\}\|14:00 UTC>/],
+  ])('says what became of a card that is %s', (status, words) => {
+    const message = slackDecidedMessage(
+      card,
+      {
+        status,
+        externalUrl: null,
+        skipReason: 'Off topic',
+        scheduledFor: new Date('2026-12-15T14:00:00Z'),
+        error: 'Rate limited',
+      },
+      { queueUrl: 'https://gtm.example/queue' },
+    )
+    expect(message.text).toMatch(words)
+    expect(message.blocks.some((b) => b.type === 'actions')).toBe(false)
   })
 
   it('cuts a text longer than a Slack section can show', () => {

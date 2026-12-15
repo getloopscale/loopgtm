@@ -1118,6 +1118,9 @@ export const ptBR: Copy = {
     confirmYes: 'Desconectar',
     confirmNo: 'Manter',
     answersIn: 'Responde em',
+    publishesIn: 'Publicações vão para',
+    publishHint:
+      'Convide o @LoopGTM para o canal e cole o ID dele, que fica nos detalhes do canal no Slack (começa com C). Os posts que esperam você e os artigos novos vão para lá.',
     channelHint:
       'Cole o ID do canal, que fica nos detalhes do canal no Slack (começa com C). O time passa a responder só ali, e não em mensagens diretas.',
   },
@@ -1150,6 +1153,21 @@ export const ptBR: Copy = {
     answersIn: 'Responde em',
     channelHint:
       'Cole o ID do canal (Copiar ID do canal no Discord, com o Modo desenvolvedor ligado). O time passa a responder só ali e nas threads dele, e não em mensagens diretas.',
+  },
+  publishChannel: {
+    anywhere: 'Suas mensagens diretas',
+    only: (channelId: string) => `Só ${channelId}`,
+    lock: 'Escolher um canal',
+    change: 'Trocar',
+    lockPlace: (place: string) => `Escolher o canal das publicações em ${place}`,
+    changePlace: (place: string) => `Trocar o canal das publicações em ${place}`,
+    unlock: 'Usar mensagens diretas',
+    unlockPlace: (place: string) => `Receber as publicações nas mensagens diretas de ${place}`,
+    form: (place: string) => `O canal das publicações em ${place}`,
+    label: 'ID do canal das publicações',
+    save: 'Salvar',
+    cancel: 'Cancelar',
+    invalid: 'Isso não é um ID de canal. Copie de novo nos detalhes do canal.',
   },
   answerChannel: {
     anywhere: 'Qualquer canal',
