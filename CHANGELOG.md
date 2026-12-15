@@ -8,6 +8,19 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- Posts, articles and videos now tell a story whose hero is the reader: what bothers them, what changes, the plan, a real proof and one next step. Each card in the queue shows its reader, pain, turn, proof, source and offer (#272).
+- A separate reviewer reads every story before a card reaches the queue. A text that is about the company, or whose proof the sources do not hold, is written once more; refused twice, it is kept as a skipped card with the reason (#272).
+
+### Changed
+
+- A film from the studio runs 60 to 75 seconds and follows a story planned and reviewed before filming. It used to run about 25 seconds (#272).
+
+### Fixed
+
+- A bot writes LinkedIn posts in the language set for LinkedIn when the project itself uses another one (#272).
+
 ## [0.60.5] - 2026-12-15
 
 ### Changed

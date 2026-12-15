@@ -10,6 +10,7 @@ import {
   type StudioInput,
   type StudioResult,
 } from './studio'
+import { STORY } from '../story/story-fixture'
 
 const deploy: BrandSymbol = {
   name: 'deploy',
@@ -23,6 +24,7 @@ function input(over: Partial<StudioInput> = {}): StudioInput {
   return {
     project: { name: 'Acme', siteUrl: 'https://www.acme.dev/pricing', language: 'en' },
     topic: null,
+    story: STORY,
     strategy: 'Persona: a developer with an agent on a laptop.',
     kit: testKit({
       symbols: [deploy],

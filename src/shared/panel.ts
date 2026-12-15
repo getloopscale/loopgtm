@@ -7,6 +7,7 @@ import type { BrandProposalView } from './brand'
 import type { BotLook } from './bot-look'
 import type { MeetingActionCardView } from './meetings'
 import type { MmmCurve } from './mmm'
+import type { Story } from './story'
 
 /** A site LoopGTM works on, as `GET /api/projects` lists it. */
 export type ProjectView = {
@@ -258,6 +259,8 @@ export type QueueEntry = {
   firstComment?: string
   /** For an X reply, the address of the post it answers. */
   replyTo?: string
+  /** The story a post or an article tells, as its writer stated it. */
+  story?: Story
   /** For a brand card, the kit change it proposes and its renders before and after. */
   brand?: BrandProposalView
   /** For a meeting card, the action behind it. */

@@ -14,6 +14,7 @@ import { runForResult } from '../models/run'
 import { retryOnNoResult } from '../models/settle'
 import { projectSiteRepo } from '../publishers/project-repo'
 import { addDraft } from '../queue/store'
+import { storyReviewer } from '../story/review'
 import { teamRules } from '../team/store'
 import { recordUsage } from '../usage/ledger'
 import { drawCover } from './cover'
@@ -75,6 +76,10 @@ export async function runWriteArticle(articleId: string, { db, signal, extendLea
         )
         return run.result
       },
+      review: async (piece) => {
+        await extendLease(300)
+        return storyReviewer({ projectId: article.projectId, signal })(piece)
+      },
       translate: async (draft) => {
         await extendLease(900)
         return translateArticle(draft, { projectId: article.projectId, signal })
@@ -133,7 +138,7 @@ export async function runWriteArticle(articleId: string, { db, signal, extendLea
         alt: image.alt ?? '',
       })),
       rationale: `Answers "${article.topic}" on ${project?.siteUrl ?? 'the site'}, in English and Brazilian Portuguese.`,
-      payload: { articleId },
+      payload: { articleId, story: written.story },
     })
     await db
       .update(articles)

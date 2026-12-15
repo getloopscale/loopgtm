@@ -58,6 +58,13 @@ class ValidateDemoTest(unittest.TestCase):
         self.assertEqual(checks["flash"]["status"], "pass")
         self.assertEqual(rc, 0)
 
+    def test_launch_film_may_run_past_a_minute_but_not_past_90_seconds(self):
+        for seconds, status in ((70, "pass"), (95, "fail")):
+            video = self.tmp / f"launch-{seconds}.mp4"
+            make_video(video, None, seconds=seconds)
+            _, checks = run(video, "launch", "--skip-ocr")
+            self.assertEqual(checks["duration"]["status"], status)
+
     def test_yuv444_h264_fails_codec(self):
         video = self.tmp / "yuv444.mp4"
         make_video(video, None, pix_fmt="yuv444p")

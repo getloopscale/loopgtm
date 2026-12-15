@@ -11,6 +11,7 @@ import {
   withAddress,
   type SocialPost,
 } from './drafts'
+import { STORY } from '../story/story-fixture'
 
 const docs = {
   strategy: '# Content strategy\n\nPlan: weekly posts about deploying agents.',
@@ -143,52 +144,62 @@ describe('the social drafter prompt', () => {
 describe('turning the agent answer into queue cards', () => {
   it('keeps an X thread as its posts, with a line of three dashes between them in the body', () => {
     const posts: SocialPost[] = [
-      { posts: ['First post', 'Second post'], rationale: 'From the plan on agent hosting' },
+      {
+        posts: ['First post', 'Second post'],
+        story: STORY,
+        rationale: 'From the plan on agent hosting',
+      },
     ]
     expect(toDrafts('x', posts)).toEqual([
       {
         channel: 'x',
         body: 'First post\n\n---\n\nSecond post',
-        payload: { thread: ['First post', 'Second post'] },
+        payload: { thread: ['First post', 'Second post'], story: STORY },
         rationale: 'From the plan on agent hosting',
       },
     ])
   })
 
   it('refuses an X post over 280 characters and a LinkedIn post over 3000', () => {
-    expect(() => toDrafts('x', [{ posts: ['a'.repeat(281)], rationale: 'r' }])).toThrow(/280/)
+    expect(() =>
+      toDrafts('x', [{ posts: ['a'.repeat(281)], story: STORY, rationale: 'r' }]),
+    ).toThrow(/280/)
     // X counts an emoji as two characters: 141 of them do not fit.
-    expect(() => toDrafts('x', [{ posts: ['🚀'.repeat(141)], rationale: 'r' }])).toThrow(
-      /282 of 280/,
-    )
-    expect(() => toDrafts('linkedin', [{ posts: ['a'.repeat(3001)], rationale: 'r' }])).toThrow(
-      /3000/,
-    )
+    expect(() =>
+      toDrafts('x', [{ posts: ['🚀'.repeat(141)], story: STORY, rationale: 'r' }]),
+    ).toThrow(/282 of 280/)
+    expect(() =>
+      toDrafts('linkedin', [{ posts: ['a'.repeat(3001)], story: STORY, rationale: 'r' }]),
+    ).toThrow(/3000/)
   })
 
   it('refuses a LinkedIn answer split in several posts', () => {
-    expect(() => toDrafts('linkedin', [{ posts: ['one', 'two'], rationale: 'r' }])).toThrow(
-      /one post/,
-    )
+    expect(() =>
+      toDrafts('linkedin', [{ posts: ['one', 'two'], story: STORY, rationale: 'r' }]),
+    ).toThrow(/one post/)
   })
 
   it('refuses an X post with more than one hashtag', () => {
-    const item = { posts: ['We shipped it #AI #agents'], rationale: 'r' }
+    const item = { posts: ['We shipped it #AI #agents'], story: STORY, rationale: 'r' }
     expect(() => toDrafts('x', [item])).toThrow(/2 hashtags/)
   })
 
   it('keeps an X post with one hashtag', () => {
-    const item = { posts: ['Live from the launch #KubeCon'], rationale: 'r' }
+    const item = { posts: ['Live from the launch #KubeCon'], story: STORY, rationale: 'r' }
     expect(toDrafts('x', [item])).toHaveLength(1)
   })
 
   it('refuses a link in the first post of an X item', () => {
-    const item = { posts: ['Read the notes https://acme.dev/notes'], rationale: 'r' }
+    const item = { posts: ['Read the notes https://acme.dev/notes'], story: STORY, rationale: 'r' }
     expect(() => toDrafts('x', [item])).toThrow(/link/)
   })
 
   it('keeps a link in a later post of an X thread, where it goes out as a reply', () => {
-    const item = { posts: ['We rewrote the scheduler.', 'https://acme.dev/notes'], rationale: 'r' }
+    const item = {
+      posts: ['We rewrote the scheduler.', 'https://acme.dev/notes'],
+      story: STORY,
+      rationale: 'r',
+    }
     expect(toDrafts('x', [item])[0]!.payload.thread[1]).toBe('https://acme.dev/notes')
   })
 })
@@ -198,7 +209,7 @@ describe('the LinkedIn writing rules', () => {
 
   it('keep a post with two hashtags and no link', () => {
     expect(linkedinRuleIssues(ok)).toEqual([])
-    expect(toDrafts('linkedin', [{ posts: [ok], rationale: 'r' }])).toHaveLength(1)
+    expect(toDrafts('linkedin', [{ posts: [ok], story: STORY, rationale: 'r' }])).toHaveLength(1)
   })
 
   it('refuse a link in the body, which goes in the first comment instead', () => {
@@ -261,18 +272,24 @@ describe('the address of a release post', () => {
   const url = 'https://github.com/acme/widget/releases/tag/v1.2.0'
 
   it('goes on X as its own last post, a reply under the announcement', () => {
-    const item = withAddress({ posts: ['Introducing Widget 1.2.'], rationale: 'r' }, url)
+    const item = withAddress(
+      { posts: ['Introducing Widget 1.2.'], story: STORY, rationale: 'r' },
+      url,
+    )
     expect(item.posts).toEqual(['Introducing Widget 1.2.', url])
   })
 
   it('is the same for a blog article: the X thread ends with it', () => {
     const blog = 'https://acme.dev/blog/deploys/'
-    const item = withAddress({ posts: ['We cut deploys to 40 seconds.'], rationale: 'r' }, blog)
+    const item = withAddress(
+      { posts: ['We cut deploys to 40 seconds.'], story: STORY, rationale: 'r' },
+      blog,
+    )
     expect(item.posts.at(-1)).toBe(blog)
   })
 
   it('is not added again when the post already has it', () => {
-    const item = { posts: ['Introducing Widget 1.2.', url], rationale: 'r' }
+    const item = { posts: ['Introducing Widget 1.2.', url], story: STORY, rationale: 'r' }
     expect(withAddress(item, url)).toEqual(item)
   })
 })
@@ -280,10 +297,12 @@ describe('the address of a release post', () => {
 describe('the answer the model must give', () => {
   it('asks LinkedIn for one post field per item, so a long post is never split in parts', () => {
     const schema = answerSchema('linkedin')
-    const ok = schema.safeParse({ items: [{ post: 'One founder post. #a #b', rationale: 'r' }] })
+    const ok = schema.safeParse({
+      items: [{ post: 'One founder post. #a #b', story: STORY, rationale: 'r' }],
+    })
     expect(ok.success).toBe(true)
     expect(ok.data && toItems('linkedin', ok.data)).toEqual([
-      { posts: ['One founder post. #a #b'], rationale: 'r' },
+      { posts: ['One founder post. #a #b'], story: STORY, rationale: 'r' },
     ])
     expect(
       socialPrompt({ channel: 'linkedin', ...docs, recent: [], language: 'en' }).system,
@@ -291,7 +310,9 @@ describe('the answer the model must give', () => {
   })
 
   it('asks X for the posts of each item, a single post or a thread', () => {
-    const ok = answerSchema('x').safeParse({ items: [{ posts: ['a', 'b'], rationale: 'r' }] })
+    const ok = answerSchema('x').safeParse({
+      items: [{ posts: ['a', 'b'], story: STORY, rationale: 'r' }],
+    })
     expect(ok.success).toBe(true)
   })
 })
@@ -301,13 +322,15 @@ describe('a LinkedIn carousel', () => {
 
   it('takes 3 to 8 slides next to the post, and keeps them on the card', () => {
     const ok = answerSchema('linkedin').safeParse({
-      items: [{ post: 'A post. #a #b', slides, rationale: 'r' }],
+      items: [{ post: 'A post. #a #b', slides, story: STORY, rationale: 'r' }],
     })
     expect(ok.success).toBe(true)
     expect(toDrafts('linkedin', toItems('linkedin', ok.data!))[0]!.slides).toEqual(slides)
     expect(
       answerSchema('linkedin').safeParse({
-        items: [{ post: 'A post. #a #b', slides: slides.slice(0, 2), rationale: 'r' }],
+        items: [
+          { post: 'A post. #a #b', slides: slides.slice(0, 2), story: STORY, rationale: 'r' },
+        ],
       }).success,
     ).toBe(false)
   })
@@ -315,7 +338,7 @@ describe('a LinkedIn carousel', () => {
   it('refuses a slide whose text does not fit, naming it', () => {
     const long = [...slides, { heading: 'Long', body: 'word '.repeat(200).trim() }]
     const result = answerSchema('linkedin').safeParse({
-      items: [{ post: 'A post. #a #b', slides: long, rationale: 'r' }],
+      items: [{ post: 'A post. #a #b', slides: long, story: STORY, rationale: 'r' }],
     })
     expect(result.success).toBe(false)
     expect(JSON.stringify(result.error!.issues)).toContain('Slide 4: The body')

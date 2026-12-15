@@ -12,6 +12,7 @@ import type { Database } from '../db'
 import { videos, type VideoVariant } from '../db/schema'
 import type { ModelImage } from '../models/run'
 import type { GitHubRepo } from '../publishers/github'
+import type { PlanStory } from '../story/plan'
 import { withTeamRules } from '../team/rules'
 import { reviewWarnings, type StillReview } from './review'
 import {
@@ -44,6 +45,9 @@ type FilmOptions = {
   project: { id: string; name: string; siteUrl: string; language: string }
   kit: BrandKit
   strategy: string
+  /** What the story of the film is planned from and checked against. */
+  storySources: string
+  planStory: PlanStory
   repo: GitHubRepo
   studio: Studio
   folder: string
@@ -124,7 +128,15 @@ export function kitReviewPrompt(kit: BrandKit, stills: { at: number }[]) {
  */
 export async function filmInStudio(o: FilmOptions): Promise<string> {
   const { fonts, logos } = await kitFiles(o.db, o.project.id, o.kit)
+  await o.extendLease(LEASE_SECONDS)
+  const story = await o.planStory({
+    project: o.project,
+    topic: o.video.topic,
+    sources: o.storySources,
+    signal: o.signal,
+  })
   const input: StudioInput = {
+    story,
     project: o.project,
     topic: o.video.topic,
     strategy: o.strategy,

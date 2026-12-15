@@ -28,6 +28,7 @@ import { activate, activeKit, createVersion, storeAsset } from './store'
 import { testKit } from './test-kit'
 import { fakeWoff2 } from './test-site'
 import { brandBotTools, brandChatTools } from './tools'
+import { acceptsStory, STORY } from '../story/story-fixture'
 
 /** Real Postgres. Skipped without `DATABASE_URL`, as the other integration tests are. */
 const url = process.env.DATABASE_URL
@@ -505,9 +506,11 @@ describe.skipIf(!url)('a bot proposing a brand kit change', () => {
             title: 'Getting ready',
             description: 'How to get ready.',
             markdown: '## Ready\n\nGet ready [S1].',
+            story: STORY,
             symbol: 'kettle',
           }
         },
+        review: acceptsStory,
         translate: async (draft) => draft,
         cover: async () => ({ bytes: new Uint8Array([1]), mimeType: 'image/webp' }),
         drawFigure: async () => new Uint8Array(),

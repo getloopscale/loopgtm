@@ -19,6 +19,7 @@
 import { z } from 'zod'
 
 import type { BrandKit } from '../../shared/brand'
+import { storySchema, type Story } from '../../shared/story'
 import { readableInk } from '../brand/contrast'
 import { BrandFontError } from '../images/brand-style'
 import {
@@ -215,7 +216,7 @@ const numbersIn = (text: string) =>
  */
 export function scriptSchema(
   shots: Shot[],
-  opts: { generated?: boolean; kit?: boolean; voice?: boolean } = {},
+  opts: { generated?: boolean; kit?: boolean; voice?: boolean; story?: boolean } = {},
 ) {
   const byRef = new Map(shots.map((s) => [s.ref, s]))
   const refs = new Set(opts.generated ? [...byRef.keys(), GENERATED] : byRef.keys())
@@ -235,6 +236,8 @@ export function scriptSchema(
     title: z.string().min(3).max(100),
     persona: z.string().min(3).max(200),
     brief: z.string().min(20).max(600),
+    /** The story the script tells; optional only because scripts made before it have none. */
+    story: opts.story ? storySchema : storySchema.optional(),
     hook: z
       .array(z.string().min(1).max(24))
       .min(1)
@@ -338,7 +341,8 @@ export function scriptSchema(
 }
 
 /** A script; it has `palette`, and maybe `font`, only when the project had no brand kit. */
-export type VideoScript = Omit<z.infer<ReturnType<typeof scriptSchema>>, 'scenes'> & {
+export type VideoScript = Omit<z.infer<ReturnType<typeof scriptSchema>>, 'scenes' | 'story'> & {
+  story?: Story
   scenes: {
     shot: string
     focus?: string

@@ -148,6 +148,7 @@ export async function askBotForReply(
       id: projects.id,
       name: projects.name,
       language: projects.language,
+      linkedinLanguage: projects.linkedinLanguage,
       teamRules: projects.teamRules,
     })
     .from(projects)
@@ -275,6 +276,7 @@ export async function resumeBotTurn(
       id: projects.id,
       name: projects.name,
       language: projects.language,
+      linkedinLanguage: projects.linkedinLanguage,
       teamRules: projects.teamRules,
     })
     .from(projects)

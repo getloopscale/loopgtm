@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 
 import { articleResultSchema } from './result-schema'
+import { STORY } from '../story/story-fixture'
 
 const context = {
   refs: new Set(['P1']),
@@ -13,6 +14,7 @@ const article = {
   description: 'A description that is long enough to pass the minimum of fifty characters.',
   markdown: 'Pro costs $20 a month [P1].',
   figures: [],
+  story: STORY,
 }
 const symbols = [
   { name: 'deploy', meaning: 'shipping', alt: 'An arrow out of a box' },

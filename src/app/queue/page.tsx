@@ -2,7 +2,7 @@ import { cardVideo } from '../../shared/card-media'
 import { Alert, Button, Input, Textarea } from '@getloopscale/ui'
 import { Markdown } from 'loopzero-ui/markdown'
 import { CheckCheck, CircleAlert, ExternalLink, Inbox } from 'lucide-react'
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { Fragment, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import { BRAND_CHANNEL, type BrandChange, type BrandPreviewView } from '../../shared/brand'
@@ -10,6 +10,7 @@ import { BRAVE_SUBMIT_URL } from '../../shared/brave'
 import { postIssues } from '../../shared/limits'
 import { MEETING_CHANNEL } from '../../shared/meetings'
 import type { DraftView, QueueDecision, QueueEntry } from '../../shared/panel'
+import type { Story } from '../../shared/story'
 import { ChannelTag, StatusBadge } from '../components/drafts'
 import { PageHeader, Quiet, READABLE, STACK, Surface } from '../components/ui/Surface'
 import { ApiError, post } from '../lib/api'
@@ -72,6 +73,29 @@ function Body({ draft }: { draft: DraftView }) {
   return <p className={`whitespace-pre-wrap text-sm ${READABLE}`}>{draft.body}</p>
 }
 
+const STORY_FIELDS = ['reader', 'pain', 'turn', 'proof', 'source', 'offer'] as const
+
+/** The story the text tells, as its writer stated it: what the owner checks the text against. */
+function StoryFacts({ story }: { story: Story }) {
+  const { t } = useCopy()
+  const c = t.queue.story
+  return (
+    <dl
+      aria-label={c.label}
+      className={`grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-md bg-muted/40 px-3 py-2 text-[13px] ${READABLE}`}
+    >
+      {STORY_FIELDS.map((field) => (
+        <Fragment key={field}>
+          <dt className="font-medium text-foreground/80">{c[field]}</dt>
+          <dd className="min-w-0 break-words text-muted-foreground">
+            {field === 'offer' && story.offer.toLowerCase() === 'none' ? c.noOffer : story[field]}
+          </dd>
+        </Fragment>
+      ))}
+    </dl>
+  )
+}
+
 /**
  * What the card says: its title, its text (or the box to edit it), its images, the first comment a
  * LinkedIn post gets and why it was written.
@@ -81,11 +105,13 @@ function Content({
   editor,
   firstComment,
   replyTo,
+  story,
 }: {
   draft: DraftView
   editor?: ReactNode
   firstComment?: string
   replyTo?: string
+  story?: Story
 }) {
   const { t } = useCopy()
   return (
@@ -135,6 +161,7 @@ function Content({
           {firstComment}
         </p>
       ) : null}
+      {story ? <StoryFacts story={story} /> : null}
       {draft.rationale ? (
         <p className={`text-[13px] text-muted-foreground ${READABLE}`}>
           <span className="font-medium text-foreground/80">{t.queue.rationale}: </span>
@@ -396,6 +423,7 @@ function WaitingCard({
           draft={draft}
           editor={editor}
           firstComment={entry.firstComment}
+          story={entry.story}
           replyTo={entry.replyTo}
         />
       )}
@@ -526,7 +554,12 @@ function AttentionCard({
       {entry.brand ? (
         <BrandProposal entry={entry} />
       ) : (
-        <Content draft={draft} firstComment={entry.firstComment} replyTo={entry.replyTo} />
+        <Content
+          draft={draft}
+          firstComment={entry.firstComment}
+          replyTo={entry.replyTo}
+          story={entry.story}
+        />
       )}
       {check ? (
         <div className={`flex flex-wrap items-end gap-2 ${READABLE}`}>
