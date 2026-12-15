@@ -8,6 +8,12 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.60.2] - 2026-12-15
+
+### Fixed
+
+- Pausing the release posts of a project also stops the ones a new GitHub release started on its own (#260).
+
 ## [0.60.1] - 2026-12-15
 
 ### Fixed
@@ -1172,7 +1178,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.60.1...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.60.2...develop
+[0.60.2]: https://github.com/getloopscale/loopgtm/compare/v0.60.1...v0.60.2
 [0.60.1]: https://github.com/getloopscale/loopgtm/compare/v0.60.0...v0.60.1
 [0.60.0]: https://github.com/getloopscale/loopgtm/compare/v0.59.0...v0.60.0
 [0.59.0]: https://github.com/getloopscale/loopgtm/compare/v0.58.0...v0.59.0
