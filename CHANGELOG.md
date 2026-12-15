@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Fixed
+
+- Pausing the release posts of a project also stops the ones a new GitHub release started on its own (#260).
+
 ## [0.60.1] - 2026-12-15
 
 ### Fixed
