@@ -238,7 +238,7 @@ export const startTaskTool = tool('start_task')
 
 export const writeArticleTool = tool('write_article')
   .describe(
-    'Write a blog article on a topic, in English and Brazilian Portuguese, with sources and a cover. It lands in the approval queue; nothing is published until the owner approves it.',
+    'Write a blog article on a topic, with sources and a cover. It is written in English and translated to Brazilian Portuguese on its own, so the plan never names a language. It lands in the approval queue; nothing is published until the owner approves it.',
   )
   .input(
     z.object({

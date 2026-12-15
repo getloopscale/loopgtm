@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Fixed
+
+- An article whose plan asks for English and Portuguese no longer carries both versions in one text, which the translation then repeated. The writer now writes in English only, and a text with a Portuguese version in it goes back to it (#245).
+
 ## [0.57.0] - 2026-12-15
 
 ### Added

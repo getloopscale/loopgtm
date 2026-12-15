@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import { checkCitations } from '../strategy/citations'
 import { checkFigures, figureSchema, withoutFigureMarks } from './figures'
-import { checkReaderText } from './reader-text'
+import { checkOneLanguage, checkReaderText } from './reader-text'
 import { articleTopicsSchema, type SiteTopic } from './topics'
 import type { CoverChoice } from './write-article'
 
@@ -43,7 +43,7 @@ export function articleResultSchema(input: {
     for (const issue of checkFigures(value.markdown, value.figures, input.sourceBodies)) {
       ctx.addIssue({ code: 'custom', path: ['figures'], message: issue })
     }
-    for (const issue of checkReaderText(value.markdown)) {
+    for (const issue of [...checkReaderText(value.markdown), ...checkOneLanguage(value.markdown)]) {
       ctx.addIssue({ code: 'custom', path: ['markdown'], message: issue })
     }
   })
