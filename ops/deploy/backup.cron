@@ -1,4 +1,4 @@
-# Daily backup at 06:30 UTC. Install with: install -m 644 backup.cron /etc/cron.d/loopgtm-backup
+# Daily backup at 06:30 UTC, then its encrypted copy outside the server once offsite-setup.sh has run. Install with: install -m 644 backup.cron /etc/cron.d/loopgtm-backup
 SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-30 6 * * * root cd /opt/loopgtm/ops/deploy && ./backup.sh /root/backups daily 2>&1 | logger -t loopgtm-backup
+30 6 * * * root cd /opt/loopgtm/ops/deploy && { ./backup.sh /root/backups daily && { [ ! -e /etc/loopgtm-offsite.env ] || ./offsite.sh /root/backups; }; } 2>&1 | logger -t loopgtm-backup
