@@ -9,6 +9,7 @@ import { Connections } from './Connections'
 import { DiscordGuilds } from './DiscordGuilds'
 import { GoogleConnection } from './GoogleConnection'
 import { Team } from './Team'
+import { PublishingAccounts } from './PublishingAccounts'
 import { SignupSource } from './SignupSource'
 import { SiteRepository } from './SiteRepository'
 import { VideoStudio } from './VideoStudio'
@@ -74,6 +75,20 @@ function Teams() {
   )
 }
 
+/** Where the posts of each project the owner has go out, first on the page. */
+function Accounts() {
+  const projects = useResource<ProjectView[]>('/api/projects', { everyMs: 60_000 })
+  return (
+    <>
+      {(projects.data ?? [])
+        .filter((p) => p.role === 'owner')
+        .map((p) => (
+          <PublishingAccounts key={p.id} project={p} />
+        ))}
+    </>
+  )
+}
+
 export default function SetupPage() {
   const { t } = useCopy()
   const setup = useSetup()
@@ -117,11 +132,12 @@ export default function SetupPage() {
                 ))}
               </Rows>
             </Surface>
-            <UsageMonth month={new Date().toISOString().slice(0, 7)} />
+            <Accounts />
             <GoogleConnection />
             <Connections />
             <VideoStudio />
             <Teams />
+            <UsageMonth month={new Date().toISOString().slice(0, 7)} />
           </>
         ) : (
           <Surface label={t.setup.title}>

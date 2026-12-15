@@ -41,6 +41,8 @@ export type BotChange = {
   look?: BotLook | null
   /** The shared browser profile to sign in with; null goes back to the bot's own. */
   browserProfile?: string | null
+  /** True posts on X with the connection of Setup; false, as the account of its browser profile. */
+  postsWithXConnection?: boolean
 }
 
 /** Adds the preset bots a project does not have yet. A bot the owner edited is left as it is. */

@@ -27,6 +27,7 @@ export const PATCH = route()
       enabled: z.boolean().optional(),
       look: botLookSchema.nullable().optional(),
       browserProfile: browserProfileSchema.nullable().optional(),
+      postsWithXConnection: z.boolean().optional(),
     }),
   )
   .handler(async ({ params, body }) => {

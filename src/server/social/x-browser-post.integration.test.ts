@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import pg from 'pg'
@@ -126,6 +126,32 @@ describe.skipIf(!url)('posting on X from the account of the bot that wrote the c
     await xAccountPublisher({ db, service, api, apiAccount: async () => 'acme', post })(
       card({ agent: 'talon' }),
     )
+
+    expect(api).toHaveBeenCalledOnce()
+    expect(post).not.toHaveBeenCalled()
+    expect(calls).toEqual([])
+  })
+
+  it('keeps the API for a bot that only browses X as another account', async () => {
+    api.mockClear()
+    const { service, calls } = fakeService()
+    const post = vi.fn<BrowserPoster>()
+    const talon = eq(schema.bots.handle, 'talon')
+    const mine = and(eq(schema.bots.projectId, project), talon)
+    await db
+      .update(schema.bots)
+      .set({ browserProfile: 'x-someperson', postsWithXConnection: true })
+      .where(mine)
+    try {
+      await xAccountPublisher({ db, service, api, apiAccount: async () => 'acme', post })(
+        card({ agent: 'talon' }),
+      )
+    } finally {
+      await db
+        .update(schema.bots)
+        .set({ browserProfile: 'x-acme', postsWithXConnection: false })
+        .where(mine)
+    }
 
     expect(api).toHaveBeenCalledOnce()
     expect(post).not.toHaveBeenCalled()

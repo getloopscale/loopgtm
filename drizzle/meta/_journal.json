@@ -435,6 +435,13 @@
       "when": 1797342782169,
       "tag": "0061_slack_publishing_channel",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1797345511230,
+      "tag": "0062_bot_posts_with_x_connection",
+      "breakpoints": true
     }
   ]
 }

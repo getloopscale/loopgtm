@@ -36,7 +36,7 @@ const PUBLISHERS: Record<string, Publisher> = {
       db: getDb(),
       service: defaultBrowserService(),
       api: xApi,
-      apiAccount: () => xApiAccount(),
+      apiAccount: xApiAccount,
     })(card),
   // A reply on someone else's post, typed by the Chrome of the bot that wrote it.
   'x-reply': (card) => xReplyPublisher({ db: getDb(), service: defaultBrowserService() })(card),

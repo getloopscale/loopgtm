@@ -106,6 +106,8 @@ const OWNER_WRITES = [
 /** Screens only the owner reads: a bot's computer is a browser signed in to its accounts. */
 const OWNER_READS = [
   'projects/[id]/bots/[handle]/computer.ts',
+  // Names the owner's connected accounts and the browser profiles that hold their sign-ins.
+  'projects/[id]/publishing-accounts.ts',
   // Lists every repository of every installation of the GitHub App, not only this project's.
   'projects/[id]/site-repo/reachable.ts',
   // Names the browser profile that holds a sign-in to the owner's app.
