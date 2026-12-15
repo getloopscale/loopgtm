@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Database } from '../db'
 import * as schema from '../db/schema'
 import { queueArticleSummary } from './article-summary'
+import { acceptsStory, STORY } from '../story/story-fixture'
 
 const url = process.env.DATABASE_URL
 
@@ -18,7 +19,7 @@ describe.skipIf(!url)('the X summary of a published blog article, in Postgres', 
   const site = `https://summary-${Date.now()}.example/`
   const signal = new AbortController().signal
   const generate = vi.fn(async (_prompt: { system: string; message: string }) => [
-    { posts: ['We cut deploys to 40 seconds.'], rationale: 'Blog: deploys' },
+    { posts: ['We cut deploys to 40 seconds.'], story: STORY, rationale: 'Blog: deploys' },
   ])
 
   beforeAll(async () => {
@@ -62,7 +63,9 @@ describe.skipIf(!url)('the X summary of a published blog article, in Postgres', 
   })
 
   it('queues one X thread under the X agent when the team has no X specialist, ending with the article', async () => {
-    expect(await queueArticleSummary(db, article, 'x', { signal, generate })).toBe(1)
+    expect(
+      await queueArticleSummary(db, article, 'x', { signal, generate, review: acceptsStory }),
+    ).toBe(1)
     const cards = await db.select().from(schema.drafts).where(eq(schema.drafts.projectId, project))
     expect(cards).toHaveLength(1)
     expect(cards[0]).toMatchObject({
@@ -77,7 +80,13 @@ describe.skipIf(!url)('the X summary of a published blog article, in Postgres', 
 
   it('never queues a second summary of the same article', async () => {
     const write = vi.fn(generate)
-    expect(await queueArticleSummary(db, article, 'x', { signal, generate: write })).toBe(0)
+    expect(
+      await queueArticleSummary(db, article, 'x', {
+        signal,
+        generate: write,
+        review: acceptsStory,
+      }),
+    ).toBe(0)
     expect(write).not.toHaveBeenCalled()
     const cards = await db.select().from(schema.drafts).where(eq(schema.drafts.projectId, project))
     expect(cards).toHaveLength(1)
@@ -96,7 +105,9 @@ describe.skipIf(!url)('the X summary of a published blog article, in Postgres', 
       tools: ['queue_x_post'],
       tasks: [],
     })
-    expect(await queueArticleSummary(db, article, 'x', { signal, generate })).toBe(1)
+    expect(
+      await queueArticleSummary(db, article, 'x', { signal, generate, review: acceptsStory }),
+    ).toBe(1)
     const [card] = await db.select().from(schema.drafts).where(eq(schema.drafts.projectId, project))
     expect(card!.agent).toBe('talon')
   })
@@ -107,12 +118,16 @@ describe.skipIf(!url)('the X summary of a published blog article, in Postgres', 
       .set({ linkedinArticleSummaries: false })
       .where(eq(schema.projects.id, project))
     const write = vi.fn(async (_prompt: { system: string; message: string }) => [
-      { posts: ['We cut deploys.\n\n#devops #agents'], rationale: 'Blog: deploys' },
+      { posts: ['We cut deploys.\n\n#devops #agents'], story: STORY, rationale: 'Blog: deploys' },
     ])
     try {
-      expect(await queueArticleSummary(db, article, 'linkedin', { signal, generate: write })).toBe(
-        0,
-      )
+      expect(
+        await queueArticleSummary(db, article, 'linkedin', {
+          signal,
+          generate: write,
+          review: acceptsStory,
+        }),
+      ).toBe(0)
     } finally {
       await db
         .update(schema.projects)
@@ -135,11 +150,27 @@ describe.skipIf(!url)('the X summary of a published blog article, in Postgres', 
       tasks: ['linkedin-posts'],
     })
     const write = vi.fn(async (_prompt: { system: string; message: string }) => [
-      { posts: ['We cut deploys to 40 seconds.\n\n#devops #agents'], rationale: 'Blog: deploys' },
+      {
+        posts: ['We cut deploys to 40 seconds.\n\n#devops #agents'],
+        story: STORY,
+        rationale: 'Blog: deploys',
+      },
     ])
 
-    expect(await queueArticleSummary(db, article, 'linkedin', { signal, generate: write })).toBe(1)
-    expect(await queueArticleSummary(db, article, 'linkedin', { signal, generate: write })).toBe(0)
+    expect(
+      await queueArticleSummary(db, article, 'linkedin', {
+        signal,
+        generate: write,
+        review: acceptsStory,
+      }),
+    ).toBe(1)
+    expect(
+      await queueArticleSummary(db, article, 'linkedin', {
+        signal,
+        generate: write,
+        review: acceptsStory,
+      }),
+    ).toBe(0)
 
     const posts = await db
       .select()
@@ -163,10 +194,20 @@ describe.skipIf(!url)('the X summary of a published blog article, in Postgres', 
       .set({ linkedinLanguage: 'pt-BR' })
       .where(eq(schema.projects.id, project))
     const write = vi.fn(async (_prompt: { system: string; message: string }) => [
-      { posts: ['Cortamos o deploy para 40 segundos.\n\n#devops #agentes'], rationale: 'Blog' },
+      {
+        posts: ['Cortamos o deploy para 40 segundos.\n\n#devops #agentes'],
+        story: STORY,
+        rationale: 'Blog',
+      },
     ])
 
-    expect(await queueArticleSummary(db, article, 'linkedin', { signal, generate: write })).toBe(1)
+    expect(
+      await queueArticleSummary(db, article, 'linkedin', {
+        signal,
+        generate: write,
+        review: acceptsStory,
+      }),
+    ).toBe(1)
 
     const prompt = write.mock.calls[0]![0]
     expect(prompt.system).toContain('Brazilian Portuguese')
@@ -198,10 +239,14 @@ describe.skipIf(!url)('the X summary of a published blog article, in Postgres', 
       tasks: ['linkedin-posts'],
     })
     const write = vi.fn(async () => [
-      { posts: ['Cortamos o deploy.\n\n#devops #agentes'], rationale: 'Blog' },
+      { posts: ['Cortamos o deploy.\n\n#devops #agentes'], story: STORY, rationale: 'Blog' },
     ])
 
-    await queueArticleSummary(db, article, 'linkedin', { signal, generate: write })
+    await queueArticleSummary(db, article, 'linkedin', {
+      signal,
+      generate: write,
+      review: acceptsStory,
+    })
 
     const [post] = await db
       .select()

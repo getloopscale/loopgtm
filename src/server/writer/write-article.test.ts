@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { SourcePage } from '../strategy/sources'
 import { testKit } from '../brand/test-kit'
 import { writeArticle, type ArticleDraft } from './write-article'
+import { acceptsStory, STORY } from '../story/story-fixture'
 
 const page: SourcePage = {
   url: 'https://site.example/pricing/',
@@ -38,10 +39,12 @@ describe('writeArticle', () => {
       },
       readPage: async (url) =>
         url.includes('rival') ? 'Rival costs $25 a month for one service.' : null,
+      review: acceptsStory,
       generate: async ({ system, message, refs }) => {
         prompts.push(system, message)
         expect([...refs].sort()).toEqual(['P1', 'S1'])
         return {
+          story: STORY,
           title: 'What an always-on agent costs',
           description: 'Compare the monthly price of a small agent.',
           markdown: '## Prices\n\nPro costs $20 [P1].\n\nA rival costs $25 [S1].',
@@ -89,9 +92,11 @@ describe('writeArticle', () => {
       kit: null,
       search: async () => [{ url: 'https://docs.example/start', title: 'Start', snippet: '' }],
       readPage: async () => 'Run this: npx create-loopzero my-agent and open the folder.',
+      review: acceptsStory,
       generate: async ({ system }) => {
         expect(system).toContain('figures')
         return {
+          story: STORY,
           title: 'Start an agent app',
           description: 'Create the project and open it in a minute.',
           markdown: '## Create it\n\nRun the creator [S1].\n\n[[figure:1]]',
@@ -141,7 +146,9 @@ describe('writeArticle', () => {
       kit: null,
       search: async () => [],
       readPage: async () => null,
+      review: acceptsStory,
       generate: async () => ({
+        story: STORY,
         title: 'Title of it',
         description: 'Description long enough.',
         markdown: 'Pro costs $20 [P1].\n\n[[figure:1]]',
@@ -172,7 +179,9 @@ describe('writeArticle', () => {
       kit: null,
       search: async () => [],
       readPage: async () => null,
+      review: acceptsStory,
       generate: async () => ({
+        story: STORY,
         title: 'Title',
         description: 'Description long enough.',
         markdown: 'Pro costs $20 [P1].',
@@ -200,11 +209,13 @@ describe('writeArticle', () => {
       kit: null,
       search: async () => [],
       readPage: async () => null,
+      review: acceptsStory,
       generate: async ({ system, topics }) => {
         offered.push(...topics.map((t) => t.slug))
         expect(system).toContain('ai-agents (AI agents)')
         expect(system).toContain('guides (Guides)')
         return {
+          story: STORY,
           title: 'Deploy an agent',
           description: 'Description long enough.',
           markdown: 'Pro costs $20 [P1].',
@@ -232,9 +243,11 @@ describe('writeArticle', () => {
       kit: null,
       search: async () => [],
       readPage: async () => null,
+      review: acceptsStory,
       generate: async ({ system }) => {
         expect(system).not.toContain('topics')
         return {
+          story: STORY,
           title: 'Deploy an agent',
           description: 'Description long enough.',
           markdown: 'Pro costs $20 [P1].',
@@ -288,10 +301,12 @@ describe('writeArticle', () => {
         kit,
         search: async () => [],
         readPage: async () => null,
+        review: acceptsStory,
         generate: async ({ system, symbols }) => {
           systems.push(system)
           offered.push(...symbols.map((s) => s.name))
           return {
+            story: STORY,
             title: 'What an agent costs',
             description: 'Description long enough.',
             markdown: 'Pro costs $20 [P1].',
@@ -372,9 +387,11 @@ describe('writeArticle', () => {
       kit: testKit({ imagery: { banned: ['neon glow', 'stock handshakes'], rules: [] } }),
       search: async () => [],
       readPage: async () => null,
+      review: acceptsStory,
       generate: async (prompt) => {
         system = prompt.system
         return {
+          story: STORY,
           title: 'Title of it',
           description: 'Description long enough.',
           markdown: 'Pro costs $20 [P1].',
@@ -406,9 +423,11 @@ describe('writeArticle', () => {
       kit: null,
       search: async () => [],
       readPage: async () => null,
+      review: acceptsStory,
       generate: async (prompt) => {
         system = prompt.system
         return {
+          story: STORY,
           title: 'Title of it',
           description: 'Description long enough.',
           markdown: 'Pro costs $20 [P1].',

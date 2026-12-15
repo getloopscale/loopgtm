@@ -15,13 +15,17 @@ import { saveImage, storageDir } from '../images/library'
 import { renderSlide, slideIssues, type Slide } from '../images/slide'
 import { runForResult } from '../models/run'
 import { topNews } from '../news/store'
-import { addDraft } from '../queue/store'
+import { addDraft, recordRefused } from '../queue/store'
+import { STORY_FIELD, storyMethod } from '../story/method'
+import { StoryRefusedError, storyReviewer, writeReviewed, type ReviewStory } from '../story/review'
+import { storySources } from '../story/sources'
 import { languageName } from '../team/language'
 import { withTeamRules } from '../team/rules'
 import type { ProjectLanguage } from '../team/store'
 
 import { videoMediaUrl, type VideoRatio } from '../../shared/card-media'
 import { joinThread, postIssues } from '../../shared/limits'
+import { storySchema, type Story } from '../../shared/story'
 import { xStatus } from '../../shared/x-status'
 
 import { postsWithMetrics } from './metrics'
@@ -146,7 +150,7 @@ const ARTICLE_CHARS = 6000
 /** Release notes past this length are cut: the agent needs what changed, not the whole changelog. */
 const RELEASE_NOTES_CHARS = 4000
 
-export type SocialPost = { posts: string[]; slides?: Slide[]; rationale: string }
+export type SocialPost = { posts: string[]; slides?: Slide[]; story: Story; rationale: string }
 
 export function socialPrompt(input: {
   channel: SocialChannel
@@ -199,14 +203,17 @@ export function socialPrompt(input: {
     '- Lean toward the subjects and forms of the posts that did best in "How your recent posts did", without copying them.',
     '- A post may react to an item of "News on your topics": link it and state no more about it than its title says; a single source item is reported, not confirmed, so say so.',
     '- "rationale" names the item of the strategy each post comes from.',
+    `- ${STORY_FIELD}`,
     ...(input.channel === 'linkedin'
       ? [
           '- When a post walks through steps, a list or a comparison, add "slides": 3 to 8 slides of a carousel, each a "heading" and a short "body". The slide text is drawn exactly as you write it, so each slide must read on its own and must not copy the post word for word. Leave "slides" out otherwise.',
         ]
       : []),
     input.channel === 'x'
-      ? 'Finish by calling submit_result with "items": each item has "posts" (the text of a single post, or of each post of a thread) and "rationale".'
-      : 'Finish by calling submit_result with "items": each item has "post" (the whole text of the post, paragraphs separated by blank lines), "slides" when it has a carousel, and "rationale".',
+      ? 'Finish by calling submit_result with "items": each item has "posts" (the text of a single post, or of each post of a thread), "story" and "rationale".'
+      : 'Finish by calling submit_result with "items": each item has "post" (the whole text of the post, paragraphs separated by blank lines), "slides" when it has a carousel, "story" and "rationale".',
+    '',
+    storyMethod('post'),
   ].join('\n')
   const message = [
     ...(input.release
@@ -274,7 +281,7 @@ export function socialPrompt(input: {
 export type SocialDraft = {
   channel: SocialChannel
   body: string
-  payload: { thread: string[] }
+  payload: { thread: string[]; story: Story }
   /** The carousel of a LinkedIn post, drawn as images when the card is queued. */
   slides?: Slide[]
   rationale: string
@@ -298,7 +305,7 @@ export function toDrafts(channel: SocialChannel, items: SocialPost[]): SocialDra
     return {
       channel,
       body,
-      payload: { thread: item.posts },
+      payload: { thread: item.posts, story: item.story },
       ...(item.slides ? { slides: item.slides } : {}),
       rationale: item.rationale,
     }
@@ -315,7 +322,11 @@ const RATIONALE = z.string().min(1).max(400)
 export function answerSchema(channel: SocialChannel) {
   const item =
     channel === 'x'
-      ? z.object({ posts: z.array(z.string().min(1)).min(1).max(5), rationale: RATIONALE })
+      ? z.object({
+          posts: z.array(z.string().min(1)).min(1).max(5),
+          story: storySchema,
+          rationale: RATIONALE,
+        })
       : z.object({
           post: z.string().min(1),
           slides: z
@@ -323,6 +334,7 @@ export function answerSchema(channel: SocialChannel) {
             .min(3)
             .max(8)
             .optional(),
+          story: storySchema,
           rationale: RATIONALE,
         })
   return z
@@ -337,7 +349,10 @@ export function answerSchema(channel: SocialChannel) {
 }
 
 type Answer = {
-  items: (({ posts: string[] } | { post: string; slides?: Slide[] }) & { rationale: string })[]
+  items: (({ posts: string[] } | { post: string; slides?: Slide[] }) & {
+    story: Story
+    rationale: string
+  })[]
 }
 
 /** The model's answer as posts, whatever its channel's shape. */
@@ -345,6 +360,7 @@ export function toItems(_channel: SocialChannel, answer: { items: unknown[] }): 
   return (answer as Answer).items.map((item) => ({
     posts: 'posts' in item ? item.posts : [item.post],
     ...('slides' in item && item.slides ? { slides: item.slides } : {}),
+    story: item.story,
     rationale: item.rationale,
   }))
 }
@@ -364,7 +380,7 @@ export async function runSocialDrafts(
   projectId: string,
   channel: SocialChannel,
   { db, signal }: TaskContext,
-  deps: { generate?: Generate; now?: Date; storage?: string } = {},
+  deps: { generate?: Generate; review?: ReviewStory; now?: Date; storage?: string } = {},
 ): Promise<string> {
   const count = await queueSocialPosts(db, projectId, channel, { signal, ...deps })
   return `Queued ${count} ${channel === 'x' ? 'X' : 'LinkedIn'} ${count === 1 ? 'post' : 'posts'} for approval.`
@@ -372,7 +388,9 @@ export async function runSocialDrafts(
 
 /**
  * Writes posts for one channel from the strategy and the voice, or about one release, and puts them
- * in the approval queue. Returns how many cards were queued.
+ * in the approval queue. Each post's story is reviewed; one sent back is written once more, and one
+ * refused twice is kept as a skipped card instead of reaching the owner. Returns how many cards were
+ * queued.
  */
 export async function queueSocialPosts(
   db: Database,
@@ -381,6 +399,8 @@ export async function queueSocialPosts(
   deps: {
     signal: AbortSignal
     generate?: Generate
+    /** Who reads each story; the instance's model by default. */
+    review?: ReviewStory
     now?: Date
     storage?: string
     release?: ReleaseInput
@@ -438,10 +458,56 @@ export async function queueSocialPosts(
       })
       return toItems(channel, run.result)
     })
-  const items = await generate({
-    ...prompt,
-    system: await withTeamRules(db, projectId, prompt.system),
-  })
+  const system = await withTeamRules(db, projectId, prompt.system)
+  const review = deps.review ?? storyReviewer({ projectId, signal: deps.signal })
+  const items: SocialPost[] = []
+  let refused = 0
+  for (const item of await generate({ system, message: prompt.message })) {
+    const { written, problems } = await writeReviewed<SocialPost>({
+      write: async (feedback) => {
+        if (!feedback) return item
+        const again = await generate({
+          system,
+          message: `${prompt.message}\n${feedback}\nSubmit exactly 1 item: this post, rewritten.`,
+        })
+        if (!again[0]) throw new Error('The rewrite of a post came back empty')
+        return again[0]
+      },
+      piece: (post) => ({
+        format: 'post',
+        text: joinThread(post.posts),
+        story: post.story,
+        sources: prompt.message,
+      }),
+      review,
+    })
+    if (problems.length === 0) {
+      items.push(written)
+      continue
+    }
+    refused++
+    await recordRefused(
+      db,
+      {
+        projectId,
+        agent,
+        channel,
+        body: joinThread(written.posts),
+        rationale: written.rationale,
+        payload: {
+          thread: written.posts,
+          story: written.story,
+          ...(deps.release ? { release: deps.release.url } : {}),
+          ...(deps.article ? { article: deps.article.url } : {}),
+        },
+        problems,
+      },
+      now,
+    )
+  }
+  if (refused > 0) {
+    console.warn(JSON.stringify({ event: 'story_refused', projectId, agent, channel, refused }))
+  }
   // A post about a release or an article always carries its address: on X in the thread, on
   // LinkedIn as the first comment, which the bot posts once the card is published.
   const address = deps.release?.url ?? deps.article?.url
@@ -508,6 +574,42 @@ export function postLanguage(
   return language === 'pt-BR' ? 'pt-BR' : 'en'
 }
 
+export type BotPostDeps = {
+  review?: ReviewStory
+  /** The bot already rewrote this post once: a refusal now is kept on record as a skipped card. */
+  lastTry?: boolean
+}
+
+/** Throws StoryRefusedError when the reviewer sends back a post a bot wrote on its own. */
+async function checkBotStory(
+  db: Database,
+  input: { projectId: string; agent: string; story: Story },
+  card: SocialDraft,
+  links: string[],
+  deps: BotPostDeps,
+) {
+  const review = deps.review ?? storyReviewer({ projectId: input.projectId })
+  const problems = await review({
+    format: 'post',
+    text: card.body,
+    story: input.story,
+    sources: await storySources(db, input.projectId, [input.story.source, card.body, ...links]),
+  })
+  if (problems.length === 0) return
+  if (deps.lastTry) {
+    await recordRefused(db, {
+      projectId: input.projectId,
+      agent: input.agent,
+      channel: card.channel,
+      body: card.body,
+      rationale: card.rationale,
+      payload: card.payload,
+      problems,
+    })
+  }
+  throw new StoryRefusedError(problems)
+}
+
 /** An X post a bot wrote that cannot go to the queue as it is; the message says what to fix. */
 export class XPostError extends Error {
   override readonly name = 'XPostError'
@@ -519,16 +621,18 @@ export class XPostError extends Error {
  */
 export async function queueXPost(
   db: Database,
-  input: { projectId: string; agent: string; posts: string[]; rationale: string },
+  input: { projectId: string; agent: string; posts: string[]; story: Story; rationale: string },
+  deps: BotPostDeps = {},
 ) {
   let cards: SocialDraft[]
   try {
-    cards = toDrafts('x', [{ posts: input.posts, rationale: input.rationale }])
+    cards = toDrafts('x', [{ posts: input.posts, story: input.story, rationale: input.rationale }])
   } catch (error) {
     throw new XPostError(error instanceof Error ? error.message : String(error))
   }
   const card = cards[0]
   if (!card) throw new XPostError('An X post needs at least one post')
+  await checkBotStory(db, input, card, [], deps)
   return addDraft(db, {
     projectId: input.projectId,
     agent: input.agent,
@@ -624,17 +728,22 @@ export async function queueLinkedinPost(
     link?: string
     /** A ready video of the project, posted with the text; the square file unless `ratio` says. */
     video?: { id: string; ratio?: VideoRatio }
+    story: Story
     rationale: string
   },
+  deps: BotPostDeps = {},
 ) {
   const media = input.video ? [await videoMedia(db, input.projectId, input.video)] : []
   let cards: SocialDraft[]
   try {
-    cards = toDrafts('linkedin', [{ posts: [input.post], rationale: input.rationale }])
+    cards = toDrafts('linkedin', [
+      { posts: [input.post], story: input.story, rationale: input.rationale },
+    ])
   } catch (error) {
     throw new LinkedinPostError(error instanceof Error ? error.message : String(error))
   }
   const card = cards[0]!
+  await checkBotStory(db, input, card, input.link ? [input.link] : [], deps)
   return addDraft(db, {
     projectId: input.projectId,
     agent: input.agent,

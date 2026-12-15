@@ -109,7 +109,7 @@ def measure(repo, commit, video):
     import film_checks
 
     report = json.loads(subprocess.run(
-        ["python3", "/studio/validate_demo.py", str(video), "--channel", "feed", "--json"],
+        ["python3", "/studio/validate_demo.py", str(video), "--channel", "launch", "--json"],
         capture_output=True, text=True,
     ).stdout or "{}")
     if "checks" not in report:

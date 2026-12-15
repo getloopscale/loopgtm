@@ -10,7 +10,10 @@
 import { ModalClient } from 'modal'
 import { z } from 'zod'
 import type { BrandKit } from '../../shared/brand'
+import type { Story } from '../../shared/story'
 import { shapesToSvg } from '../brand/symbols'
+import { storyMethod } from '../story/method'
+import { storyLines } from '../story/review'
 import { symbolPalette } from '../writer/cover'
 import type { RenderCheck } from './renderer'
 import { storedModalToken, type ModalToken } from './studio-token'
@@ -41,6 +44,8 @@ export type StudioLogo = { bytes: Uint8Array; mimeType: string }
 export type StudioInput = {
   project: { name: string; siteUrl: string; language: string }
   topic: string | null
+  /** The story the film tells, planned and reviewed before the studio starts. */
+  story: Story
   /** The project's marketing strategy, with its personas; the studio reads it for the story. */
   strategy: string
   kit: BrandKit
@@ -136,14 +141,17 @@ export function studioBrief(input: StudioInput, files: Record<string, string>): 
       'Moves are short and decided: quick eased moves to start an action, a short settle, a still hold when something must be read. No bounce, elastic, spin, orbit, word-by-word pop, particles or lens effects.',
       'Sound is restrained: an original instrumental score with small dry sounds on the strokes, key presses and results; no cinematic risers or booms, no voice.',
     ]),
-    `\nStory:`,
+    `\nThe story this film tells, already agreed; direct this one and no other:\n${storyLines(input.story)}`,
+    `\n${storyMethod('film')}`,
+    `\nHow the film tells it:`,
     list([
       'Follow one concrete case end to end, the way a user meets the product, instead of listing features. The same names and ids stay recognisable from one step to the next.',
-      "The product is on screen by about 2 s. Open with the problem and the outcome together, in the site's own words, with the brand present but short.",
+      'Timing: the pain in the first 3 s, worse by about 15 s, the turn by about 20 s, the plan in three steps with the real product until about 40 s, the obstacle and how the product solves it until about 52 s, then relief and proof, then the offer.',
+      'The opening may stage the pain (a clock, a waiting prompt, an empty reply) without the product. A staged scene is never presented as a result or as a customer.',
       'Pick one discovery and direct attention to it. Hold each readable result about 1 to 1.2 s. Essential text is at least 44 px in the 1080 px frame; check it at phone size.',
       'Fill the vertical frame: scale screens, symbols and words so the frame reads as balanced, and keep the top 220 px and bottom 380 px free of essential text (the feed covers them).',
       `End with 2.5 to 3 s of a fully still card: the logo, the call to action the site itself uses, and ${new URL(project.siteUrl).hostname.replace(/^www\./, '')}.`,
-      `About 25 seconds, 1080x1920, 30 fps. On-screen text in ${language}.`,
+      `60 to 75 seconds, 1080x1920, 30 fps. On-screen text in ${language}.`,
     ]),
     `\nRules:`,
     list([

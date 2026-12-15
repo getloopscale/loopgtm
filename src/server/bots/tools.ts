@@ -3,6 +3,7 @@ import { tool } from 'loopzero/server/define'
 import { z } from 'zod'
 
 import { VIDEO_RATIOS } from '../../shared/card-media'
+import { storySchema } from '../../shared/story'
 import { getDb } from '../db'
 import { jobBackend } from '../db/job-backend'
 import { videos } from '../db/schema'
@@ -16,6 +17,7 @@ import {
   XPostError,
   XReplyError,
 } from '../social/drafts'
+import { StoryRefusedError } from '../story/review'
 import { teamDay } from './team-day'
 import { handOff, HandOffError } from './handoff'
 import { createRoutine, INSTRUCTION_MAX, listRoutines, RoutineError } from './routines'
@@ -195,11 +197,35 @@ export function instructionTool(bot: Pick<Bot, 'id' | 'handle'>) {
 }
 
 /**
+ * How a queue tool answers a story the reviewer sent back: once, what to change; the second time
+ * the text is kept as a skipped card and the bot stops, so it never argues with the reviewer in a
+ * loop. One counter per tool, which lives for one turn.
+ */
+function storyTries() {
+  let sentBack = 0
+  return {
+    lastTry: () => sentBack > 0,
+    passed: () => {
+      sentBack = 0
+    },
+    answer: (error: StoryRefusedError) => {
+      if (sentBack === 0) {
+        sentBack++
+        return `Not queued: ${error.message} Rewrite the post and its story, then queue it again.`
+      }
+      sentBack = 0
+      return `Not queued, and refused twice: ${error.message} It is kept as a skipped card with this reason. Do not queue it again; tell the owner what was missing.`
+    },
+  }
+}
+
+/**
  * The tool a bot puts an X post it wrote itself in the approval queue with, under its own handle.
  * The text passes the X checks first (length, hashtags, no link in the first post); a refusal comes
  * back as a message the bot can fix and send again. Nothing is published from here.
  */
 export function queueXPostTool(bot: Pick<Bot, 'projectId' | 'handle'>) {
+  const tries = storyTries()
   return tool('queue_x_post')
     .describe(
       'Put an X post or thread you wrote in the approval queue. Each post is at most 280 characters; a link goes alone in the last post of a thread. The owner approves, edits or skips it; nothing is published from here.',
@@ -211,6 +237,9 @@ export function queueXPostTool(bot: Pick<Bot, 'projectId' | 'handle'>) {
           .min(1)
           .max(5)
           .describe('The text of a single post, or of each post of a thread in order.'),
+        story: storySchema.describe(
+          'The story the post tells. A reviewer reads the post against it and against the sources, and sends back one whose hero is the company or whose proof is not in the sources.',
+        ),
         rationale: z
           .string()
           .min(1)
@@ -218,16 +247,17 @@ export function queueXPostTool(bot: Pick<Bot, 'projectId' | 'handle'>) {
           .describe('Which item of the plan or which request the post answers.'),
       }),
     )
-    .execute(async ({ posts, rationale }) => {
+    .execute(async ({ posts, story, rationale }) => {
       try {
-        const card = await queueXPost(getDb(), {
-          projectId: bot.projectId,
-          agent: bot.handle,
-          posts,
-          rationale,
-        })
+        const card = await queueXPost(
+          getDb(),
+          { projectId: bot.projectId, agent: bot.handle, posts, story, rationale },
+          { lastTry: tries.lastTry() },
+        )
+        tries.passed()
         return `Queued for approval (card ${card.id}).`
       } catch (error) {
+        if (error instanceof StoryRefusedError) return tries.answer(error)
         if (error instanceof XPostError)
           return `Not queued: ${error.message}. Fix it and try again.`
         throw error
@@ -295,6 +325,7 @@ export function queueXReplyTool(bot: Pick<Bot, 'projectId' | 'handle'>) {
  * points to goes in `link`, and the bot comments it once the owner's approved post is out.
  */
 export function queueLinkedinPostTool(bot: Pick<Bot, 'projectId' | 'handle'>) {
+  const tries = storyTries()
   return tool('queue_linkedin_post')
     .describe(
       'Put a LinkedIn post you wrote in the approval queue. No link in the post: give it in "link" and it is posted as the first comment once the post is out. The post ends with 2 or 3 hashtags. The owner approves, edits or skips it; nothing is published from here.',
@@ -321,6 +352,9 @@ export function queueLinkedinPostTool(bot: Pick<Bot, 'projectId' | 'handle'>) {
           .describe(
             'A presentation video to post with the text. A post has one video and no images.',
           ),
+        story: storySchema.describe(
+          'The story the post tells. A reviewer reads the post against it and against the sources, and sends back one whose hero is the company or whose proof is not in the sources.',
+        ),
         rationale: z
           .string()
           .min(1)
@@ -328,18 +362,25 @@ export function queueLinkedinPostTool(bot: Pick<Bot, 'projectId' | 'handle'>) {
           .describe('Which item of the week plan or which request the post answers.'),
       }),
     )
-    .execute(async ({ post, link, video, rationale }) => {
+    .execute(async ({ post, link, video, story, rationale }) => {
       try {
-        const card = await queueLinkedinPost(getDb(), {
-          projectId: bot.projectId,
-          agent: bot.handle,
-          post,
-          ...(link ? { link } : {}),
-          ...(video ? { video } : {}),
-          rationale,
-        })
+        const card = await queueLinkedinPost(
+          getDb(),
+          {
+            projectId: bot.projectId,
+            agent: bot.handle,
+            post,
+            ...(link ? { link } : {}),
+            ...(video ? { video } : {}),
+            story,
+            rationale,
+          },
+          { lastTry: tries.lastTry() },
+        )
+        tries.passed()
         return `Queued for approval (card ${card.id}).`
       } catch (error) {
+        if (error instanceof StoryRefusedError) return tries.answer(error)
         if (error instanceof LinkedinPostError)
           return `Not queued: ${error.message}. Fix it and try again.`
         throw error

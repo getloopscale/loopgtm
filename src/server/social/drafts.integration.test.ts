@@ -20,6 +20,8 @@ import {
   XPostError,
   XReplyError,
 } from './drafts'
+import { StoryRefusedError } from '../story/review'
+import { acceptsStory, STORY } from '../story/story-fixture'
 
 const url = process.env.DATABASE_URL
 
@@ -64,12 +66,13 @@ describe.skipIf(!url)('the X and LinkedIn agents in Postgres', () => {
     const generate = vi.fn(async (_prompt: { system: string; message: string }) => [
       {
         posts: ['Agentes precisam de um lugar para rodar.\n\n#agentes #infra'],
+        story: STORY,
         rationale: 'Plan: agent hosting',
       },
     ])
-    expect(await runSocialDrafts(project, 'linkedin', ctx(), { generate })).toBe(
-      'Queued 1 LinkedIn post for approval.',
-    )
+    expect(
+      await runSocialDrafts(project, 'linkedin', ctx(), { generate, review: acceptsStory }),
+    ).toBe('Queued 1 LinkedIn post for approval.')
     const cards = await db.select().from(schema.drafts).where(eq(schema.drafts.projectId, project))
     expect(cards.map((c) => [c.agent, c.channel, c.status, c.body])).toEqual([
       [
@@ -88,9 +91,9 @@ describe.skipIf(!url)('the X and LinkedIn agents in Postgres', () => {
       .set({ language: 'en', linkedinLanguage: 'pt-BR' })
       .where(eq(schema.projects.id, project))
     const generate = vi.fn(async (_prompt: { system: string; message: string }) => [
-      { posts: ['Um post em português.\n\n#agentes #infra'], rationale: 'r' },
+      { posts: ['Um post em português.\n\n#agentes #infra'], story: STORY, rationale: 'r' },
     ])
-    await runSocialDrafts(project, 'linkedin', ctx(), { generate })
+    await runSocialDrafts(project, 'linkedin', ctx(), { generate, review: acceptsStory })
     await db
       .update(schema.projects)
       .set({ language: 'pt-BR', linkedinLanguage: null })
@@ -101,10 +104,11 @@ describe.skipIf(!url)('the X and LinkedIn agents in Postgres', () => {
   it('draws the slides of a carousel and attaches them to the card in order', async () => {
     const slides = [1, 2, 3].map((n) => ({ heading: `Passo ${n}`, body: `Faça a coisa ${n}.` }))
     const generate = vi.fn(async () => [
-      { posts: ['Um carrossel.\n\n#agentes #infra'], slides, rationale: 'r' },
+      { posts: ['Um carrossel.\n\n#agentes #infra'], slides, story: STORY, rationale: 'r' },
     ])
     await runSocialDrafts(project, 'linkedin', ctx(), {
       generate,
+      review: acceptsStory,
       storage: mkdtempSync(join(tmpdir(), 'slides-')),
     })
     const [card] = await db
@@ -125,18 +129,18 @@ describe.skipIf(!url)('the X and LinkedIn agents in Postgres', () => {
 
   it('shows the agent its recent posts on the channel', async () => {
     const generate = vi.fn(async (_prompt: { system: string; message: string }) => [
-      { posts: ['Outro post.\n\n#agentes #infra'], rationale: 'r' },
+      { posts: ['Outro post.\n\n#agentes #infra'], story: STORY, rationale: 'r' },
     ])
-    await runSocialDrafts(project, 'linkedin', ctx(), { generate })
+    await runSocialDrafts(project, 'linkedin', ctx(), { generate, review: acceptsStory })
     expect(generate.mock.calls[0]![0].message).toContain('Agentes precisam de um lugar para rodar.')
   })
 
   it('gives the agent the rules the owner set for the team', async () => {
     const generate = vi.fn(async (_prompt: { system: string; message: string }) => [
-      { posts: ['Sem preço.\n\n#agentes #infra'], rationale: 'r' },
+      { posts: ['Sem preço.\n\n#agentes #infra'], story: STORY, rationale: 'r' },
     ])
     await setTeamRules(db, project, 'Never state a price.')
-    await runSocialDrafts(project, 'linkedin', ctx(), { generate })
+    await runSocialDrafts(project, 'linkedin', ctx(), { generate, review: acceptsStory })
     await setTeamRules(db, project, null)
     expect(generate.mock.calls[0]![0].system).toContain('Never state a price.')
   })
@@ -148,12 +152,17 @@ describe.skipIf(!url)('the X and LinkedIn agents in Postgres', () => {
   })
 
   it('queues the X post a bot wrote, under the bot, for the owner to approve', async () => {
-    const card = await queueXPost(db, {
-      projectId: project,
-      agent: 'talon',
-      posts: ['We cut deploys to 40 seconds.', 'https://social.example/notes'],
-      rationale: 'Monday plan: deploy speed',
-    })
+    const card = await queueXPost(
+      db,
+      {
+        projectId: project,
+        agent: 'talon',
+        posts: ['We cut deploys to 40 seconds.', 'https://social.example/notes'],
+        story: STORY,
+        rationale: 'Monday plan: deploy speed',
+      },
+      { review: acceptsStory },
+    )
     const [row] = await db.select().from(schema.drafts).where(eq(schema.drafts.id, card.id))
     expect(row).toMatchObject({
       agent: 'talon',
@@ -167,7 +176,17 @@ describe.skipIf(!url)('the X and LinkedIn agents in Postgres', () => {
   it('refuses an X post that breaks the rules, and queues nothing', async () => {
     const before = await db.select().from(schema.drafts).where(eq(schema.drafts.projectId, bare))
     await expect(
-      queueXPost(db, { projectId: bare, agent: 'talon', posts: ['Hi #a #b'], rationale: 'r' }),
+      queueXPost(
+        db,
+        {
+          projectId: bare,
+          agent: 'talon',
+          posts: ['Hi #a #b'],
+          story: STORY,
+          rationale: 'r',
+        },
+        { review: acceptsStory },
+      ),
     ).rejects.toThrow(XPostError)
     const after = await db.select().from(schema.drafts).where(eq(schema.drafts.projectId, bare))
     expect(after).toHaveLength(before.length)
@@ -234,13 +253,18 @@ describe.skipIf(!url)('the X and LinkedIn agents in Postgres', () => {
   })
 
   it('queues the LinkedIn post a bot wrote, with its link as the first comment', async () => {
-    const card = await queueLinkedinPost(db, {
-      projectId: project,
-      agent: 'ledger',
-      post: 'Como cortamos o deploy para 40 segundos.\n\nVocê mede o seu?\n\n#devops #agentes',
-      link: 'https://social.example/blog/deploys/',
-      rationale: 'Plano da semana: autoridade',
-    })
+    const card = await queueLinkedinPost(
+      db,
+      {
+        projectId: project,
+        agent: 'ledger',
+        post: 'Como cortamos o deploy para 40 segundos.\n\nVocê mede o seu?\n\n#devops #agentes',
+        link: 'https://social.example/blog/deploys/',
+        story: STORY,
+        rationale: 'Plano da semana: autoridade',
+      },
+      { review: acceptsStory },
+    )
     const [row] = await db.select().from(schema.drafts).where(eq(schema.drafts.id, card.id))
     expect(row).toMatchObject({
       agent: 'ledger',
@@ -254,12 +278,17 @@ describe.skipIf(!url)('the X and LinkedIn agents in Postgres', () => {
   it('refuses a LinkedIn post with a link in its body, and queues nothing', async () => {
     const before = await db.select().from(schema.drafts).where(eq(schema.drafts.projectId, bare))
     await expect(
-      queueLinkedinPost(db, {
-        projectId: bare,
-        agent: 'ledger',
-        post: 'Leia: https://social.example/x\n\n#a #b',
-        rationale: 'r',
-      }),
+      queueLinkedinPost(
+        db,
+        {
+          projectId: bare,
+          agent: 'ledger',
+          post: 'Leia: https://social.example/x\n\n#a #b',
+          story: STORY,
+          rationale: 'r',
+        },
+        { review: acceptsStory },
+      ),
     ).rejects.toThrow(LinkedinPostError)
     const after = await db.select().from(schema.drafts).where(eq(schema.drafts.projectId, bare))
     expect(after).toHaveLength(before.length)
@@ -279,13 +308,18 @@ describe.skipIf(!url)('the X and LinkedIn agents in Postgres', () => {
       })
       .returning()
 
-    const card = await queueLinkedinPost(db, {
-      projectId: project,
-      agent: 'ledger',
-      post: 'Veja o time trabalhando.\n\n#agentes #infra',
-      video: { id: video!.id },
-      rationale: 'Plano da semana: prova',
-    })
+    const card = await queueLinkedinPost(
+      db,
+      {
+        projectId: project,
+        agent: 'ledger',
+        post: 'Veja o time trabalhando.\n\n#agentes #infra',
+        video: { id: video!.id },
+        story: STORY,
+        rationale: 'Plano da semana: prova',
+      },
+      { review: acceptsStory },
+    )
 
     expect(card.media).toEqual([
       { url: `/api/projects/${project}/videos/${video!.id}?ratio=1:1`, alt: 'Demo' },
@@ -309,16 +343,67 @@ describe.skipIf(!url)('the X and LinkedIn agents in Postgres', () => {
 
     for (const id of [making!.id, other!.id]) {
       await expect(
-        queueLinkedinPost(db, {
-          projectId: project,
-          agent: 'ledger',
-          post: 'Veja.\n\n#a #b',
-          video: { id },
-          rationale: 'r',
-        }),
+        queueLinkedinPost(
+          db,
+          {
+            projectId: project,
+            agent: 'ledger',
+            post: 'Veja.\n\n#a #b',
+            video: { id },
+            story: STORY,
+            rationale: 'r',
+          },
+          { review: acceptsStory },
+        ),
       ).rejects.toThrow(LinkedinPostError)
     }
     const after = await db.select().from(schema.drafts).where(eq(schema.drafts.projectId, project))
     expect(after).toHaveLength(before.length)
+  })
+
+  const refusing = async () => ['The hero is the company; say what the reader can do.']
+  const cardsOf = async (body: string) =>
+    (await db.select().from(schema.drafts).where(eq(schema.drafts.projectId, project))).filter(
+      (c) => c.body === body,
+    )
+
+  it('never asks the owner about a post whose story was refused twice, and keeps the reason', async () => {
+    const generate = vi.fn(async (_prompt: { system: string; message: string }) => [
+      { posts: ['Temos orgulho do time.\n\n#agentes #infra'], story: STORY, rationale: 'r' },
+    ])
+    await runSocialDrafts(project, 'linkedin', ctx(), { generate, review: refusing })
+
+    expect(generate).toHaveBeenCalledTimes(2)
+    const [card, ...rest] = await cardsOf('Temos orgulho do time.\n\n#agentes #infra')
+    expect(rest).toEqual([])
+    expect(card).toMatchObject({ status: 'skipped' })
+    expect(card!.skipReason).toContain('The hero is the company')
+  })
+
+  it('sends a bot its post back first, and keeps it as skipped on the last try', async () => {
+    const post = { projectId: project, agent: 'talon', posts: ['We are proud.'], story: STORY }
+    const input = { ...post, rationale: 'r' }
+    await expect(queueXPost(db, input, { review: refusing })).rejects.toThrow(StoryRefusedError)
+    expect(await cardsOf('We are proud.')).toEqual([])
+
+    await expect(queueXPost(db, input, { review: refusing, lastTry: true })).rejects.toThrow(
+      StoryRefusedError,
+    )
+    expect((await cardsOf('We are proud.')).map((c) => c.status)).toEqual(['skipped'])
+  })
+
+  it('keeps the story on the card the owner reads', async () => {
+    const card = await queueXPost(
+      db,
+      {
+        projectId: project,
+        agent: 'talon',
+        posts: ['Your afternoon is back.'],
+        story: STORY,
+        rationale: 'r',
+      },
+      { review: acceptsStory },
+    )
+    expect(card.payload).toMatchObject({ story: STORY })
   })
 })

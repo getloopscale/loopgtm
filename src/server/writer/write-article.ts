@@ -1,4 +1,7 @@
 import type { BrandKit, BrandSymbol } from '../../shared/brand'
+import type { Story } from '../../shared/story'
+import { STORY_FIELD, storyMethod } from '../story/method'
+import { StoryRefusedError, writeReviewed, type ReviewStory } from '../story/review'
 import { sourcePack, type SearchResult, type SourcePage } from '../strategy/sources'
 import { teamRulesSection } from '../team/rules'
 import { numberCitations, slugify, type ArticleSource } from './article'
@@ -21,6 +24,8 @@ export type WrittenArticle = {
   figures: { bytes: Uint8Array; alt: string }[]
   /** The slugs of the site's topics the article belongs to; empty when the site lists none. */
   topics: string[]
+  /** The story the article tells, as its writer stated it and the reviewer accepted. */
+  story: Story
 }
 
 /** What the cover shows: a picture the image model draws, or a symbol of the brand kit on a colour. */
@@ -70,7 +75,10 @@ Rules:
 - Put [[figure:n]] alone on a line where figure n belongs, numbered from 1 in the order of the figures list. Give each figure a caption and alt text.
 - Between 700 and 1500 words. Start with a "## " heading, not with the title.
 - For any image you describe or choose: never ${listOr(banned)}.
-${coverRules(symbols)}${topicRule(topics)}- Finish by calling submit_result with title, description, markdown (the article body), ${symbols.length ? 'symbol' : 'coverPrompt, coverAlt'}${topics.length ? ', topics' : ''} and figures (an empty list when there are none).
+${coverRules(symbols)}${topicRule(topics)}- Finish by calling submit_result with title, description, markdown (the article body), story, ${symbols.length ? 'symbol' : 'coverPrompt, coverAlt'}${topics.length ? ', topics' : ''} and figures (an empty list when there are none).
+- ${STORY_FIELD}
+
+${storyMethod('article')}
 ${voice ? `\nThe brand voice to follow:\n${voice}` : ''}${teamRulesSection(rules)}`
 
 const LINK = /\]\((https?:\/\/[^)\s]+)\)/g
@@ -111,7 +119,10 @@ export async function writeArticle(input: {
     symbol?: string
     figures?: Figure[]
     topics?: string[]
+    story: Story
   }>
+  /** Reads the article's story; one sent back is written once more, and a second refusal throws. */
+  review: ReviewStory
   translate: (draft: ArticleDraft) => Promise<ArticleDraft>
   cover: (request: CoverRequest) => Promise<{ bytes: Uint8Array; mimeType: string }>
   drawFigure: (figure: Figure) => Promise<Uint8Array>
@@ -145,20 +156,32 @@ export async function writeArticle(input: {
     pack.text,
   ].join('\n')
   const symbols = input.kit?.symbols ?? []
-  const written = await input.generate({
-    system: ARTICLE_SYSTEM(
-      input.voice,
-      input.topics,
-      symbols,
-      bannedImagery(input.kit),
-      input.rules,
-    ),
-    message,
-    refs: new Set(pack.sources.map((s) => s.ref)),
-    sourceBodies: pack.bodies,
-    topics: input.topics,
+  const system = ARTICLE_SYSTEM(
+    input.voice,
+    input.topics,
     symbols,
+    bannedImagery(input.kit),
+    input.rules,
+  )
+  const { written, problems } = await writeReviewed({
+    write: (feedback) =>
+      input.generate({
+        system,
+        message: feedback ? `${message}\n${feedback}` : message,
+        refs: new Set(pack.sources.map((s) => s.ref)),
+        sourceBodies: pack.bodies,
+        topics: input.topics,
+        symbols,
+      }),
+    piece: (a) => ({
+      format: 'article',
+      text: `${a.title}\n\n${a.markdown}`,
+      story: a.story,
+      sources: message,
+    }),
+    review: input.review,
   })
+  if (problems.length > 0) throw new StoryRefusedError(problems)
   const topics = input.topics.length ? (written.topics ?? []) : []
   const cover = coverOf(written, input.kit, topics)
   const slug = slugify(written.title)
@@ -194,6 +217,7 @@ export async function writeArticle(input: {
     },
     figures: drawn,
     topics,
+    story: written.story,
   }
 }
 
