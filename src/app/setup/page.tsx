@@ -16,6 +16,7 @@ import { VideoStudio } from './VideoStudio'
 import { SlackWorkspaces } from './SlackWorkspaces'
 import { TelegramGroups } from './TelegramGroups'
 import { UsageMonth } from './UsageMonth'
+import { PlatformMark } from '../components/ui/PlatformMark'
 import { PageHeader, Pane, Quiet, Row, Rows, Surface, Workbench } from '../components/ui/Surface'
 import { useCopy } from '../lib/copy'
 import { useResource } from '../lib/live'
@@ -29,19 +30,20 @@ function SetupRow({ item, onChanged }: { item: SetupItem; onChanged: () => void 
   const missing = item.status === 'missing'
   return (
     <Row
-      lead={
-        <Badge variant={TONE[item.status]} className="whitespace-nowrap">
-          {t.setup.status[item.status]}
-        </Badge>
-      }
+      lead={<PlatformMark platform={item.id} />}
       title={text.label}
       detail={<span className="text-muted-foreground">{missing ? text.missing : text.ok}</span>}
       trail={
-        missing && item.id === 'project' ? (
-          <Button asChild size="sm">
-            <Link to="/projects">{t.setup.items.project.link}</Link>
-          </Button>
-        ) : undefined
+        <>
+          <Badge variant={TONE[item.status]} className="whitespace-nowrap">
+            {t.setup.status[item.status]}
+          </Badge>
+          {missing && item.id === 'project' ? (
+            <Button asChild size="sm">
+              <Link to="/projects">{t.setup.items.project.link}</Link>
+            </Button>
+          ) : null}
+        </>
       }
       below={
         missing && item.id === 'chatgpt' ? <ChatgptConnect onConnected={onChanged} /> : undefined

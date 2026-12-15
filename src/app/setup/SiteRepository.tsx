@@ -1,8 +1,8 @@
 import { Button, Input } from '@getloopscale/ui'
-import { GitBranch } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 
 import type { ProjectView } from '../../shared/panel'
+import { PlatformMark } from '../components/ui/PlatformMark'
 import { Quiet, Surface } from '../components/ui/Surface'
 import { put } from '../lib/api'
 import { useCopy } from '../lib/copy'
@@ -69,7 +69,12 @@ export function SiteRepository({ project }: { project: ProjectView }) {
 
   const connected = current.data?.repo
   return (
-    <Surface title={c.heading(project.name)} icon={GitBranch} lede={c.lede} padded>
+    <Surface
+      title={c.heading(project.name)}
+      mark={<PlatformMark platform="github" size="sm" />}
+      lede={c.lede}
+      padded
+    >
       {current.error ? <Quiet>{current.error}</Quiet> : null}
       {current.data ? (
         <div className="flex flex-wrap items-center gap-2">

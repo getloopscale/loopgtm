@@ -50,6 +50,8 @@ const VIEW: PublishingAccountsView = {
   ],
 }
 
+const HERALD = { handle: 'herald', name: 'Herald', stage: 'launch', preset: true, look: null }
+
 const patches: { url: string; body: unknown }[] = []
 beforeEach(() => {
   window.localStorage.setItem(LANGUAGE_KEY, 'en')
@@ -61,6 +63,7 @@ beforeEach(() => {
         patches.push({ url, body: JSON.parse(String(init.body)) })
         return Response.json({})
       }
+      if (url.endsWith('/bots')) return Response.json({ bots: [HERALD] })
       return Response.json(VIEW)
     }),
   )
@@ -84,6 +87,12 @@ describe('who posts where, on Setup', () => {
     expect(screen.getByRole('link', { name: 'Sign in again' }).getAttribute('href')).toBe(
       '/bots?bot=herald',
     )
+  })
+
+  it('shows the logo of the place and the face of the bot', async () => {
+    const row = await screen.findByRole('row', { name: 'X @acmedevs' })
+    expect(row.querySelector('[data-platform="x"]')).not.toBeNull()
+    await waitFor(() => expect(row.querySelectorAll('td')[2]?.querySelector('svg')).not.toBeNull())
   })
 
   it('says nothing goes out from the personal LinkedIn profile', async () => {

@@ -1,8 +1,8 @@
 import { Button } from '@getloopscale/ui'
-import { MessagesSquare } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import type { DiscordGuildsView, ProjectView } from '../../shared/panel'
+import { PlatformMark } from '../components/ui/PlatformMark'
 import { Quiet, Surface, TABLE } from '../components/ui/Surface'
 import { del, patch } from '../lib/api'
 import { useCopy } from '../lib/copy'
@@ -69,7 +69,12 @@ export function DiscordGuilds({ project }: { project: ProjectView }) {
   const data = view.data
   return (
     <div ref={block} id={anchor} className="scroll-mt-4">
-      <Surface title={c.heading(project.name)} icon={MessagesSquare} lede={c.lede} padded>
+      <Surface
+        title={c.heading(project.name)}
+        mark={<PlatformMark platform="discord" size="sm" />}
+        lede={c.lede}
+        padded
+      >
         {outcome ? (
           <p
             role={outcome === 'connected' ? 'status' : 'alert'}

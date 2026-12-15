@@ -2,7 +2,14 @@ import { Badge } from '@getloopscale/ui'
 import { Megaphone } from 'lucide-react'
 import { useState } from 'react'
 
-import type { ProjectView, PublishingAccount, PublishingAccountsView } from '../../shared/panel'
+import type {
+  BotsView,
+  ProjectView,
+  PublishingAccount,
+  PublishingAccountsView,
+} from '../../shared/panel'
+import { Mascot } from '../bots/Mascot'
+import { PlatformMark } from '../components/ui/PlatformMark'
 import { Quiet, Surface, TABLE } from '../components/ui/Surface'
 import { patch } from '../lib/api'
 import { useCopy } from '../lib/copy'
@@ -29,8 +36,15 @@ export function PublishingAccounts({ project }: { project: ProjectView }) {
   const view = useResource<PublishingAccountsView>(`${base}/publishing-accounts`, {
     everyMs: 60_000,
   })
+  const team = useResource<BotsView>(`${base}/bots`, { everyMs: 60_000 })
   const [message, setMessage] = useState<string>()
   const [busy, setBusy] = useState(false)
+
+  /** The face of a bot, once the team is read; its name is always written beside it. */
+  const faceOf = (name: string) => {
+    const bot = team.data?.bots.find((b) => b.name === name)
+    return bot ? <Mascot bot={bot} size={24} still className="shrink-0" /> : null
+  }
 
   const nameOf = (a: PublishingAccount) => {
     if (a.platform === 'x') return a.name ?? c.xUnnamed
@@ -76,7 +90,12 @@ export function PublishingAccounts({ project }: { project: ProjectView }) {
                     aria-label={`${c.platforms[a.platform]} ${name}`}
                     className={TABLE.row}
                   >
-                    <td className={TABLE.td}>{c.platforms[a.platform]}</td>
+                    <td className={TABLE.td}>
+                      <span className="flex items-center gap-3">
+                        <PlatformMark platform={a.platform} />
+                        <span className="font-medium">{c.platforms[a.platform]}</span>
+                      </span>
+                    </td>
                     <td className={TABLE.td}>
                       {a.url ? (
                         <a href={a.url} target="_blank" rel="noreferrer" className={LINK}>
@@ -92,9 +111,12 @@ export function PublishingAccounts({ project }: { project: ProjectView }) {
                     <td className={TABLE.td}>
                       {a.bots.length > 0
                         ? a.bots.map((b) => (
-                            <span key={b.name} className="block">
-                              {b.name}{' '}
-                              <span className="text-muted-foreground">({c.use[b.use]})</span>
+                            <span key={b.name} className="flex items-center gap-2 py-0.5">
+                              {faceOf(b.name)}
+                              <span>
+                                {b.name}{' '}
+                                <span className="text-muted-foreground">({c.use[b.use]})</span>
+                              </span>
                             </span>
                           ))
                         : c.nobody}
@@ -139,6 +161,7 @@ export function PublishingAccounts({ project }: { project: ProjectView }) {
       ) : null}
       {view.data?.choices.map((choice) => (
         <label key={choice.handle} className="flex flex-wrap items-center gap-2 text-sm">
+          {faceOf(choice.name)}
           <span>{c.postsAs(choice.name)}</span>
           <select
             aria-label={c.postsAs(choice.name)}
