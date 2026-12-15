@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.56.0] - 2026-12-15
+
 ### Added
 
 - `ops/deploy/backup.cron` runs the backup every day and keeps the last 7 days (#239).
@@ -1115,7 +1117,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.55.1...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.56.0...develop
+[0.56.0]: https://github.com/getloopscale/loopgtm/compare/v0.55.1...v0.56.0
 [0.55.1]: https://github.com/getloopscale/loopgtm/compare/v0.55.0...v0.55.1
 [0.55.0]: https://github.com/getloopscale/loopgtm/compare/v0.54.0...v0.55.0
 [0.54.0]: https://github.com/getloopscale/loopgtm/compare/v0.53.0...v0.54.0
