@@ -12,6 +12,7 @@ import type { Database } from '../db'
 import { videos, type VideoVariant } from '../db/schema'
 import type { ModelImage } from '../models/run'
 import type { GitHubRepo } from '../publishers/github'
+import { withTeamRules } from '../team/rules'
 import { reviewWarnings, type StillReview } from './review'
 import {
   STUDIO_MODEL,
@@ -132,7 +133,7 @@ export async function filmInStudio(o: FilmOptions): Promise<string> {
     logos,
   }
   const files = studioFiles(input)
-  const brief = studioBrief(input, files)
+  const brief = await withTeamRules(o.db, o.project.id, studioBrief(input, files))
   const token = typeof o.repo.token === 'function' ? await o.repo.token() : o.repo.token
 
   // The film takes most of an hour; the task keeps its lease while it waits.

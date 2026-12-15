@@ -14,6 +14,7 @@ import { runForResult } from '../models/run'
 import { retryOnNoResult } from '../models/settle'
 import { projectSiteRepo } from '../publishers/project-repo'
 import { addDraft } from '../queue/store'
+import { teamRules } from '../team/store'
 import { recordUsage } from '../usage/ledger'
 import { drawCover } from './cover'
 import { contentIdeas } from './ideas'
@@ -48,6 +49,7 @@ export async function runWriteArticle(articleId: string, { db, signal, extendLea
       plan: article.plan,
       pages: crawled,
       voice: voice?.state === 'ready' ? voice.content : null,
+      rules: await teamRules(db, article.projectId),
       topics,
       kit,
       search: (q) => adapter(q, SEARCH_RESULTS),

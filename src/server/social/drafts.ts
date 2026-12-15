@@ -17,6 +17,7 @@ import { runForResult } from '../models/run'
 import { topNews } from '../news/store'
 import { addDraft } from '../queue/store'
 import { languageName } from '../team/language'
+import { withTeamRules } from '../team/rules'
 import type { ProjectLanguage } from '../team/store'
 
 import { videoMediaUrl, type VideoRatio } from '../../shared/card-media'
@@ -437,7 +438,10 @@ export async function queueSocialPosts(
       })
       return toItems(channel, run.result)
     })
-  const items = await generate(prompt)
+  const items = await generate({
+    ...prompt,
+    system: await withTeamRules(db, projectId, prompt.system),
+  })
   // A post about a release or an article always carries its address: on X in the thread, on
   // LinkedIn as the first comment, which the bot posts once the card is published.
   const address = deps.release?.url ?? deps.article?.url

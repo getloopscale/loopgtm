@@ -233,8 +233,11 @@ certificate on its own.
 
 The named volumes hold the state: the database, the ChatGPT login, chat history, images, videos,
 loopmem's database and embedding model, and the bots' Chrome profiles. `docker compose down` keeps
-them and `down -v` deletes them. Before every deploy and once a day, run
-`./backup.sh /root/backups before-<revision>`, which dumps both databases side by side. To restore
+them and `down -v` deletes them. Before every deploy, run
+`./backup.sh /root/backups before-<revision>`, which dumps both databases and archives the Chrome
+profiles. For the same backup every day, kept for 7 days, install the schedule once with
+`install -m 644 backup.cron /etc/cron.d/loopgtm-backup`. These files stay on the server's own disk,
+so copy them elsewhere to survive the loss of the server. To restore
 loopmem, load its dump as the superuser into an empty `loopmem` database owned by `loopmem`. On a
 new `loopmem-models` volume, loopmem downloads the model first and answers 500 until
 `GET /v1/health` answers 200.
@@ -242,8 +245,8 @@ new `loopmem-models` volume, loopmem downloads the model first and answers 500 u
 The bots' browser never types into a password field: the owner signs in through the screen at
 `/computer/`. Before a click that publishes, sends, buys or deletes, the bot asks in the chat; that
 limit is an instruction to the model, not a check the app makes on the click. A bot's Chrome
-profile holds its sessions in a form anyone who reads the volume can use, and the backup leaves it
-out on purpose.
+profile holds its sessions in a form anyone who reads the volume can use, and so does its archive in
+the backup, which only root can read.
 
 ## Use it from Claude Code
 

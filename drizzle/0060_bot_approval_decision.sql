@@ -1,0 +1,1 @@
+ALTER TABLE "bot_approvals" ADD COLUMN "decision" jsonb;

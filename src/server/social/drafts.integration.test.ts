@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { Database } from '../db'
 import * as schema from '../db/schema'
+import { setTeamRules } from '../team/store'
 import {
   LinkedinPostError,
   queueLinkedinPost,
@@ -128,6 +129,16 @@ describe.skipIf(!url)('the X and LinkedIn agents in Postgres', () => {
     ])
     await runSocialDrafts(project, 'linkedin', ctx(), { generate })
     expect(generate.mock.calls[0]![0].message).toContain('Agentes precisam de um lugar para rodar.')
+  })
+
+  it('gives the agent the rules the owner set for the team', async () => {
+    const generate = vi.fn(async (_prompt: { system: string; message: string }) => [
+      { posts: ['Sem preço.\n\n#agentes #infra'], rationale: 'r' },
+    ])
+    await setTeamRules(db, project, 'Never state a price.')
+    await runSocialDrafts(project, 'linkedin', ctx(), { generate })
+    await setTeamRules(db, project, null)
+    expect(generate.mock.calls[0]![0].system).toContain('Never state a price.')
   })
 
   it('refuses to write without a content strategy', async () => {

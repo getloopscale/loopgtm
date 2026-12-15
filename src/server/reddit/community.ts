@@ -14,6 +14,7 @@ import { runForResult } from '../models/run'
 import { retryOnNoResult } from '../models/settle'
 import { addDraft } from '../queue/store'
 import { languageName } from '../team/language'
+import { withTeamRules } from '../team/rules'
 import type { ProjectLanguage } from '../team/store'
 import { redditClient, type RedditClient, type RedditThread } from './client'
 
@@ -232,7 +233,10 @@ export async function runCommunity(
       )
       return run.result.replies
     })
-  const chosen = await replies({ system, message }, candidates)
+  const chosen = await replies(
+    { system: await withTeamRules(db, projectId, system), message },
+    candidates,
+  )
 
   let queued = 0
   for (const r of chosen) {
