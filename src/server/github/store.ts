@@ -3,10 +3,10 @@
  * views, clones and referring sites when the token may read traffic. GitHub keeps traffic for 14
  * days, so the daily read is what turns it into a history.
  */
-import { and, asc, desc, eq, gte } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, isNull, or } from 'drizzle-orm'
 
 import type { Database } from '../db'
-import { githubReferrers, githubRepoDays, githubRepos } from '../db/schema'
+import { automationRules, githubReferrers, githubRepoDays, githubRepos } from '../db/schema'
 
 import type { GitHubRepoView } from '../../shared/panel'
 
@@ -57,12 +57,27 @@ export async function unfollowRepo(db: Database, projectId: string, repoId: stri
   return removed.length > 0
 }
 
-/** The projects that follow a repository, by its lower case `owner/name`. */
+/**
+ * The projects that follow a repository, by its lower case `owner/name`, and want posts about its
+ * releases: one that paused the `releases` automation gets none from the webhook either.
+ */
 export async function projectsFollowing(db: Database, fullName: string): Promise<string[]> {
   const rows = await db
     .select({ projectId: githubRepos.projectId })
     .from(githubRepos)
-    .where(eq(githubRepos.fullName, fullName))
+    .leftJoin(
+      automationRules,
+      and(
+        eq(automationRules.projectId, githubRepos.projectId),
+        eq(automationRules.agent, 'releases'),
+      ),
+    )
+    .where(
+      and(
+        eq(githubRepos.fullName, fullName),
+        or(isNull(automationRules.id), eq(automationRules.enabled, true)),
+      ),
+    )
   return rows.map((r) => r.projectId)
 }
 

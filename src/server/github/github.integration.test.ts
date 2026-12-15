@@ -4,6 +4,7 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import pg from 'pg'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { saveAutomation } from '../automations/store'
 import type { Database } from '../db'
 import * as schema from '../db/schema'
 import { queueSocialPosts } from '../social/drafts'
@@ -102,6 +103,21 @@ describe.skipIf(!url)('GitHub repositories of a project in Postgres', () => {
   it('names the projects that follow a repository, so a release webhook reaches each of them', async () => {
     expect(await projectsFollowing(db, 'acme/tool')).toContain(project)
     expect(await projectsFollowing(db, 'acme/nobody-follows-this')).toEqual([])
+  })
+
+  it('leaves out a project whose release posts are paused, until they are on again', async () => {
+    const rule = {
+      projectId: project,
+      agent: 'releases',
+      channel: 'none',
+      schedule: null,
+      timezone: 'UTC',
+    }
+    await saveAutomation(db, { ...rule, enabled: false })
+    expect(await projectsFollowing(db, 'acme/tool')).not.toContain(project)
+
+    await saveAutomation(db, { ...rule, enabled: true })
+    expect(await projectsFollowing(db, 'acme/tool')).toContain(project)
   })
 
   it('turns a new release into one X and one LinkedIn card, only once', async () => {
