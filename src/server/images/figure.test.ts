@@ -1,9 +1,8 @@
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 
-import { DEFAULT_STYLE } from './brand-style'
-
-import { FIGURE_WIDTH, figureHeight, renderFigure } from './figure'
+import { DEFAULT_STYLE, textWidth } from './brand-style'
+import { FIGURE_WIDTH, figureHeight, flowSvg, renderFigure, rowsSvg } from './figure'
 
 describe('renderFigure', () => {
   it('draws a terminal panel as a WebP as wide as the article, as tall as its lines', async () => {
@@ -65,5 +64,76 @@ describe('renderFigure', () => {
       const meta = await sharp(await renderFigure(figure, DEFAULT_STYLE)).metadata()
       expect([meta.format, meta.width]).toEqual(['webp', FIGURE_WIDTH])
     }
+  })
+})
+
+/** Every line of text in the SVG that starts at or after `fromY`, with the space it takes. */
+function textLines(svg: string, fromY: number) {
+  return [
+    ...svg.matchAll(
+      /<text x="([\d.]+)" y="([\d.]+)" text-anchor="middle" font-size="([\d.]+)"(?: font-weight="(\d+)")?[^>]*>([^<]*)</g,
+    ),
+  ]
+    .map(([, x, y, size, weight, text]) => {
+      const run = { text: text!, size: Number(size), weight: Number(weight ?? 400) }
+      return {
+        text: run.text,
+        x: Number(x),
+        y: Number(y),
+        width: textWidth(DEFAULT_STYLE.diagramFace, run),
+      }
+    })
+    .filter((line) => line.y >= fromY)
+}
+
+describe('text in a diagram', () => {
+  const sixSteps = [
+    'User request',
+    'Context',
+    'Tool selected',
+    'Tool arguments',
+    'Tool result',
+    'Internationalization ok',
+  ]
+  const stepWidth = (FIGURE_WIDTH - 56 * 2 - 46 * 5) / 6
+
+  it('keeps every label of a six step flow inside its box, with no word lost', () => {
+    const lines = textLines(
+      flowSvg({ steps: sixSteps.map((label) => ({ label })) }, DEFAULT_STYLE),
+      0,
+    )
+    expect(lines.map((l) => l.text).join(' ')).toBe(sixSteps.join(' '))
+    for (const line of lines) expect(line.width, line.text).toBeLessThanOrEqual(stepWidth - 16)
+  })
+
+  it('keeps the notes of neighbouring steps apart and inside the image', () => {
+    const note = 'what the customer wrote to the agent'
+    const svg = flowSvg({ steps: sixSteps.map((label) => ({ label, note })) }, DEFAULT_STYLE)
+    const height = Number(/height="([\d.]+)"/.exec(svg)![1])
+    const notes = textLines(svg, 56 + 76 + 1)
+    expect(notes.length).toBeGreaterThan(sixSteps.length)
+    for (const line of notes) {
+      expect(line.width, line.text).toBeLessThan(stepWidth + 46)
+      expect(line.y).toBeLessThan(height - 20)
+    }
+  })
+
+  it('keeps the labels of a row inside narrow boxes, empty ones included', () => {
+    const labels = ['Check the policy first', 'Refund', 'Wait for the approval', 'Reply']
+    const svg = rowsSvg(
+      {
+        rows: [
+          {
+            label: 'Run',
+            steps: labels.map((label, i) => ({ label, empty: i === 2, size: i === 1 ? 4 : 1 })),
+          },
+        ],
+      },
+      DEFAULT_STYLE,
+    )
+    const narrow = (FIGURE_WIDTH - 56 * 2 - 10 * 3) / 7
+    const lines = textLines(svg, 0)
+    expect(lines.map((l) => l.text).join(' ')).toBe(labels.join(' '))
+    for (const line of lines) expect(line.width, line.text).toBeLessThanOrEqual(narrow - 16)
   })
 })

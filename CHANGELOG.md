@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Fixed
+
+- A long label or note in an article diagram goes onto a second line and no longer runs over the edge of its box or into the next note (#263).
+
 ## [0.60.2] - 2026-12-15
 
 ### Fixed

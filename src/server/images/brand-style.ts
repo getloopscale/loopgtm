@@ -181,6 +181,44 @@ function fontFor(files: OutlineFile[], weight: number): Font {
 
 const round = (n: number) => Math.round(n * 100) / 100
 
+/**
+ * The width of one character over the font size, for a system face that cannot be measured here.
+ * Hanken Grotesk at weight 600 sets a label at about 0.49; the margin covers wider fallbacks.
+ */
+const SYSTEM_CHAR_WIDTH = 0.55
+
+/** How wide a run of text is drawn: measured in a kit's own font, estimated in a system one. */
+export function textWidth(
+  face: Typeface,
+  { text, size, weight }: Pick<TextRun, 'text' | 'size' | 'weight'>,
+): number {
+  if (face.kind === 'outline') {
+    const font = fontFor(face.files, weight ?? 400)
+    const laid = font.layout(text)
+    if (laid.glyphs.every((g) => g.id !== 0)) return (laid.advanceWidth * size) / font.unitsPerEm
+  }
+  return text.length * size * SYSTEM_CHAR_WIDTH
+}
+
+/** The text broken between words into lines no wider than `width`; a longer word keeps its own line. */
+export function wrapText(
+  face: Typeface,
+  { text, size, weight }: Pick<TextRun, 'text' | 'size' | 'weight'>,
+  width: number,
+): string[] {
+  const lines: string[] = []
+  for (const word of text.trim().split(/\s+/)) {
+    const last = lines.at(-1)
+    const joined = last === undefined ? word : `${last} ${word}`
+    if (last !== undefined && textWidth(face, { text: joined, size, weight }) <= width) {
+      lines[lines.length - 1] = joined
+    } else {
+      lines.push(word)
+    }
+  }
+  return lines
+}
+
 /** The run as SVG paths, or null when the font lacks a glyph for one of its characters. */
 function outlineText(files: OutlineFile[], run: TextRun): string | null {
   const font = fontFor(files, run.weight ?? 400)
