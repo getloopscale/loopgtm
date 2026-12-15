@@ -156,6 +156,29 @@ const pause = (page: Page, min: number, max: number) =>
   page.waitForTimeout(min + Math.random() * (max - min))
 
 /**
+ * Opens the composer: "Start a post" on the feed, or the same item of the Create menu on a company
+ * page's admin view. LinkedIn has shown that item as a button, as a menu item and as a link.
+ */
+export async function openPostComposer(page: Page, onCompanyPage: boolean, timeout = 20_000) {
+  if (onCompanyPage) {
+    const create = /^(create|criar)$/i
+    await page
+      .getByRole('link', { name: create })
+      .or(page.getByRole('button', { name: create }))
+      .first()
+      .click({ timeout })
+    await pause(page, 600, 1_200)
+  }
+  const startPost = /start a post|começar (uma )?publicação|comece uma publicação/i
+  await page
+    .getByRole('button', { name: startPost })
+    .or(page.getByRole('menuitem', { name: startPost }))
+    .or(page.getByRole('link', { name: startPost }))
+    .first()
+    .click({ timeout })
+}
+
+/**
  * Opens the feed, or the company page's admin view when the post goes on a page, in a new tab,
  * starts a post, writes the text line by line, attaches the card's
  * files and presses Post once LinkedIn enables it, then
@@ -193,20 +216,7 @@ export const browserPoster: BrowserPoster = async ({
           `The signed-in account is not an admin of the page ${companyPage} (landed on ${page.url()})`,
         )
       }
-      const startPost = /start a post|começar (uma )?publicação|comece uma publicação/i
-      if (companyPage) {
-        await page
-          .getByRole('link', { name: /^(create|criar)$/i })
-          .or(page.getByRole('button', { name: /^(create|criar)$/i }))
-          .first()
-          .click({ timeout: 20_000 })
-        await pause(page, 600, 1_200)
-      }
-      await page
-        .getByRole('button', { name: startPost })
-        .or(page.getByRole('menuitem', { name: startPost }))
-        .first()
-        .click({ timeout: 20_000 })
+      await openPostComposer(page, companyPage !== undefined)
       const editor = page.locator('[role="dialog"] div[contenteditable="true"]').first()
       await editor.waitFor({ state: 'visible', timeout: 20_000 })
       await editor.click()
