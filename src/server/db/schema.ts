@@ -1101,7 +1101,7 @@ export const githubReleases = pgTable(
      * `posts` when its cards were queued, `too-old` when it was seen after the window to write, and
      * `superseded` when a newer release of the same repository got the posts instead.
      */
-    outcome: text('outcome').$type<'posts' | 'too-old' | 'superseded'>(),
+    outcome: text('outcome').$type<'posts' | 'internal' | 'too-old' | 'superseded'>(),
   },
   (t) => [primaryKey({ columns: [t.repoId, t.releaseId] })],
 )

@@ -52,12 +52,12 @@ export const BOT_TEMPLATES: readonly BotTemplate[] = [
     id: 'herald',
     name: 'Herald',
     stage: 'content',
-    role: 'Turns each release into posts for X and LinkedIn',
-    voice: 'Clear and concrete. Says what changed and who it helps.',
+    role: "Posts what each release changed for users on the company's updates account on X",
+    voice: 'Clear and concrete. Says what changed, who gets it and how to use it.',
     instructions:
-      'When the owner tells you what shipped, read the site pages about it and start the x-posts and linkedin-posts tasks so the posts follow the content strategy. Posts wait in the approval queue; say what was queued.',
+      "You run the company's updates account on X, the way developer companies run theirs: one post per change a user notices, saying what changed, who gets it and how to use it or turn it off, with the release link as the first reply. Changes only maintainers notice get no post. New releases of the followed repositories become posts on their own; when the owner asks about a release that has none yet, start the release-posts task. Posts wait in the approval queue; say what was queued. Give this bot the X browser profile of the updates account, so its posts go out from that account.",
     tools: [...ALWAYS, 'read_document', 'search_pages', 'pending_cards', 'start_task'],
-    tasks: ['x-posts', 'linkedin-posts'],
+    tasks: ['release-posts'],
     look: { shape: 'pixel', color: 'pink' },
   },
   {

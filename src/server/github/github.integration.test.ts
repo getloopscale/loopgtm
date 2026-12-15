@@ -9,6 +9,7 @@ import * as schema from '../db/schema'
 import { queueSocialPosts } from '../social/drafts'
 
 import { GitHubReadError, TRAFFIC_PERMISSION, type GitHubApi, type GitHubRelease } from './api'
+import { queueReleaseChanges, type GenerateChanges } from './release-changes'
 import { runReleasePosts } from './releases'
 import {
   followRepos,
@@ -206,6 +207,125 @@ describe.skipIf(!url)('GitHub repositories of a project in Postgres', () => {
       { channel: 'linkedin', agent: 'releases' },
       { channel: 'x', agent: 'talon' },
     ])
+  })
+
+  describe('with a releases bot on the team', () => {
+    const herald = () =>
+      db.insert(schema.bots).values({
+        projectId: project,
+        handle: 'herald',
+        name: 'Herald',
+        stage: 'content',
+        role: 'Updates',
+        voice: 'Plain.',
+        instructions: 'Post releases.',
+        tools: [],
+        tasks: ['release-posts'],
+        browserProfile: 'x-acmedevs',
+      })
+    const releaseCards = () =>
+      db
+        .select({
+          channel: schema.drafts.channel,
+          agent: schema.drafts.agent,
+          body: schema.drafts.body,
+          payload: schema.drafts.payload,
+        })
+        .from(schema.drafts)
+        .where(eq(schema.drafts.projectId, project))
+    const notes = (id: number) => `https://github.com/acme/tool/releases/tag/v1.${id}.0`
+
+    it('posts one X card per change a user notices, under the bot, with the link as the first reply', async () => {
+      await herald()
+      const generate = vi.fn<GenerateChanges>(async (prompt) => {
+        expect(prompt.message).toContain('Adds feature 11.')
+        return [
+          { post: 'The CLI now deploys from a tag.', rationale: 'Adds feature 11.' },
+          { post: 'Logs now show the run id.', rationale: 'Adds feature 11.' },
+        ]
+      })
+      const changes: typeof queueReleaseChanges = (database, id, deps) =>
+        queueReleaseChanges(database, id, { ...deps, generate })
+      const queue = vi.fn<typeof queueSocialPosts>()
+      const api = fakeApi({ releases: async () => [release(11, daysAgo(0))] })
+
+      expect(await runReleasePosts(project, ctx(), { api, now, queue, changes })).toBe(
+        'Queued 2 posts about 1 release for approval.',
+      )
+
+      const cards = await releaseCards()
+      expect(cards.map((c) => [c.channel, c.agent, c.body]).sort()).toEqual([
+        ['x', 'herald', `Logs now show the run id.\n\n---\n\n${notes(11)}`],
+        ['x', 'herald', `The CLI now deploys from a tag.\n\n---\n\n${notes(11)}`],
+      ])
+      for (const card of cards) expect(card.payload).toMatchObject({ release: notes(11) })
+      // No LinkedIn card and no card under the generic release agent.
+      expect(queue).not.toHaveBeenCalled()
+    })
+
+    it('posts nothing about a release that changed nothing a user notices, and does not ask again', async () => {
+      await herald()
+      const generate = vi.fn<GenerateChanges>(async () => [])
+      const changes: typeof queueReleaseChanges = (database, id, deps) =>
+        queueReleaseChanges(database, id, { ...deps, generate })
+      const api = fakeApi({ releases: async () => [release(12, daysAgo(0))] })
+
+      expect(await runReleasePosts(project, ctx(), { api, now, changes })).toBe(
+        '1 new release had no change a user notices, so no post.',
+      )
+      expect(await runReleasePosts(project, ctx(), { api, now, changes })).toBe(
+        'No new release to write about.',
+      )
+
+      expect(await releaseCards()).toEqual([])
+      expect(generate).toHaveBeenCalledOnce()
+      const [repo] = await db
+        .select()
+        .from(schema.githubRepos)
+        .where(eq(schema.githubRepos.projectId, project))
+      const seen = await db
+        .select({ outcome: schema.githubReleases.outcome })
+        .from(schema.githubReleases)
+        .where(eq(schema.githubReleases.repoId, repo!.id))
+      expect(seen).toEqual([{ outcome: 'internal' }])
+    })
+
+    it('refuses a change post that carries the link, so the link only goes as the reply', async () => {
+      await herald()
+      const changes: typeof queueReleaseChanges = (database, id, deps) =>
+        queueReleaseChanges(database, id, {
+          ...deps,
+          generate: async () => [
+            { post: `The CLI now deploys from a tag: ${notes(13)}`, rationale: 'x' },
+          ],
+        })
+      const api = fakeApi({ releases: async () => [release(13, daysAgo(0))] })
+
+      await expect(runReleasePosts(project, ctx(), { api, now, changes })).rejects.toThrow(
+        'The post carries no link',
+      )
+      expect(await releaseCards()).toEqual([])
+    })
+
+    it('does not write the posts again when a run failed after queueing them', async () => {
+      await herald()
+      await db.insert(schema.drafts).values({
+        projectId: project,
+        agent: 'herald',
+        channel: 'x',
+        body: 'Already written.',
+        payload: { release: notes(14) },
+      })
+      const generate = vi.fn<GenerateChanges>(async () => [])
+      const changes: typeof queueReleaseChanges = (database, id, deps) =>
+        queueReleaseChanges(database, id, { ...deps, generate })
+      const api = fakeApi({ releases: async () => [release(14, daysAgo(0))] })
+
+      await runReleasePosts(project, ctx(), { api, now, changes })
+
+      expect(generate).not.toHaveBeenCalled()
+      expect(await releaseCards()).toHaveLength(1)
+    })
   })
 
   it('stores stars, daily traffic and referrers, and shows the last 7 days', async () => {
