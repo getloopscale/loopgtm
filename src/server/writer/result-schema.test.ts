@@ -54,6 +54,19 @@ describe('articleResultSchema', () => {
     }
   })
 
+  it('sends an article that carries a Portuguese version back to the model', () => {
+    const portuguese =
+      'O plano que a equipe usa com os clientes não tem mais de uma etapa para aprovar [P1].'
+    const parsed = articleResultSchema({ ...context, symbols }).safeParse({
+      ...article,
+      symbol: 'coin',
+      markdown: `${article.markdown}\n\n${portuguese}\n\n${portuguese}`,
+    })
+    expect(parsed.error?.issues.map((i) => i.message)).toContainEqual(
+      expect.stringContaining('write it once, in English only'),
+    )
+  })
+
   it('sends the figure checks back to the model', () => {
     const schema = articleResultSchema({ ...context, symbols })
     const parsed = schema.safeParse({

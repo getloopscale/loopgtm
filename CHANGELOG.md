@@ -8,6 +8,12 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.57.1] - 2026-12-15
+
+### Fixed
+
+- An article whose plan asks for English and Portuguese no longer carries both versions in one text, which the translation then repeated. The writer now writes in English only, and a text with a Portuguese version in it goes back to it (#245).
+
 ## [0.57.0] - 2026-12-15
 
 ### Added
@@ -1123,7 +1129,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.57.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.57.1...develop
+[0.57.1]: https://github.com/getloopscale/loopgtm/compare/v0.57.0...v0.57.1
 [0.57.0]: https://github.com/getloopscale/loopgtm/compare/v0.56.0...v0.57.0
 [0.56.0]: https://github.com/getloopscale/loopgtm/compare/v0.55.1...v0.56.0
 [0.55.1]: https://github.com/getloopscale/loopgtm/compare/v0.55.0...v0.55.1
