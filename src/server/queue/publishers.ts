@@ -3,6 +3,7 @@ import { meetingPublisher } from '../meetings/publisher'
 import { blogPublisher } from '../publishers/blog'
 import { defaultBrowserService } from '../browser/service'
 import { getDb } from '../db'
+import { loadCardMedia } from '../social/card-media'
 import { linkedinPublisher } from '../social/linkedin'
 import { linkedinAccountPublisher } from '../social/linkedin-browser'
 import { xApiAccount, xPublisher } from '../social/x'
@@ -15,7 +16,7 @@ import type { Publisher } from './publish'
  * after LinkedIn and X; until a channel has one, its approved cards fail with a message that says so.
  */
 const linkedinApi = linkedinPublisher()
-const xApi = xPublisher()
+const xApi = xPublisher({ load: (url) => loadCardMedia(getDb(), url) })
 
 const PUBLISHERS: Record<string, Publisher> = {
   blog: blogPublisher,
