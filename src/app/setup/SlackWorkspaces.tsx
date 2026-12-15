@@ -87,6 +87,7 @@ export function SlackWorkspaces({ project }: { project: ProjectView }) {
               <tr>
                 <th className={TABLE.th}>{c.workspace}</th>
                 <th className={TABLE.th}>{c.answersIn}</th>
+                <th className={TABLE.th}>{c.publishesIn}</th>
                 <th className={TABLE.th}>{c.connected}</th>
                 <th className={TABLE.th}>
                   <span className="sr-only">{c.actions}</span>
@@ -105,6 +106,19 @@ export function SlackWorkspaces({ project }: { project: ProjectView }) {
                       hint={c.channelHint}
                       save={async (answerChannelId) => {
                         await patch(`${base}/workspaces/${w.teamId}`, { answerChannelId })
+                        await view.reload()
+                      }}
+                    />
+                  </td>
+                  <td className={TABLE.td}>
+                    <AnswerChannel
+                      value={w.publishChannelId}
+                      place={w.name}
+                      pattern={/^[CG][A-Z0-9]+$/}
+                      hint={c.publishHint}
+                      words={t.publishChannel}
+                      save={async (publishChannelId) => {
+                        await patch(`${base}/workspaces/${w.teamId}`, { publishChannelId })
                         await view.reload()
                       }}
                     />

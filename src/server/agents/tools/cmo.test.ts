@@ -208,8 +208,11 @@ describe('every agent task over MCP', () => {
     'run-routine',
     'run-week',
     'ship-article',
+    // Queued by the slack-cards cron when an article goes online.
+    'slack-article-live',
     'slack-card',
     'slack-card-press',
+    'slack-card-refresh',
     'slack-reply',
     'telegram-card',
     'telegram-button',

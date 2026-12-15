@@ -1107,6 +1107,9 @@ export const en = {
     confirmYes: 'Disconnect',
     confirmNo: 'Keep',
     answersIn: 'Answers in',
+    publishesIn: 'Publications go to',
+    publishHint:
+      'Invite @LoopGTM to the channel, then paste its ID from the channel details in Slack (it starts with C). The posts waiting for you and the new articles go there.',
     channelHint:
       'Paste the channel ID from the channel details in Slack (it starts with C). The team then answers only there, and not in direct messages.',
   },
@@ -1139,6 +1142,21 @@ export const en = {
     answersIn: 'Answers in',
     channelHint:
       'Paste the channel ID (Copy Channel ID in Discord, with Developer Mode on). The team then answers only there and in its threads, and not in direct messages.',
+  },
+  publishChannel: {
+    anywhere: 'Your direct messages',
+    only: (channelId: string) => `Only ${channelId}`,
+    lock: 'Choose a channel',
+    change: 'Change',
+    lockPlace: (place: string) => `Choose the channel publications go to on ${place}`,
+    changePlace: (place: string) => `Change the channel publications go to on ${place}`,
+    unlock: 'Use direct messages',
+    unlockPlace: (place: string) => `Send publications to your direct messages on ${place}`,
+    form: (place: string) => `The channel publications go to on ${place}`,
+    label: 'Publishing channel ID',
+    save: 'Save',
+    cancel: 'Cancel',
+    invalid: 'That is not a channel ID. Copy it again from the channel details.',
   },
   answerChannel: {
     anywhere: 'Any channel',
