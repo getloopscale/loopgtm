@@ -57,6 +57,15 @@ export async function unfollowRepo(db: Database, projectId: string, repoId: stri
   return removed.length > 0
 }
 
+/** The projects that follow a repository, by its lower case `owner/name`. */
+export async function projectsFollowing(db: Database, fullName: string): Promise<string[]> {
+  const rows = await db
+    .select({ projectId: githubRepos.projectId })
+    .from(githubRepos)
+    .where(eq(githubRepos.fullName, fullName))
+  return rows.map((r) => r.projectId)
+}
+
 const dayOf = (date: Date) => date.toISOString().slice(0, 10)
 
 /**
