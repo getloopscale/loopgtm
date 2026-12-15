@@ -8,6 +8,12 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.60.3] - 2026-12-15
+
+### Fixed
+
+- A long label or note in an article diagram goes onto a second line and no longer runs over the edge of its box or into the next note (#263).
+
 ## [0.60.2] - 2026-12-15
 
 ### Fixed
@@ -1178,7 +1184,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.60.2...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.60.3...develop
+[0.60.3]: https://github.com/getloopscale/loopgtm/compare/v0.60.2...v0.60.3
 [0.60.2]: https://github.com/getloopscale/loopgtm/compare/v0.60.1...v0.60.2
 [0.60.1]: https://github.com/getloopscale/loopgtm/compare/v0.60.0...v0.60.1
 [0.60.0]: https://github.com/getloopscale/loopgtm/compare/v0.59.0...v0.60.0

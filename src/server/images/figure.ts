@@ -1,7 +1,7 @@
 import sharp from 'sharp'
 
 import type { BarsFigure, FlowFigure, PanelFigure, RowsFigure } from '../writer/figures'
-import { drawText, escapeXml, type BrandStyle } from './brand-style'
+import { drawText, escapeXml, textWidth, wrapText, type BrandStyle } from './brand-style'
 
 /** As wide as the site's cover, so a figure fills the article column at any size. */
 export const FIGURE_WIDTH = 1200
@@ -108,6 +108,46 @@ ${heading}
 ${body}</svg>`
 }
 
+/** Space kept between a label and each side of its box. */
+const LABEL_MARGIN = 10
+/** Lines of a label that fit the height of a box. */
+const LABEL_LINES = 2
+const MIN_LABEL_SIZE = 8
+
+/** A label centred in its box: on two lines when one is too wide, then smaller until it fits. */
+function boxLabel(
+  style: BrandStyle,
+  at: { x: number; y: number; w: number; h: number },
+  run: { text: string; size: number; weight?: number; fill: string; baseline: number },
+): string {
+  const face = style.diagramFace
+  const room = at.w - LABEL_MARGIN * 2
+  let size = run.size
+  let lines = wrapText(face, { ...run, size }, room)
+  const fits = () =>
+    lines.length <= LABEL_LINES &&
+    lines.every((text) => textWidth(face, { text, size, weight: run.weight }) <= room)
+  while (!fits() && size > MIN_LABEL_SIZE) {
+    size -= 1
+    lines = wrapText(face, { ...run, size }, room)
+  }
+  const leading = size * 1.2
+  const first = at.y + at.h / 2 + run.baseline - ((lines.length - 1) * leading) / 2
+  return lines
+    .map((text, i) =>
+      drawText(face, {
+        x: at.x + at.w / 2,
+        y: first + i * leading,
+        text,
+        size,
+        weight: run.weight,
+        anchor: 'middle',
+        fill: run.fill,
+      }),
+    )
+    .join('')
+}
+
 function box(
   style: BrandStyle,
   x: number,
@@ -122,7 +162,7 @@ function box(
   const fill = highlight ? diagram.highlight : diagram.ink
   const color = highlight ? diagram.ink : diagram.paper
   return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${fill}"/>
-${drawText(style.diagramFace, { x: x + w / 2, y: y + h / 2 + size * 0.36, text: label, size, weight: 600, anchor: 'middle', fill: color })}`
+${boxLabel(style, { x, y, w, h }, { text: label, size, weight: 600, fill: color, baseline: size * 0.36 })}`
 }
 
 function arrow(ink: string, x1: number, y: number, x2: number): string {
@@ -140,25 +180,30 @@ export function flowSvg(
   const w = (FIGURE_WIDTH - PAD * 2 - gap * (steps.length - 1)) / steps.length
   const y = title ? PAD + 50 : PAD
   const h = 76
+  const noteLeading = 22
+  const notes = steps.map((s) =>
+    s.note ? wrapText(diagramFace, { text: s.note, size: 17 }, w + gap - 14) : [],
+  )
+  const extraLines = Math.max(0, ...notes.map((lines) => lines.length - 1))
   const body = steps
     .map((s, i) => {
       const x = PAD + i * (w + gap)
-      const note = s.note
-        ? drawText(diagramFace, {
-            x: x + w / 2,
-            y: y + h + 34,
-            text: s.note,
-            size: 17,
-            anchor: 'middle',
-            fill: diagram.muted,
-          })
-        : ''
+      const note = notes[i]!.map((text, line) =>
+        drawText(diagramFace, {
+          x: x + w / 2,
+          y: y + h + 34 + line * noteLeading,
+          text,
+          size: 17,
+          anchor: 'middle',
+          fill: diagram.muted,
+        }),
+      ).join('')
       const link =
         i < steps.length - 1 ? arrow(diagram.ink, x + w + 8, y + h / 2, x + w + gap - 8) : ''
       return box(style, x, y, w, h, s.label, s.highlight) + note + link
     })
     .join('')
-  return frame(style, y + h + 34 + PAD, body, title)
+  return frame(style, y + h + 34 + extraLines * noteLeading + PAD, body, title)
 }
 
 /** Two or three rows of steps on one time line: the width of a step is its share of the row. */
@@ -182,7 +227,7 @@ export function rowsSvg(
           const w = (space * (s.size ?? 1)) / total
           const part = s.empty
             ? `<rect x="${x}" y="${top + labelH}" width="${w}" height="${h}" rx="10" fill="none" stroke="${diagram.muted}" stroke-width="2" stroke-dasharray="7 6"/>
-${drawText(diagramFace, { x: x + w / 2, y: top + labelH + h / 2 + 7, text: s.label, size: 19, anchor: 'middle', fill: diagram.muted })}`
+${boxLabel(style, { x, y: top + labelH, w, h }, { text: s.label, size: 19, fill: diagram.muted, baseline: 7 })}`
             : box(style, x, top + labelH, w, h, s.label, s.highlight, 19)
           x += w + 10
           return part
