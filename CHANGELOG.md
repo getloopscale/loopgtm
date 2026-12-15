@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.60.4] - 2026-12-15
+
 ### Fixed
 
 - A card with a video or images goes out on X with its files. The text used to go out alone, with no warning. Connect X again on the Setup page to allow uploads (#266).
@@ -1188,7 +1190,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.60.3...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.60.4...develop
+[0.60.4]: https://github.com/getloopscale/loopgtm/compare/v0.60.3...v0.60.4
 [0.60.3]: https://github.com/getloopscale/loopgtm/compare/v0.60.2...v0.60.3
 [0.60.2]: https://github.com/getloopscale/loopgtm/compare/v0.60.1...v0.60.2
 [0.60.1]: https://github.com/getloopscale/loopgtm/compare/v0.60.0...v0.60.1
