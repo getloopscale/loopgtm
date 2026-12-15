@@ -15,6 +15,7 @@ import {
   X_STATE_COOKIE,
   X_STORE,
   xAccessToken,
+  xApiAccount,
   xConnected,
   xPublisher,
 } from './x'
@@ -380,5 +381,43 @@ describe('publishing on X', () => {
     expect(error).toMatchObject({ created: false, retryable: false })
     expect((error as Error).message).toBe('X is not connected: connect it on the Setup page')
     expect(api.calls).toHaveLength(0)
+  })
+})
+
+describe('the account the X API posts as', () => {
+  const connectedAs = (accountId: string) =>
+    persistOAuthTokens(
+      'x',
+      { access: 'access-1', refresh: 'refresh-1', expires: NOW + 3_600_000, accountId },
+      X_STORE,
+      env,
+    )
+
+  it('is the lowercase user name of the connected account, read from X once', async () => {
+    connectedAs('701')
+    const calls: Call[] = []
+    const fetch: Fetch = (url, init) => {
+      calls.push({ url, ...(init === undefined ? {} : { init }) })
+      return Promise.resolve(Response.json({ data: { id: '701', username: 'AcmeHQ' } }))
+    }
+
+    expect(await xApiAccount({ env, fetch, now: () => NOW })).toBe('acmehq')
+    expect(await xApiAccount({ env, fetch, now: () => NOW })).toBe('acmehq')
+
+    expect(calls.map((c) => c.url)).toEqual(['https://api.x.com/2/users/me'])
+    expect(header(calls[0]!, 'authorization')).toBe('Bearer access-1')
+  })
+
+  it('is none when X is not connected', async () => {
+    const fetch: Fetch = () => Promise.reject(new Error('no call expected'))
+
+    expect(await xApiAccount({ env, fetch, now: () => NOW })).toBeNull()
+  })
+
+  it('fails loudly when X does not say who the account is', async () => {
+    connectedAs('702')
+    const fetch: Fetch = () => Promise.resolve(new Response('busy', { status: 503 }))
+
+    await expect(xApiAccount({ env, fetch, now: () => NOW })).rejects.toThrow('HTTP 503')
   })
 })

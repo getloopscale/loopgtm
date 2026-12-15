@@ -233,6 +233,7 @@ describe('every agent task over MCP', () => {
       'x-posts',
       'linkedin-posts',
       'reddit-replies',
+      'release-posts',
       'find-creators',
       'brand',
     ] as const) {

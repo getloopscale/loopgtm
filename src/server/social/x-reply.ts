@@ -158,7 +158,8 @@ export function xReplyPublisher(deps: XReplyDeps): Publisher {
   }
 }
 
-const pause = (page: Page, min: number, max: number) =>
+/** Waits a person's beat, between `min` and `max` milliseconds. */
+export const pause = (page: Page, min: number, max: number) =>
   page.waitForTimeout(min + Math.random() * (max - min))
 
 const WALL = /\/(account\/access|i\/flow\/login|login)\b/
@@ -166,7 +167,7 @@ const WALL_TEXT =
   /unusual activity|account (is|has been) (temporarily )?locked|account is suspended|verify you are human|atividade incomum|conta (está|foi) (temporariamente )?bloqueada|conta (está|foi) suspensa/i
 
 /** Raises XBlockedError when X shows anything but the post a person would see. */
-async function checkWall(page: Page) {
+export async function checkWall(page: Page) {
   if (WALL.test(new URL(page.url()).pathname)) {
     throw new XBlockedError(`X sent the browser to ${page.url()}`)
   }
@@ -179,6 +180,15 @@ async function checkWall(page: Page) {
     .catch(() => '')
   const wall = WALL_TEXT.exec(text)
   if (wall) throw new XBlockedError(`X says "${wall[0]}"`)
+}
+
+/** Types `text` into the focused box at a person's pace, a line break as Shift+Enter. */
+export async function typeLikeAPerson(page: Page, text: string) {
+  const lines = text.split('\n')
+  for (const [i, line] of lines.entries()) {
+    if (line) await page.keyboard.type(line, { delay: 40 + Math.random() * 50 })
+    if (i < lines.length - 1) await page.keyboard.press('Shift+Enter')
+  }
 }
 
 /** Opens the post, types the reply at a person's pace, presses Reply and reads the new post's address. */
@@ -207,11 +217,7 @@ export const browserReplier: BrowserReplier = async ({ endpoint, postUrl, text }
         })
       }
       await pause(page, 800, 2_000)
-      const lines = text.split('\n')
-      for (const [i, line] of lines.entries()) {
-        if (line) await page.keyboard.type(line, { delay: 40 + Math.random() * 50 })
-        if (i < lines.length - 1) await page.keyboard.press('Shift+Enter')
-      }
+      await typeLikeAPerson(page, text)
       await pause(page, 1_500, 4_000)
       await checkWall(page)
       const send = page.locator('[data-testid="tweetButtonInline"]').first()

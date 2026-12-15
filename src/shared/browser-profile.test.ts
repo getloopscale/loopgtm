@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { browserProfileSchema, profileSite } from './browser-profile'
+import { browserProfileSchema, profileAccount, profileSite } from './browser-profile'
 
 describe('a shared browser profile', () => {
   it('is named after its site and account', () => {
@@ -18,5 +18,12 @@ describe('a shared browser profile', () => {
     for (const name of ['../etc', 'X-Upper', '', 'a/b', '-x', 'x'.repeat(41)]) {
       expect(browserProfileSchema.safeParse(name).success).toBe(false)
     }
+  })
+})
+
+describe('the account of a browser profile', () => {
+  it('is the part of the name after the site', () => {
+    expect(profileAccount('x-loopscaledevs')).toBe('loopscaledevs')
+    expect(profileAccount('linkedin-mariana-martins')).toBe('mariana-martins')
   })
 })

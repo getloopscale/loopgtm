@@ -5,7 +5,8 @@ import { defaultBrowserService } from '../browser/service'
 import { getDb } from '../db'
 import { linkedinPublisher } from '../social/linkedin'
 import { linkedinAccountPublisher } from '../social/linkedin-browser'
-import { xPublisher } from '../social/x'
+import { xApiAccount, xPublisher } from '../social/x'
+import { xAccountPublisher } from '../social/x-browser-post'
 import { xReplyPublisher } from '../social/x-reply'
 import type { Publisher } from './publish'
 
@@ -14,6 +15,7 @@ import type { Publisher } from './publish'
  * after LinkedIn and X; until a channel has one, its approved cards fail with a message that says so.
  */
 const linkedinApi = linkedinPublisher()
+const xApi = xPublisher()
 
 const PUBLISHERS: Record<string, Publisher> = {
   blog: blogPublisher,
@@ -28,7 +30,14 @@ const PUBLISHERS: Record<string, Publisher> = {
       service: defaultBrowserService(),
       api: linkedinApi,
     })(card),
-  x: xPublisher(),
+  // Through the API, or from the Chrome of a bot whose profile is another X account.
+  x: (card) =>
+    xAccountPublisher({
+      db: getDb(),
+      service: defaultBrowserService(),
+      api: xApi,
+      apiAccount: () => xApiAccount(),
+    })(card),
   // A reply on someone else's post, typed by the Chrome of the bot that wrote it.
   'x-reply': (card) => xReplyPublisher({ db: getDb(), service: defaultBrowserService() })(card),
 }
