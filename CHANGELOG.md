@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.61.0] - 2026-12-15
+
 ### Added
 
 - Posts, articles and videos now tell a story whose hero is the reader: what bothers them, what changes, the plan, a real proof and one next step. Each card in the queue shows its reader, pain, turn, proof, source and offer (#272).
@@ -1209,7 +1211,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.60.5...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.61.0...develop
+[0.61.0]: https://github.com/getloopscale/loopgtm/compare/v0.60.5...v0.61.0
 [0.60.5]: https://github.com/getloopscale/loopgtm/compare/v0.60.4...v0.60.5
 [0.60.4]: https://github.com/getloopscale/loopgtm/compare/v0.60.3...v0.60.4
 [0.60.3]: https://github.com/getloopscale/loopgtm/compare/v0.60.2...v0.60.3
