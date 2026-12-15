@@ -19,6 +19,7 @@ import {
   autopilot,
   setAutopilot,
 } from './store'
+import { withTeamRules } from './rules'
 
 const url = process.env.DATABASE_URL
 
@@ -47,6 +48,16 @@ describe.skipIf(!url)('project members in Postgres', () => {
     for (const id of [a, b])
       if (id) await db.delete(schema.projects).where(eq(schema.projects.id, id))
     await pool?.end()
+  })
+
+  it('adds only the rules the owner wrote to a writing prompt', async () => {
+    expect(await withTeamRules(db, a, 'You write posts.')).toBe('You write posts.')
+    await setTeamRules(db, a, 'Never state a price.')
+    const system = await withTeamRules(db, a, 'You write posts.')
+    await setTeamRules(db, a, null)
+    expect(system.startsWith('You write posts.')).toBe(true)
+    expect(system).toContain('Never state a price.')
+    expect(await withTeamRules(db, b, 'You write posts.')).toBe('You write posts.')
   })
 
   it('invites a GitHub login to one project with a role, case blind', async () => {

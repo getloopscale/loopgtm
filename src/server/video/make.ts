@@ -49,6 +49,7 @@ import { filmInStudio } from './studio-film'
 import { modalStudio, StudioError, type Studio } from './studio'
 import { projectSiteRepo } from '../publishers/project-repo'
 import type { GitHubRepo } from '../publishers/github'
+import { withTeamRules } from '../team/rules'
 import { ratioFolder, rendererClient, type Renderer } from './renderer'
 import {
   reviewPrompt,
@@ -351,7 +352,7 @@ export async function runMakeVideo(
     }
     const voiced = Boolean(narrate && !('off' in narrate))
     const language = project.language === 'pt-BR' ? 'Brazilian Portuguese' : 'English'
-    const system = [
+    const instructions = [
       'You are the video agent of LoopGTM. You write the script of a short vertical video for TikTok, Instagram Reels and YouTube Shorts about the project, for one of its personas.',
       `The video shows the real site at phone size, edge to edge, with a camera that scrolls and moves onto one element per scene while your caption reads above it. Write ${MIN_SCENES} to ${MAX_SCENES} scenes that tell one story, in the order that tells it. Each scene names its capture ("shot") and the element the camera frames ("focus", an id from that capture's list such as "S1.3"); pick the element that proves the caption. Each scene frames a different element. Going down the page reads as a scroll, so keep that order and pick elements near each other: a jump of more than three screens becomes a cut.`,
       ...(appShots.length > 0
@@ -384,6 +385,7 @@ export async function runMakeVideo(
       `Write the hook, the captions and the close${voiced ? ', and the spoken lines,' : ''} in ${language}.`,
       'Finish by calling submit_result with the script.',
     ].join('\n')
+    const system = await withTeamRules(db, project.id, instructions)
     const message = [
       video.topic ? `## What the video is about\n${video.topic}\n` : '',
       ...ready.map((d) => `## Document: ${d.kind}\n${d.content!.slice(0, DOCUMENT_CHARS)}\n`),

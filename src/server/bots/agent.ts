@@ -358,8 +358,8 @@ export async function runBotTurn(input: {
    * tool runs at once, as in the app and in routines.
    */
   approvals?: { onDefer: (call: DeferredCall & { sessionId: string }) => Promise<void> }
-  /** Resumes a turn that stopped at a gated call, with the owner's answer. */
-  resume?: { sessionId: string; decision: ToolDecision }
+  /** Resumes a turn that stopped at gated calls, with the owner's answer to each. */
+  resume?: { sessionId: string; decisions: readonly ToolDecision[] }
 }): Promise<BotAnswer> {
   const guard = botTaskGuard(input.bot)
   const choices = input.choices ?? modelChoices()
@@ -436,7 +436,7 @@ export async function runBotTurn(input: {
       baseDir: BOT_SESSIONS_DIR,
       ...(input.signal ? { signal: input.signal } : {}),
       ...(onDefer ? { onDefer: (call: DeferredCall) => onDefer({ ...call, sessionId }) } : {}),
-      ...(input.resume ? { decisions: [input.resume.decision] } : {}),
+      ...(input.resume ? { decisions: input.resume.decisions } : {}),
     })
     return ran
   }

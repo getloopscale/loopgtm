@@ -17,6 +17,7 @@ import { runForResult } from '../models/run'
 import { addDraft } from '../queue/store'
 import { X_WRITING_RULES, type ReleaseInput } from '../social/drafts'
 import { languageName } from '../team/language'
+import { withTeamRules } from '../team/rules'
 import type { ProjectLanguage } from '../team/store'
 
 /** The most posts one release gets: its one or two changes a user feels, not its changelog. */
@@ -143,7 +144,10 @@ export async function queueReleaseChanges(
       })
       return run.result.changes
     })
-  const changes = await generate(prompt)
+  const changes = await generate({
+    ...prompt,
+    system: await withTeamRules(db, projectId, prompt.system),
+  })
   const issues = changes.flatMap((c, i) => changeIssues(c.post).map((m) => `Change ${i + 1}: ${m}`))
   if (changes.length > CHANGES_PER_RELEASE) {
     issues.push(`${changes.length} changes; a release gets at most ${CHANGES_PER_RELEASE}`)
