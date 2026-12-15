@@ -8,6 +8,12 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.55.1] - 2026-12-14
+
+### Fixed
+
+- A page taken off the site now leaves the project's page index on the next crawl. It used to stay there, so strategy documents and bots kept quoting pages that no longer exist (#236).
+
 ## [0.55.0] - 2026-12-14
 
 ### Added
@@ -1096,7 +1102,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.55.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.55.1...develop
+[0.55.1]: https://github.com/getloopscale/loopgtm/compare/v0.55.0...v0.55.1
 [0.55.0]: https://github.com/getloopscale/loopgtm/compare/v0.54.0...v0.55.0
 [0.54.0]: https://github.com/getloopscale/loopgtm/compare/v0.53.0...v0.54.0
 [0.53.0]: https://github.com/getloopscale/loopgtm/compare/v0.52.0...v0.53.0
