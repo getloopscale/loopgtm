@@ -271,6 +271,7 @@ export type QueueDecision =
   | { action: 'skip'; reason: string }
   | { action: 'confirm-published'; url: string }
   | { action: 'confirm-not-published' }
+  | { action: 'try-again' }
 
 /** The statuses a card can be moved from, as `POST /api/queue/:id/reschedule` accepts. */
 export const MOVABLE: readonly DraftStatus[] = ['draft', 'approved', 'scheduled']

@@ -43,6 +43,8 @@ export type Decision =
   | { action: 'confirm-published'; url: string }
   /** After checking the channel: the post is not there, so it can go out again. */
   | { action: 'confirm-not-published' }
+  /** Sends a card again after its publish failed with nothing on the channel. */
+  | { action: 'try-again' }
 
 export type DecisionResult =
   | { status: 'approved' | 'scheduled'; approvedBy: 'owner'; publishAt: Date }
@@ -92,7 +94,8 @@ export class DecisionError extends Error {
  * approved without a time of its own, it goes out at the first free time on its channel. A
  * card in `needs_check` takes only what the owner found on the channel: published, with the post
  * address, or not published, which sends it again under a new version so the earlier publish job
- * can never run a second time.
+ * can never run a second time. A `failed` card left nothing on the channel, so it can be sent
+ * again the same way.
  */
 export function decide(
   draft: DraftState,
@@ -105,6 +108,12 @@ export function decide(
     if (draft.status !== 'needs_check') {
       throw new DecisionError(`The card is ${draft.status}, not waiting for a check of the channel`)
     }
+  } else if (decision.action === 'try-again') {
+    if (draft.status !== 'failed') {
+      throw new DecisionError(
+        `The card is ${draft.status}; only a failed publish can be tried again`,
+      )
+    }
   } else if (draft.status !== 'draft') {
     throw new DecisionError(`The card is ${draft.status}, not waiting for a decision`)
   }
@@ -116,6 +125,7 @@ export function decide(
       return { status: 'published', externalUrl: decision.url, publishedAt: now }
     }
     case 'confirm-not-published':
+    case 'try-again':
       return {
         status: 'approved',
         approvedBy: draft.approvedBy ?? 'owner',
