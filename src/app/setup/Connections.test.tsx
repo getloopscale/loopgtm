@@ -43,6 +43,7 @@ describe('the social connections on Setup', () => {
     show()
     const row = await screen.findByRole('row', { name: 'LinkedIn' })
     expect(row.textContent).toContain('Connected')
+    expect(row.querySelector('[data-platform="linkedin"]')).not.toBeNull()
     expect(screen.getByRole('link', { name: 'Connect LinkedIn again' })).toBeTruthy()
   })
 

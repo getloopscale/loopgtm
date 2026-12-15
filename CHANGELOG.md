@@ -8,6 +8,12 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.60.5] - 2026-12-15
+
+### Changed
+
+- The Setup page shows the logo of each platform (X, LinkedIn, Slack, Telegram, Discord, GitHub, Google and ChatGPT) and the face of each bot beside its name (#269).
+
 ## [0.60.4] - 2026-12-15
 
 ### Fixed
@@ -1190,7 +1196,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.60.4...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.60.5...develop
+[0.60.5]: https://github.com/getloopscale/loopgtm/compare/v0.60.4...v0.60.5
 [0.60.4]: https://github.com/getloopscale/loopgtm/compare/v0.60.3...v0.60.4
 [0.60.3]: https://github.com/getloopscale/loopgtm/compare/v0.60.2...v0.60.3
 [0.60.2]: https://github.com/getloopscale/loopgtm/compare/v0.60.1...v0.60.2

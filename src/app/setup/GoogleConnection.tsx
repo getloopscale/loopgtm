@@ -1,7 +1,7 @@
-import { Alert, Button } from '@getloopscale/ui'
-import { KeyRound } from 'lucide-react'
+import { Alert, Badge, Button } from '@getloopscale/ui'
 
 import type { GoogleStatus } from '../../shared/panel'
+import { PlatformMark } from '../components/ui/PlatformMark'
 import { Quiet, Surface, TABLE } from '../components/ui/Surface'
 import { useCopy } from '../lib/copy'
 import { useResource } from '../lib/live'
@@ -23,7 +23,7 @@ export function GoogleConnection() {
   return (
     <Surface
       title={g.heading}
-      icon={KeyRound}
+      mark={<PlatformMark platform="google" size="sm" />}
       lede={g.lede}
       action={
         connectPath ? (
@@ -56,9 +56,19 @@ export function GoogleConnection() {
           <tbody>
             {PERMISSIONS.map((p) => (
               <tr key={p} aria-label={g.permissions[p]} className={TABLE.row}>
-                <td className={TABLE.td}>{g.permissions[p]}</td>
+                <td className={TABLE.td}>
+                  <span className="flex items-center gap-3">
+                    <PlatformMark platform={p} />
+                    {g.permissions[p]}
+                  </span>
+                </td>
                 <td className={`${TABLE.td} text-right`}>
-                  {data.permissions[p] ? g.granted : g.missing}
+                  <Badge
+                    variant={data.permissions[p] ? 'success' : 'destructive'}
+                    className="whitespace-nowrap"
+                  >
+                    {data.permissions[p] ? g.granted : g.missing}
+                  </Badge>
                 </td>
               </tr>
             ))}
