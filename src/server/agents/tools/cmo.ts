@@ -208,7 +208,9 @@ export const searchXTool = tool('search_x')
   .build()
 
 export const pendingCardsTool = tool('pending_cards')
-  .describe('List the cards in the approval queue that wait for the owner.')
+  .describe(
+    'List the cards in the approval queue that wait for the owner, then the cards already scheduled, with when each goes out (scheduledFor).',
+  )
   .input(z.object({}))
   .execute(async () => JSON.stringify(await pendingCards(getDb())))
   .build()

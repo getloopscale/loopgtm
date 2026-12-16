@@ -8,6 +8,12 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.62.1] - 2026-12-16
+
+### Changed
+
+- The bots' `pending_cards` tool also lists the cards already scheduled, with when each goes out, so a bot planning its week counts a launch that is already set (#290).
+
 ## [0.62.0] - 2026-12-16
 
 ### Added
@@ -1240,7 +1246,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.62.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.62.1...develop
+[0.62.1]: https://github.com/getloopscale/loopgtm/compare/v0.62.0...v0.62.1
 [0.62.0]: https://github.com/getloopscale/loopgtm/compare/v0.61.3...v0.62.0
 [0.61.3]: https://github.com/getloopscale/loopgtm/compare/v0.61.2...v0.61.3
 [0.61.2]: https://github.com/getloopscale/loopgtm/compare/v0.61.1...v0.61.2
