@@ -24,6 +24,7 @@ import { tmpdir } from 'node:os'
 
 import { chromeArgs, startPage } from './chrome-args.mjs'
 import { SIGN_IN_COOKIES, signedIn } from './sign-in.mjs'
+import { stopProcess } from './stop-process.mjs'
 
 const PORT = Number(process.env.PORT ?? 8091)
 const PROFILES = process.env.PROFILES_DIR ?? '/profiles'
@@ -109,8 +110,7 @@ let vnc
 async function startVnc(viewOnly) {
   if (vnc) {
     vnc.expectedExit = true
-    vnc.kill('SIGTERM')
-    await new Promise((r) => vnc.once('exit', r))
+    await stopProcess(vnc, 5_000)
   }
   const args = [
     '-display',
@@ -161,10 +161,7 @@ async function stopChrome(reason) {
   const { chrome, botId } = current
   current = null
   chrome.expectedExit = true
-  chrome.kill('SIGTERM')
-  const exited = new Promise((r) => chrome.once('exit', r))
-  if ((await Promise.race([exited.then(() => true), sleep(10_000).then(() => false)])) === false)
-    chrome.kill('SIGKILL')
+  await stopProcess(chrome, 10_000)
   log('browser.chrome_stopped', { botId, reason })
 }
 

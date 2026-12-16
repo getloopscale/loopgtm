@@ -12,7 +12,8 @@ import { chromium, type Page } from 'playwright-core'
 import { profileSite } from '../../shared/browser-profile'
 import type { BrowserService } from '../browser/service'
 import type { Database } from '../db'
-import { bots, drafts } from '../db/schema'
+import { bots, drafts, projects } from '../db/schema'
+import { tagLinks } from '../queue/utm'
 
 /** Posts `text` as a comment on the post; `already` when the post had it before. */
 export type Commenter = (input: {
@@ -41,8 +42,16 @@ export async function postFirstComment(
 ): Promise<FirstCommentOutcome> {
   const [card] = await db.select().from(drafts).where(eq(drafts.id, draftId))
   if (!card) throw new FirstCommentError(`Card ${draftId} no longer exists`)
-  const text = card.payload?.comment
-  if (card.channel !== 'linkedin' || typeof text !== 'string') return 'no comment'
+  const written = card.payload?.comment
+  if (card.channel !== 'linkedin' || typeof written !== 'string') return 'no comment'
+  // Tagged as the post's own links are (queue/utm.ts), so a sign up from the comment counts under LinkedIn.
+  const [project] = await db
+    .select({ siteUrl: projects.siteUrl })
+    .from(projects)
+    .where(eq(projects.id, card.projectId))
+  const text = project
+    ? tagLinks(written, { site: project.siteUrl, channel: card.channel, cardId: card.id })
+    : written
   if (card.payload?.commentPostedAt) return 'done before'
   if (!card.externalUrl) {
     throw new FirstCommentError(`LinkedIn card ${draftId} has no post address to comment on`)

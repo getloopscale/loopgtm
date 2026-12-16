@@ -8,6 +8,11 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Fixed
+
+- The first comment under a LinkedIn post tags its links to the project's site the way the post's own links are, so a sign up that comes from the comment counts under LinkedIn (#294).
+- The bots' browser no longer hangs when a person hands it back to a bot: a helper that ignores the stop signal is killed after a few seconds, and the container reaps the Chrome processes that used to pile up as zombies (#293).
+
 ## [0.62.1] - 2026-12-16
 
 ### Changed
