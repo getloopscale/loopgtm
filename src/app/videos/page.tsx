@@ -21,6 +21,9 @@ function VideoCard({ video, base }: { video: VideoView; base: string }) {
   return (
     <article aria-label={title} className="space-y-2 rounded-lg border border-border p-3">
       <h3 className="text-sm font-semibold">{title}</h3>
+      {video.language ? (
+        <p className="text-xs text-muted-foreground">{c.languages[video.language]}</p>
+      ) : null}
       {video.persona ? (
         <p className="text-xs text-muted-foreground">
           {c.persona} {video.persona}

@@ -684,6 +684,11 @@ export const videos = pgTable(
       .references(() => projects.id, { onDelete: 'cascade' }),
     /** What the person asked the video to be about, when they said. */
     topic: text('topic'),
+    /**
+     * The language this version is written and voiced in, `en` or `pt-BR`: every request makes one
+     * version per language. Null on videos made before versions, which follow the project's.
+     */
+    language: text('language').$type<'en' | 'pt-BR'>(),
     state: text('state').$type<'making' | 'ready' | 'failed'>().notNull().default('making'),
     title: text('title'),
     persona: text('persona'),

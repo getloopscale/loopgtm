@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- Every video request makes two versions, one in Brazilian Portuguese and one in English, each written and voiced in its own language whatever the project's language is. The Videos page names the language of each version, and the `POST /api/projects/:id/videos` response now lists both as `videos` (#297).
+
 ## [0.62.2] - 2026-12-16
 
 ### Fixed

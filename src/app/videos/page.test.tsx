@@ -15,6 +15,7 @@ const READY: VideoView = {
   id: 'v1',
   state: 'ready',
   topic: null,
+  language: 'pt-BR',
   title: 'Put your agent online',
   persona: 'Developer with a local agent',
   brief: 'Show that an agent goes online without servers.',
@@ -103,6 +104,15 @@ describe('the videos page', () => {
       ).toBe(`/api/projects/p1/videos/v1?ratio=${encodeURIComponent(ratio)}&download=1`)
     }
     expect(within(card).getByText(READY.brief!)).toBeTruthy()
+  })
+
+  it('names the language of each version', async () => {
+    serve([READY, { ...READY, id: 'v3', language: 'en', title: 'Agent online in English' }])
+    mount()
+    const portuguese = await screen.findByRole('article', { name: READY.title! })
+    expect(within(portuguese).getByText(t.languages['pt-BR'])).toBeTruthy()
+    const english = screen.getByRole('article', { name: 'Agent online in English' })
+    expect(within(english).getByText(t.languages.en)).toBeTruthy()
   })
 
   it('says why a video failed', async () => {

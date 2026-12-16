@@ -66,9 +66,13 @@ vi.mock('../../news/store', () => ({
 }))
 
 vi.mock('../../video/make', () => ({
-  queueVideo: vi.fn(async (_db: unknown, _input: unknown, job: (id: string) => unknown) => {
+  queueVideoVersions: vi.fn(async (_db: unknown, _input: unknown, job: (id: string) => unknown) => {
     await job('video-1')
-    return { id: 'video-1' }
+    await job('video-2')
+    return [
+      { id: 'video-1', language: 'pt-BR' },
+      { id: 'video-2', language: 'en' },
+    ]
   }),
 }))
 

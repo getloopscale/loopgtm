@@ -109,15 +109,38 @@ function scriptText(script: VideoScript): string {
 /** Records a video to make and starts the job that makes it. */
 export async function queueVideo(
   db: Database,
-  input: { projectId: string; topic?: string },
+  input: { projectId: string; topic?: string; language?: VideoLanguage },
   enqueue: (videoId: string) => Promise<unknown>,
 ) {
   const [row] = await db
     .insert(videos)
-    .values({ projectId: input.projectId, topic: input.topic ?? null })
+    .values({
+      projectId: input.projectId,
+      topic: input.topic ?? null,
+      language: input.language ?? null,
+    })
     .returning()
   await enqueue(row!.id)
   return row!
+}
+
+/** The languages every video is made in, one version each, Portuguese first. */
+export const VIDEO_LANGUAGES = ['pt-BR', 'en'] as const
+export type VideoLanguage = (typeof VIDEO_LANGUAGES)[number]
+
+/**
+ * Queues one version of a video per language in `VIDEO_LANGUAGES`, each its own render job, so a
+ * film never ships in only one of the languages the audience reads.
+ */
+export async function queueVideoVersions(
+  db: Database,
+  input: { projectId: string; topic?: string },
+  enqueue: (videoId: string) => Promise<unknown>,
+) {
+  const made = []
+  for (const language of VIDEO_LANGUAGES)
+    made.push(await queueVideo(db, { ...input, language }, enqueue))
+  return made
 }
 
 type Deps = {
@@ -234,8 +257,10 @@ export async function runMakeVideo(
 ): Promise<string> {
   const [video] = await db.select().from(videos).where(eq(videos.id, videoId))
   if (!video) throw new Error(`Video ${videoId} does not exist`)
-  const [project] = await db.select().from(projects).where(eq(projects.id, video.projectId))
-  if (!project) throw new Error(`Project ${video.projectId} does not exist`)
+  const [owner] = await db.select().from(projects).where(eq(projects.id, video.projectId))
+  if (!owner) throw new Error(`Project ${video.projectId} does not exist`)
+  // A version is written in its own language; older videos have none and follow the project's.
+  const project = { ...owner, language: video.language ?? owner.language }
   const renderer = deps.renderer ?? rendererClient({ signal })
   const root = deps.dir ?? videosDir()
   const folder = join(root, video.id)
