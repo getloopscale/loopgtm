@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.70.0] - 2026-12-16
+
 ### Added
 
 - `/film` draws panel screens with the data of Acme, a made-up company, for films to show: the team with its avatars, a meeting one message at a time, and a post waiting for approval, in English or Portuguese, dark or light. It needs no sign in and reads no data (#318).
@@ -1306,7 +1308,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.69.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.70.0...develop
+[0.70.0]: https://github.com/getloopscale/loopgtm/compare/v0.69.0...v0.70.0
 [0.69.0]: https://github.com/getloopscale/loopgtm/compare/v0.68.0...v0.69.0
 [0.68.0]: https://github.com/getloopscale/loopgtm/compare/v0.67.0...v0.68.0
 [0.67.0]: https://github.com/getloopscale/loopgtm/compare/v0.66.0...v0.67.0
