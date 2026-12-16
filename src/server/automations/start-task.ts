@@ -28,6 +28,8 @@ function jobOf(projectId: string, task: StartTask, kinds: readonly DocumentKind[
       return { name: 'fit-marketing-mix', input: { projectId } }
     case 'news':
       return { name: 'read-news', input: { projectId } }
+    case 'trend-check':
+      return { name: 'trend-check', input: { projectId } }
     case 'post-metrics':
       return { name: 'read-metrics', input: { day: today() } }
     case 'github-metrics':

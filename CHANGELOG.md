@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- A trend check reads what is spreading this week in the project's field, from the week's news and the X posts with the most engagement, and keeps a brief where every trend cites two links it was read from, with the lines that are already overused and what people distrust. A promo video is planned on the week's brief, read again when it is older than seven days, and Scout can start it as the `trend-check` task (#299).
+
 ## [0.63.0] - 2026-12-16
 
 ### Added
