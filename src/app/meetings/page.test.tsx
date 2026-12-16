@@ -45,8 +45,13 @@ const VIEW: MeetingView = {
     summary: { parts: text('Visits fell to [49](#cite-0) in a week.'), citations: [VISITS] },
   },
   participants: [
-    { handle: 'gauge', name: 'Gauge', role: 'convener' },
-    { handle: 'atlas', name: 'Atlas', role: 'guest' },
+    {
+      handle: 'gauge',
+      name: 'Gauge',
+      role: 'convener',
+      face: { handle: 'gauge', stage: 'measurement', preset: true, look: null },
+    },
+    { handle: 'atlas', name: 'Atlas', role: 'guest', face: null },
   ],
   pack: {
     results: [
@@ -543,6 +548,20 @@ describe('the meetings page', () => {
     const pack = within(await screen.findByRole('table', { name: t.pack }))
     expect(pack.getByText('latest visits')).toBeDefined()
     expect(screen.getByText(t.missing('search', 'Search Console is not connected.'))).toBeDefined()
+  })
+
+  it('shows each bot of the meeting with its avatar, and a letter for a bot that was deleted', async () => {
+    serve({
+      'GET /api/projects/p1/meetings': { body: [ITEM] },
+      'GET /api/projects/p1/meetings/m1': { body: VIEW },
+    })
+    mount('/meetings?project=p1&meeting=m1')
+    const chat = await screen.findByRole('region', { name: t.thread })
+    await within(chat).findByText(/what moved in Google/)
+
+    expect(chat.querySelectorAll('svg[data-mood]').length).toBeGreaterThan(0)
+    expect(within(chat).getAllByText('A', { selector: 'span' }).length).toBeGreaterThan(0)
+    expect(within(chat).queryAllByText('G', { selector: 'span' })).toHaveLength(0)
   })
 
   it('lights up a fact in the rail while the pointer is on its number in the chat', async () => {

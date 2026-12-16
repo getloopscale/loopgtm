@@ -11,6 +11,7 @@ import {
 import { panelAnswer } from '../analysis/citations'
 import type { Database } from '../db'
 import {
+  bots,
   meetingActionReadings,
   meetingActions,
   meetingFacts,
@@ -125,8 +126,16 @@ export async function readMeeting(
   const [pack, seats, turns, actions, messages] = await Promise.all([
     loadPack(db, meetingId),
     db
-      .select()
+      .select({
+        handle: meetingParticipants.handle,
+        name: meetingParticipants.name,
+        role: meetingParticipants.role,
+        stage: bots.stage,
+        preset: bots.preset,
+        look: bots.look,
+      })
       .from(meetingParticipants)
+      .leftJoin(bots, eq(bots.id, meetingParticipants.botId))
       .where(eq(meetingParticipants.meetingId, meetingId))
       .orderBy(asc(meetingParticipants.position)),
     db
@@ -224,7 +233,15 @@ export async function readMeeting(
       startedAt: row.startedAt?.toISOString() ?? null,
       summary: row.summaryTemplate ? cited(row.summaryTemplate) : null,
     },
-    participants: seats.map((s) => ({ handle: s.handle, name: s.name, role: s.role })),
+    participants: seats.map((s) => ({
+      handle: s.handle,
+      name: s.name,
+      role: s.role,
+      face:
+        s.stage === null || s.preset === null
+          ? null
+          : { handle: s.handle, stage: s.stage, preset: s.preset, look: s.look ?? null },
+    })),
     pack: {
       results: pack.entries.map((e) => ({
         ref: e.ref,

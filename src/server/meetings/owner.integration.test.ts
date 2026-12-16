@@ -241,6 +241,10 @@ describe.skipIf(!url)('the owner in a running meeting, in Postgres', () => {
         .where(eq(schema.meetingActions.meetingId, id))
       expect(actions).toHaveLength(1)
       const view = await readMeeting(db, projectId, id)
+      expect(view?.participants.find((p) => p.handle === 'atlas')?.face).toMatchObject({
+        handle: 'atlas',
+        preset: true,
+      })
       const card = view?.thread
         .flatMap((item) => (item.kind === 'bot' ? item.ideas : []))
         .find((idea) => idea.id === 'atlas-1')
