@@ -10,7 +10,7 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ### Changed
 
-- The logo watermark of a studio film is one logo per frame at 3 to 5% opacity, never tiled in a row (#PR).
+- The logo watermark of a studio film is one logo per frame at 3 to 5% opacity, never tiled in a row (#327).
 
 ## [0.72.0] - 2026-12-16
 
