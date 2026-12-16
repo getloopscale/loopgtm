@@ -32,6 +32,13 @@ export const filmConceptSchema = z.object({
     .min(4)
     .max(8)
     .describe('The film beat by beat, each with its seconds, ending on the call to action.'),
+  voiceover: z
+    .array(z.string().trim().min(5).max(180))
+    .min(2)
+    .max(8)
+    .describe(
+      'What the narrator says after the hook, in the language of the film: one line for each beat after the first, in order, the last one saying the call to action. The hook itself is spoken as written.',
+    ),
   story: storySchema,
 })
 

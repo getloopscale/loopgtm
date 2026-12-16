@@ -59,7 +59,8 @@ function writePrompt(
     `Every concept ends on one call to action that sends the viewer to ${ctaUrl}.`,
     'The proof has to be something a film can show: a real screen of the product, a step, a real number from the sources.',
     STORY_FIELD,
-    `Write the hooks, the beats and the story in ${language}. Finish by calling submit_result with the three concepts.`,
+    'The film is narrated. In "voiceover", write what the narrator says after the hook: one line for each beat after the first, in order, each one or two short spoken sentences a person would say aloud, plain words, no symbols to read out. A line talks about what its beat shows while it plays and never promises what no screen shows; a spoken number is one the sources show. The last line says the call to action. Keep the whole voice-over short enough to say calmly in the film\'s length.',
+    `Write the hooks, the beats, the voice-over and the story in ${language}. Finish by calling submit_result with the three concepts.`,
     '',
     storyMethod('film'),
   ].join('\n')
@@ -79,6 +80,8 @@ export function conceptLines(concepts: readonly FilmConcept[]): string {
         `## Concept ${i + 1}: ${c.framework}, riding ${c.trend}`,
         ...c.hooks.map((h, j) => `Hook ${j + 1}: ${h}`),
         ...c.beats.map((b) => `- ${b}`),
+        'Voice-over after the hook:',
+        ...c.voiceover.map((v) => `- "${v}"`),
         storyLines(c.story),
       ].join('\n'),
     )
@@ -128,6 +131,8 @@ export function planLines(plan: FilmPlan): string {
     `Hook, the first 3 seconds: ${plan.hook}`,
     'Beats:',
     ...plan.concept.beats.map((b) => `- ${b}`),
+    `Voice-over: the hook is spoken as written, then:`,
+    ...plan.concept.voiceover.map((v) => `- "${v}"`),
     storyLines(plan.concept.story),
   ].join('\n')
 }

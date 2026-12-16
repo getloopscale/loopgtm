@@ -3,7 +3,7 @@
  * directed on Modal, its blocking checks enforced, its stills looked at against the kit's imagery
  * rules, and the 9:16 file stored where the render service would have put it.
  */
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { eq } from 'drizzle-orm'
 import type { BrandKit } from '../../shared/brand'
@@ -12,7 +12,9 @@ import type { Database } from '../db'
 import { videos, type VideoVariant } from '../db/schema'
 import type { ModelImage } from '../models/run'
 import type { GitHubRepo } from '../publishers/github'
+import type { FilmPlan } from '../../shared/film-plan'
 import type { PlanStory } from '../story/plan'
+import type { Narrator } from './narrate'
 import { withTeamRules } from '../team/rules'
 import { reviewWarnings, type StillReview } from './review'
 import type { FilmScreen } from './screens'
@@ -27,6 +29,7 @@ import {
   type StudioFont,
   type StudioInput,
   type StudioLogo,
+  type StudioVoiceLine,
 } from './studio'
 
 /** The studio returns the 9:16 film only; it is stored under the name the render service uses. */
@@ -62,8 +65,54 @@ type FilmOptions = {
   studio: Studio
   folder: string
   review: Reviewer
+  /** The project's narrator and voice; without it the film has no voice. */
+  narrate?: { narrator: Narrator; voiceId: string }
   signal?: AbortSignal
   extendLease: (seconds?: number) => Promise<void>
+}
+
+/**
+ * Speaks the plan's voice-over before the studio starts, so the film is cut to the voice: the hook
+ * as written, then each line. Returns the lines with their length, or why the film has none.
+ */
+export async function speakPlan(
+  plan: FilmPlan,
+  narrate: { narrator: Narrator; voiceId: string },
+  dir: string,
+): Promise<{ lines: StudioVoiceLine[] } | { silent: string }> {
+  const lines = plan.concept.voiceover
+  const said = [plan.hook, ...lines]
+  await mkdir(dir, { recursive: true })
+  const spoken = await narrate.narrator.speak(
+    { hook: plan.hook, scenes: lines.slice(0, -1), close: lines.at(-1)! },
+    { voiceId: narrate.voiceId, dir },
+  )
+  if ('silent' in spoken) return spoken
+  const seconds = [
+    spoken.narration.spoken.hook,
+    ...spoken.narration.spoken.scenes,
+    spoken.narration.spoken.close,
+  ]
+  return {
+    lines: await Promise.all(
+      spoken.files.map(async (file, i) => ({
+        text: said[i]!,
+        seconds: seconds[i]!,
+        bytes: await readFile(join(dir, file)),
+      })),
+    ),
+  }
+}
+
+type Check = NonNullable<VideoVariant['checks']>[number]
+
+/** A film the voice cap left silent says so on its card. */
+function voiceChecks(
+  voice: { lines: StudioVoiceLine[] } | { silent: string } | undefined,
+): Check[] {
+  return voice && 'silent' in voice
+    ? [{ check: 'voice', status: 'warn', detail: voice.silent }]
+    : []
 }
 
 async function projectAsset(db: Database, projectId: string, id: string, kind: 'font' | 'logo') {
@@ -146,6 +195,7 @@ export async function filmInStudio(o: FilmOptions): Promise<string> {
     ctaUrl: o.project.videoCtaUrl ?? o.project.siteUrl,
     signal: o.signal,
   })
+  const voice = o.narrate ? await speakPlan(plan, o.narrate, join(o.folder, 'voice')) : undefined
   const avatars = await studioAvatars(o.db, o.project.id)
   const input: StudioInput = {
     plan,
@@ -157,6 +207,7 @@ export async function filmInStudio(o: FilmOptions): Promise<string> {
     logos,
     avatars,
     screens: o.screens ?? [],
+    voice: voice && 'lines' in voice ? voice.lines : undefined,
   }
   const files = studioFiles(input)
   const brief = await withTeamRules(o.db, o.project.id, studioBrief(input, files))
@@ -211,7 +262,7 @@ export async function filmInStudio(o: FilmOptions): Promise<string> {
       ratio: '9:16',
       file: STUDIO_FILE,
       bytes: result.video.byteLength,
-      checks: [...studioChecks(result), ...reviewWarnings(looked)],
+      checks: [...studioChecks(result), ...reviewWarnings(looked), ...voiceChecks(voice)],
     },
   ]
   const title = o.video.topic ?? `${o.project.name} film`

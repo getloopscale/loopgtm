@@ -168,6 +168,32 @@ describe('studioBrief', () => {
     )
   })
 
+  it('gives the studio the recorded voice-over and asks it to cut the film to it', () => {
+    const i = input({
+      voice: [
+        { text: PLAN.hook, seconds: 2.4, bytes: new Uint8Array([1]) },
+        { text: 'Join the waitlist.', seconds: 1.2, bytes: new Uint8Array([2]) },
+      ],
+    })
+    const files = studioFiles(i)
+    const text = studioBrief(i, files)
+
+    expect(files['voice/01.mp3']).toBe(Buffer.from([1]).toString('base64'))
+    expect(text).toContain(`.loopgtm-studio/voice/01.mp3 (2.4 s): "${PLAN.hook}"`)
+    expect(text).toContain('A beat lasts at least as long as its line plus 0.3 s')
+    expect(text).not.toContain('no voice')
+  })
+
+  it('keeps a film without a voice-over silent but for its score', () => {
+    expect(brief()).toContain('no cinematic risers or booms, no voice.')
+  })
+
+  it('asks for a discreet watermark of the logo behind the content', () => {
+    expect(brief()).toContain(
+      'the logo large, at 4 to 6% opacity, on the flat grounds behind the content',
+    )
+  })
+
   it('carries the kit imagery bans', () => {
     expect(brief()).toContain('Never in a picture: robots, isometric 3D.')
   })
