@@ -208,7 +208,7 @@ export function studioBrief(input: StudioInput, files: Record<string, string>): 
     list([
       'Grounds are flat colour: mostly the main background, the other mode for contrast, and a full-frame accent fill for one or two beats at most. No gradient, vignette, glow, grain, bokeh, light rays or rings.',
       logoFiles.length
-        ? 'A watermark of the logo sits in the background, very discreet: the logo large, at 4 to 6% opacity, on the flat grounds behind the content, never over a screen, a word or a face. It is felt more than seen.'
+        ? 'A watermark of the logo sits in the background, very discreet: one logo, once per frame and never tiled or repeated in a row, large, at 3 to 5% opacity, on the flat grounds behind the content, never over a screen, a word or a face. A viewer notices it only when looking for it.'
         : '',
       'Symbols are drawn on stroke by stroke, as a pen would (animate the SVG paths in drawing order, the accent fill lands after the ink). Use them as chapter marks and transitions; a symbol can open into the next screen.',
       'Real screens stay flat and frontal: no perspective tilt, no floating cards with soft shadows, no glass. The camera is 2D: cut, push in, pan across a screen, crop to the detail that matters.',
