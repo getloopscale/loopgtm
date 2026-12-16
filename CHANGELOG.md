@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Fixed
+
+- A release that tags many packages of one repository at once gives at most 3 release posts a run, as other releases do. The others follow in the next runs. One run had queued 10 nearly identical posts (#280).
+
 ## [0.61.1] - 2026-12-16
 
 ### Changed

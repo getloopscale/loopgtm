@@ -142,6 +142,9 @@ export async function runReleasePosts(
     ]
     if (skipped.length) await db.insert(githubReleases).values(skipped).onConflictDoNothing()
     for (const release of write) {
+      // The cap counts each release, so a monorepo tagging many packages at once still stops at
+      // it; the rest are not marked as seen and come in the next runs.
+      if (written >= RELEASES_PER_RUN) break
       const input = {
         repo: repo.fullName,
         tag: release.tag_name,
