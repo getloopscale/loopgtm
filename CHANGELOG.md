@@ -8,6 +8,12 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.68.0] - 2026-12-16
+
+### Added
+
+- The Videos page keeps a library of real product screens for films, each with what it shows: the studio must use them for every product screen, large, with a cursor and a push-in, and never redraw one, and the film planner may build a scene only on what a caption says (#312).
+
 ## [0.67.0] - 2026-12-16
 
 ### Changed
@@ -1289,7 +1295,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.67.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.68.0...develop
+[0.68.0]: https://github.com/getloopscale/loopgtm/compare/v0.67.0...v0.68.0
 [0.67.0]: https://github.com/getloopscale/loopgtm/compare/v0.66.0...v0.67.0
 [0.66.0]: https://github.com/getloopscale/loopgtm/compare/v0.65.0...v0.66.0
 [0.65.0]: https://github.com/getloopscale/loopgtm/compare/v0.64.0...v0.65.0

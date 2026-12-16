@@ -29,6 +29,7 @@ import { ProjectScope } from '../components/ProjectScope'
 import { PageHeader, Pane, Quiet, Surface, Workbench } from '../components/ui/Surface'
 import { post } from '../lib/api'
 import { useCopy } from '../lib/copy'
+import { readBase64 } from '../lib/files'
 import { dateTime } from '../lib/format'
 import { useResource } from '../lib/live'
 
@@ -72,19 +73,6 @@ const LICENCES: Font['licence'][] = ['OFL-1.1', 'Apache-2.0', 'owner-confirmed',
 function fontFormat(name: string): keyof typeof FORMAT | null {
   const extension = name.split('.').pop()?.toLowerCase()
   return extension === 'woff2' || extension === 'ttf' || extension === 'otf' ? extension : null
-}
-
-/** A file's bytes as base64, without the `data:` prefix the reader puts in front. */
-function readBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => {
-      const url = String(reader.result)
-      resolve(url.slice(url.indexOf(',') + 1))
-    }
-    reader.onerror = () => reject(reader.error ?? new Error(`Could not read ${file.name}`))
-    reader.readAsDataURL(file)
-  })
 }
 
 /** Where an upload goes, and what to do once the new version exists. */

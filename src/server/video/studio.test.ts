@@ -132,6 +132,26 @@ describe('studioBrief', () => {
     )
   })
 
+  it('hands the studio the approved screens and forbids redrawing the product', () => {
+    const screen = {
+      name: 'slack-approval-card',
+      caption: 'The Slack card where the owner taps Publish on a post.',
+      mimeType: 'image/png',
+      width: 1200,
+      height: 800,
+      bytes: new Uint8Array([1, 2]),
+    }
+    const i = input({ screens: [screen] })
+    const files = studioFiles(i)
+    const text = studioBrief(i, files)
+
+    expect(files['screens/slack-approval-card.png']).toBe(Buffer.from([1, 2]).toString('base64'))
+    expect(text).toContain(
+      '.loopgtm-studio/screens/slack-approval-card.png (1200x800): The Slack card where the owner taps Publish on a post.',
+    )
+    expect(text).toContain('never redraw, retype, translate or restyle a screen')
+  })
+
   it('carries the kit imagery bans', () => {
     expect(brief()).toContain('Never in a picture: robots, isometric 3D.')
   })

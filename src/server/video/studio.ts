@@ -55,6 +55,17 @@ export type StudioInput = {
   logos: { onLight?: StudioLogo; onDark?: StudioLogo }
   /** The faces of the team's agents, shown beside their names whenever the film shows one. */
   avatars?: StudioAvatar[]
+  /** Real screens of the product the owner approved; every product screen in the film is one. */
+  screens?: StudioScreen[]
+}
+
+export type StudioScreen = {
+  name: string
+  caption: string
+  mimeType: string
+  width: number
+  height: number
+  bytes: Uint8Array
 }
 
 export type StudioAvatar = { handle: string; name: string; role: string; svg: string }
@@ -73,6 +84,9 @@ const LOGO_EXTENSIONS: Record<string, string> = {
 }
 
 const base64 = (bytes: Uint8Array | string) => Buffer.from(bytes).toString('base64')
+
+const screenFile = (s: { name: string; mimeType: string }) =>
+  `screens/${s.name}.${s.mimeType === 'image/png' ? 'png' : 'jpg'}`
 
 function logoFile(logo: StudioLogo, name: string) {
   const ext = LOGO_EXTENSIONS[logo.mimeType]
@@ -107,6 +121,7 @@ export function studioFiles(input: StudioInput): Record<string, string> {
   }
   for (const avatar of input.avatars ?? [])
     files[`avatars/${avatar.handle}.svg`] = base64(avatar.svg)
+  for (const screen of input.screens ?? []) files[screenFile(screen)] = base64(screen.bytes)
   files['brand.json'] = base64(JSON.stringify(brand, null, 2))
   return files
 }
@@ -142,6 +157,14 @@ export function studioBrief(input: StudioInput, files: Record<string, string>): 
     `- Never in a picture: ${kit.imagery.banned.join(', ') || 'nothing listed'}. Never use 3D objects, gradients, glow, glass or shadowed floating cards either.`,
     ...kit.imagery.rules.map((r) => `- ${r}`),
     `- An image is a mark or it is proof. A mark is one kit symbol on a flat colour, with the accent as the only colour inside it; proof is a diagram, a chart or a real screen of this product.`,
+    input.screens?.length
+      ? [
+          `- Real screens. These are real screens of the product, approved by the owner. Every product screen in the film is one of them, shown as it is: never redraw, retype, translate or restyle a screen, and never show a product screen that is not on this list. Show them large and sharp, the way Anthropic's launch films show their product: full frame or nearly, flat and frontal, with a cursor that moves and clicks like a person's, a slow push-in to the detail that matters, and a drawn accent mark around the key word or number. A screen taller than the frame is panned, never shrunk to unreadable.`,
+          ...input.screens.map(
+            (s) => `  - ${STUDIO_DIR}/${screenFile(s)} (${s.width}x${s.height}): ${s.caption}`,
+          ),
+        ].join('\n')
+      : '',
     `- Real screens are captured, never redrawn. Open ${project.siteUrl} in the installed Google Chrome (headless, 1080 wide), click through it as a person would, including any interactive demo it has, and record or screenshot what it really shows; use that footage for every product screen. A product screen rebuilt as text cards is a failed film.`,
     `- Use only the kit symbols (${STUDIO_DIR}/symbols/*.svg, meanings in brand.json) and never invent a picture. If the film needs one more drawing (an arrow, an underline, a circle around a result), draw it with roughjs in the same hand: ink ${kit.colors.light.text}, stroke 9 on a 400 canvas, roughness 1.3, bowing 1.1.`,
     `- Colours. ${paletteLine('Light', kit.colors.light)} ${paletteLine('Dark', kit.colors.dark)} The film's main mode is ${mode}.`,
