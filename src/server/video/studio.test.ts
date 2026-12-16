@@ -190,7 +190,7 @@ describe('studioBrief', () => {
 
   it('asks for a discreet watermark of the logo behind the content', () => {
     expect(brief()).toContain(
-      'the logo large, at 4 to 6% opacity, on the flat grounds behind the content',
+      'one logo, once per frame and never tiled or repeated in a row, large, at 3 to 5% opacity',
     )
   })
 

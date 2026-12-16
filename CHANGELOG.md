@@ -8,6 +8,12 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.73.0] - 2026-12-16
+
+### Changed
+
+- The logo watermark of a studio film is one logo per frame at 3 to 5% opacity, never tiled in a row (#327).
+
 ## [0.72.0] - 2026-12-16
 
 ### Added
@@ -1321,7 +1327,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.72.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.73.0...develop
+[0.73.0]: https://github.com/getloopscale/loopgtm/compare/v0.72.0...v0.73.0
 [0.72.0]: https://github.com/getloopscale/loopgtm/compare/v0.71.0...v0.72.0
 [0.71.0]: https://github.com/getloopscale/loopgtm/compare/v0.70.0...v0.71.0
 [0.70.0]: https://github.com/getloopscale/loopgtm/compare/v0.69.0...v0.70.0
