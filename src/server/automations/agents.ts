@@ -5,7 +5,7 @@ import { runReleasePosts } from '../github/releases'
 import { runFindCreators } from '../influencers/find'
 import { runCommunity } from '../reddit/community'
 import { runSocialDrafts } from '../social/drafts'
-import { queueVideo, runMakeVideo } from '../video/make'
+import { queueVideoVersions, runMakeVideo } from '../video/make'
 import { runNextArticle } from '../writer/run'
 import { runCrawl, runWriteDocuments, type AgentTask } from './tasks'
 
@@ -51,8 +51,11 @@ export const AGENTS: Record<string, AgentSpec> = {
     label: 'Short video',
     channels: [],
     run: async (id, ctx) => {
-      const video = await queueVideo(ctx.db, { projectId: id }, async () => {})
-      return runMakeVideo(video.id, ctx)
+      const made = await queueVideoVersions(ctx.db, { projectId: id }, async () => {})
+      const results = []
+      for (const video of made)
+        results.push(`${video.language}: ${await runMakeVideo(video.id, ctx)}`)
+      return results.join('\n')
     },
   },
 }
