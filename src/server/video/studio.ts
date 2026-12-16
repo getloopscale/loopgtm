@@ -57,7 +57,12 @@ export type StudioInput = {
   avatars?: StudioAvatar[]
   /** Real screens of the product the owner approved; every product screen in the film is one. */
   screens?: StudioScreen[]
+  /** The voice-over, in order: the hook, then each line; absent for a film with no voice. */
+  voice?: StudioVoiceLine[]
 }
+
+/** One spoken line of the film, made before the studio starts: the film is cut to it. */
+export type StudioVoiceLine = { text: string; seconds: number; bytes: Uint8Array }
 
 export type StudioScreen = {
   name: string
@@ -86,6 +91,8 @@ const LOGO_EXTENSIONS: Record<string, string> = {
 }
 
 const base64 = (bytes: Uint8Array | string) => Buffer.from(bytes).toString('base64')
+
+const voiceFile = (i: number) => `voice/${String(i + 1).padStart(2, '0')}.mp3`
 
 const screenFile = (s: { name: string; mimeType: string }) =>
   `screens/${s.name}.${s.mimeType === 'image/png' ? 'png' : 'jpg'}`
@@ -127,11 +134,16 @@ export function studioFiles(input: StudioInput): Record<string, string> {
   // The studio's numbers check reads this: a number on an approved screen is a fact of the source.
   const words = (input.screens ?? []).flatMap((s) => (s.words ? [`## ${s.name}\n${s.words}`] : []))
   if (words.length > 0) files['screens/words.txt'] = base64(words.join('\n\n'))
+  for (const [i, line] of (input.voice ?? []).entries()) files[voiceFile(i)] = base64(line.bytes)
   files['brand.json'] = base64(JSON.stringify(brand, null, 2))
   return files
 }
 
-const list = (items: readonly string[]) => items.map((i) => `- ${i}`).join('\n')
+const list = (items: readonly string[]) =>
+  items
+    .filter(Boolean)
+    .map((i) => `- ${i}`)
+    .join('\n')
 
 function paletteLine(mode: string, c: BrandKit['colors']['light']) {
   return `${mode}: background ${c.background}, surface ${c.surface}, line ${c.line}, text ${c.text}, muted ${c.textMuted}, accent ${c.accent}, accent fill ${c.accentFill}, on accent ${c.onAccent}.`
@@ -183,15 +195,29 @@ export function studioBrief(input: StudioInput, files: Record<string, string>): 
           ),
         ].join('\n')
       : '',
+    input.voice?.length
+      ? [
+          `\nThe voice-over, already recorded; the film is cut to it. Each line plays once, whole and in this order, starting at the beat it speaks for: the hook in the first second, then one line per beat. A beat lasts at least as long as its line plus 0.3 s, so nothing is cut off, and what a line talks about is on screen while it is said. Write the times you place them at in NOTES.md.`,
+          ...input.voice.map(
+            (line, i) =>
+              `- ${STUDIO_DIR}/${voiceFile(i)} (${line.seconds.toFixed(1)} s): "${line.text}"`,
+          ),
+        ].join('\n')
+      : '',
     `\nLook and motion:`,
     list([
       'Grounds are flat colour: mostly the main background, the other mode for contrast, and a full-frame accent fill for one or two beats at most. No gradient, vignette, glow, grain, bokeh, light rays or rings.',
+      logoFiles.length
+        ? 'A watermark of the logo sits in the background, very discreet: the logo large, at 4 to 6% opacity, on the flat grounds behind the content, never over a screen, a word or a face. It is felt more than seen.'
+        : '',
       'Symbols are drawn on stroke by stroke, as a pen would (animate the SVG paths in drawing order, the accent fill lands after the ink). Use them as chapter marks and transitions; a symbol can open into the next screen.',
       'Real screens stay flat and frontal: no perspective tilt, no floating cards with soft shadows, no glass. The camera is 2D: cut, push in, pan across a screen, crop to the detail that matters.',
       'Annotate the proof like a person marking a printout: a hand-drawn accent underline or highlighter behind the key word, a circle drawn around the result, an arrow drawn from one step to the next.',
       'Words are large, in ink on the background. Emphasis comes from the drawn accent mark behind a word, not from coloured or glowing text.',
       'Moves are short and decided: quick eased moves to start an action, a short settle, a still hold when something must be read. No bounce, elastic, spin, orbit, word-by-word pop, particles or lens effects.',
-      'Sound is restrained: an original instrumental score with small dry sounds on the strokes, key presses and results; no cinematic risers or booms, no voice.',
+      input.voice?.length
+        ? 'Sound is restrained: the voice-over above leads, an original instrumental score plays under it about 18 dB lower and rises a little only where no one speaks, with small dry sounds on the strokes, key presses and results; no cinematic risers or booms.'
+        : 'Sound is restrained: an original instrumental score with small dry sounds on the strokes, key presses and results; no cinematic risers or booms, no voice.',
     ]),
     `\nThe concept this film tells, already judged and agreed; direct this one and no other:\n${planLines(input.plan)}`,
     `\n${storyMethod('film')}`,

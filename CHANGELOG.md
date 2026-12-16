@@ -8,6 +8,13 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.72.0] - 2026-12-16
+
+### Added
+
+- Studio films speak in the project's voice. The film plan carries a voice-over line for each beat, checked for honesty with the rest of the plan; LoopGTM records it with ElevenLabs before the studio starts, and the studio cuts the film to the voice with the score under it. A project with no voice keeps silent films (#324).
+- Studio films carry a discreet watermark of the project's logo in the background, behind the content (#324).
+
 ## [0.71.0] - 2026-12-16
 
 ### Fixed
@@ -1314,7 +1321,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.71.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.72.0...develop
+[0.72.0]: https://github.com/getloopscale/loopgtm/compare/v0.71.0...v0.72.0
 [0.71.0]: https://github.com/getloopscale/loopgtm/compare/v0.70.0...v0.71.0
 [0.70.0]: https://github.com/getloopscale/loopgtm/compare/v0.69.0...v0.70.0
 [0.69.0]: https://github.com/getloopscale/loopgtm/compare/v0.68.0...v0.69.0

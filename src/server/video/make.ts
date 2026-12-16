@@ -356,6 +356,11 @@ export async function runMakeVideo(
       } else {
         try {
           const screens = await filmScreens(db, project.id, project.language)
+          // The film speaks in the project's voice when it has one and the instance can speak.
+          const speaker = project.videoVoice
+            ? (deps.narrator ??
+              narratorFor(db, project.id, { cacheDir: join(root, 'cache', project.id), signal }))
+            : undefined
           return await filmInStudio({
             db,
             video,
@@ -377,6 +382,10 @@ export async function runMakeVideo(
             studio,
             folder,
             review,
+            narrate:
+              project.videoVoice && speaker && !('off' in speaker)
+                ? { narrator: speaker, voiceId: project.videoVoice.voiceId }
+                : undefined,
             signal,
             extendLease,
           })
