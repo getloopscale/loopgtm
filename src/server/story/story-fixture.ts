@@ -29,6 +29,11 @@ export const CONCEPT: FilmConcept = {
     '20-50 s: one push on a real screen.',
     '50-65 s: join the waitlist.',
   ],
+  voiceover: [
+    'Every afternoon went to deploys.',
+    'Now one push does it, and you watch it land.',
+    'Join the waitlist.',
+  ],
   story: STORY,
 }
 
