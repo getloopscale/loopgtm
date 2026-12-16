@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.71.0] - 2026-12-16
+
 ### Fixed
 
 - A studio film that shows a number from an approved screen, such as the time of a meeting message, is no longer refused for a number the repository does not hold. A film screen keeps the text it shows, and the studio's numbers check accepts a number written there (#321).
@@ -1312,7 +1314,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.70.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.71.0...develop
+[0.71.0]: https://github.com/getloopscale/loopgtm/compare/v0.70.0...v0.71.0
 [0.70.0]: https://github.com/getloopscale/loopgtm/compare/v0.69.0...v0.70.0
 [0.69.0]: https://github.com/getloopscale/loopgtm/compare/v0.68.0...v0.69.0
 [0.68.0]: https://github.com/getloopscale/loopgtm/compare/v0.67.0...v0.68.0
