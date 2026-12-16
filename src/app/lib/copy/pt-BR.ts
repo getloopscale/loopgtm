@@ -1649,7 +1649,8 @@ export const ptBR: Copy = {
     persona: 'Para',
     download: (ratio: string) => `Baixar ${ratio}`,
     screensHeading: 'Telas para os filmes',
-    screensLede: 'Telas reais do seu produto. Todo filme mostra estas telas em vez de redesenhar o produto, e uma cena só pode mostrar o que a legenda diz.',
+    screensLede:
+      'Telas reais do seu produto. Todo filme mostra estas telas em vez de redesenhar o produto, e uma cena só pode mostrar o que a legenda diz.',
     noScreens: 'Nenhuma tela ainda, então os filmes desenham o produto a partir do seu site.',
     screenFile: 'Tela (PNG ou JPEG)',
     screenName: 'Nome',

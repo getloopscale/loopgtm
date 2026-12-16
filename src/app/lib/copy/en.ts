@@ -1633,7 +1633,8 @@ export const en = {
     persona: 'For',
     download: (ratio: string) => `Download ${ratio}`,
     screensHeading: 'Screens for films',
-    screensLede: 'Real screens of your product. Every film shows these instead of redrawing the product, and a scene may show only what a caption says.',
+    screensLede:
+      'Real screens of your product. Every film shows these instead of redrawing the product, and a scene may show only what a caption says.',
     noScreens: 'No screens yet, so films draw the product from your site.',
     screenFile: 'Screen (PNG or JPEG)',
     screenName: 'Name',
