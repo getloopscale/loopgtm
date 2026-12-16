@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.64.0] - 2026-12-16
+
 ### Added
 
 - A trend check reads what is spreading this week in the project's field, from the week's news and the X posts with the most engagement, and keeps a brief where every trend cites two links it was read from, with the lines that are already overused and what people distrust. A promo video is planned on the week's brief, read again when it is older than seven days, and Scout can start it as the `trend-check` task (#300).
@@ -1263,7 +1265,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.63.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.64.0...develop
+[0.64.0]: https://github.com/getloopscale/loopgtm/compare/v0.63.0...v0.64.0
 [0.63.0]: https://github.com/getloopscale/loopgtm/compare/v0.62.2...v0.63.0
 [0.62.2]: https://github.com/getloopscale/loopgtm/compare/v0.62.1...v0.62.2
 [0.62.1]: https://github.com/getloopscale/loopgtm/compare/v0.62.0...v0.62.1
