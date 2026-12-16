@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.66.0] - 2026-12-16
+
 ### Added
 
 - A project's site can be a path under a host another project uses, such as `https://www.getloopscale.com/loopgtm/`: the crawl and the audit read the root sitemap and keep only the pages under the path, UTM tags go only on links under it, and the product's name comes from the path. Blog articles stay at the root of the host. Search Console and Cloudflare numbers still cover the whole host (#306).
@@ -1279,7 +1281,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.65.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.66.0...develop
+[0.66.0]: https://github.com/getloopscale/loopgtm/compare/v0.65.0...v0.66.0
 [0.65.0]: https://github.com/getloopscale/loopgtm/compare/v0.64.0...v0.65.0
 [0.64.0]: https://github.com/getloopscale/loopgtm/compare/v0.63.0...v0.64.0
 [0.63.0]: https://github.com/getloopscale/loopgtm/compare/v0.62.2...v0.63.0
