@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.67.0] - 2026-12-16
+
 ### Changed
 
 - A promo film shows the team's agents with their avatars whenever one of them appears; the studio gets each enabled agent's face, or the preset team's when the project has none yet (#309).
@@ -1287,7 +1289,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.66.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.67.0...develop
+[0.67.0]: https://github.com/getloopscale/loopgtm/compare/v0.66.0...v0.67.0
 [0.66.0]: https://github.com/getloopscale/loopgtm/compare/v0.65.0...v0.66.0
 [0.65.0]: https://github.com/getloopscale/loopgtm/compare/v0.64.0...v0.65.0
 [0.64.0]: https://github.com/getloopscale/loopgtm/compare/v0.63.0...v0.64.0
