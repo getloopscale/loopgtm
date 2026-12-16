@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react'
 
 import type { VideoView } from '../../shared/panel'
 import type { VideoApp } from '../../shared/video-app'
-import type { VideoScreenView } from '../../shared/video-screens'
+import { SCREEN_LANGUAGES, type VideoScreenView } from '../../shared/video-screens'
 import type { VideoVoice } from '../../shared/video-voice'
 import { ProjectScope } from '../components/ProjectScope'
 import { PageHeader, Quiet, STACK, Surface } from '../components/ui/Surface'
@@ -422,6 +422,7 @@ function FilmScreens({ base }: { base: string }) {
   const [file, setFile] = useState<File>()
   const [name, setName] = useState('')
   const [caption, setCaption] = useState('')
+  const [language, setLanguage] = useState('')
   const [note, setNote] = useState<string>()
 
   function add(event: FormEvent) {
@@ -433,6 +434,7 @@ function FilmScreens({ base }: { base: string }) {
         await post(`${base}/video-screens`, {
           name: name.trim(),
           caption: caption.trim(),
+          language: SCREEN_LANGUAGES.find((l) => l === language) ?? null,
           data: await readBase64(file),
         })
         setName('')
@@ -468,7 +470,12 @@ function FilmScreens({ base }: { base: string }) {
               alt={s.caption}
               className="w-full rounded border"
             />
-            <p className="font-medium">{s.name}</p>
+            <p className="font-medium">
+              {s.name}
+              <span className="ml-2 text-xs font-normal text-muted-foreground">
+                {s.language ? c.languages[s.language] : c.anyLanguage}
+              </span>
+            </p>
             <p className="text-muted-foreground">{s.caption}</p>
             <Button size="sm" variant="ghost" onClick={() => remove(s.id)}>
               {c.removeScreen(s.name)}
@@ -505,6 +512,22 @@ function FilmScreens({ base }: { base: string }) {
             onChange={(e) => setCaption(e.target.value)}
             className="mt-1 w-96"
           />
+        </label>
+        <label className="text-sm">
+          <span className="block">{c.screenLanguage}</span>
+          <select
+            aria-label={c.screenLanguage}
+            value={language}
+            onChange={(e) => setLanguage(e.target.value)}
+            className="mt-1 h-9 rounded-md border border-input bg-background px-2 text-sm"
+          >
+            <option value="">{c.anyLanguage}</option>
+            {SCREEN_LANGUAGES.map((l) => (
+              <option key={l} value={l}>
+                {c.languages[l]}
+              </option>
+            ))}
+          </select>
         </label>
         <Button type="submit" size="sm" disabled={!file}>
           {c.addScreen}

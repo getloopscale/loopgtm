@@ -1655,6 +1655,8 @@ export const ptBR: Copy = {
     screenFile: 'Tela (PNG ou JPEG)',
     screenName: 'Nome',
     screenCaption: 'O que ela mostra',
+    screenLanguage: 'Idioma do texto',
+    anyLanguage: 'Sem texto, ou qualquer filme',
     addScreen: 'Adicionar a tela',
     removeScreen: (name: string) => `Remover ${name}`,
     ctaLabel: 'Para onde o filme manda as pessoas',

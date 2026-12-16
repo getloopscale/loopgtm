@@ -355,7 +355,7 @@ export async function runMakeVideo(
         studioNote = `The studio needs the project's repository, so the render service made this video: ${repo.missing}`
       } else {
         try {
-          const screens = await filmScreens(db, project.id)
+          const screens = await filmScreens(db, project.id, project.language)
           return await filmInStudio({
             db,
             video,

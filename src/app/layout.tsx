@@ -39,6 +39,9 @@ function useTabSigns(count: number) {
   }, [count])
 }
 
+/** Where the film scenes live, outside the signed in panel. */
+export const FILM_PATH = '/film'
+
 export const HIDDEN_KEY = 'loopgtm.menu.hidden'
 
 /** Whether the owner hid the menu last time, kept in the browser. */
@@ -108,6 +111,9 @@ function Page({
 
 /** The frame of every page: the menu on the left, the bar on top, and the way to the login. */
 export default function RootLayout() {
+  const location = useLocation()
+  // A film scene is drawn with demo data for a recording: no menu, no sign in, no request.
+  if (location.pathname === FILM_PATH) return <Outlet />
   return (
     <CopyProvider>
       <Shell />

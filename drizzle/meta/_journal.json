@@ -470,6 +470,13 @@
       "when": 1797442993902,
       "tag": "0066_video_screens",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1797448617280,
+      "tag": "0067_video_screen_language",
+      "breakpoints": true
     }
   ]
 }

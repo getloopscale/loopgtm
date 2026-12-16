@@ -202,7 +202,7 @@ export function studioBrief(input: StudioInput, files: Record<string, string>): 
     ]),
     `\nRules:`,
     list([
-      'Real screens and words from this repository only. Never invent a number, customer, price or result. Every number on screen must be written the same way somewhere in this repository as it was cloned, and must never be presented as a result of the company or of a customer.',
+      'Real screens and words from this repository only. Never invent a number, customer, price or result. Every number on screen must be written the same way somewhere in this repository as it was cloned or on one of the real screens above, and must never be presented as a result of the company or of a customer. A screen whose caption says it shows demo data shows a made-up company: show it as the product at work, never as a customer or a result.',
       'No "sample data" or "example" label on screen. Nothing may imitate another brand.',
       'If you use HyperFrames, keep HYPERFRAMES_TELEMETRY=0 and DO_NOT_TRACK=1 and never run its usage, feedback or billing commands.',
       "Never push, open pull requests or call any service other than package registries and this product's own pages.",
