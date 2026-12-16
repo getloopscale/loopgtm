@@ -226,6 +226,25 @@ async function readPage(
 }
 
 /** Opens the page's Analytics > Posts tab and reads its table. */
+/** Reads the posts table of the page; runs inside the browser, so it uses nothing of the server. */
+export function tableInPage(): UpdatesTable {
+  // No named function inside: tsx keeps function names by wrapping them in a __name call, and
+  // the page has no __name. The cell texts are read inline for that reason.
+  const table = document.querySelector('main table')!
+  const header = [...table.querySelectorAll('tr:first-child th, thead th')].map((el) =>
+    (el instanceof HTMLElement ? el.innerText : (el.textContent ?? '')).replace(/\s+/g, ' ').trim(),
+  )
+  const rows = [...table.querySelectorAll('tbody tr')].map((tr) => ({
+    cells: [...tr.querySelectorAll('td, th')].map((el) =>
+      (el instanceof HTMLElement ? el.innerText : (el.textContent ?? ''))
+        .replace(/\s+/g, ' ')
+        .trim(),
+    ),
+    links: [...tr.querySelectorAll('a')].map((a) => a.href),
+  }))
+  return { header, rows }
+}
+
 export const scrapeUpdates: UpdatesScraper = async ({ endpoint, page }) => {
   const browser = await chromium.connectOverCDP(endpoint)
   try {
@@ -242,19 +261,7 @@ export const scrapeUpdates: UpdatesScraper = async ({ endpoint, page }) => {
           { cause: error },
         )
       }
-      return await tab.evaluate(() => {
-        const table = document.querySelector('main table')!
-        const text = (el: Element) =>
-          (el instanceof HTMLElement ? el.innerText : (el.textContent ?? ''))
-            .replace(/\s+/g, ' ')
-            .trim()
-        const header = [...table.querySelectorAll('tr:first-child th, thead th')].map(text)
-        const rows = [...table.querySelectorAll('tbody tr')].map((tr) => ({
-          cells: [...tr.querySelectorAll('td, th')].map(text),
-          links: [...tr.querySelectorAll('a')].map((a) => a.href),
-        }))
-        return { header, rows }
-      })
+      return await tab.evaluate(tableInPage)
     } finally {
       await tab.close()
     }

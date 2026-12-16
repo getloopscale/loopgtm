@@ -8,6 +8,15 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Changed
+
+- `ops/deploy/backup.sh` keeps the 5 newest backups taken before a deploy of each kind and deletes the older ones. They used to pile up, about 1.5 GB per deploy (#277).
+
+### Fixed
+
+- Release posts no longer stop when GitHub cannot find one of the followed repositories. The other repositories get their posts, and the run names the one that is private, renamed or deleted (#275).
+- The metrics of a LinkedIn company page are read again. Since they were added, reading the page failed every day with `__name is not defined` (#276).
+
 ## [0.61.0] - 2026-12-15
 
 ### Added
