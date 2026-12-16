@@ -51,7 +51,10 @@ export async function listScreens(db: Database, projectId: string): Promise<Vide
 export async function saveScreen(
   db: Database,
   projectId: string,
-  upload: Omit<VideoScreenUpload, 'language'> & { language?: ScreenLanguage | null },
+  upload: Omit<VideoScreenUpload, 'language' | 'words'> & {
+    language?: ScreenLanguage | null
+    words?: string | null
+  },
 ): Promise<VideoScreenView> {
   const bytes = Buffer.from(upload.data, 'base64')
   if (bytes.length > SCREEN_MAX_BYTES) {
@@ -67,6 +70,7 @@ export async function saveScreen(
     name: upload.name,
     caption: upload.caption,
     language: upload.language ?? null,
+    words: upload.words || null,
     mimeType,
     width,
     height,
@@ -106,7 +110,7 @@ export async function readScreen(db: Database, projectId: string, screenId: stri
   return row
 }
 
-export type FilmScreen = VideoScreenView & { bytes: Buffer }
+export type FilmScreen = VideoScreenView & { bytes: Buffer; words: string | null }
 
 /**
  * The screens a film in `language` may show, with their bytes, for the studio: those written in
@@ -119,7 +123,7 @@ export async function filmScreens(
 ): Promise<FilmScreen[]> {
   const written = SCREEN_LANGUAGES.find((l) => l === language)
   return db
-    .select({ ...VIEW, bytes: videoScreens.bytes })
+    .select({ ...VIEW, bytes: videoScreens.bytes, words: videoScreens.words })
     .from(videoScreens)
     .where(
       and(

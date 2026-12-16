@@ -116,7 +116,9 @@ def measure(repo, commit, video):
         raise StudioError("validate_demo.py did not report on the film")
     checks = report["checks"]
     onscreen = film_checks.read_onscreen(repo / OUT / "onscreen.json")
-    checks.append(film_checks.check_numbers(onscreen, repo, commit))
+    words = repo / STUDIO_DIR / "screens" / "words.txt"
+    shown = words.read_text() if words.exists() else ""
+    checks.append(film_checks.check_numbers(onscreen, repo, commit, shown))
     checks.append(film_checks.check_loudness(video))
     checks.append(film_checks.check_end_hold(video))
     for c in checks:

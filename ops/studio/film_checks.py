@@ -52,11 +52,14 @@ def read_onscreen(path):
     return items
 
 
-def check_numbers(onscreen, repo, commit):
-    """Fails when a number on screen is not written the same way in the repository at `commit`.
+def check_numbers(onscreen, repo, commit, shown=""):
+    """Fails when a number on screen is written neither in the repository at `commit` nor in `shown`.
 
     Searching the commit, not the working tree, keeps out every file the film's own tooling wrote.
+    `shown` is the text of the screens the owner approved: a number one of them shows, such as the
+    time of a message, is as much a fact of the source as a number in the repository.
     """
+    shown_numbers = set(numbers_in(shown))
     missing = []
     seen = []
     for item in onscreen:
@@ -64,6 +67,8 @@ def check_numbers(onscreen, repo, commit):
             if token in seen:
                 continue
             seen.append(token)
+            if token in shown_numbers:
+                continue
             found = run(["git", "-C", str(repo), "grep", "-q", "-F", "-e", token, commit])
             if found.returncode == 1:
                 missing.append(f'{token} (at {item["at"]:.1f} s)')
@@ -71,7 +76,7 @@ def check_numbers(onscreen, repo, commit):
                 raise RuntimeError(f"git grep failed for {token!r}: {found.stderr.strip()}")
     if missing:
         return check("numbers", "fail", "Not in the repository as written: " + ", ".join(missing))
-    return check("numbers", "pass", f"{len(seen)} numbers on screen, each one in the repository")
+    return check("numbers", "pass", f"{len(seen)} numbers on screen, each one in the repository or on an approved screen")
 
 
 def loudness(video):

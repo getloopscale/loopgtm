@@ -1288,6 +1288,8 @@ export const videoScreens = pgTable(
     caption: text('caption').notNull(),
     /** The language of the words on the screen; null when it has none, so any film may show it. */
     language: text('language').$type<ScreenLanguage>(),
+    /** The text the screen shows, so a number on it counts as a fact the film may show. */
+    words: text('words'),
     mimeType: text('mime_type').$type<'image/png' | 'image/jpeg'>().notNull(),
     width: integer('width').notNull(),
     height: integer('height').notNull(),

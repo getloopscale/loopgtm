@@ -152,6 +152,22 @@ describe('studioBrief', () => {
     expect(text).toContain('never redraw, retype, translate or restyle a screen')
   })
 
+  it('writes the text of the screens for the numbers check, and nothing for screens without text', () => {
+    const shot = { caption: 'A screen.', mimeType: 'image/png', width: 10, height: 10 }
+    const files = studioFiles(
+      input({
+        screens: [
+          { ...shot, name: 'meeting', bytes: new Uint8Array([1]), words: 'Gauge 06:01' },
+          { ...shot, name: 'logo', bytes: new Uint8Array([2]) },
+        ],
+      }),
+    )
+
+    expect(Buffer.from(files['screens/words.txt']!, 'base64').toString()).toBe(
+      '## meeting\nGauge 06:01',
+    )
+  })
+
   it('carries the kit imagery bans', () => {
     expect(brief()).toContain('Never in a picture: robots, isometric 3D.')
   })
