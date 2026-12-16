@@ -172,6 +172,24 @@ describe.skipIf(!url)('GitHub repositories of a project in Postgres', () => {
     ])
   })
 
+  it('writes about at most 3 releases a run, even when one monorepo tags many packages at once', async () => {
+    const queued: string[] = []
+    const queue: typeof queueSocialPosts = async (_db, _id, channel, deps) => {
+      queued.push(`${deps.release!.tag} ${channel}`)
+      return 1
+    }
+    const packages = ['a', 'b', 'c', 'd', 'e'].map((name, i) =>
+      release(20 + i, daysAgo(1), { tag_name: `pkg-${name}@0.2.0`, name: `pkg-${name}@0.2.0` }),
+    )
+    const api = fakeApi({ releases: async () => packages })
+
+    await runReleasePosts(project, ctx(), { api, now, queue })
+    expect(new Set(queued.map((q) => q.split(' ')[0])).size).toBe(3)
+
+    await runReleasePosts(project, ctx(), { api, now, queue })
+    expect(new Set(queued.map((q) => q.split(' ')[0])).size).toBe(5)
+  })
+
   it('keeps writing about the other repositories when GitHub cannot find one', async () => {
     await followRepos(db, project, ['acme/gone'])
     const queue: typeof queueSocialPosts = (database, id, channel, deps) =>
