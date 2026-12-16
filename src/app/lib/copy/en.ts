@@ -1639,6 +1639,8 @@ export const en = {
     screenFile: 'Screen (PNG or JPEG)',
     screenName: 'Name',
     screenCaption: 'What it shows',
+    screenLanguage: 'Language of its words',
+    anyLanguage: 'No words, or any film',
     addScreen: 'Add the screen',
     removeScreen: (name: string) => `Remove ${name}`,
     ctaLabel: 'Where the film sends people',

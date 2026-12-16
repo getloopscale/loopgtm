@@ -74,7 +74,7 @@ function whenOf(iso: string, language: string, now = new Date()) {
 }
 
 /** One bot in the team list: its face, name, newest message and the replies not read yet. */
-function TeamMember({
+export function TeamMember({
   bot,
   open,
   working,

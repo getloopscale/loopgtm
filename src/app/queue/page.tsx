@@ -344,7 +344,7 @@ function MeetingActionCard({ entry }: { entry: QueueEntry }) {
 }
 
 /** A card waiting for the owner: approve it, edit its text in place, or skip it with a reason. */
-function WaitingCard({
+export function WaitingCard({
   entry,
   onDecide,
 }: {

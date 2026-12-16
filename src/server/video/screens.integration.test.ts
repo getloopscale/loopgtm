@@ -60,7 +60,21 @@ describe.skipIf(!url)('the real screens a film uses', () => {
       width: 80,
       height: 60,
     })
-    expect((await filmScreens(db, projectId))[0]!.bytes.length).toBe(screen!.size)
+    expect((await filmScreens(db, projectId, 'en'))[0]!.bytes.length).toBe(screen!.size)
+  })
+
+  it('gives a film the screens in its own language and those with no language', async () => {
+    const data = await png(20, 20)
+    const caption = 'A scene of the panel drawn with demo data.'
+    await saveScreen(db, projectId, { name: 'team-en', caption, language: 'en', data })
+    await saveScreen(db, projectId, { name: 'team-pt', caption, language: 'pt-BR', data })
+    await saveScreen(db, projectId, { name: 'logo-only', caption, data })
+
+    const names = (await filmScreens(db, projectId, 'pt-BR')).map((s) => s.name)
+
+    expect(names).toContain('team-pt')
+    expect(names).toContain('logo-only')
+    expect(names).not.toContain('team-en')
   })
 
   it('refuses a file that is not a PNG or JPEG, whatever it is called', async () => {

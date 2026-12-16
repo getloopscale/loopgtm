@@ -29,6 +29,7 @@ import type { RoutineDestination } from '../bots/routine-delivery'
 import type { MmmResultView } from '../../shared/panel'
 import type { WeekStep, WeekSummary } from '../../shared/week'
 import type { VideoVoice } from '../../shared/video-voice'
+import type { ScreenLanguage } from '../../shared/video-screens'
 import type {
   ActionKickoff,
   ActionOutcome,
@@ -1285,6 +1286,8 @@ export const videoScreens = pgTable(
       .references(() => projects.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
     caption: text('caption').notNull(),
+    /** The language of the words on the screen; null when it has none, so any film may show it. */
+    language: text('language').$type<ScreenLanguage>(),
     mimeType: text('mime_type').$type<'image/png' | 'image/jpeg'>().notNull(),
     width: integer('width').notNull(),
     height: integer('height').notNull(),

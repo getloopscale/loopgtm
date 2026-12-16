@@ -39,8 +39,16 @@ const Context = createContext<CopyState>({
  * language yet. The language changes at once, with no request for the page's data: only the text is
  * looked up again.
  */
-export function CopyProvider({ children }: { children: ReactNode }) {
-  const [language, set] = useState<Language>(detectLanguage)
+export function CopyProvider({
+  children,
+  fixed,
+}: {
+  children: ReactNode
+  /** A language that holds whatever the owner chose, as a film scene asks for one. */
+  fixed?: Language
+}) {
+  const [chosen, set] = useState<Language>(detectLanguage)
+  const language = fixed ?? chosen
   const value = useMemo<CopyState>(
     () => ({
       t: DICTIONARIES[language],
