@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Changed
+
+- A meeting shows each bot with its avatar instead of the first letter of its name; a bot that was deleted keeps the letter (#315).
+
 ## [0.68.0] - 2026-12-16
 
 ### Added
