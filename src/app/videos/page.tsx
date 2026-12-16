@@ -1,14 +1,16 @@
 import { Button, Input } from '@getloopscale/ui'
-import { Download, Film, Mic, MonitorSmartphone } from 'lucide-react'
+import { Download, Film, Image as ImageIcon, Mic, MonitorSmartphone } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 
 import type { VideoView } from '../../shared/panel'
 import type { VideoApp } from '../../shared/video-app'
+import type { VideoScreenView } from '../../shared/video-screens'
 import type { VideoVoice } from '../../shared/video-voice'
 import { ProjectScope } from '../components/ProjectScope'
 import { PageHeader, Quiet, STACK, Surface } from '../components/ui/Surface'
-import { post, put } from '../lib/api'
+import { del, post, put } from '../lib/api'
 import { useCopy } from '../lib/copy'
+import { readBase64 } from '../lib/files'
 import { useResource } from '../lib/live'
 
 const fileUrl = (base: string, id: string, ratio: string, download = false) =>
@@ -412,6 +414,111 @@ function ProjectVideos({ projectId }: { projectId: string }) {
   )
 }
 
+/** The real screens the films must use, with what each one shows. */
+function FilmScreens({ base }: { base: string }) {
+  const { t } = useCopy()
+  const c = t.videos
+  const screens = useResource<VideoScreenView[]>(`${base}/video-screens`)
+  const [file, setFile] = useState<File>()
+  const [name, setName] = useState('')
+  const [caption, setCaption] = useState('')
+  const [note, setNote] = useState<string>()
+
+  function add(event: FormEvent) {
+    event.preventDefault()
+    if (!file) return
+    setNote(undefined)
+    void (async () => {
+      try {
+        await post(`${base}/video-screens`, {
+          name: name.trim(),
+          caption: caption.trim(),
+          data: await readBase64(file),
+        })
+        setName('')
+        setCaption('')
+        setFile(undefined)
+        await screens.reload()
+      } catch (e) {
+        setNote(e instanceof Error ? e.message : String(e))
+      }
+    })()
+  }
+
+  function remove(id: string) {
+    void (async () => {
+      try {
+        await del(`${base}/video-screens/${id}`)
+        await screens.reload()
+      } catch (e) {
+        setNote(e instanceof Error ? e.message : String(e))
+      }
+    })()
+  }
+
+  const list = screens.data ?? []
+  return (
+    <Surface title={c.screensHeading} icon={ImageIcon} lede={c.screensLede} padded>
+      {screens.data && list.length === 0 ? <Quiet>{c.noScreens}</Quiet> : null}
+      <ul className="grid gap-3 md:grid-cols-3">
+        {list.map((s) => (
+          <li key={s.id} className="space-y-1 text-sm">
+            <img
+              src={`${base}/video-screens/${s.id}`}
+              alt={s.caption}
+              className="w-full rounded border"
+            />
+            <p className="font-medium">{s.name}</p>
+            <p className="text-muted-foreground">{s.caption}</p>
+            <Button size="sm" variant="ghost" onClick={() => remove(s.id)}>
+              {c.removeScreen(s.name)}
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <form onSubmit={add} className="flex flex-wrap items-end gap-2">
+        <label className="text-sm">
+          <span className="block">{c.screenFile}</span>
+          <input
+            aria-label={c.screenFile}
+            type="file"
+            accept="image/png,image/jpeg"
+            onChange={(e) => setFile(e.target.files?.[0])}
+            className="mt-1 text-sm"
+          />
+        </label>
+        <label className="text-sm">
+          <span className="block">{c.screenName}</span>
+          <Input
+            aria-label={c.screenName}
+            value={name}
+            placeholder="slack-approval-card"
+            onChange={(e) => setName(e.target.value)}
+            className="mt-1 w-56"
+          />
+        </label>
+        <label className="text-sm">
+          <span className="block">{c.screenCaption}</span>
+          <Input
+            aria-label={c.screenCaption}
+            value={caption}
+            onChange={(e) => setCaption(e.target.value)}
+            className="mt-1 w-96"
+          />
+        </label>
+        <Button type="submit" size="sm" disabled={!file}>
+          {c.addScreen}
+        </Button>
+      </form>
+      {note ? (
+        <p role="alert" className="text-sm text-destructive">
+          {note}
+        </p>
+      ) : null}
+    </Surface>
+  )
+}
+
 export default function VideosPage() {
   const { t } = useCopy()
   return (
@@ -421,6 +528,7 @@ export default function VideosPage() {
         {({ project }) => (
           <div key={project.id} className={STACK}>
             <ProjectVideos projectId={project.id} />
+            <FilmScreens base={`/api/projects/${project.id}`} />
             <Narration base={`/api/projects/${project.id}`} />
             <AppToFilm base={`/api/projects/${project.id}`} />
           </div>

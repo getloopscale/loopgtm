@@ -1273,6 +1273,29 @@ export const brandAssets = pgTable(
 )
 
 /**
+ * A real screen of the product the owner approved for films: the studio shows these instead of
+ * redrawing the product, and the caption is a fact the planner may build a scene on.
+ */
+export const videoScreens = pgTable(
+  'video_screens',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    caption: text('caption').notNull(),
+    mimeType: text('mime_type').$type<'image/png' | 'image/jpeg'>().notNull(),
+    width: integer('width').notNull(),
+    height: integer('height').notNull(),
+    size: integer('size').notNull(),
+    bytes: bytea('bytes').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('video_screens_name_idx').on(t.projectId, t.name)],
+)
+
+/**
  * A meeting of bots on one project: the pack of numbers read before any model call, a round of
  * turns per stage, and the ranked actions the convener closed with. At most one is active per
  * project, which the partial unique index answers, as `week_runs` does.

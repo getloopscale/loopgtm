@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- The Videos page keeps a library of real product screens for films, each with what it shows: the studio must use them for every product screen, large, with a cursor and a push-in, and never redraw one, and the film planner may build a scene only on what a caption says (#PR).
+
 ## [0.67.0] - 2026-12-16
 
 ### Changed

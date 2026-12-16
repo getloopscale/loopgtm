@@ -15,6 +15,7 @@ import type { GitHubRepo } from '../publishers/github'
 import type { PlanStory } from '../story/plan'
 import { withTeamRules } from '../team/rules'
 import { reviewWarnings, type StillReview } from './review'
+import type { FilmScreen } from './screens'
 import { studioAvatars } from './studio-avatars'
 import {
   STUDIO_MODEL,
@@ -50,6 +51,8 @@ type FilmOptions = {
     language: string
     videoCtaUrl: string | null
   }
+  /** The real screens the owner approved, which the film must use for the product. */
+  screens?: FilmScreen[]
   kit: BrandKit
   strategy: string
   /** What the story of the film is planned from and checked against. */
@@ -153,6 +156,7 @@ export async function filmInStudio(o: FilmOptions): Promise<string> {
     fonts,
     logos,
     avatars,
+    screens: o.screens ?? [],
   }
   const files = studioFiles(input)
   const brief = await withTeamRules(o.db, o.project.id, studioBrief(input, files))
