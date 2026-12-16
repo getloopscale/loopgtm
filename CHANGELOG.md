@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.62.0] - 2026-12-16
+
 ### Added
 
 - More than one X account can be connected. Connecting while signed in to another account on x.com keeps the first connection and adds that account beside it. A bot whose browser profile is that account then posts through its API, videos included, and its posts are measured with the others (#287).
@@ -1238,7 +1240,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.61.3...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.62.0...develop
+[0.62.0]: https://github.com/getloopscale/loopgtm/compare/v0.61.3...v0.62.0
 [0.61.3]: https://github.com/getloopscale/loopgtm/compare/v0.61.2...v0.61.3
 [0.61.2]: https://github.com/getloopscale/loopgtm/compare/v0.61.1...v0.61.2
 [0.61.1]: https://github.com/getloopscale/loopgtm/compare/v0.61.0...v0.61.1
