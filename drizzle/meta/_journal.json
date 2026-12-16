@@ -456,6 +456,13 @@
       "when": 1797434331865,
       "tag": "0064_trend_briefs",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1797434879586,
+      "tag": "0065_video_cta_url",
+      "breakpoints": true
     }
   ]
 }

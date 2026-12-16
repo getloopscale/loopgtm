@@ -309,6 +309,49 @@ function Narration({ base }: { base: string }) {
   )
 }
 
+function CallToAction({ base }: { base: string }) {
+  const { t } = useCopy()
+  const c = t.videos
+  const saved = useResource<{ ctaUrl: string | null }>(`${base}/video-cta`)
+  const [url, setUrl] = useState<string>()
+  const [note, setNote] = useState<string>()
+  const value = url ?? saved.data?.ctaUrl ?? ''
+
+  function save(event: FormEvent) {
+    event.preventDefault()
+    setNote(undefined)
+    void (async () => {
+      try {
+        await put(`${base}/video-cta`, { ctaUrl: value.trim() || null })
+        setNote(c.ctaSaved)
+      } catch (e) {
+        setNote(e instanceof Error ? e.message : String(e))
+      }
+    })()
+  }
+
+  return (
+    <form onSubmit={save} className="flex flex-wrap items-end gap-2">
+      <label className="text-sm">
+        <span className="block">{c.ctaLabel}</span>
+        <Input
+          aria-label={c.ctaLabel}
+          type="url"
+          value={value}
+          placeholder="https://"
+          onChange={(e) => setUrl(e.target.value)}
+          className="mt-1 w-72"
+        />
+        <span className="mt-1 block text-xs text-muted-foreground">{c.ctaHint}</span>
+      </label>
+      <Button type="submit" size="sm" variant="secondary">
+        {c.ctaSave}
+      </Button>
+      {note ? <p className="text-sm">{note}</p> : null}
+    </form>
+  )
+}
+
 function ProjectVideos({ projectId }: { projectId: string }) {
   const { t } = useCopy()
   const c = t.videos
@@ -364,6 +407,7 @@ function ProjectVideos({ projectId }: { projectId: string }) {
           {message}
         </p>
       ) : null}
+      <CallToAction base={base} />
     </Surface>
   )
 }

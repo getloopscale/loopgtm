@@ -8,6 +8,16 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.65.0] - 2026-12-16
+
+### Added
+
+- The Videos page sets where a promo film sends people at the end, such as the waitlist; the studio and the script close on it, and the site stays the default (#303).
+
+### Changed
+
+- A promo film is planned as marketing: the planner writes three concepts on different copywriting frameworks (problem-agitate-solve, before-after-bridge, old game and new game, hook-story-offer, a series episode), each with three hooks, and a judge scores hook, distinctness, trend, proof and offer before the best one goes to the studio. The film opens on the chosen hook word for word and may exaggerate a feeling, never a fact; posts keep their calm tone (#303).
+
 ## [0.64.0] - 2026-12-16
 
 ### Added
@@ -1265,7 +1275,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.64.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.65.0...develop
+[0.65.0]: https://github.com/getloopscale/loopgtm/compare/v0.64.0...v0.65.0
 [0.64.0]: https://github.com/getloopscale/loopgtm/compare/v0.63.0...v0.64.0
 [0.63.0]: https://github.com/getloopscale/loopgtm/compare/v0.62.2...v0.63.0
 [0.62.2]: https://github.com/getloopscale/loopgtm/compare/v0.62.1...v0.62.2

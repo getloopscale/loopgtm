@@ -1632,6 +1632,10 @@ export const en = {
     languages: { 'pt-BR': 'Brazilian Portuguese', en: 'English' },
     persona: 'For',
     download: (ratio: string) => `Download ${ratio}`,
+    ctaLabel: 'Where the film sends people',
+    ctaHint: 'Such as your waitlist. Empty ends the film on your site.',
+    ctaSave: 'Save the address',
+    ctaSaved: 'Saved.',
     appHeading: 'Film your app',
     appLede:
       'Besides the site, the video agent can film your product signed in. It only opens pages and scrolls: it never clicks, types or saves anything.',

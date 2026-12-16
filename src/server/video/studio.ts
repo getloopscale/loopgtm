@@ -10,10 +10,10 @@
 import { ModalClient } from 'modal'
 import { z } from 'zod'
 import type { BrandKit } from '../../shared/brand'
-import type { Story } from '../../shared/story'
+import type { FilmPlan } from '../../shared/film-plan'
 import { shapesToSvg } from '../brand/symbols'
 import { storyMethod } from '../story/method'
-import { storyLines } from '../story/review'
+import { planLines } from '../story/plan'
 import { symbolPalette } from '../writer/cover'
 import type { RenderCheck } from './renderer'
 import { storedModalToken, type ModalToken } from './studio-token'
@@ -42,10 +42,11 @@ export type StudioFont = {
 export type StudioLogo = { bytes: Uint8Array; mimeType: string }
 
 export type StudioInput = {
-  project: { name: string; siteUrl: string; language: string }
+  /** `ctaUrl` is where the film sends people; null ends on the site. */
+  project: { name: string; siteUrl: string; language: string; ctaUrl: string | null }
   topic: string | null
-  /** The story the film tells, planned and reviewed before the studio starts. */
-  story: Story
+  /** The concept the film is directed from, judged and reviewed before the studio starts. */
+  plan: FilmPlan
   /** The project's marketing strategy, with its personas; the studio reads it for the story. */
   strategy: string
   kit: BrandKit
@@ -109,6 +110,13 @@ function paletteLine(mode: string, c: BrandKit['colors']['light']) {
   return `${mode}: background ${c.background}, surface ${c.surface}, line ${c.line}, text ${c.text}, muted ${c.textMuted}, accent ${c.accent}, accent fill ${c.accentFill}, on accent ${c.onAccent}.`
 }
 
+/** Where the end card sends people: the call to action, else the site, without www. */
+function ctaAddress(project: StudioInput['project']): string {
+  const url = new URL(project.ctaUrl ?? project.siteUrl)
+  const host = url.hostname.replace(/^www\./, '')
+  return project.ctaUrl ? `${host}${url.pathname === '/' ? '' : url.pathname}${url.hash}` : host
+}
+
 /**
  * The brief Codex directs from. It is the brief of the film the owner approved on 2026-12-14,
  * with the project's own brand, story and words in place of LoopScale's.
@@ -141,16 +149,16 @@ export function studioBrief(input: StudioInput, files: Record<string, string>): 
       'Moves are short and decided: quick eased moves to start an action, a short settle, a still hold when something must be read. No bounce, elastic, spin, orbit, word-by-word pop, particles or lens effects.',
       'Sound is restrained: an original instrumental score with small dry sounds on the strokes, key presses and results; no cinematic risers or booms, no voice.',
     ]),
-    `\nThe story this film tells, already agreed; direct this one and no other:\n${storyLines(input.story)}`,
+    `\nThe concept this film tells, already judged and agreed; direct this one and no other:\n${planLines(input.plan)}`,
     `\n${storyMethod('film')}`,
     `\nHow the film tells it:`,
     list([
       'Follow one concrete case end to end, the way a user meets the product, instead of listing features. The same names and ids stay recognisable from one step to the next.',
-      'Timing: the pain in the first 3 s, worse by about 15 s, the turn by about 20 s, the plan in three steps with the real product until about 40 s, the obstacle and how the product solves it until about 52 s, then relief and proof, then the offer.',
+      `Timing: the hook "${input.plan.hook}" and the brand are on screen in the first 3 s, word for word, then follow the beats above with their seconds.`,
       'The opening may stage the pain (a clock, a waiting prompt, an empty reply) without the product. A staged scene is never presented as a result or as a customer.',
       'Pick one discovery and direct attention to it. Hold each readable result about 1 to 1.2 s. Essential text is at least 44 px in the 1080 px frame; check it at phone size.',
       'Fill the vertical frame: scale screens, symbols and words so the frame reads as balanced, and keep the top 220 px and bottom 380 px free of essential text (the feed covers them).',
-      `End with 2.5 to 3 s of a fully still card: the logo, the call to action the site itself uses, and ${new URL(project.siteUrl).hostname.replace(/^www\./, '')}.`,
+      `End with 2.5 to 3 s of a fully still card: the logo, the call to action, and ${ctaAddress(project)}.`,
       `60 to 75 seconds, 1080x1920, 30 fps. On-screen text in ${language}.`,
     ]),
     `\nRules:`,

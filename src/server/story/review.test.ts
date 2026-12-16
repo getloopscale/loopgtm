@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { storyOf, storySchema } from '../../shared/story'
 
-import { storyPlanner } from './plan'
 import { problemsOf, reviewPrompt, verdictSchema, writeReviewed, type StoryPiece } from './review'
 import { STORY } from './story-fixture'
 
@@ -74,27 +73,5 @@ describe('writing with a reviewer', () => {
     const done = await writeReviewed({ write, piece, review: async () => ['Still no proof.'] })
     expect(done.problems).toEqual(['Still no proof.'])
     expect(write).toHaveBeenCalledTimes(2)
-  })
-})
-
-describe('planning the story of a film', () => {
-  const input = {
-    project: { id: 'p', name: 'Acme', language: 'en' },
-    topic: 'Deploys',
-    sources: 'Deploys take 40 seconds.',
-  }
-
-  it('plans again with what the reviewer sent back', async () => {
-    const better = { ...STORY, reader: 'A founder with no engineers' }
-    const write = vi.fn(async ({ message }: { message: string }) =>
-      message.includes('Too generic.') ? better : STORY,
-    )
-    const review = async (p: StoryPiece) => (p.story === better ? [] : ['Too generic.'])
-    expect(await storyPlanner({ write, review })(input)).toEqual(better)
-  })
-
-  it('throws what was wrong after two refusals, before the studio starts', async () => {
-    const plan = storyPlanner({ write: async () => STORY, review: async () => ['No pain named.'] })
-    await expect(plan(input)).rejects.toThrow('No pain named.')
   })
 })

@@ -21,7 +21,7 @@ import type { RenderCheck, Renderer } from './renderer'
 import type { StillReview } from './review'
 import { StudioError, type Studio, type StudioResult } from './studio'
 import type { ModelImage } from '../models/run'
-import { acceptsStory, STORY } from '../story/story-fixture'
+import { acceptsStory, PLAN, STORY } from '../story/story-fixture'
 
 const url = process.env.DATABASE_URL
 
@@ -50,7 +50,7 @@ const TRENDS =
   '### Trend brief, read 2026-12-16\n- Agents with a life of their own: teams of agents holding meetings.'
 const story = {
   reviewStory: acceptsStory,
-  planStory: async () => STORY,
+  planStory: async () => PLAN,
   trends: async () => TRENDS,
 }
 
@@ -204,6 +204,34 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
     })
 
     expect(message).toContain(TRENDS)
+  })
+
+  it('closes the script on the project call to action', async () => {
+    await db
+      .update(schema.projects)
+      .set({ videoCtaUrl: 'https://acme.example/#waitlist' })
+      .where(eq(schema.projects.id, project))
+    const video = await queueVideo(db, { projectId: project }, async () => {})
+    let system = ''
+    try {
+      await runMakeVideo(video.id, ctx(), {
+        ...story,
+        review: passing,
+        renderer: fakeRenderer(),
+        write: async (p) => {
+          system = p.system
+          return script
+        },
+        dir,
+      })
+    } finally {
+      await db
+        .update(schema.projects)
+        .set({ videoCtaUrl: null })
+        .where(eq(schema.projects.id, project))
+    }
+
+    expect(system).toContain('The close sends the viewer to https://acme.example/#waitlist.')
   })
 
   it('queues one version per language, each with its own job', async () => {
@@ -989,7 +1017,7 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
 
       it("plans the film's story with the week's trend brief among its sources", async () => {
         const video = await kitVideo()
-        const planStory = vi.fn(async (_input: { sources: string }) => STORY)
+        const planStory = vi.fn(async (_input: { sources: string }) => PLAN)
 
         await runMakeVideo(video.id, ctx(), {
           ...story,
@@ -1002,6 +1030,29 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
         })
 
         expect(planStory.mock.calls[0]![0].sources).toContain(TRENDS)
+      })
+
+      it('plans the film toward the project call to action and keeps the plan on the video', async () => {
+        const video = await kitVideo()
+        await db
+          .update(schema.projects)
+          .set({ videoCtaUrl: 'https://acme.example/#waitlist' })
+          .where(eq(schema.projects.id, video.projectId))
+        const planStory = vi.fn(async (_input: { ctaUrl: string }) => PLAN)
+
+        await runMakeVideo(video.id, ctx(), {
+          ...story,
+          planStory,
+          review: passing,
+          renderer: fakeRenderer(),
+          dir,
+          studio: studioWith(async () => film()),
+          siteRepo,
+        })
+
+        expect(planStory.mock.calls[0]![0].ctaUrl).toBe('https://acme.example/#waitlist')
+        const [row] = await db.select().from(schema.videos).where(eq(schema.videos.id, video.id))
+        expect(row!.script).toEqual(PLAN)
       })
 
       it('clones the base branch of the project repository with its token', async () => {
