@@ -69,6 +69,18 @@ class NumbersInTheRepository(unittest.TestCase):
         result = film_checks.check_numbers([{"at": 3, "text": "Refunded $49.00"}], self.repo, self.commit)
         self.assertEqual(result["status"], "pass")
 
+    def test_passes_a_number_shown_on_an_approved_screen(self):
+        result = film_checks.check_numbers(
+            [{"at": 20, "text": "Gauge 06:01"}], self.repo, self.commit, shown="Gauge 06:01 Signups 13 27"
+        )
+        self.assertEqual(result["status"], "pass")
+
+    def test_fails_on_a_number_neither_the_repository_nor_a_screen_holds(self):
+        result = film_checks.check_numbers(
+            [{"at": 4, "text": "Up 18%"}], self.repo, self.commit, shown="Gauge 06:01"
+        )
+        self.assertEqual(result["status"], "fail")
+
     def test_fails_on_a_number_only_a_file_written_after_the_commit_holds(self):
         (self.repo / "film.json").write_text("Saved 999 hours")
         result = film_checks.check_numbers([{"at": 7.5, "text": "Saved 999 hours"}], self.repo, self.commit)

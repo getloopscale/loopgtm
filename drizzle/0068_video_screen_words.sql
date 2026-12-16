@@ -1,0 +1,1 @@
+ALTER TABLE "video_screens" ADD COLUMN "words" text;
