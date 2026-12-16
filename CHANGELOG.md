@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Fixed
+
+- The metrics of a LinkedIn company page are read: the reader now scrolls the analytics page, because LinkedIn adds the posts table only once it comes into view (#276).
+
 ## [0.61.2] - 2026-12-16
 
 ### Fixed
