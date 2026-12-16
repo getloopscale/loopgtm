@@ -6,15 +6,7 @@ import { getDb } from '../db'
 import { projects } from '../db/schema'
 import { memberLogin, ownerOnly, signedIn } from '../panel/policy'
 import { memberRoles } from '../team/store'
-
-/** The site's origin with a trailing slash: one project per site, whatever path the owner typed. */
-export function siteOrigin(url: string): string {
-  const parsed = new URL(url)
-  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-    throw new Error(`A project site must be an http(s) URL, got ${parsed.protocol}`)
-  }
-  return `${parsed.origin}/`
-}
+import { projectSite } from '../../shared/site'
 
 /** The projects this person may open, each with their role on it: all of them for the owner. */
 export const GET = route()
@@ -35,7 +27,7 @@ export const POST = route()
   .handler(async ({ body, ctx }) => {
     const [project] = await getDb()
       .insert(projects)
-      .values({ name: body.name, siteUrl: siteOrigin(body.siteUrl) })
+      .values({ name: body.name, siteUrl: projectSite(body.siteUrl) })
       .onConflictDoNothing()
       .returning()
     if (!project) {

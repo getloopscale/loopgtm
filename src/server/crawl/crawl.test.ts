@@ -179,6 +179,23 @@ describe('crawlSite', () => {
     expect(store.rows.size).toBe(4)
   })
 
+  it('crawls only the pages under the path of a product that shares its host', async () => {
+    const product = `${SITE}loopgtm/`
+    const store = new MemoryStore()
+    const { fetch } = fakeFetch({
+      [`${SITE}robots.txt`]: { body: 'User-agent: *\n' },
+      [`${SITE}sitemap.xml`]: {
+        body: sitemap([SITE, `${SITE}pricing`, product, `${product}setup/`, `${SITE}loopgtm-old/`]),
+      },
+      [product]: { body: page('LoopGTM') },
+      [`${product}setup/`]: { body: page('Setup') },
+    })
+
+    await crawlSite({ projectId: 'p', siteUrl: product, fetch, store })
+
+    expect([...store.rows.keys()].sort()).toEqual([product, `${product}setup/`])
+  })
+
   it('fails loudly when the site has no readable sitemap', async () => {
     const { fetch } = fakeFetch({ [`${SITE}robots.txt`]: { body: '' } })
     await expect(

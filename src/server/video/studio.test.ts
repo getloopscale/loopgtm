@@ -93,8 +93,8 @@ describe('studioBrief', () => {
     return studioBrief(i, studioFiles(i))
   }
 
-  it('ends on the site address without www or a path when the project has no call to action', () => {
-    expect(brief()).toContain('the logo, the call to action, and acme.dev.')
+  it('ends on the site address without www, with its path, when the project has no call to action', () => {
+    expect(brief()).toContain('the logo, the call to action, and acme.dev/pricing.')
   })
 
   it('ends on the call to action of the project, such as its waitlist', () => {

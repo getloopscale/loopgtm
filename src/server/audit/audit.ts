@@ -1,6 +1,7 @@
 import { load } from 'cheerio'
 
 import { sitemapPages, type FetchPage } from '../crawl/crawl'
+import { inSite } from '../../shared/site'
 
 export type FindingKind =
   | 'bad_status'
@@ -173,7 +174,6 @@ function duplicates(
  */
 export async function auditSite(args: { siteUrl: string; fetch: FetchPage }) {
   const { siteUrl, fetch } = args
-  const origin = new URL(siteUrl).origin
   const urls = await sitemapPages(siteUrl, fetch)
   const inSitemap = new Set(urls)
   const audited = await inBatches(urls, (u) => auditPage(fetch, u))
@@ -292,7 +292,7 @@ export async function auditSite(args: { siteUrl: string; fetch: FetchPage }) {
           fix: `Point the link to ${link} at a page that exists, or remove it.`,
         })
       } else if (
-        new URL(link).origin === origin &&
+        inSite(siteUrl, link) &&
         !inSitemap.has(link) &&
         status === 200 &&
         !reportedOutside.has(link)

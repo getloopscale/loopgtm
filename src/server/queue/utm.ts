@@ -3,18 +3,16 @@
  * came from the post is counted under its channel (`utm_source` is what the waiting list keeps).
  * Links elsewhere, and links the owner already tagged, stay as written.
  */
+import { inSite } from '../../shared/site'
 
 const LINK = /https?:\/\/[^\s<>()[\]"']+/g
 /** Punctuation that ends a sentence rather than the link. */
 const TRAILING = /[.,;:!?]+$/
 
-const bareHost = (host: string) => host.toLowerCase().replace(/^www\./, '')
-
 export function tagLinks(
   body: string,
   opts: { site: string; channel: string; cardId: string },
 ): string {
-  const siteHost = bareHost(new URL(opts.site).hostname)
   return body.replace(LINK, (match) => {
     const tail = TRAILING.exec(match)?.[0] ?? ''
     const link = tail ? match.slice(0, -tail.length) : match
@@ -24,7 +22,7 @@ export function tagLinks(
     } catch {
       return match
     }
-    if (bareHost(url.hostname) !== siteHost || url.searchParams.has('utm_source')) return match
+    if (!inSite(opts.site, link) || url.searchParams.has('utm_source')) return match
     url.searchParams.append('utm_source', opts.channel)
     url.searchParams.append('utm_medium', 'social')
     url.searchParams.append('utm_campaign', 'loopgtm')
