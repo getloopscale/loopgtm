@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.61.2] - 2026-12-16
+
 ### Fixed
 
 - A release that tags many packages of one repository at once gives at most 3 release posts a run, as other releases do. The others follow in the next runs. One run had queued 10 nearly identical posts (#280).
@@ -1226,7 +1228,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.61.1...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.61.2...develop
+[0.61.2]: https://github.com/getloopscale/loopgtm/compare/v0.61.1...v0.61.2
 [0.61.1]: https://github.com/getloopscale/loopgtm/compare/v0.61.0...v0.61.1
 [0.61.0]: https://github.com/getloopscale/loopgtm/compare/v0.60.5...v0.61.0
 [0.60.5]: https://github.com/getloopscale/loopgtm/compare/v0.60.4...v0.60.5
