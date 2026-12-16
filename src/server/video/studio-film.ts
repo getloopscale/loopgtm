@@ -42,7 +42,13 @@ export type Reviewer = (input: {
 type FilmOptions = {
   db: Database
   video: { id: string; topic: string | null }
-  project: { id: string; name: string; siteUrl: string; language: string }
+  project: {
+    id: string
+    name: string
+    siteUrl: string
+    language: string
+    videoCtaUrl: string | null
+  }
   kit: BrandKit
   strategy: string
   /** What the story of the film is planned from and checked against. */
@@ -129,15 +135,16 @@ export function kitReviewPrompt(kit: BrandKit, stills: { at: number }[]) {
 export async function filmInStudio(o: FilmOptions): Promise<string> {
   const { fonts, logos } = await kitFiles(o.db, o.project.id, o.kit)
   await o.extendLease(LEASE_SECONDS)
-  const story = await o.planStory({
+  const plan = await o.planStory({
     project: o.project,
     topic: o.video.topic,
     sources: o.storySources,
+    ctaUrl: o.project.videoCtaUrl ?? o.project.siteUrl,
     signal: o.signal,
   })
   const input: StudioInput = {
-    story,
-    project: o.project,
+    plan,
+    project: { ...o.project, ctaUrl: o.project.videoCtaUrl },
     topic: o.video.topic,
     strategy: o.strategy,
     kit: o.kit,
@@ -203,7 +210,15 @@ export async function filmInStudio(o: FilmOptions): Promise<string> {
   const title = o.video.topic ?? `${o.project.name} film`
   await o.db
     .update(videos)
-    .set({ state: 'ready', title, brief, variants, error: null, updatedAt: new Date() })
+    .set({
+      state: 'ready',
+      title,
+      brief,
+      script: plan,
+      variants,
+      error: null,
+      updatedAt: new Date(),
+    })
     .where(eq(videos.id, o.video.id))
   return `The studio made "${title}" in 9:16 (${Math.round(result.seconds)} s).`
 }

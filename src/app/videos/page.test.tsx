@@ -71,6 +71,10 @@ function serve(
     if (url === '/api/projects/p1/video-voice' && !init?.method) return Response.json(voice)
     if (url === '/api/projects/p1/video-voice' && init?.method === 'PUT')
       return Response.json(JSON.parse(String(init.body)))
+    if (url === '/api/projects/p1/video-cta' && !init?.method)
+      return Response.json({ ctaUrl: null })
+    if (url === '/api/projects/p1/video-cta' && init?.method === 'PUT')
+      return Response.json(JSON.parse(String(init.body)))
     if (url === '/api/projects/p1/videos' && !init?.method) return Response.json(videos)
     if (url === '/api/projects/p1/videos' && init?.method === 'POST')
       return Response.json({ id: 'v3', state: 'making' })
@@ -113,6 +117,25 @@ describe('the videos page', () => {
     expect(within(portuguese).getByText(t.languages['pt-BR'])).toBeTruthy()
     const english = screen.getByRole('article', { name: 'Agent online in English' })
     expect(within(english).getByText(t.languages.en)).toBeTruthy()
+  })
+
+  it('saves where the film sends people, such as the waitlist', async () => {
+    const fetch = serve([])
+    mount()
+    fireEvent.change(await screen.findByLabelText(t.ctaLabel), {
+      target: { value: 'https://x.test/#waitlist' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: t.ctaSave }))
+
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith(
+        '/api/projects/p1/video-cta',
+        expect.objectContaining({
+          method: 'PUT',
+          body: JSON.stringify({ ctaUrl: 'https://x.test/#waitlist' }),
+        }),
+      ),
+    )
   })
 
   it('says why a video failed', async () => {

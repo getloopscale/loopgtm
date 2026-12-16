@@ -1648,6 +1648,10 @@ export const ptBR: Copy = {
     languages: { 'pt-BR': 'Português (Brasil)', en: 'Inglês' },
     persona: 'Para',
     download: (ratio: string) => `Baixar ${ratio}`,
+    ctaLabel: 'Para onde o filme manda as pessoas',
+    ctaHint: 'Como a sua lista de espera. Vazio termina o filme no seu site.',
+    ctaSave: 'Salvar o endereço',
+    ctaSaved: 'Salvo.',
     appHeading: 'Filmar o seu app',
     appLede:
       'Além do site, o agente de vídeo pode filmar o seu produto logado. Ele só abre páginas e rola a tela: nunca clica, digita ou salva nada.',

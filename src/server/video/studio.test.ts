@@ -10,7 +10,7 @@ import {
   type StudioInput,
   type StudioResult,
 } from './studio'
-import { STORY } from '../story/story-fixture'
+import { PLAN } from '../story/story-fixture'
 
 const deploy: BrandSymbol = {
   name: 'deploy',
@@ -22,9 +22,14 @@ const deploy: BrandSymbol = {
 
 function input(over: Partial<StudioInput> = {}): StudioInput {
   return {
-    project: { name: 'Acme', siteUrl: 'https://www.acme.dev/pricing', language: 'en' },
+    project: {
+      name: 'Acme',
+      siteUrl: 'https://www.acme.dev/pricing',
+      language: 'en',
+      ctaUrl: null,
+    },
     topic: null,
-    story: STORY,
+    plan: PLAN,
     strategy: 'Persona: a developer with an agent on a laptop.',
     kit: testKit({
       symbols: [deploy],
@@ -88,8 +93,27 @@ describe('studioBrief', () => {
     return studioBrief(i, studioFiles(i))
   }
 
-  it('ends on the site address without www or a path', () => {
-    expect(brief()).toContain('the call to action the site itself uses, and acme.dev.')
+  it('ends on the site address without www or a path when the project has no call to action', () => {
+    expect(brief()).toContain('the logo, the call to action, and acme.dev.')
+  })
+
+  it('ends on the call to action of the project, such as its waitlist', () => {
+    const waitlist = brief({
+      project: {
+        name: 'Acme',
+        siteUrl: 'https://www.acme.dev/',
+        language: 'en',
+        ctaUrl: 'https://www.acme.dev/#waitlist',
+      },
+    })
+
+    expect(waitlist).toContain('the logo, the call to action, and acme.dev#waitlist.')
+  })
+
+  it('opens on the hook the judge picked, word for word', () => {
+    expect(brief()).toContain(
+      `Timing: the hook "${PLAN.hook}" and the brand are on screen in the first 3 s`,
+    )
   })
 
   it('carries the kit imagery bans', () => {
@@ -101,7 +125,9 @@ describe('studioBrief', () => {
   })
 
   it('asks for on-screen text in the project language', () => {
-    const pt = brief({ project: { name: 'Acme', siteUrl: 'https://acme.dev', language: 'pt-BR' } })
+    const pt = brief({
+      project: { name: 'Acme', siteUrl: 'https://acme.dev', language: 'pt-BR', ctaUrl: null },
+    })
 
     expect(pt).toContain('On-screen text in Brazilian Portuguese.')
   })
