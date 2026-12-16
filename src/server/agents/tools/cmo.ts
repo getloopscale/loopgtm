@@ -8,7 +8,7 @@ import { geoHistory } from '../../geo/store'
 import { topNews } from '../../news/store'
 import { rankHistory } from '../../ranks/store'
 import { brandChatTools } from '../../brand/tools'
-import { queueVideo } from '../../video/make'
+import { queueVideoVersions } from '../../video/make'
 import { queueArticle } from '../../writer/run'
 import { CodeFixError, queueCodeFix } from '../../codefix/store'
 import { listProjects, pendingCards, readDocument, searchPages } from '../../cmo/knowledge'
@@ -277,14 +277,15 @@ export const fixTool = tool('fix_with_pull_request')
 
 export const makeVideoTool = tool('make_video')
   .describe(
-    "Make a short video for TikTok and Instagram Reels from screenshots of the project's own site: the video agent writes the script and renders it in 9:16, 1:1 and 16:9. It takes a few minutes; the files show on the Videos page, ready to download. Nothing is posted.",
+    "Make a short video for TikTok and Instagram Reels from screenshots of the project's own site, in two versions, Brazilian Portuguese and English: the video agent writes each script and renders it in 9:16, 1:1 and 16:9. It takes a few minutes; the files show on the Videos page, ready to download. Nothing is posted.",
   )
   .input(z.object({ projectId, topic: z.string().min(3).max(300).optional() }))
   .execute(async ({ projectId, topic }) => {
-    const row = await queueVideo(getDb(), { projectId, topic }, async (videoId) => {
+    const made = await queueVideoVersions(getDb(), { projectId, topic }, async (videoId) => {
       await jobBackend().enqueue({ name: 'make-video', input: { videoId } })
     })
-    return `Making the video (id ${row.id}). It takes a few minutes and then shows on the Videos page.`
+    const ids = made.map((v) => `${v.language} ${v.id}`).join(', ')
+    return `Making the video in Brazilian Portuguese and English (${ids}). It takes a few minutes and then shows on the Videos page.`
   })
   .build()
 

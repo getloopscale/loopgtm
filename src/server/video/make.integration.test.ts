@@ -16,7 +16,7 @@ import type { Database } from '../db'
 import * as schema from '../db/schema'
 import { BrandFontError } from '../images/brand-style'
 import type { Shot, VideoScript } from './composition'
-import { VideoQualityError, queueVideo, runMakeVideo } from './make'
+import { VideoQualityError, queueVideo, queueVideoVersions, runMakeVideo } from './make'
 import type { RenderCheck, Renderer } from './renderer'
 import type { StillReview } from './review'
 import { StudioError, type Studio, type StudioResult } from './studio'
@@ -181,6 +181,40 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
     expect(html).toContain('<b>without running servers</b>')
     expect(html).toContain(siteHost)
     expect(await readFile(join(dir, video.id, '16x9', 'shot-2.png'), 'utf8')).toBe('png')
+  })
+
+  it('queues one version per language, each with its own job', async () => {
+    const enqueue = vi.fn(async () => {})
+
+    const made = await queueVideoVersions(
+      db,
+      { projectId: project, topic: 'going online' },
+      enqueue,
+    )
+
+    expect(made.map((v) => [v.language, v.topic])).toEqual([
+      ['pt-BR', 'going online'],
+      ['en', 'going online'],
+    ])
+    expect(enqueue.mock.calls).toEqual(made.map((v) => [v.id]))
+  })
+
+  it("writes a version in its own language, not the project's", async () => {
+    const video = await queueVideo(db, { projectId: project, language: 'pt-BR' }, async () => {})
+    let prompt = ''
+    await runMakeVideo(video.id, ctx(), {
+      ...story,
+      review: passing,
+      renderer: fakeRenderer(),
+      write: async (p) => {
+        prompt = `${p.system}\n${p.message}`
+        return script
+      },
+      dir,
+    })
+
+    expect(prompt).toContain('in Brazilian Portuguese')
+    expect(prompt).not.toContain('in English')
   })
 
   it('leaves every ratio its sound cues, so a video with no narration still has a score', async () => {

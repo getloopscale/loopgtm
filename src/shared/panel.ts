@@ -571,6 +571,8 @@ export type VideoView = {
   id: string
   state: 'making' | 'ready' | 'failed'
   topic: string | null
+  /** The language of this version; null on videos made before versions. */
+  language: 'en' | 'pt-BR' | null
   title: string | null
   persona: string | null
   brief: string | null

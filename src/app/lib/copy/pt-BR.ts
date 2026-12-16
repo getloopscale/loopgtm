@@ -1645,6 +1645,7 @@ export const ptBR: Copy = {
     making: 'Fazendo o vídeo. Leva alguns minutos.',
     failed: 'Não foi possível fazer o vídeo',
     untitled: 'Vídeo',
+    languages: { 'pt-BR': 'Português (Brasil)', en: 'Inglês' },
     persona: 'Para',
     download: (ratio: string) => `Baixar ${ratio}`,
     appHeading: 'Filmar o seu app',

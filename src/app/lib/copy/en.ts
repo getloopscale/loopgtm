@@ -1629,6 +1629,7 @@ export const en = {
     making: 'Making the video. It takes a few minutes.',
     failed: 'The video could not be made',
     untitled: 'Video',
+    languages: { 'pt-BR': 'Brazilian Portuguese', en: 'English' },
     persona: 'For',
     download: (ratio: string) => `Download ${ratio}`,
     appHeading: 'Film your app',
