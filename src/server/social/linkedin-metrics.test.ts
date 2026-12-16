@@ -1,6 +1,7 @@
+import { transformSync } from 'esbuild'
 import { describe, expect, it } from 'vitest'
 
-import { matchPosts, readUpdatesTable, type UpdatesTable } from './linkedin-metrics'
+import { matchPosts, readUpdatesTable, tableInPage, type UpdatesTable } from './linkedin-metrics'
 
 /** The table of the page's Analytics > Posts tab, as read on 2026-12-14 in Portuguese. */
 const TABLE: UpdatesTable = {
@@ -170,5 +171,16 @@ describe('finding the card of each post', () => {
     const twins = [...posts, { ...posts[1]!, ids: ['9'] }]
     const cards = [{ id: 'c3', url: '', body: 'Cortamos o deploy pela metade, de novo' }]
     expect(matchPosts(cards, twins)).toEqual([])
+  })
+})
+
+describe('the function that reads the table inside the page', () => {
+  it('needs no helper of the server, as production compiles it keeping function names', () => {
+    // tsx, which runs the server, compiles with keepNames: a named function inside becomes a
+    // call to __name, which the browser page does not have.
+    // Playwright sends the function's source to the page, so only its body has to stand alone.
+    const source = tableInPage.toString().replace(/^function \w+/, 'function')
+    const { code } = transformSync(`(${source})`, { keepNames: true })
+    expect(code).not.toContain('__name')
   })
 })
