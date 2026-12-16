@@ -8,6 +8,12 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Changed
+
+- A promo film shows the team's agents with their avatars whenever one of them appears; the studio gets each enabled agent's face, or the preset team's when the project has none yet (#PR).
+- The film planner plans again, with the judge's note, when the best concept scores under 21 of 25 or its hook under 4 of 5; after three rounds the best honest concept goes to the studio (#PR).
+- The studio captures the product's real screens in Chrome, including an interactive demo, instead of redrawing them as text cards (#PR).
+
 ## [0.66.0] - 2026-12-16
 
 ### Added

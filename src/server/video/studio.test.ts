@@ -116,6 +116,22 @@ describe('studioBrief', () => {
     )
   })
 
+  it('gives the studio each agent avatar and asks for it whenever the agent appears', () => {
+    const i = input({
+      avatars: [{ handle: 'quill', name: 'Quill', role: 'content', svg: '<svg/>' }],
+    })
+    const files = studioFiles(i)
+
+    expect(files['avatars/quill.svg']).toBe(Buffer.from('<svg/>').toString('base64'))
+    expect(studioBrief(i, files)).toContain('Quill (content): .loopgtm-studio/avatars/quill.svg')
+  })
+
+  it('asks for the real screens of the site, captured in Chrome, never redrawn', () => {
+    expect(brief()).toContain(
+      'Real screens are captured, never redrawn. Open https://www.acme.dev/pricing in the installed Google Chrome',
+    )
+  })
+
   it('carries the kit imagery bans', () => {
     expect(brief()).toContain('Never in a picture: robots, isometric 3D.')
   })

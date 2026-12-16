@@ -48,7 +48,7 @@ describe('planning a promo film', () => {
   it('writes the concepts toward the call to action, on the trend brief', async () => {
     const write = vi.fn(async (_p: { system: string; message: string }) => ({ concepts }))
 
-    await storyPlanner({ write, judge: async () => scored([9, 8, 7]), review: async () => [] })(
+    await storyPlanner({ write, judge: async () => scored([24, 8, 7]), review: async () => [] })(
       input,
     )
 
@@ -59,7 +59,7 @@ describe('planning a promo film', () => {
   })
 
   it('gives the judge all three concepts with their hooks', async () => {
-    const judge = vi.fn(async (_p: { system: string; message: string }) => scored([9, 8, 7]))
+    const judge = vi.fn(async (_p: { system: string; message: string }) => scored([24, 8, 7]))
 
     await storyPlanner({ write: async () => ({ concepts }), judge, review: async () => [] })(input)
 
@@ -75,15 +75,38 @@ describe('planning a promo film', () => {
     const review = async (p: StoryPiece) =>
       p.text.includes('problem-agitate-solve') ? ['Too generic.'] : []
 
-    const plan = await storyPlanner({ write, judge: async () => scored([9, 8, 7]), review })(input)
+    const plan = await storyPlanner({ write, judge: async () => scored([24, 8, 7]), review })(input)
 
     expect(plan.concept.framework).toBe('series-episode')
   })
 
-  it('throws what was wrong after two refusals, before the studio starts', async () => {
+  it('plans again with the judge note when the best concept would not stop a scroll', async () => {
+    const write = vi.fn(async (_p: { system: string; message: string }) => ({ concepts }))
+    const rounds = [scored([16, 9, 8]), scored([24, 9, 8])]
+    const judge = async () => rounds.shift()!
+
+    const plan = await storyPlanner({ write, judge, review: async () => [] })(input)
+
+    expect(plan.score).toBe(24)
+    expect(write.mock.calls[1]![0].message).toContain('The judge said: note 1')
+  })
+
+  it('settles for the best honest concept after three weak rounds', async () => {
+    const rounds = [scored([12, 9, 8]), scored([18, 9, 8]), scored([15, 9, 8])]
+
+    const plan = await storyPlanner({
+      write: async () => ({ concepts }),
+      judge: async () => rounds.shift()!,
+      review: async () => [],
+    })(input)
+
+    expect(plan.score).toBe(18)
+  })
+
+  it('throws what was wrong when every round is refused, before the studio starts', async () => {
     const plan = storyPlanner({
       write: async () => ({ concepts }),
-      judge: async () => scored([9, 8, 7]),
+      judge: async () => scored([24, 8, 7]),
       review: async () => ['The proof is not in the sources.'],
     })
 
