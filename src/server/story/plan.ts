@@ -41,6 +41,7 @@ const COPYWRITING = [
   '- hook-story-offer: one hook, one short story of a single case, one offer.',
   "- series-episode: episode 1 of a series with recurring characters, such as a product's named agents, ending on a twist the viewer wants to see continue.",
   'Value: make the viewer feel the result they want, believe it is likely (a real screen), and see that it takes little time and little effort from them.',
+  "When the product's own agents appear, they are characters with names and faces: say which agent does what on screen, since each one is shown with its avatar.",
   'Hooks: the brand and the promise are on screen in the first 3 seconds. A hook is a person and a conflict, or a surprising result, never a feature list. Borrow the phrases of the trend brief when they fit; never reuse a line the brief calls overused. Write three hooks of different kinds: a contrarian claim, a result first, a scene in the first person.',
   'Ride a trend of the brief only where the product truly does what the trend is about; otherwise write "none".',
 ]
@@ -113,6 +114,7 @@ export function bestConcept(concepts: readonly FilmConcept[], scores: ConceptSco
   return {
     concept,
     hook: concept.hooks[best.bestHook - 1] ?? concept.hooks[0]!,
+    hookScore: best.hook,
     score: total(best),
     note: best.note,
   }
@@ -130,6 +132,25 @@ export function planLines(plan: FilmPlan): string {
   ].join('\n')
 }
 
+/** Rounds of concepts before the planner settles for the best honest one, or gives up. */
+const PLAN_TRIES = 3
+/** The bar a concept clears to go to the studio at once: 21 of 25, and a hook of 4 or 5. */
+const SELLS = { total: 21, hook: 4 }
+
+const sells = (plan: FilmPlan) => plan.score >= SELLS.total && plan.hookScore >= SELLS.hook
+
+/** What the next round is told when the best concept is honest but would not stop a scroll. */
+function sharperRequest(plan: FilmPlan): string {
+  return [
+    '',
+    '## The last round did not sell enough',
+    `The best concept scored ${plan.score} of 25 with a hook of ${plan.hookScore} of 5; the bar is ${SELLS.total} and ${SELLS.hook}.`,
+    `Its hook was: ${plan.hook}`,
+    `The judge said: ${plan.note}`,
+    'Write three new concepts with sharper hooks: a person and a conflict, or a surprising result, in the first 3 seconds.',
+  ].join('\n')
+}
+
 type Deps = {
   write?: (prompt: Prompt) => Promise<{ concepts: FilmConcept[] }>
   judge?: (prompt: Prompt) => Promise<ConceptScores>
@@ -138,8 +159,9 @@ type Deps = {
 
 /**
  * The plan of a promo film: three concepts on different frameworks, judged as marketing, and the
- * best one accepted by the honesty reviewer. A plan sent back is planned once more with what was
- * wrong; a second refusal throws, with what was wrong.
+ * best one accepted by the honesty reviewer. A refused plan is planned again with what was wrong,
+ * and an honest one under the selling bar is planned again with the judge's note; after three rounds
+ * the best honest plan goes, and with none the last refusal throws.
  */
 export function storyPlanner(deps: Deps = {}): PlanStory {
   return async ({ project, topic, sources, ctaUrl, signal }) => {
@@ -182,7 +204,8 @@ export function storyPlanner(deps: Deps = {}): PlanStory {
     const prompt = writePrompt(project, topic, sources, ctaUrl)
     let feedback = ''
     let problems: string[] = []
-    for (let tries = 0; tries < 2; tries++) {
+    let honest: FilmPlan | undefined
+    for (let tries = 0; tries < PLAN_TRIES; tries++) {
       const { concepts } = await write({
         ...prompt,
         message: feedback ? `${prompt.message}\n${feedback}` : prompt.message,
@@ -195,9 +218,15 @@ export function storyPlanner(deps: Deps = {}): PlanStory {
         story: plan.concept.story,
         sources: prompt.message,
       })
-      if (problems.length === 0) return plan
-      feedback = rewriteRequest(text, problems)
+      if (problems.length > 0) {
+        feedback = rewriteRequest(text, problems)
+        continue
+      }
+      if (sells(plan)) return plan
+      if (!honest || plan.score > honest.score) honest = plan
+      feedback = sharperRequest(plan)
     }
+    if (honest) return honest
     throw new StoryRefusedError(problems)
   }
 }

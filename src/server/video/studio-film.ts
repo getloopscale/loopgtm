@@ -15,6 +15,7 @@ import type { GitHubRepo } from '../publishers/github'
 import type { PlanStory } from '../story/plan'
 import { withTeamRules } from '../team/rules'
 import { reviewWarnings, type StillReview } from './review'
+import { studioAvatars } from './studio-avatars'
 import {
   STUDIO_MODEL,
   StudioError,
@@ -111,12 +112,12 @@ export function kitReviewPrompt(kit: BrandKit, stills: { at: number }[]) {
     'glow',
     'glass',
     'cards floating with soft shadows',
-    'a picture that is neither a symbol of the kit nor a real screen of the product',
+    'a picture that is neither a symbol of the kit, an avatar of one of the agents, nor a real screen of the product',
   ]
   const system = [
     'You are the video agent of LoopGTM, checking a finished vertical marketing film against its brand kit. Each attached image is a still of the film at the time given.',
     `The brand never shows: ${banned.join('; ')}.`,
-    'Hand-drawn symbols, flat colour grounds, real screens shown flat, drawn underlines, circles and arrows are the brand on purpose: never report them.',
+    'Hand-drawn symbols, the flat round avatars of the agents, flat colour grounds, real screens shown flat, drawn underlines, circles and arrows are the brand on purpose: never report them.',
     'Report only a still that shows something the brand never shows, naming the still and what it shows. Answer "ok" with no problems when no still does, which is the usual answer. The film is finished, so the fix is what the next film should do instead.',
     'Finish by calling submit_result.',
   ].join('\n')
@@ -142,6 +143,7 @@ export async function filmInStudio(o: FilmOptions): Promise<string> {
     ctaUrl: o.project.videoCtaUrl ?? o.project.siteUrl,
     signal: o.signal,
   })
+  const avatars = await studioAvatars(o.db, o.project.id)
   const input: StudioInput = {
     plan,
     project: { ...o.project, ctaUrl: o.project.videoCtaUrl },
@@ -150,6 +152,7 @@ export async function filmInStudio(o: FilmOptions): Promise<string> {
     kit: o.kit,
     fonts,
     logos,
+    avatars,
   }
   const files = studioFiles(input)
   const brief = await withTeamRules(o.db, o.project.id, studioBrief(input, files))

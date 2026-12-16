@@ -36,6 +36,7 @@ export const CONCEPT: FilmConcept = {
 export const PLAN: FilmPlan = {
   concept: CONCEPT,
   hook: CONCEPT.hooks[0]!,
+  hookScore: 4,
   score: 21,
   note: 'Show the push sooner.',
 }
