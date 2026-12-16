@@ -1,8 +1,8 @@
 /**
- * X posts of a bot whose browser profile is signed in to an account other than the one the X API
- * is connected to, such as Herald on @loopscaledevs. The API posts as one account only, so these
- * go out from the bot's Chrome: the first post from the compose box, the rest of the thread as
- * replies under it, at a person's typing pace. Cards of the API's own account keep the API.
+ * X posts of a bot whose browser profile is signed in to an account the X API is not connected to.
+ * These go out from the bot's Chrome: the first post from the compose box, the rest of the thread
+ * as replies under it, at a person's typing pace. Cards of a connected account keep the API: the
+ * first connection, or the bot's own account when it is connected beside it (`xOtherAccounts`).
  */
 import { and, eq } from 'drizzle-orm'
 import { chromium, type Page } from 'playwright-core'
@@ -12,7 +12,7 @@ import { BrowserBusyError, type BrowserService } from '../browser/service'
 import type { Database } from '../db'
 import { bots } from '../db/schema'
 import { PublishError, type Publisher } from '../queue/publish'
-import { xPostingProfile } from './accounts'
+import { xOwnConnection, xPostingProfile } from './accounts'
 import {
   browserReplier,
   checkWall,
@@ -35,6 +35,10 @@ export type XAccountPublisherDeps = {
   api: Publisher
   /** The user name the API posts as, or null when X is not connected. */
   apiAccount: () => Promise<string | null>
+  /** The X accounts connected beside the first one; none when left out. */
+  otherAccounts?: () => string[]
+  /** The X API publisher of one of `otherAccounts`. */
+  apiAs?: (account: string) => Publisher
   post?: BrowserPoster
   reply?: BrowserReplier
 }
@@ -55,9 +59,15 @@ export function xAccountPublisher(deps: XAccountPublisherDeps): Publisher {
       .from(bots)
       .where(and(eq(bots.projectId, card.projectId), eq(bots.handle, card.agent)))
     if (!bot) return deps.api(card)
+    const others = deps.otherAccounts?.() ?? []
+    const own = xOwnConnection(bot, others)
+    if (own) {
+      if (!deps.apiAs) throw refused(`@${own} is connected, but this publisher cannot post as it`)
+      return deps.apiAs(own)(card)
+    }
     let profile: string | null
     try {
-      profile = await xPostingProfile(bot, deps.apiAccount)
+      profile = await xPostingProfile(bot, deps.apiAccount, others)
     } catch (error) {
       throw refused(
         `Could not read which account the X API posts as, so nothing was sent: ${error instanceof Error ? error.message : String(error)}`,

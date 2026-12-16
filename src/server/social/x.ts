@@ -9,10 +9,13 @@
  * went out, and only a post proven absent counts as not created.
  */
 import { createHash, randomBytes } from 'node:crypto'
+import { existsSync, readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
+import { dirname } from 'node:path'
 
 import { generateOAuthState, verifyOAuthState } from 'loopzero/server/auth'
 import {
+  authFilePath,
   persistOAuthTokens,
   readStoredOAuth,
   type CredentialStoreConfig,
@@ -26,7 +29,8 @@ import { uploadCardMedia, type XMediaDeps } from './x-media'
 import { ownPosts } from './x-posts'
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>
-type Deps = { env?: NodeJS.ProcessEnv; fetch?: Fetch; now?: () => number }
+/** `account` names an X account connected beside the first one; without it, the first one. */
+type Deps = { env?: NodeJS.ProcessEnv; fetch?: Fetch; now?: () => number; account?: string }
 
 export const X_STORE: CredentialStoreConfig = {
   home: homedir(),
@@ -34,6 +38,29 @@ export const X_STORE: CredentialStoreConfig = {
   fileName: 'x.json',
   homeEnvVar: 'LOOPZERO_AUTH_HOME',
 }
+
+/**
+ * The credential file of an X account. The first account connected keeps `x.json`; each other one,
+ * such as a bot's own account, gets `x-<user name>.json` beside it, so connecting it never replaces
+ * the first.
+ */
+export function xStoreOf(account?: string): CredentialStoreConfig {
+  return account ? { ...X_STORE, fileName: `x-${account}.json` } : X_STORE
+}
+
+const OTHER_FILE = /^x-([a-z0-9_]{1,15})\.json$/
+
+/** The user names of the X accounts connected beside the first one, read from their files. */
+export function xOtherAccounts(env: NodeJS.ProcessEnv = process.env): string[] {
+  const dir = dirname(authFilePath(X_STORE, env))
+  if (!existsSync(dir)) return []
+  return readdirSync(dir)
+    .flatMap((file) => OTHER_FILE.exec(file)?.[1] ?? [])
+    .sort()
+}
+
+/** The account named in `deps`, said for a message: the first one has no name here. */
+const named = (deps: Deps) => (deps.account ? `@${deps.account}` : 'X')
 
 export const X_STATE_COOKIE = 'loopgtm_x_state'
 const CALLBACK = '/api/connect/x/callback'
@@ -175,8 +202,15 @@ export async function finishXConnect(request: Request, deps: Deps = {}): Promise
     const me = await fetch(`${API}/users/me`, {
       headers: { authorization: `Bearer ${answer.access_token}` },
     })
-    const { data } = (await me.json().catch(() => ({}))) as { data?: { id?: string } }
-    if (!me.ok || !data?.id) throw new Error(`X users/me failed: HTTP ${me.status}`)
+    const { data } = (await me.json().catch(() => ({}))) as {
+      data?: { id?: string; username?: string }
+    }
+    if (!me.ok || !data?.id || !data.username) {
+      throw new Error(`X users/me failed: HTTP ${me.status}`)
+    }
+    // The first account, or that same one again, keeps x.json; any other goes beside it.
+    const first = readStoredOAuth(X_STORE, env)?.account_id
+    const store = !first || first === data.id ? X_STORE : xStoreOf(data.username.toLowerCase())
     persistOAuthTokens(
       'x',
       {
@@ -185,7 +219,7 @@ export async function finishXConnect(request: Request, deps: Deps = {}): Promise
         expires: now() + (answer.expires_in ?? 0) * 1000,
         accountId: data.id,
       },
-      X_STORE,
+      store,
       env,
     )
   } catch (error) {
@@ -202,8 +236,12 @@ export function xConnected(env: NodeJS.ProcessEnv = process.env): boolean {
 
 export class XNotConnectedError extends Error {
   override readonly name = 'XNotConnectedError'
-  constructor() {
-    super('X is not connected: connect it on the Setup page')
+  constructor(account?: string) {
+    super(
+      account
+        ? `The X account @${account} is not connected: connect it on the Setup page while signed in to it on x.com`
+        : 'X is not connected: connect it on the Setup page',
+    )
   }
 }
 
@@ -242,17 +280,18 @@ export async function xApiAccount(deps: Deps = {}): Promise<string | null> {
  */
 const refreshing = new Map<string, Promise<string>>()
 
-/** A fresh access token for the owner's X account, refreshed and written back near expiry. */
+/** A fresh access token for an X account, refreshed and written back near expiry. */
 export async function xAccessToken(deps: Deps = {}): Promise<string> {
   const env = deps.env ?? process.env
   const now = deps.now ?? Date.now
-  const stored = readStoredOAuth(X_STORE, env)
-  if (!stored) throw new XNotConnectedError()
+  const store = xStoreOf(deps.account)
+  const stored = readStoredOAuth(store, env)
+  if (!stored) throw new XNotConnectedError(deps.account)
   if (stored.expires - SKEW_MS > now()) return stored.access
   // An expired token with nothing to refresh it is a connection that has to be made again.
   const { refresh: refreshWith } = stored
-  if (refreshWith === undefined) throw new XNotConnectedError()
-  const key = env.LOOPZERO_AUTH_HOME ?? X_STORE.home
+  if (refreshWith === undefined) throw new XNotConnectedError(deps.account)
+  const key = authFilePath(store, env)
   const pending = refreshing.get(key)
   if (pending) return pending
   const refresh = refreshToken({ ...stored, refresh: refreshWith }, deps).finally(() =>
@@ -287,7 +326,7 @@ async function refreshToken(
       expires: now() + (answer.expires_in ?? 0) * 1000,
       ...(stored.account_id ? { accountId: stored.account_id } : {}),
     },
-    X_STORE,
+    xStoreOf(deps.account),
     env,
   )
   return answer.access_token
@@ -402,17 +441,20 @@ export function xPublisher(deps: Deps & Pick<XMediaDeps, 'load' | 'sleep'> = {})
       const refused = error instanceof XTokenError && [400, 401].includes(error.status)
       throw new PublishError(
         refused
-          ? `${(error as Error).message}: connect X again on the Setup page`
+          ? `${(error as Error).message}: connect ${named(deps)} again on the Setup page`
           : `X token refresh failed: ${(error as Error).message}`,
         { created: false, retryable: !refused },
       )
     }
-    const accountId = readStoredOAuth(X_STORE, env)?.account_id
+    const accountId = readStoredOAuth(xStoreOf(deps.account), env)?.account_id
     if (!accountId) {
-      throw new PublishError('The stored X account has no id: connect X again on the Setup page', {
-        created: false,
-        retryable: false,
-      })
+      throw new PublishError(
+        `The stored X account has no id: connect ${named(deps)} again on the Setup page`,
+        {
+          created: false,
+          retryable: false,
+        },
+      )
     }
     const article = card.payload?.article
     if (typeof article === 'string' && card.attempt === 1) {

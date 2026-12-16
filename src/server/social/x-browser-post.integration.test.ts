@@ -132,6 +132,31 @@ describe.skipIf(!url)('posting on X from the account of the bot that wrote the c
     expect(calls).toEqual([])
   })
 
+  it("posts through the API of the bot's own account when that account is connected too", async () => {
+    api.mockClear()
+    const { service, calls } = fakeService()
+    const post = vi.fn<BrowserPoster>()
+    const own = vi.fn<Publisher>(async () => ({ externalUrl: 'https://x.com/i/status/7' }))
+    const apiAs = vi.fn((_account: string) => own)
+
+    const result = await xAccountPublisher({
+      db,
+      service,
+      api,
+      apiAccount: async () => 'acme',
+      otherAccounts: () => ['acmedevs'],
+      apiAs,
+      post,
+    })(card({ media: [{ url: 'https://cdn.example/film.mp4', alt: 'The release film' }] }))
+
+    expect(result).toEqual({ externalUrl: 'https://x.com/i/status/7' })
+    expect(apiAs).toHaveBeenCalledWith('acmedevs')
+    expect(own).toHaveBeenCalledOnce()
+    expect(api).not.toHaveBeenCalled()
+    expect(post).not.toHaveBeenCalled()
+    expect(calls).toEqual([])
+  })
+
   it('keeps the API for a bot that only browses X as another account', async () => {
     api.mockClear()
     const { service, calls } = fakeService()

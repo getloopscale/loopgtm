@@ -6,11 +6,18 @@ import { linkedinPageUrl } from '../../shared/linkedin-page'
 import type { PublishingAccount, PublishingAccountsView } from '../../shared/panel'
 import type { Database } from '../db'
 import { articles, bots, drafts, projects } from '../db/schema'
-import { linkedinPostingProfile, xPostingProfile, type ApiAccount } from './accounts'
+import {
+  linkedinPostingProfile,
+  xOwnConnection,
+  xPostingProfile,
+  type ApiAccount,
+} from './accounts'
 import { XTokenError } from './x'
 
 export type PublishingAccountsDeps = {
   apiAccount: ApiAccount
+  /** The X accounts connected beside the first one; none when left out. */
+  otherAccounts?: string[]
   xConnected: boolean
   linkedinConnected: boolean
   /** Whether a browser profile still holds its sign-in; null when this instance has no browser. */
@@ -114,12 +121,23 @@ export async function publishingAccounts(
 
   const accounts: PublishingAccount[] = []
 
-  const xProfileOf = async (bot: Bot | undefined) => (bot ? xPostingProfile(bot, apiAccount) : null)
+  const others = deps.otherAccounts ?? []
+  const xProfileOf = async (bot: Bot | undefined) =>
+    bot ? xPostingProfile(bot, apiAccount, others) : null
+  const ownOf = (bot: Bot | undefined) => (bot ? xOwnConnection(bot, others) : undefined)
   const connectionPosters: Use[] = []
+  // The credential files belong to the instance; a project lists those its own bots sign in to.
+  const ownPosters = new Map<string, Use[]>(
+    others
+      .filter((account) => team.some((bot) => bot.browserProfile === `x-${account}`))
+      .map((account) => [account, []]),
+  )
   const xProfiles = new Map<string, { first: string; bots: Use[] }>()
   for (const bot of team) {
     const posting = await xProfileOf(bot)
-    if (postsOnX(bot) && !posting) connectionPosters.push({ name: bot.name, use: 'posts' })
+    const own = ownOf(bot)
+    if (postsOnX(bot) && own) ownPosters.get(own)!.push({ name: bot.name, use: 'posts' })
+    else if (postsOnX(bot) && !posting) connectionPosters.push({ name: bot.name, use: 'posts' })
     const profile = bot.browserProfile
     if (!profile || profileSite(profile) !== 'x') continue
     const entry = xProfiles.get(profile) ?? { first: bot.handle, bots: [] }
@@ -137,8 +155,22 @@ export async function publishingAccounts(
       profile: null,
       bots: connectionPosters,
       status: xStatus,
-      lastPost: await last('x', async (bot) => (await xProfileOf(bot)) === null),
+      lastPost: await last('x', async (bot) => !ownOf(bot) && (await xProfileOf(bot)) === null),
       fixPath: xStatus === 'signed_out' || xStatus === 'not_connected' ? '/api/connect/x' : null,
+    })
+  }
+  // Read from its credential file: whether X still takes its token shows on the first post.
+  for (const [account, posters] of ownPosters) {
+    accounts.push({
+      platform: 'x',
+      name: `@${account}`,
+      url: `https://x.com/${account}`,
+      via: 'connection',
+      profile: null,
+      bots: posters,
+      status: 'ready',
+      lastPost: await last('x', async (bot) => ownOf(bot) === account),
+      fixPath: null,
     })
   }
   for (const [profile, entry] of xProfiles) {

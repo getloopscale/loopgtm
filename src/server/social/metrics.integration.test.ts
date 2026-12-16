@@ -13,7 +13,7 @@ import type { Database } from '../db'
 import * as schema from '../db/schema'
 
 import { postsWithMetrics, readXMetrics } from './metrics'
-import { X_STORE } from './x'
+import { X_STORE, xStoreOf } from './x'
 
 const url = process.env.DATABASE_URL
 const now = new Date('2026-12-05T12:00:00Z')
@@ -136,5 +136,33 @@ describe.skipIf(!url)('reading the metrics of published X posts', () => {
         day: '2026-12-05',
       }),
     ])
+  })
+
+  it('reads the posts of an X account connected beside the first one too', async () => {
+    persistOAuthTokens(
+      'x',
+      { access: 'devs', refresh: 'r', expires: now.getTime() + 3_600_000, accountId: '77' },
+      xStoreOf('acmedevs'),
+      env,
+    )
+    const asked: string[] = []
+    const fetch = async (address: string, init?: RequestInit) => {
+      const auth = new Headers(init?.headers).get('authorization')
+      asked.push(`${new URL(address).pathname} ${auth}`)
+      const id = address.includes('/users/77/') ? '101' : '100'
+      return Response.json({
+        data: [{ id, text: 'A post', public_metrics: { impression_count: 5 } }],
+      })
+    }
+
+    expect(await readXMetrics(db, { env, now, fetch })).toBe(
+      'Read the metrics of 2 of 2 X posts of the last 30 days.',
+    )
+    expect(asked).toEqual(['/2/users/42/tweets Bearer tok', '/2/users/77/tweets Bearer devs'])
+    const [row] = await db
+      .select()
+      .from(schema.postMetrics)
+      .where(eq(schema.postMetrics.draftId, ids['Deleted post']!))
+    expect(row).toMatchObject({ impressions: 5 })
   })
 })
