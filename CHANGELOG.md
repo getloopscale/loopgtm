@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.63.0] - 2026-12-16
+
 ### Added
 
 - Every video request makes two versions, one in Brazilian Portuguese and one in English, each written and voiced in its own language whatever the project's language is. The Videos page names the language of each version, and the `POST /api/projects/:id/videos` response now lists both as `videos` (#297).
@@ -1257,7 +1259,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.62.2...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.63.0...develop
+[0.63.0]: https://github.com/getloopscale/loopgtm/compare/v0.62.2...v0.63.0
 [0.62.2]: https://github.com/getloopscale/loopgtm/compare/v0.62.1...v0.62.2
 [0.62.1]: https://github.com/getloopscale/loopgtm/compare/v0.62.0...v0.62.1
 [0.62.0]: https://github.com/getloopscale/loopgtm/compare/v0.61.3...v0.62.0
