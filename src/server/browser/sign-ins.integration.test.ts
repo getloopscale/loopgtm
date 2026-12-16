@@ -41,12 +41,12 @@ describe.skipIf(!url)('the shared browser profiles whose sign-in dropped', () =>
     await db
       .insert(schema.bots)
       .values([
-        bot('talon', 'x-acme'),
-        bot('luis', 'x-acme'),
-        bot('quill', 'linkedin-acme'),
+        bot('talon', 'x-signins'),
+        bot('luis', 'x-signins'),
+        bot('quill', 'linkedin-signins'),
         bot('atlas', 'research'),
         bot('relay', null),
-        bot('gauge', 'google-acme', false),
+        bot('gauge', 'google-signins', false),
       ])
   })
 
@@ -55,22 +55,25 @@ describe.skipIf(!url)('the shared browser profiles whose sign-in dropped', () =>
     await pool?.end()
   })
 
+  // The profile names are this file's own: other files run at the same time on the same database.
   it('checks each shared profile of a known site once, and names the ones signed out', async () => {
     const asked: string[] = []
     const signedIn = async (profile: string, site: string) => {
       asked.push(`${profile}:${site}`)
-      return profile !== 'x-acme'
+      return profile !== 'x-signins'
     }
 
     const out = await signedOutProfiles(db, signedIn)
 
-    expect(asked.filter((a) => a.endsWith('acme:x') || a.includes('acme:'))).toEqual(
-      expect.arrayContaining(['x-acme:x', 'linkedin-acme:linkedin']),
+    expect(asked.filter((a) => a.includes('-signins:'))).toEqual(
+      expect.arrayContaining(['x-signins:x', 'linkedin-signins:linkedin']),
     )
-    expect(asked.filter((a) => a === 'x-acme:x')).toHaveLength(1)
-    expect(asked.some((a) => a.startsWith('research') || a.startsWith('google-acme'))).toBe(false)
+    expect(asked.filter((a) => a === 'x-signins:x')).toHaveLength(1)
+    expect(asked.some((a) => a.startsWith('research') || a.startsWith('google-signins'))).toBe(
+      false,
+    )
     expect(out.filter((o) => o.projectId === projectId)).toEqual([
-      { projectId, profile: 'x-acme', site: 'x', bots: ['luis', 'talon'] },
+      { projectId, profile: 'x-signins', site: 'x', bots: ['luis', 'talon'] },
     ])
   })
 })
