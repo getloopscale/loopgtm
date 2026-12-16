@@ -10,8 +10,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ### Added
 
-- Studio films speak in the project's voice. The film plan carries a voice-over line for each beat, checked for honesty with the rest of the plan; LoopGTM records it with ElevenLabs before the studio starts, and the studio cuts the film to the voice with the score under it. A project with no voice keeps silent films (#PR).
-- Studio films carry a discreet watermark of the project's logo in the background, behind the content (#PR).
+- Studio films speak in the project's voice. The film plan carries a voice-over line for each beat, checked for honesty with the rest of the plan; LoopGTM records it with ElevenLabs before the studio starts, and the studio cuts the film to the voice with the score under it. A project with no voice keeps silent films (#324).
+- Studio films carry a discreet watermark of the project's logo in the background, behind the content (#324).
 
 ## [0.71.0] - 2026-12-16
 
