@@ -46,7 +46,13 @@ const script: VideoScript = {
 }
 
 /** The story steps, without a model: the plan is ready and the reviewer accepts everything. */
-const story = { reviewStory: acceptsStory, planStory: async () => STORY }
+const TRENDS =
+  '### Trend brief, read 2026-12-16\n- Agents with a life of their own: teams of agents holding meetings.'
+const story = {
+  reviewStory: acceptsStory,
+  planStory: async () => STORY,
+  trends: async () => TRENDS,
+}
 
 /** Two phone captures at 3x, with the boxes the camera can frame. */
 const SHOTS: Shot[] = [
@@ -181,6 +187,23 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
     expect(html).toContain('<b>without running servers</b>')
     expect(html).toContain(siteHost)
     expect(await readFile(join(dir, video.id, '16x9', 'shot-2.png'), 'utf8')).toBe('png')
+  })
+
+  it("writes the script with the week's trend brief beside the documents", async () => {
+    const video = await queueVideo(db, { projectId: project }, async () => {})
+    let message = ''
+    await runMakeVideo(video.id, ctx(), {
+      ...story,
+      review: passing,
+      renderer: fakeRenderer(),
+      write: async (p) => {
+        message = p.message
+        return script
+      },
+      dir,
+    })
+
+    expect(message).toContain(TRENDS)
   })
 
   it('queues one version per language, each with its own job', async () => {
@@ -962,6 +985,23 @@ describe.skipIf(!url)('the video agent in Postgres', () => {
         expect(row!.variants[0]!.checks!.map((c) => c.check)).toEqual(['loudness', 'engine'])
         expect(await readFile(join(dir, video.id, '9x16.mp4'))).toEqual(Buffer.from([1, 2, 3, 4]))
         expect(renderer.render).not.toHaveBeenCalled()
+      })
+
+      it("plans the film's story with the week's trend brief among its sources", async () => {
+        const video = await kitVideo()
+        const planStory = vi.fn(async (_input: { sources: string }) => STORY)
+
+        await runMakeVideo(video.id, ctx(), {
+          ...story,
+          planStory,
+          review: passing,
+          renderer: fakeRenderer(),
+          dir,
+          studio: studioWith(async () => film()),
+          siteRepo,
+        })
+
+        expect(planStory.mock.calls[0]![0].sources).toContain(TRENDS)
       })
 
       it('clones the base branch of the project repository with its token', async () => {
