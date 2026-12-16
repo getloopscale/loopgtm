@@ -9,7 +9,7 @@ import { readStoredOAuth } from 'loopzero-agents/auth'
 import type { Database } from '../db'
 import { drafts, postMetrics } from '../db/schema'
 
-import { xAccessToken, xConnected, X_STORE } from './x'
+import { xAccessToken, xConnected, xOtherAccounts, xStoreOf } from './x'
 import { ownPosts } from './x-posts'
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>
@@ -47,7 +47,9 @@ export async function readXMetrics(
   const env = deps.env ?? process.env
   const fetch = deps.fetch ?? globalThis.fetch
   const now = deps.now ?? new Date()
-  if (!xConnected(env)) return 'X is not connected, so no metric was read.'
+  // The first connection, then each account connected beside it, such as a bot's own.
+  const accounts = [...(xConnected(env) ? [undefined] : []), ...xOtherAccounts(env)]
+  if (!accounts.length) return 'X is not connected, so no metric was read.'
   const cards = (
     await db
       .select({ id: drafts.id, url: drafts.externalUrl, publishedAt: drafts.publishedAt })
@@ -64,21 +66,27 @@ export async function readXMetrics(
     return postId && card.publishedAt ? [{ ...card, postId, publishedAt: card.publishedAt }] : []
   })
   if (!cards.length) return 'No X post was published in the last 30 days.'
-  const accountId = readStoredOAuth(X_STORE, env)?.account_id
-  if (!accountId)
-    throw new Error('The stored X account has no id: connect X again on the Setup page')
-  const token = await xAccessToken({ env, fetch, now: () => now.getTime() })
   const first = Math.min(...cards.map((c) => c.publishedAt.getTime()))
-  const posts = await ownPosts({
-    token,
-    accountId,
-    // A minute early, so the post published at that very second is inside the window.
-    from: new Date(first - 60_000),
-    fields: ['public_metrics'],
-    fetch,
-    pages: PAGES,
-  })
-  const byId = new Map(posts.map((p) => [p.id, p]))
+  const byId = new Map<string, Awaited<ReturnType<typeof ownPosts>>[number]>()
+  for (const account of accounts) {
+    const accountId = readStoredOAuth(xStoreOf(account), env)?.account_id
+    if (!accountId) {
+      throw new Error(
+        `The stored X account ${account ? `@${account} ` : ''}has no id: connect it again on the Setup page`,
+      )
+    }
+    const token = await xAccessToken({ env, fetch, now: () => now.getTime(), account })
+    const posts = await ownPosts({
+      token,
+      accountId,
+      // A minute early, so the post published at that very second is inside the window.
+      from: new Date(first - 60_000),
+      fields: ['public_metrics'],
+      fetch,
+      pages: PAGES,
+    })
+    for (const post of posts) byId.set(post.id, post)
+  }
   const day = now.toISOString().slice(0, 10)
   const found = cards.filter((c) => byId.has(c.postId))
   for (const card of found) {
@@ -94,7 +102,9 @@ export async function readXMetrics(
   const missing = cards.length - found.length
   return [
     `Read the metrics of ${found.length} of ${cards.length} X ${cards.length === 1 ? 'post' : 'posts'} of the last 30 days`,
-    missing ? `; ${missing} ${missing === 1 ? 'is' : 'are'} no longer on the account.` : '.',
+    missing
+      ? `; ${missing} ${missing === 1 ? 'is' : 'are'} no longer on ${accounts.length === 1 ? 'the account' : 'any connected account'}.`
+      : '.',
   ].join('')
 }
 

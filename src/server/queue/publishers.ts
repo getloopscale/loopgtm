@@ -6,7 +6,7 @@ import { getDb } from '../db'
 import { loadCardMedia } from '../social/card-media'
 import { linkedinPublisher } from '../social/linkedin'
 import { linkedinAccountPublisher } from '../social/linkedin-browser'
-import { xApiAccount, xPublisher } from '../social/x'
+import { xApiAccount, xOtherAccounts, xPublisher } from '../social/x'
 import { xAccountPublisher } from '../social/x-browser-post'
 import { xReplyPublisher } from '../social/x-reply'
 import type { Publisher } from './publish'
@@ -38,6 +38,8 @@ const PUBLISHERS: Record<string, Publisher> = {
       service: defaultBrowserService(),
       api: xApi,
       apiAccount: xApiAccount,
+      otherAccounts: xOtherAccounts,
+      apiAs: (account) => xPublisher({ account, load: (url) => loadCardMedia(getDb(), url) }),
     })(card),
   // A reply on someone else's post, typed by the Chrome of the bot that wrote it.
   'x-reply': (card) => xReplyPublisher({ db: getDb(), service: defaultBrowserService() })(card),

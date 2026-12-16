@@ -215,7 +215,7 @@ describe.skipIf(!url)('the social cards the owner reads in Slack', () => {
 
     let text = ''
     const account = (card: Parameters<typeof cardAccount>[1]) =>
-      cardAccount(db, card, async () => 'acme')
+      cardAccount(db, card, async () => 'acme', [])
     await refreshSlackCard(
       db,
       post.id,
