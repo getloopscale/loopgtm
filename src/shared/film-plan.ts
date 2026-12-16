@@ -68,6 +68,8 @@ export type ConceptScores = z.infer<typeof conceptScoresSchema>
 export type FilmPlan = {
   concept: FilmConcept
   hook: string
+  /** The judge's score for the hook, out of 5. */
+  hookScore: number
   /** The judge's total for the concept, out of 25. */
   score: number
   note: string

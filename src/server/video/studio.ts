@@ -53,7 +53,11 @@ export type StudioInput = {
   kit: BrandKit
   fonts: StudioFont[]
   logos: { onLight?: StudioLogo; onDark?: StudioLogo }
+  /** The faces of the team's agents, shown beside their names whenever the film shows one. */
+  avatars?: StudioAvatar[]
 }
+
+export type StudioAvatar = { handle: string; name: string; role: string; svg: string }
 
 export type StudioJob = {
   repo: { owner: string; name: string; ref: string; token?: string }
@@ -101,6 +105,8 @@ export function studioFiles(input: StudioInput): Record<string, string> {
     symbols: kit.symbols.map((s) => ({ name: s.name, meaning: s.meaning, alt: s.alt })),
     imagery: kit.imagery,
   }
+  for (const avatar of input.avatars ?? [])
+    files[`avatars/${avatar.handle}.svg`] = base64(avatar.svg)
   files['brand.json'] = base64(JSON.stringify(brand, null, 2))
   return files
 }
@@ -136,10 +142,19 @@ export function studioBrief(input: StudioInput, files: Record<string, string>): 
     `- Never in a picture: ${kit.imagery.banned.join(', ') || 'nothing listed'}. Never use 3D objects, gradients, glow, glass or shadowed floating cards either.`,
     ...kit.imagery.rules.map((r) => `- ${r}`),
     `- An image is a mark or it is proof. A mark is one kit symbol on a flat colour, with the accent as the only colour inside it; proof is a diagram, a chart or a real screen of this product.`,
+    `- Real screens are captured, never redrawn. Open ${project.siteUrl} in the installed Google Chrome (headless, 1080 wide), click through it as a person would, including any interactive demo it has, and record or screenshot what it really shows; use that footage for every product screen. A product screen rebuilt as text cards is a failed film.`,
     `- Use only the kit symbols (${STUDIO_DIR}/symbols/*.svg, meanings in brand.json) and never invent a picture. If the film needs one more drawing (an arrow, an underline, a circle around a result), draw it with roughjs in the same hand: ink ${kit.colors.light.text}, stroke 9 on a 400 canvas, roughness 1.3, bowing 1.1.`,
     `- Colours. ${paletteLine('Light', kit.colors.light)} ${paletteLine('Dark', kit.colors.dark)} The film's main mode is ${mode}.`,
     `- Type: ${kit.fonts.sans.family} for words${kit.fonts.mono ? `, ${kit.fonts.mono.family} for commands, ids and numbers` : ''}.${fontFiles.length ? ` Font files: ${fontFiles.map((f) => `${STUDIO_DIR}/${f}`).join(', ')}.` : ''}`,
     logoFiles.length ? `- Logo: ${logoFiles.map((f) => `${STUDIO_DIR}/${f}`).join(', ')}.` : '',
+    input.avatars?.length
+      ? [
+          `- The agents' avatars. Whenever the film shows or names one of these agents, its avatar is on screen beside its name, every time: faces stop the scroll. They are the brand's characters, so they may move a little (a blink, a small bounce when one speaks) and stay flat:`,
+          ...input.avatars.map(
+            (a) => `  - ${a.name} (${a.role}): ${STUDIO_DIR}/avatars/${a.handle}.svg`,
+          ),
+        ].join('\n')
+      : '',
     `\nLook and motion:`,
     list([
       'Grounds are flat colour: mostly the main background, the other mode for contrast, and a full-frame accent fill for one or two beats at most. No gradient, vignette, glow, grain, bokeh, light rays or rings.',
