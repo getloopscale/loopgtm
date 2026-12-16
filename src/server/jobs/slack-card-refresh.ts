@@ -6,7 +6,7 @@ import { publicOrigin } from '../oauth-state'
 import { refreshSlackCard } from '../slack/cards'
 import { updateMessage } from '../slack/owner'
 import { cardAccount } from '../social/accounts'
-import { xApiAccount } from '../social/x'
+import { xApiAccount, xOtherAccounts } from '../social/x'
 
 /** Updates a card's Slack message once the card was decided, published or edited. */
 export default defineJob('slack-card-refresh', {
@@ -19,7 +19,7 @@ export default defineJob('slack-card-refresh', {
       input.cardId,
       {
         queueUrl: `${publicOrigin(process.env)}/queue`,
-        account: (card) => cardAccount(db, card, xApiAccount),
+        account: (card) => cardAccount(db, card, xApiAccount, xOtherAccounts()),
       },
       updateMessage,
     )

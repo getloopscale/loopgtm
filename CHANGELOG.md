@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- More than one X account can be connected. Connecting while signed in to another account on x.com keeps the first connection and adds that account beside it. A bot whose browser profile is that account then posts through its API, videos included, and its posts are measured with the others (#286).
+
 ## [0.61.3] - 2026-12-16
 
 ### Fixed

@@ -14,13 +14,27 @@ export type XPoster = { browserProfile: string | null; postsWithXConnection: boo
 /** The user name the X connection posts as, or null when X is not connected. */
 export type ApiAccount = () => Promise<string | null>
 
-/** The browser profile a bot's X posts go out from, or null when they go out with the connection. */
+/**
+ * The X account connected beside the first one that a bot's posts go out as: the account of its
+ * browser profile, when that account has its own connection. Undefined means the first connection
+ * or the browser. A bot set to post with the connection keeps the first one.
+ */
+export function xOwnConnection(bot: XPoster, otherAccounts: readonly string[]): string | undefined {
+  const profile = bot.browserProfile
+  if (!profile || profileSite(profile) !== 'x' || bot.postsWithXConnection) return undefined
+  const account = profileAccount(profile)
+  return otherAccounts.includes(account) ? account : undefined
+}
+
+/** The browser profile a bot's X posts go out from, or null when they go out with a connection. */
 export async function xPostingProfile(
   bot: XPoster,
   apiAccount: ApiAccount,
+  otherAccounts: readonly string[],
 ): Promise<string | null> {
   const profile = bot.browserProfile
   if (!profile || profileSite(profile) !== 'x' || bot.postsWithXConnection) return null
+  if (xOwnConnection(bot, otherAccounts)) return null
   return (await apiAccount()) === profileAccount(profile) ? null : profile
 }
 
@@ -34,6 +48,7 @@ export async function cardAccount(
   db: Database,
   card: { projectId: string; agent: string; channel: string },
   apiAccount: ApiAccount,
+  otherAccounts: readonly string[],
 ): Promise<string | null> {
   if (card.channel !== 'x' && card.channel !== 'x-reply' && card.channel !== 'linkedin') return null
   const [bot] = await db
@@ -68,7 +83,9 @@ export async function cardAccount(
   }
 
   try {
-    const profile = bot ? await xPostingProfile(bot, apiAccount) : null
+    const own = bot ? xOwnConnection(bot, otherAccounts) : undefined
+    if (own) return `@${own} on X`
+    const profile = bot ? await xPostingProfile(bot, apiAccount, otherAccounts) : null
     if (profile) return `@${profileAccount(profile)} on X`
     const connected = await apiAccount()
     return connected ? `@${connected} on X` : 'no account: X is not connected in Setup'

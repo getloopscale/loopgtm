@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import pg from 'pg'
@@ -110,6 +110,34 @@ describe.skipIf(!url)('the accounts a project posts from', () => {
     expect(accounts[1]!.fixPath).toBe('/bots?bot=herald')
   })
 
+  it("lists a bot's own connected account as a connection, beside the browser it signs in to", async () => {
+    await publish('herald', 'x', 'https://x.com/i/status/4', '2026-12-15T10:00:00Z')
+    try {
+      const { accounts } = await read({ otherAccounts: ['acmedevs'] })
+
+      expect(
+        accounts
+          .filter((a) => a.platform === 'x')
+          .map((a) => [
+            a.name,
+            a.via,
+            a.bots.map((b) => `${b.name} ${b.use}`),
+            a.status,
+            a.lastPost?.url ?? null,
+          ]),
+      ).toEqual([
+        ['@acme', 'connection', ['Talon posts'], 'ready', 'https://x.com/i/status/2'],
+        ['@acmedevs', 'connection', ['Herald posts'], 'ready', 'https://x.com/i/status/4'],
+        ['@acmedevs', 'browser', ['Herald browses'], 'signed_out', null],
+        ['@someperson', 'browser', ['Luis browses', 'Talon replies'], 'ready', null],
+      ])
+    } finally {
+      await db
+        .delete(schema.drafts)
+        .where(and(eq(schema.drafts.projectId, projectId), eq(schema.drafts.agent, 'herald')))
+    }
+  })
+
   it('offers the choice of account only where a bot posts and browses as different ones', async () => {
     expect((await read()).choices).toEqual([
       { handle: 'herald', name: 'Herald', browserAccount: 'acmedevs', withConnection: false },
@@ -138,7 +166,7 @@ describe.skipIf(!url)('the accounts a project posts from', () => {
 
   it('names on the card the account the post goes out from', async () => {
     const on = (agent: string, channel: string) =>
-      cardAccount(db, { projectId, agent, channel }, async () => 'acme')
+      cardAccount(db, { projectId, agent, channel }, async () => 'acme', [])
 
     expect(await on('talon', 'x')).toBe('@acme on X')
     expect(await on('talon', 'x-reply')).toBe('@someperson on X')

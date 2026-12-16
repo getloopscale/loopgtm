@@ -17,6 +17,7 @@ import {
   xAccessToken,
   xApiAccount,
   xConnected,
+  xOtherAccounts,
   xPublisher,
 } from './x'
 
@@ -126,6 +127,81 @@ describe('connecting the X account', () => {
     )
     expect(done.headers.get('location')).toBe('/setup?x=state')
     expect(xConnected(env)).toBe(false)
+  })
+})
+
+/** Goes through X's consent screen as the account `id`, which X names `username`. */
+async function connectAs(id: string, username: string, access: string) {
+  const start = startXConnect(env)
+  const pair = start.headers.get('set-cookie')!.split(';')[0]!.split('=')[1]!
+  const [state] = pair.split('.')
+  const fetch: Fetch = async (url) =>
+    url.endsWith('/2/oauth2/token')
+      ? Response.json({
+          access_token: access,
+          refresh_token: `${access}-refresh`,
+          expires_in: 7200,
+        })
+      : Response.json({ data: { id, username } })
+  return finishXConnect(
+    new Request(`https://gtm.example/api/connect/x/callback?code=abc&state=${state}`, {
+      headers: { cookie: `${X_STATE_COOKIE}=${pair}` },
+    }),
+    { env, fetch, now: () => NOW },
+  )
+}
+
+describe('connecting a second X account', () => {
+  it('keeps it beside the first one, each with its own tokens', async () => {
+    connected()
+
+    const done = await connectAs('77', 'LoopScaleDevs', 'devs-access')
+
+    expect(done.headers.get('location')).toBe('/setup?x=connected')
+    expect(readStoredOAuth(X_STORE, env)).toMatchObject({ access: 'access-1', account_id: '42' })
+    expect(xOtherAccounts(env)).toEqual(['loopscaledevs'])
+    expect(await xAccessToken({ env, now: () => NOW })).toBe('access-1')
+    expect(await xAccessToken({ env, now: () => NOW, account: 'loopscaledevs' })).toBe(
+      'devs-access',
+    )
+  })
+
+  it('replaces the first account when that same account connects again', async () => {
+    connected()
+
+    await connectAs('42', 'getloopscale', 'access-2')
+
+    expect(readStoredOAuth(X_STORE, env)).toMatchObject({ access: 'access-2', account_id: '42' })
+    expect(xOtherAccounts(env)).toEqual([])
+  })
+
+  it('posts as the second account, with its token, checking its own timeline', async () => {
+    connected()
+    await connectAs('77', 'loopscaledevs', 'devs-access')
+    const calls: Call[] = []
+    const fetch: Fetch = async (url, init) => {
+      calls.push({ url, init })
+      if (url === 'https://api.x.com/2/tweets') return created('900')()
+      throw new Error(`unexpected call ${url}`)
+    }
+
+    const out = await xPublisher({ env, fetch, now: () => NOW, account: 'loopscaledevs' })(
+      card('Release notes'),
+    )
+
+    expect(out).toEqual({ externalUrl: 'https://x.com/i/status/900' })
+    expect(header(calls[0]!, 'authorization')).toBe('Bearer devs-access')
+  })
+
+  it('says a second account is not connected instead of posting as the first', async () => {
+    connected()
+
+    const error = await xPublisher({ env, now: () => NOW, account: 'loopscaledevs' })(
+      card('Release notes'),
+    ).catch((e: unknown) => e)
+
+    expect(error).toBeInstanceOf(PublishError)
+    expect((error as Error).message).toMatch(/@loopscaledevs is not connected/)
   })
 })
 

@@ -6,7 +6,7 @@ import { publicOrigin } from '../oauth-state'
 import { deliverSlackCard, slackCardMessage } from '../slack/cards'
 import { postToChannel, postToChannelOrOwner, postToOwner } from '../slack/owner'
 import { cardAccount } from '../social/accounts'
-import { xApiAccount } from '../social/x'
+import { xApiAccount, xOtherAccounts } from '../social/x'
 import { slackOwnerIdFrom } from '../team-chat/inbox'
 
 /**
@@ -40,6 +40,7 @@ export default defineJob('slack-card', {
           db,
           { projectId: target.projectId, agent: card.agent, channel: card.channel },
           xApiAccount,
+          xOtherAccounts(),
         ),
         ...(target.channelId && ownerId ? { mention: ownerId } : {}),
       })

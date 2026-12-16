@@ -7,7 +7,7 @@ import { getDb } from '../../../db'
 import { ownerOnly } from '../../../panel/policy'
 import { linkedinConnected } from '../../../social/linkedin'
 import { publishingAccounts } from '../../../social/publishing-accounts'
-import { xApiAccount, xConnected } from '../../../social/x'
+import { xApiAccount, xConnected, xOtherAccounts } from '../../../social/x'
 
 /** Every account the project's cards go out from, who uses it and whether its sign-in holds. */
 export const GET = route()
@@ -17,6 +17,7 @@ export const GET = route()
     const service = defaultBrowserService()
     const view = await publishingAccounts(getDb(), params.id, {
       apiAccount: xApiAccount,
+      otherAccounts: xOtherAccounts(),
       xConnected: xConnected(),
       linkedinConnected: linkedinConnected(),
       signedIn: service ? (profile, site) => service.signedIn(profile, site) : null,
