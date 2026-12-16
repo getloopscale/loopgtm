@@ -25,6 +25,19 @@ describe('tagging the links of a published post', () => {
     )
   })
 
+  it('tags only the links under the path of a product that shares its host', () => {
+    const body = 'Try https://www.getloopscale.com/loopgtm/ or https://www.getloopscale.com/pricing'
+    const tagged = tagLinks(body, {
+      site: 'https://www.getloopscale.com/loopgtm/',
+      channel: 'x',
+      cardId: 'c1',
+    })
+
+    expect(tagged).toContain('https://www.getloopscale.com/loopgtm/?utm_source=x')
+    expect(tagged).toContain(' https://www.getloopscale.com/pricing')
+    expect(tagged).not.toContain('pricing?')
+  })
+
   it('leaves links to other sites alone', () => {
     const body =
       'Source: https://github.com/loopscale/loopgtm and https://getloopscale.com.evil.example/x'

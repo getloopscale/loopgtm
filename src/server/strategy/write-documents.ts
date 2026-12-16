@@ -2,6 +2,7 @@ import { DOCUMENT_KINDS, type DocumentKind } from './kinds'
 import { sourcePack, type SearchResult, type SourcePage, type Stylesheet } from './sources'
 import { writeDocument, type Generate, type WrittenDocument } from './writer'
 import type { ProjectLanguage } from '../team/store'
+import { siteName } from '../../shared/site'
 
 export type DocumentOutcome =
   | ({ state: 'ready'; error?: undefined } & WrittenDocument)
@@ -19,7 +20,7 @@ const RESULTS_PER_QUERY = 8
  */
 export function competitorQueries(siteUrl: string, pages: SourcePage[]): string[] {
   const home = pages.find((p) => p.url === siteUrl) ?? pages[0]
-  const label = new URL(siteUrl).hostname.replace(/^www\./, '').split('.')[0]!
+  const label = siteName(siteUrl)
   // The name as the site writes it: before the separator of the home title, or the domain without
   // the prefixes products put in front of a taken name (getloopscale.com is LoopScale).
   const brands = [

@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import type { Heading } from '../db/schema'
 import { extractPage } from './extract'
 import { parseSitemap, sitemapLocations } from './sitemap'
+import { inSite } from '../../shared/site'
 
 /** How the crawler fetches. In production it is LoopZero's `screenedFetch`, which blocks private hosts. */
 export type FetchPage = (url: string) => Promise<Response>
@@ -60,10 +61,9 @@ async function readText(fetch: FetchPage, url: string): Promise<string | undefin
   }
 }
 
-/** Every page URL the site's sitemaps list, limited to the site's own origin. */
+/** Every page URL the site's sitemaps list, limited to the site's own pages (its path, when it has one). */
 export async function sitemapPages(siteUrl: string, fetch: FetchPage): Promise<string[]> {
-  const origin = new URL(siteUrl).origin
-  const robots = (await readText(fetch, new URL('robots.txt', siteUrl).href)) ?? ''
+  const robots = (await readText(fetch, new URL('/robots.txt', siteUrl).href)) ?? ''
   let queue = sitemapLocations(siteUrl, robots)
   const pages = new Set<string>()
   let readAny = false
@@ -74,7 +74,7 @@ export async function sitemapPages(siteUrl: string, fetch: FetchPage): Promise<s
       if (xml === undefined) continue
       readAny = true
       const parsed = parseSitemap(xml)
-      for (const page of parsed.pages) if (new URL(page).origin === origin) pages.add(page)
+      for (const page of parsed.pages) if (inSite(siteUrl, page)) pages.add(page)
       next.push(...parsed.sitemaps)
     }
     queue = next
