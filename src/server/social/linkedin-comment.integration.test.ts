@@ -106,6 +106,29 @@ describe.skipIf(!url)('the first comment of a LinkedIn post, in Postgres', () =>
     expect(row!.payload).toMatchObject({ commentPostedAt: expect.any(String) })
   })
 
+  it("tags a link to the project's own site with the post's channel, so a sign up from it counts", async () => {
+    const site = (
+      await db.select().from(schema.projects).where(eq(schema.projects.id, project))
+    )[0]!
+    const page = `${site.siteUrl}pt-br/#waitlist`
+    await db
+      .update(schema.drafts)
+      .set({ payload: { thread: ['Cortamos o deploy.'], comment: `Entre na lista: ${page}` } })
+      .where(eq(schema.drafts.id, card))
+    const comment = vi.fn<Commenter>(async () => 'posted')
+
+    await postFirstComment(db, card, { service: fakeService(), comment, notify: vi.fn() })
+
+    const tagged = new URL(page)
+    tagged.searchParams.append('utm_source', 'linkedin')
+    tagged.searchParams.append('utm_medium', 'social')
+    tagged.searchParams.append('utm_campaign', 'loopgtm')
+    tagged.searchParams.append('utm_content', card)
+    expect(comment).toHaveBeenCalledWith(
+      expect.objectContaining({ text: `Entre na lista: ${tagged.toString()}` }),
+    )
+  })
+
   it('never comments twice on the same post', async () => {
     const comment = vi.fn<Commenter>(async () => 'posted')
     const deps = { service: fakeService(), comment, notify: vi.fn(async () => {}) }

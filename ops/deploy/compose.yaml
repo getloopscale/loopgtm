@@ -86,6 +86,9 @@ services:
   browser:
     build: ../browser
     restart: unless-stopped
+    # Node runs as PID 1 and does not reap the Chrome helpers that exit after their parent, which
+    # left hundreds of zombies behind (#293). Docker's init reaps them.
+    init: true
     security_opt:
       - seccomp=../browser/seccomp-chrome.json
     shm_size: 1g
