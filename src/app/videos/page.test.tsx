@@ -71,6 +71,9 @@ function serve(
     if (url === '/api/projects/p1/video-voice' && !init?.method) return Response.json(voice)
     if (url === '/api/projects/p1/video-voice' && init?.method === 'PUT')
       return Response.json(JSON.parse(String(init.body)))
+    if (url === '/api/projects/p1/video-screens' && !init?.method) return Response.json([])
+    if (url === '/api/projects/p1/video-screens' && init?.method === 'POST')
+      return Response.json({ id: 's1' }, { status: 201 })
     if (url === '/api/projects/p1/video-cta' && !init?.method)
       return Response.json({ ctaUrl: null })
     if (url === '/api/projects/p1/video-cta' && init?.method === 'PUT')
@@ -117,6 +120,32 @@ describe('the videos page', () => {
     expect(within(portuguese).getByText(t.languages['pt-BR'])).toBeTruthy()
     const english = screen.getByRole('article', { name: 'Agent online in English' })
     expect(within(english).getByText(t.languages.en)).toBeTruthy()
+  })
+
+  it('sends a real screen with its name and what it shows', async () => {
+    const fetch = serve([])
+    mount()
+    const file = new File([new Uint8Array([0x89, 0x50])], 'card.png', { type: 'image/png' })
+    fireEvent.change(await screen.findByLabelText(t.screenFile), { target: { files: [file] } })
+    fireEvent.change(screen.getByLabelText(t.screenName), { target: { value: 'slack-card' } })
+    fireEvent.change(screen.getByLabelText(t.screenCaption), {
+      target: { value: 'The Slack card where the owner taps Publish.' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: t.addScreen }))
+
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith(
+        '/api/projects/p1/video-screens',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({
+            name: 'slack-card',
+            caption: 'The Slack card where the owner taps Publish.',
+            data: 'iVA=',
+          }),
+        }),
+      ),
+    )
   })
 
   it('saves where the film sends people, such as the waitlist', async () => {

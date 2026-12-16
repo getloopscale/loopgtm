@@ -71,6 +71,7 @@ import {
   type StillReview,
 } from './review'
 import { siteLabel } from '../../shared/site'
+import { filmScreens, screensText } from './screens'
 
 /** How far down the site page the capture goes, in phone screens. */
 const SCREENS = 6
@@ -354,9 +355,11 @@ export async function runMakeVideo(
         studioNote = `The studio needs the project's repository, so the render service made this video: ${repo.missing}`
       } else {
         try {
+          const screens = await filmScreens(db, project.id)
           return await filmInStudio({
             db,
             video,
+            screens,
             project,
             kit,
             strategy: ready
@@ -365,7 +368,10 @@ export async function runMakeVideo(
             storySources: [
               ...ready.map((d) => `### Document: ${d.kind}\n${d.content!}`),
               trends,
-            ].join('\n\n'),
+              screensText(screens),
+            ]
+              .filter(Boolean)
+              .join('\n\n'),
             planStory: deps.planStory ?? storyPlanner({ review: deps.reviewStory }),
             repo,
             studio,
