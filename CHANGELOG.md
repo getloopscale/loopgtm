@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Changed
+
+- The bots' `pending_cards` tool also lists the cards already scheduled, with when each goes out, so a bot planning its week counts a launch that is already set (#288).
+
 ## [0.62.0] - 2026-12-16
 
 ### Added
