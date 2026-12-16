@@ -74,6 +74,10 @@ export const projects = pgTable(
      */
     videoAppUrl: text('video_app_url'),
     videoAppProfile: text('video_app_profile'),
+    /**
+     * Where a promo video sends people at the end, such as the waitlist; null ends on the site.
+     */
+    videoCtaUrl: text('video_cta_url'),
     /** The narration of the project's videos (voice, and a score under it); null makes them silent. */
     videoVoice: jsonb('video_voice').$type<NonNullable<VideoVoice>>(),
     /**

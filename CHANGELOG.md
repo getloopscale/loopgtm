@@ -8,6 +8,14 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- The Videos page sets where a promo film sends people at the end, such as the waitlist; the studio and the script close on it, and the site stays the default (#303).
+
+### Changed
+
+- A promo film is planned as marketing: the planner writes three concepts on different copywriting frameworks (problem-agitate-solve, before-after-bridge, old game and new game, hook-story-offer, a series episode), each with three hooks, and a judge scores hook, distinctness, trend, proof and offer before the best one goes to the studio. The film opens on the chosen hook word for word and may exaggerate a feeling, never a fact; posts keep their calm tone (#303).
+
 ## [0.64.0] - 2026-12-16
 
 ### Added

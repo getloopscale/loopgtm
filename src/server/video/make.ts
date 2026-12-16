@@ -464,6 +464,7 @@ export async function runMakeVideo(
           ]
         : []),
       `Write the hook, the captions and the close${voiced ? ', and the spoken lines,' : ''} in ${language}.`,
+      `- The close sends the viewer to ${project.videoCtaUrl ?? project.siteUrl}.`,
       `- ${STORY_FIELD}`,
       'Finish by calling submit_result with the script.',
       '',
