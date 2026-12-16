@@ -122,7 +122,7 @@ describe('the videos page', () => {
     expect(within(english).getByText(t.languages.en)).toBeTruthy()
   })
 
-  it('sends a real screen with its name and what it shows', async () => {
+  it('sends a real screen with its name, what it shows and the language of its words', async () => {
     const fetch = serve([])
     mount()
     const file = new File([new Uint8Array([0x89, 0x50])], 'card.png', { type: 'image/png' })
@@ -131,6 +131,7 @@ describe('the videos page', () => {
     fireEvent.change(screen.getByLabelText(t.screenCaption), {
       target: { value: 'The Slack card where the owner taps Publish.' },
     })
+    fireEvent.change(screen.getByLabelText(t.screenLanguage), { target: { value: 'pt-BR' } })
     fireEvent.click(screen.getByRole('button', { name: t.addScreen }))
 
     await waitFor(() =>
@@ -141,6 +142,7 @@ describe('the videos page', () => {
           body: JSON.stringify({
             name: 'slack-card',
             caption: 'The Slack card where the owner taps Publish.',
+            language: 'pt-BR',
             data: 'iVA=',
           }),
         }),

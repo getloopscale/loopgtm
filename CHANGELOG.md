@@ -8,6 +8,11 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- `/film` draws panel screens with the data of Acme, a made-up company, for films to show: the team with its avatars, a meeting one message at a time, and a post waiting for approval, in English or Portuguese, dark or light. It needs no sign in and reads no data (#PR).
+- A film screen can name the language of its words, and a film only shows screens in its own language or with none (#PR).
+
 ## [0.69.0] - 2026-12-16
 
 ### Changed

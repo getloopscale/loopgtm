@@ -1,8 +1,10 @@
-import { and, asc, eq } from 'drizzle-orm'
+import { and, asc, eq, isNull, or } from 'drizzle-orm'
 import sharp from 'sharp'
 
 import {
+  SCREEN_LANGUAGES,
   SCREEN_MAX_BYTES,
+  type ScreenLanguage,
   type VideoScreenUpload,
   type VideoScreenView,
 } from '../../shared/video-screens'
@@ -29,6 +31,7 @@ const VIEW = {
   id: videoScreens.id,
   name: videoScreens.name,
   caption: videoScreens.caption,
+  language: videoScreens.language,
   mimeType: videoScreens.mimeType,
   width: videoScreens.width,
   height: videoScreens.height,
@@ -48,7 +51,7 @@ export async function listScreens(db: Database, projectId: string): Promise<Vide
 export async function saveScreen(
   db: Database,
   projectId: string,
-  upload: VideoScreenUpload,
+  upload: Omit<VideoScreenUpload, 'language'> & { language?: ScreenLanguage | null },
 ): Promise<VideoScreenView> {
   const bytes = Buffer.from(upload.data, 'base64')
   if (bytes.length > SCREEN_MAX_BYTES) {
@@ -63,6 +66,7 @@ export async function saveScreen(
   const values = {
     name: upload.name,
     caption: upload.caption,
+    language: upload.language ?? null,
     mimeType,
     width,
     height,
@@ -104,12 +108,27 @@ export async function readScreen(db: Database, projectId: string, screenId: stri
 
 export type FilmScreen = VideoScreenView & { bytes: Buffer }
 
-/** Every screen of the project with its bytes, for the studio. */
-export async function filmScreens(db: Database, projectId: string): Promise<FilmScreen[]> {
+/**
+ * The screens a film in `language` may show, with their bytes, for the studio: those written in
+ * that language and those with no words of a language.
+ */
+export async function filmScreens(
+  db: Database,
+  projectId: string,
+  language: string,
+): Promise<FilmScreen[]> {
+  const written = SCREEN_LANGUAGES.find((l) => l === language)
   return db
     .select({ ...VIEW, bytes: videoScreens.bytes })
     .from(videoScreens)
-    .where(eq(videoScreens.projectId, projectId))
+    .where(
+      and(
+        eq(videoScreens.projectId, projectId),
+        written
+          ? or(isNull(videoScreens.language), eq(videoScreens.language, written))
+          : isNull(videoScreens.language),
+      ),
+    )
     .orderBy(asc(videoScreens.name))
 }
 
@@ -118,7 +137,7 @@ export function screensText(screens: readonly Pick<VideoScreenView, 'name' | 'ca
   if (screens.length === 0) return ''
   return [
     '### Real screens the film can show',
-    'Each is a real screen of the product, approved by the owner. A scene may show what a caption says, and nothing a caption does not.',
+    'Each is a screen of the product, approved by the owner. A scene may show what a caption says, and nothing a caption does not. A screen whose caption says it shows demo data shows a made-up company: its names and numbers are never a result of this company or of a customer.',
     ...screens.map((s) => `- ${s.name}: ${s.caption}`),
   ].join('\n')
 }

@@ -966,12 +966,10 @@ function Rail({
 
 /** One meeting, live while it runs: the chat on the left, the rail on the right. */
 export function MeetingChat({ projectId, meetingId }: { projectId: string; meetingId: string }) {
-  const { t, language } = useCopy()
+  const { t } = useCopy()
   const c = t.meetings
   const base = `/api/projects/${projectId}/meetings/${meetingId}`
   const [live, setLive] = useState(true)
-  const [hot, setHot] = useState<string | null>(null)
-  const [shown, setShown] = useState<'numbers' | 'actions' | null>(null)
   const read = useResource<MeetingView>(base, { everyMs: live ? 3_000 : 120_000 })
   const view = read.data
   const active = view ? isActive(view.meeting.state) : true
@@ -981,8 +979,31 @@ export function MeetingChat({ projectId, meetingId }: { projectId: string; meeti
     return <Alert intent="destructive" title={c.loadError} description={read.error} />
   }
   if (!view) return <Quiet role="status">{c.loading}</Quiet>
+  return <MeetingRoom view={view} base={base} onChanged={() => void read.reload()} />
+}
+
+/**
+ * A meeting as its page draws it, from a view already read. `thread` draws only the chat, with no
+ * composer, rail or tables, which is how the film scenes show a meeting.
+ */
+export function MeetingRoom({
+  view,
+  base,
+  onChanged,
+  only,
+}: {
+  view: MeetingView
+  base: string
+  onChanged: () => void
+  only?: 'thread'
+}) {
+  const { t, language } = useCopy()
+  const c = t.meetings
+  const [hot, setHot] = useState<string | null>(null)
+  const [shown, setShown] = useState<'numbers' | 'actions' | null>(null)
   const { meeting } = view
-  const reload = () => void read.reload()
+  const active = isActive(meeting.state)
+  const reload = onChanged
   const actionPath = (id: string) => `${base}/actions/${id}`
   const dismiss = async (idea: ThreadIdea) => {
     await post(`${base}/ideas/${idea.id}/dismiss`)
@@ -992,7 +1013,9 @@ export function MeetingChat({ projectId, meetingId }: { projectId: string; meeti
 
   return (
     <HotFact.Provider value={{ hot, setHot }}>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div
+        className={`grid grid-cols-[minmax(0,1fr)] gap-4 ${only ? '' : 'lg:grid-cols-[minmax(0,1fr)_300px]'}`}
+      >
         <section
           aria-label={c.thread}
           className="flex min-w-0 flex-col rounded-2xl border border-border bg-card/40"
@@ -1059,9 +1082,9 @@ export function MeetingChat({ projectId, meetingId }: { projectId: string; meeti
               </li>
             ))}
           </ol>
-          <Composer view={view} base={base} onChanged={reload} />
+          {only ? null : <Composer view={view} base={base} onChanged={reload} />}
         </section>
-        <Rail view={view} shown={shown} onShow={show} />
+        {only ? null : <Rail view={view} shown={shown} onShow={show} />}
       </div>
       {shown === 'numbers' ? (
         <Surface
