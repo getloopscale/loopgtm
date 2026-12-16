@@ -46,7 +46,18 @@ describe.skipIf(!url)('what the CMO chat reads', () => {
       { projectId, kind: 'product', state: 'ready', content: '# Product\n\nHosts agents.' },
       { projectId, kind: 'competitors', state: 'blocked', error: 'needs a web search provider' },
     ])
-    await db.insert(schema.drafts).values({ projectId, agent: 'x', channel: 'x', body: 'A post' })
+    await db.insert(schema.drafts).values([
+      { projectId, agent: 'x', channel: 'x', body: 'A post' },
+      {
+        projectId,
+        agent: 'x',
+        channel: 'x',
+        body: 'A launch',
+        status: 'scheduled',
+        scheduledFor: new Date('2026-12-22T14:00:00Z'),
+      },
+      { projectId, agent: 'x', channel: 'x', body: 'An old post', status: 'published' },
+    ])
   })
 
   afterAll(async () => {
@@ -71,9 +82,11 @@ describe.skipIf(!url)('what the CMO chat reads', () => {
     ])
   })
 
-  it('lists the cards waiting for the owner', async () => {
-    expect(
-      (await pendingCards(db)).some((c) => c.project === 'cmo test' && c.body === 'A post'),
-    ).toBe(true)
+  it('lists the cards waiting for the owner and those scheduled, with when each goes out', async () => {
+    const mine = (await pendingCards(db)).filter((c) => c.project === 'cmo test')
+    expect(mine.map((c) => [c.body, c.status, c.scheduledFor?.toISOString() ?? null])).toEqual([
+      ['A post', 'draft', null],
+      ['A launch', 'scheduled', '2026-12-22T14:00:00.000Z'],
+    ])
   })
 })

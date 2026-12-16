@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm'
 
 import type { Database } from '../db'
 import { documents, drafts, pages, projects } from '../db/schema'
@@ -60,8 +60,11 @@ export async function searchPages(db: Database, projectId: string, query: string
   })
 }
 
-/** What waits for the owner in the approval queue, newest first. */
-export async function pendingCards(db: Database, limit = 20) {
+/**
+ * What waits for the owner in the approval queue, newest first, then what is already scheduled, by
+ * when it goes out. A bot planning its week counts the scheduled posts, such as a launch.
+ */
+export async function pendingCards(db: Database, limit = 30) {
   return db
     .select({
       id: drafts.id,
@@ -69,11 +72,12 @@ export async function pendingCards(db: Database, limit = 20) {
       agent: drafts.agent,
       channel: drafts.channel,
       status: drafts.status,
+      scheduledFor: drafts.scheduledFor,
       body: drafts.body,
     })
     .from(drafts)
     .innerJoin(projects, eq(projects.id, drafts.projectId))
-    .where(or(eq(drafts.status, 'draft'), eq(drafts.status, 'needs_check')))
-    .orderBy(desc(drafts.createdAt))
+    .where(inArray(drafts.status, ['draft', 'needs_check', 'scheduled']))
+    .orderBy(sql`${drafts.status} = 'scheduled'`, asc(drafts.scheduledFor), desc(drafts.createdAt))
     .limit(limit)
 }
