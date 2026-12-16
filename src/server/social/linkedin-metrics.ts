@@ -5,7 +5,7 @@
  * (decided 2026-12-14), so the bot's browser reads what an admin of the page sees.
  */
 import { and, eq, gte, isNotNull, like } from 'drizzle-orm'
-import { chromium } from 'playwright-core'
+import { chromium, type Page } from 'playwright-core'
 
 import { BrowserBusyError, type BrowserService } from '../browser/service'
 import type { Database } from '../db'
@@ -245,6 +245,28 @@ export function tableInPage(): UpdatesTable {
   return { header, rows }
 }
 
+/**
+ * Scrolls the analytics page until its posts table is there. LinkedIn adds the table only once its
+ * place scrolls into view, below the highlights and the chart, so waiting without scrolling never
+ * sees it (seen on 2026-12-16). Throws Playwright's TimeoutError when it does not come in time.
+ */
+export async function revealPostsTable(tab: Page, timeoutMs: number): Promise<void> {
+  const rows = tab.locator('main table tr')
+  const deadline = Date.now() + timeoutMs
+  while ((await rows.count()) === 0) {
+    const left = deadline - Date.now()
+    if (left <= 0) break
+    await tab.mouse.wheel(0, 1200)
+    await rows
+      .first()
+      .waitFor({ timeout: Math.min(1_500, left) })
+      .catch((error: unknown) => {
+        if (!(error instanceof Error && error.name === 'TimeoutError')) throw error
+      })
+  }
+  await rows.first().waitFor({ timeout: Math.max(1, deadline - Date.now()) })
+}
+
 export const scrapeUpdates: UpdatesScraper = async ({ endpoint, page }) => {
   const browser = await chromium.connectOverCDP(endpoint)
   try {
@@ -254,7 +276,7 @@ export const scrapeUpdates: UpdatesScraper = async ({ endpoint, page }) => {
       const address = `https://www.linkedin.com/company/${page}/admin/analytics/updates/`
       await tab.goto(address, { waitUntil: 'domcontentloaded', timeout: 60_000 })
       try {
-        await tab.locator('main table tr').first().waitFor({ timeout: 30_000 })
+        await revealPostsTable(tab, 30_000)
       } catch (error) {
         throw new LinkedinMetricsError(
           `${tab.url()} shows no posts table: is the account signed in there an admin of the page?`,
