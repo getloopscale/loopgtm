@@ -172,6 +172,40 @@ describe.skipIf(!url)('GitHub repositories of a project in Postgres', () => {
     ])
   })
 
+  it('keeps writing about the other repositories when GitHub cannot find one', async () => {
+    await followRepos(db, project, ['acme/gone'])
+    const queue: typeof queueSocialPosts = (database, id, channel, deps) =>
+      queueSocialPosts(database, id, channel, {
+        ...deps,
+        review: acceptsStory,
+        generate: async () => [
+          {
+            posts: [`Feature 5 is out.${channel === 'linkedin' ? ' #a #b' : ''}`],
+            story: STORY,
+            rationale: 'v1.5.0',
+          },
+        ],
+      })
+    const api = fakeApi({
+      releases: async (repo) => {
+        if (repo === 'acme/gone') throw new GitHubReadError('GitHub answered 404', 404)
+        return [release(5, daysAgo(1))]
+      },
+    })
+    expect(await runReleasePosts(project, ctx(), { api, now, queue })).toBe(
+      'Queued 2 posts about 1 release for approval. GitHub could not find acme/gone: it may be private, renamed or deleted.',
+    )
+  })
+
+  it('still fails the run when GitHub refuses for another reason', async () => {
+    const api = fakeApi({
+      releases: async () => {
+        throw new GitHubReadError('GitHub answered 503', 503)
+      },
+    })
+    await expect(runReleasePosts(project, ctx(), { api, now })).rejects.toThrow('503')
+  })
+
   it('does not write the X card again when only the LinkedIn card failed', async () => {
     let calls = 0
     const queue: typeof queueSocialPosts = async (database, id, channel, deps) => {

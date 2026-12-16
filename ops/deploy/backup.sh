@@ -3,8 +3,8 @@
 # profiles (their sign-ins), readable by root only. Run on the server from this directory before
 # every deploy; backup.cron runs it daily:
 #   ./backup.sh /root/backups before-<revision>
-# A daily backup is deleted after KEEP_DAILY_DAYS days, and only once the new one is complete. The
-# backups taken before a deploy are never deleted here.
+# A daily backup is deleted after KEEP_DAILY_DAYS days, and only once the new one is complete. Of
+# the backups taken before a deploy, the newest KEEP_DEPLOY (5) of each kind are kept.
 set -euo pipefail
 dir="${1:?usage: backup.sh <directory> [label]}"
 label="${2:-daily}"
@@ -23,6 +23,8 @@ docker compose exec -T browser sh -c 'tar -C /profiles -czf - . || [ $? -eq 1 ]'
 mv "$work"/* "$dir/"
 if [ "$label" = daily ]; then
   find "$dir" -maxdepth 1 -type f -name '*-daily-*.gz' -mtime "+$keep" -delete
+else
+  "$(dirname "$0")/prune-backups.sh" "$dir" "${KEEP_DEPLOY:-5}"
 fi
 ls -l "$dir/loopgtm-$label-$stamp.sql.gz" "$dir/loopmem-$label-$stamp.sql.gz" \
   "$dir/browser-profiles-$label-$stamp.tar.gz"

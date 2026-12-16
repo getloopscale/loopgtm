@@ -13,7 +13,7 @@ import { bots, drafts, githubReleases, githubRepos } from '../db/schema'
 import { xSpecialist } from '../social/article-summary'
 import { queueSocialPosts, type SocialChannel } from '../social/drafts'
 
-import { githubApi, type GitHubApi, type GitHubRelease } from './api'
+import { GitHubReadError, githubApi, type GitHubApi, type GitHubRelease } from './api'
 import { queueReleaseChanges } from './release-changes'
 
 /** A release older than this is not news any more: it is marked seen without posts. */
@@ -114,8 +114,18 @@ export async function runReleasePosts(
   let written = 0
   let cards = 0
   let quiet = 0
+  // A repository GitHub cannot find (made private, renamed or deleted) is named in the result and
+  // skipped, so it never stops the posts about the others. Any other refusal still fails the run.
+  const missing: string[] = []
   for (const repo of repos) {
-    const releases = await api.releases(repo.fullName)
+    let releases: Awaited<ReturnType<typeof api.releases>>
+    try {
+      releases = await api.releases(repo.fullName)
+    } catch (error) {
+      if (!(error instanceof GitHubReadError && error.status === 404)) throw error
+      missing.push(repo.fullName)
+      continue
+    }
     const seen = await seenReleases(
       db,
       repo.id,
@@ -174,14 +184,17 @@ export async function runReleasePosts(
     }
     if (written >= RELEASES_PER_RUN) break
   }
-  if (!written) return 'No new release to write about.'
+  const notFound = missing.length
+    ? ` GitHub could not find ${missing.join(', ')}: it may be private, renamed or deleted.`
+    : ''
+  if (!written) return `No new release to write about.${notFound}`
   if (!cards && quiet === written) {
-    return `${quiet} new ${quiet === 1 ? 'release had' : 'releases had'} no change a user notices, so no post.`
+    return `${quiet} new ${quiet === 1 ? 'release had' : 'releases had'} no change a user notices, so no post.${notFound}`
   }
   const internal = quiet
     ? ` ${quiet} ${quiet === 1 ? 'release had' : 'releases had'} no change a user notices, so no post.`
     : ''
-  return `Queued ${cards} ${cards === 1 ? 'post' : 'posts'} about ${written - quiet} ${written - quiet === 1 ? 'release' : 'releases'} for approval.${internal}`
+  return `Queued ${cards} ${cards === 1 ? 'post' : 'posts'} about ${written - quiet} ${written - quiet === 1 ? 'release' : 'releases'} for approval.${internal}${notFound}`
 }
 
 function row(repoId: string, release: GitHubRelease) {

@@ -8,6 +8,17 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.61.1] - 2026-12-16
+
+### Changed
+
+- `ops/deploy/backup.sh` keeps the 5 newest backups taken before a deploy of each kind and deletes the older ones. They used to pile up, about 1.5 GB per deploy (#277).
+
+### Fixed
+
+- Release posts no longer stop when GitHub cannot find one of the followed repositories. The other repositories get their posts, and the run names the one that is private, renamed or deleted (#275).
+- The metrics of a LinkedIn company page are read again. Since they were added, reading the page failed every day with `__name is not defined` (#276).
+
 ## [0.61.0] - 2026-12-15
 
 ### Added
@@ -1211,7 +1222,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.61.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.61.1...develop
+[0.61.1]: https://github.com/getloopscale/loopgtm/compare/v0.61.0...v0.61.1
 [0.61.0]: https://github.com/getloopscale/loopgtm/compare/v0.60.5...v0.61.0
 [0.60.5]: https://github.com/getloopscale/loopgtm/compare/v0.60.4...v0.60.5
 [0.60.4]: https://github.com/getloopscale/loopgtm/compare/v0.60.3...v0.60.4
