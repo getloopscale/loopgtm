@@ -7,6 +7,7 @@ export const START_TASKS = [
   'track-ranks',
   'marketing-mix',
   'news',
+  'trend-check',
   'post-metrics',
   'github-metrics',
   'x-posts',

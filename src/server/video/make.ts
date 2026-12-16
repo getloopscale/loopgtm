@@ -58,6 +58,7 @@ import { narratorFor, type Narrator } from './narrate'
 import { filmInStudio } from './studio-film'
 import { modalStudio, StudioError, type Studio } from './studio'
 import { projectSiteRepo } from '../publishers/project-repo'
+import { latestTrendBrief, runTrendCheck, trendBriefText } from '../trends/brief'
 import type { GitHubRepo } from '../publishers/github'
 import { withTeamRules } from '../team/rules'
 import { ratioFolder, rendererClient, type Renderer } from './renderer'
@@ -107,6 +108,22 @@ function scriptText(script: VideoScript): string {
 }
 
 /** Records a video to make and starts the job that makes it. */
+/** The project's trend brief of the week as text, read again when there is none. */
+async function trendText(db: Database, projectId: string, signal?: AbortSignal): Promise<string> {
+  try {
+    const row =
+      (await latestTrendBrief(db, projectId)) ?? (await runTrendCheck(db, projectId, { signal }))
+    return trendBriefText(row.brief, row.createdAt)
+  } catch (error) {
+    if (signal?.aborted) throw error
+    const reason = error instanceof Error ? error.message : String(error)
+    console.error(
+      JSON.stringify({ level: 'error', msg: 'video.trend_check_failed', projectId, reason }),
+    )
+    return `### Trend brief\nNo trend brief this time: ${reason}`
+  }
+}
+
 export async function queueVideo(
   db: Database,
   input: { projectId: string; topic?: string; language?: VideoLanguage },
@@ -144,6 +161,8 @@ export async function queueVideoVersions(
 }
 
 type Deps = {
+  /** The week's trend brief as text for the story; read or written by the trend check by default. */
+  trends?: (projectId: string) => Promise<string>
   renderer?: Pick<Renderer, 'shots' | 'render' | 'stills'>
   write?: (
     prompt: { system: string; message: string },
@@ -301,6 +320,10 @@ export async function runMakeVideo(
       )
     }
 
+    // A promo film is planned on what is spreading this week (trends/brief.ts). Without a brief the
+    // film is still made, and its sources say why the trends are missing.
+    const trends = await (deps.trends ?? ((id) => trendText(db, id, signal)))(project.id)
+
     const review =
       deps.review ??
       (async ({ system, message, images, parts }) => {
@@ -338,7 +361,10 @@ export async function runMakeVideo(
             strategy: ready
               .find((d) => d.kind === 'marketing-strategy')!
               .content!.slice(0, DOCUMENT_CHARS),
-            storySources: ready.map((d) => `### Document: ${d.kind}\n${d.content!}`).join('\n\n'),
+            storySources: [
+              ...ready.map((d) => `### Document: ${d.kind}\n${d.content!}`),
+              trends,
+            ].join('\n\n'),
             planStory: deps.planStory ?? storyPlanner({ review: deps.reviewStory }),
             repo,
             studio,
@@ -447,6 +473,7 @@ export async function runMakeVideo(
     const message = [
       video.topic ? `## What the video is about\n${video.topic}\n` : '',
       ...ready.map((d) => `## Document: ${d.kind}\n${d.content!.slice(0, DOCUMENT_CHARS)}\n`),
+      `${trends}\n`,
       '## Screens of the site, with the elements the camera can frame',
       ...siteShots.flatMap(shotLines),
       ...(appShots.length

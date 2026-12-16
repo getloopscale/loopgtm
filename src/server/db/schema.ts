@@ -21,6 +21,7 @@ import {
 import type { ChartSpec } from '../../shared/analysis'
 import type { BrandKit, BrandOrigin, BrandVersionState } from '../../shared/brand'
 import type { BotLook } from '../../shared/bot-look'
+import type { TrendBrief } from '../../shared/trend-brief'
 import type { MetricQuery, MetricResult } from '../analysis/catalog'
 import type { MetricResult as AnyResult } from '../../shared/analysis'
 import type { ToolDecision } from '../bots/runtime-turn'
@@ -675,6 +676,25 @@ export type VideoVariant = {
  * A short video the video agent made (module 18): its script and one MP4 per aspect ratio, rendered
  * from screenshots of the project's own site. The files are on disk, in a folder named by the id.
  */
+/**
+ * What the trend check read in the project's field: the brief a model wrote and the signals it was
+ * written from, so a promo video is planned on the conversation of the week.
+ */
+export const trendBriefs = pgTable(
+  'trend_briefs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    brief: jsonb('brief').$type<TrendBrief>().notNull(),
+    /** The news and X search text the brief was written from. */
+    signals: text('signals').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('trend_briefs_recent_idx').on(t.projectId, t.createdAt)],
+)
+
 export const videos = pgTable(
   'videos',
   {
