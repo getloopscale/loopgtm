@@ -26,6 +26,7 @@ import {
   type ThreadIdea,
   type ThreadItem,
 } from '../../shared/meetings'
+import { Mascot } from '../bots/Mascot'
 import { AnalyzedAnswerView, type CitedText } from '../components/AnalyzedAnswer'
 import { Quiet, Surface, TABLE } from '../components/ui/Surface'
 import { post } from '../lib/api'
@@ -334,6 +335,8 @@ const FACES = ['bg-[#2c5e99]', 'bg-[#556b00]', 'bg-[#c2602b]', 'bg-[#7a4fb0]']
 function Face({ handle, view, small }: { handle: string; view: MeetingView; small?: boolean }) {
   const seat = view.participants.findIndex((p) => p.handle === handle)
   const name = view.participants[seat]?.name ?? handle
+  const face = view.participants[seat]?.face
+  if (face) return <Mascot bot={face} size={small ? 20 : 32} still className="shrink-0" />
   return (
     <span
       aria-hidden

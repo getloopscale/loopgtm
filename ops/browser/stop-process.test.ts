@@ -6,13 +6,19 @@ import { describe, expect, it } from 'vitest'
 import { stopProcess } from './stop-process.mjs'
 
 /** A process that ignores SIGTERM, as x11vnc did with a viewer connected (#293). */
-const stubborn = () =>
-  spawn(process.execPath, ['-e', "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)"])
+async function stubborn() {
+  const child = spawn(process.execPath, [
+    '-e',
+    "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000); console.log('ready')",
+  ])
+  // Under load Node takes a while to start; SIGTERM before the handler exists would kill it.
+  await once(child.stdout, 'data')
+  return child
+}
 
 describe('stopping a helper process', () => {
   it('kills a process that ignores SIGTERM once the time is up', async () => {
-    const child = stubborn()
-    await new Promise((resolve) => setTimeout(resolve, 300))
+    const child = await stubborn()
 
     await stopProcess(child, 500)
 

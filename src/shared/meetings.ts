@@ -7,6 +7,7 @@
 import { z } from 'zod'
 
 import type { MetricResult } from './analysis'
+import type { BotLook } from './bot-look'
 import { BRAND_CHANNEL } from './brand'
 import type { AnswerPartView, CitationView } from './panel'
 
@@ -339,7 +340,13 @@ export type MeetingView = {
     startedAt: string | null
     summary: CitedView | null
   }
-  participants: { handle: string; name: string; role: 'convener' | 'guest' }[]
+  /** Each seat, with the bot's face when the bot still exists, so the chat shows its avatar. */
+  participants: {
+    handle: string
+    name: string
+    role: 'convener' | 'guest'
+    face: { handle: string; stage: string; preset: boolean; look: BotLook | null } | null
+  }[]
   pack: {
     results: { ref: string; query: Record<string, unknown>; result: MetricResult; readAt: string }[]
     facts: MeetingFactView[]
