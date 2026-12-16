@@ -22,6 +22,11 @@ export const videoScreenUploadSchema = z.object({
   caption: z.string().trim().min(10).max(400),
   /** The language of the words on the screen, so a film only shows screens in its own language. */
   language: z.enum(SCREEN_LANGUAGES).nullable().default(null),
+  /**
+   * The text on the screen, as it reads. The studio accepts a number on screen when the repository
+   * or one of these texts holds it, so a screen without it can only show the repository's numbers.
+   */
+  words: z.string().trim().max(8000).nullable().default(null),
   data: z
     .string()
     .min(1)

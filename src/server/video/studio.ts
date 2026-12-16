@@ -66,6 +66,8 @@ export type StudioScreen = {
   width: number
   height: number
   bytes: Uint8Array
+  /** The text the screen shows; the numbers check accepts a number written here. */
+  words?: string | null
 }
 
 export type StudioAvatar = { handle: string; name: string; role: string; svg: string }
@@ -122,6 +124,9 @@ export function studioFiles(input: StudioInput): Record<string, string> {
   for (const avatar of input.avatars ?? [])
     files[`avatars/${avatar.handle}.svg`] = base64(avatar.svg)
   for (const screen of input.screens ?? []) files[screenFile(screen)] = base64(screen.bytes)
+  // The studio's numbers check reads this: a number on an approved screen is a fact of the source.
+  const words = (input.screens ?? []).flatMap((s) => (s.words ? [`## ${s.name}\n${s.words}`] : []))
+  if (words.length > 0) files['screens/words.txt'] = base64(words.join('\n\n'))
   files['brand.json'] = base64(JSON.stringify(brand, null, 2))
   return files
 }

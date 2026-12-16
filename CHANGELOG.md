@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Fixed
+
+- A studio film that shows a number from an approved screen, such as the time of a meeting message, is no longer refused for a number the repository does not hold. A film screen keeps the text it shows, and the studio's numbers check accepts a number written there (#PR).
+
 ## [0.70.0] - 2026-12-16
 
 ### Added
