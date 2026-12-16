@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.69.0] - 2026-12-16
+
 ### Changed
 
 - A meeting shows each bot with its avatar instead of the first letter of its name; a bot that was deleted keeps the letter (#315).
@@ -1299,7 +1301,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.68.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.69.0...develop
+[0.69.0]: https://github.com/getloopscale/loopgtm/compare/v0.68.0...v0.69.0
 [0.68.0]: https://github.com/getloopscale/loopgtm/compare/v0.67.0...v0.68.0
 [0.67.0]: https://github.com/getloopscale/loopgtm/compare/v0.66.0...v0.67.0
 [0.66.0]: https://github.com/getloopscale/loopgtm/compare/v0.65.0...v0.66.0
