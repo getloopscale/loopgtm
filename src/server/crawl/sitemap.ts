@@ -17,5 +17,5 @@ export function sitemapLocations(siteUrl: string, robotsTxt: string): string[] {
     .split('\n')
     .map((line) => /^\s*sitemap\s*:\s*(\S+)/i.exec(line)?.[1])
     .filter((url): url is string => Boolean(url))
-  return declared.length > 0 ? declared : [new URL('sitemap.xml', siteUrl).href]
+  return declared.length > 0 ? declared : [new URL('/sitemap.xml', siteUrl).href]
 }

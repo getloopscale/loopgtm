@@ -13,6 +13,7 @@ import type { BrandKit } from '../../shared/brand'
 import type { FilmPlan } from '../../shared/film-plan'
 import { shapesToSvg } from '../brand/symbols'
 import { storyMethod } from '../story/method'
+import { siteLabel } from '../../shared/site'
 import { planLines } from '../story/plan'
 import { symbolPalette } from '../writer/cover'
 import type { RenderCheck } from './renderer'
@@ -112,9 +113,9 @@ function paletteLine(mode: string, c: BrandKit['colors']['light']) {
 
 /** Where the end card sends people: the call to action, else the site, without www. */
 function ctaAddress(project: StudioInput['project']): string {
-  const url = new URL(project.ctaUrl ?? project.siteUrl)
-  const host = url.hostname.replace(/^www\./, '')
-  return project.ctaUrl ? `${host}${url.pathname === '/' ? '' : url.pathname}${url.hash}` : host
+  if (!project.ctaUrl) return siteLabel(project.siteUrl)
+  const url = new URL(project.ctaUrl)
+  return `${siteLabel(project.ctaUrl)}${url.hash}`
 }
 
 /**

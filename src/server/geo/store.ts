@@ -11,6 +11,7 @@ import { recordUsage } from '../usage/ledger'
 import { configuredEngines, type AnswerEngine } from './engines'
 import type { ProjectLanguage } from '../team/store'
 import { geoFixSystem } from './fix-prompt'
+import { siteName } from '../../shared/site'
 
 /** Answers kept per prompt in the history the interface shows. */
 const HISTORY_PER_PROMPT = 60
@@ -96,7 +97,7 @@ export async function modelProfile(
   signal: AbortSignal,
 ): Promise<Profile> {
   const [project] = await db.select().from(projects).where(eq(projects.id, projectId))
-  const stem = domainOf(project!.siteUrl).split('.')[0]!
+  const stem = siteName(project!.siteUrl)
   const brandTerms = [...new Set([project!.name, stem])]
   const [doc] = await db
     .select()

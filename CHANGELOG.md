@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- A project's site can be a path under a host another project uses, such as `https://www.getloopscale.com/loopgtm/`: the crawl and the audit read the root sitemap and keep only the pages under the path, UTM tags go only on links under it, and the product's name comes from the path. Blog articles stay at the root of the host. Search Console and Cloudflare numbers still cover the whole host (#306).
+
 ## [0.65.0] - 2026-12-16
 
 ### Added

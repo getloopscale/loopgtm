@@ -13,7 +13,7 @@ import type { Story } from './story'
 export type ProjectView = {
   id: string
   name: string
-  /** The site's origin with a trailing slash. */
+  /** The site with a trailing slash: an origin, or a path under a shared host. */
   siteUrl: string
   /** The language of the interface, the agents' messages and new content. */
   language: 'en' | 'pt-BR'

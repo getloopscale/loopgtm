@@ -70,6 +70,7 @@ import {
   stillTimes,
   type StillReview,
 } from './review'
+import { siteLabel } from '../../shared/site'
 
 /** How far down the site page the capture goes, in phone screens. */
 const SCREENS = 6
@@ -537,7 +538,7 @@ export async function runMakeVideo(
       return script
     }
 
-    const siteHost = new URL(project.siteUrl).host.replace(/^www\./, '')
+    const siteHost = siteLabel(project.siteUrl)
     /**
      * Makes a script's clip and soundtrack and writes its composition in every ratio, ready for
      * stills and renders. Returns the narration the compositions follow and what it had to warn.

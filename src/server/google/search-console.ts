@@ -47,6 +47,7 @@ export async function searchConsoleSite(
   const url = new URL(siteUrl)
   const host = url.hostname
   const candidates = [
+    url.href,
     `${url.origin}/`,
     `sc-domain:${host}`,
     `sc-domain:${host.replace(/^www\./, '')}`,

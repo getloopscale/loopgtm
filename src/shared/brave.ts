@@ -9,9 +9,10 @@ export const BRAVE_SUBMIT_URL = 'https://search.brave.com/submit-url'
 /**
  * Where the site serves a blog article in each language, following the blog contract of the site's
  * repository: `content/blog/en/<slug>.md` at `/blog/<slug>/` and `content/blog/pt-br/<slug>.md` at
- * `/pt-br/blog/<slug>/`.
+ * `/pt-br/blog/<slug>/`. The blog lives at the root of the host, also for a product whose site is a
+ * path under it, since the articles go to the one repository of the site.
  */
 export function blogArticleUrls(siteUrl: string, slug: string): string[] {
-  const site = siteUrl.replace(/\/+$/, '')
+  const site = new URL(siteUrl).origin
   return [`${site}/blog/${slug}/`, `${site}/pt-br/blog/${slug}/`]
 }

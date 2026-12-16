@@ -13,6 +13,7 @@ import {
   type ApiAccount,
 } from './accounts'
 import { XTokenError } from './x'
+import { siteLabel } from '../../shared/site'
 
 export type PublishingAccountsDeps = {
   apiAccount: ApiAccount
@@ -251,7 +252,7 @@ export async function publishingAccounts(
     .limit(1)
   accounts.push({
     platform: 'blog',
-    name: new URL(project.siteUrl).hostname.replace(/^www\./, ''),
+    name: siteLabel(project.siteUrl),
     url: project.siteUrl,
     via: 'repository',
     profile: null,
