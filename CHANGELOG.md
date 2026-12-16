@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.62.2] - 2026-12-16
+
 ### Fixed
 
 - The first comment under a LinkedIn post tags its links to the project's site the way the post's own links are, so a sign up that comes from the comment counts under LinkedIn (#294).
@@ -1251,7 +1253,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.62.1...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.62.2...develop
+[0.62.2]: https://github.com/getloopscale/loopgtm/compare/v0.62.1...v0.62.2
 [0.62.1]: https://github.com/getloopscale/loopgtm/compare/v0.62.0...v0.62.1
 [0.62.0]: https://github.com/getloopscale/loopgtm/compare/v0.61.3...v0.62.0
 [0.61.3]: https://github.com/getloopscale/loopgtm/compare/v0.61.2...v0.61.3
