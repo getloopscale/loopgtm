@@ -9,6 +9,7 @@ import { publisherFor } from '../queue/publishers'
 
 import { connections } from './connections'
 import { LINKEDIN_STORE } from './linkedin'
+import { tiktokStoreOf } from './tiktok'
 import { X_STORE } from './x'
 
 let home: string
@@ -54,6 +55,23 @@ describe('the social connections', () => {
       env,
     )
     expect(connections(env).find((c) => c.platform === 'x')?.connected).toBe(true)
+  })
+
+  it('lists TikTok as connected once one of its accounts has tokens stored', () => {
+    const env = { LOOPZERO_AUTH_HOME: home, TIKTOK_CLIENT_KEY: 'a', TIKTOK_CLIENT_SECRET: 'b' }
+    expect(connections(env).find((c) => c.platform === 'tiktok')).toEqual({
+      platform: 'tiktok',
+      configured: true,
+      connected: false,
+      connectPath: '/api/connect/tiktok',
+    })
+    persistOAuthTokens(
+      'tiktok',
+      { access: 'a', refresh: 'r', expires: 1, accountId: 'open-1' },
+      tiktokStoreOf('getloopscale'),
+      env,
+    )
+    expect(connections(env).find((c) => c.platform === 'tiktok')?.connected).toBe(true)
   })
 
   it('gives approved LinkedIn and X cards a publisher', () => {

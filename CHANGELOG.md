@@ -8,6 +8,12 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.74.0] - 2026-12-17
+
+### Added
+
+- TikTok accounts connect from the Setup page, each one with its own tokens, so an English and a Portuguese account can both be connected. The overview asks you to connect TikTok once its app keys are set (#330).
+
 ## [0.73.0] - 2026-12-16
 
 ### Changed
@@ -1327,7 +1333,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.73.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.74.0...develop
+[0.74.0]: https://github.com/getloopscale/loopgtm/compare/v0.73.0...v0.74.0
 [0.73.0]: https://github.com/getloopscale/loopgtm/compare/v0.72.0...v0.73.0
 [0.72.0]: https://github.com/getloopscale/loopgtm/compare/v0.71.0...v0.72.0
 [0.71.0]: https://github.com/getloopscale/loopgtm/compare/v0.70.0...v0.71.0

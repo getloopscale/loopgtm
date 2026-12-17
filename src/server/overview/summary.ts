@@ -8,6 +8,7 @@ import type {
   OverviewChannelCount,
   OverviewNeed,
   OverviewView,
+  SocialPlatform,
 } from '../../shared/panel'
 import { weekStart } from '../analytics/cloudflare'
 
@@ -163,7 +164,7 @@ export type NeedsInput = {
   failedCards: number
   failedRuns: number
   chatgptConnected: boolean
-  social: { platform: 'linkedin' | 'x'; configured: boolean; connected: boolean }[]
+  social: { platform: SocialPlatform; configured: boolean; connected: boolean }[]
   google:
     | { state: 'connected'; permissions: GooglePermissions }
     | { state: 'not_connected' | 'not_configured' | 'failed' }

@@ -1,19 +1,27 @@
 import { Badge } from '@getloopscale/ui'
 import { Share2 } from 'lucide-react'
 
+import type { SocialPlatform } from '../../shared/panel'
 import { PlatformMark } from '../components/ui/PlatformMark'
 import { Quiet, Surface, TABLE } from '../components/ui/Surface'
 import { useCopy } from '../lib/copy'
 import { useResource } from '../lib/live'
 
 type Connection = {
-  platform: 'linkedin' | 'x'
+  platform: SocialPlatform
   configured: boolean
   connected: boolean
   connectPath: string
 }
 
-const NAMES: Record<Connection['platform'], string> = { linkedin: 'LinkedIn', x: 'X' }
+/** Platforms where each account connects on its own, so a connected row adds one more. */
+const MANY_ACCOUNTS: ReadonlySet<SocialPlatform> = new Set(['tiktok'])
+
+const NAMES: Record<Connection['platform'], string> = {
+  linkedin: 'LinkedIn',
+  x: 'X',
+  tiktok: 'TikTok',
+}
 
 /** The social accounts approved cards publish to, and a way to connect each one. */
 export function Connections() {
@@ -53,7 +61,11 @@ export function Connections() {
                   <td className={`${TABLE.td} text-right`}>
                     {row.configured ? (
                       <a href={row.connectPath} className="text-sm underline underline-offset-2">
-                        {row.connected ? c.reconnect(name) : c.connect(name)}
+                        {!row.connected
+                          ? c.connect(name)
+                          : MANY_ACCOUNTS.has(row.platform)
+                            ? c.connectAnother(name)
+                            : c.reconnect(name)}
                       </a>
                     ) : null}
                   </td>
