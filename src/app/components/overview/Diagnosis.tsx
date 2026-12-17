@@ -3,7 +3,12 @@ import { CircleAlert, CircleCheck, LoaderCircle, OctagonAlert, type LucideIcon }
 import { useState } from 'react'
 import { Link } from 'react-router'
 
-import type { OverviewAction, OverviewDiagnosis, OverviewFinding } from '../../../shared/panel'
+import type {
+  OverviewAction,
+  OverviewDiagnosis,
+  OverviewFinding,
+  SocialPlatform,
+} from '../../../shared/panel'
 import { isWeekActive } from '../../../shared/week'
 import { useWeek } from '../../hooks/use-week'
 import { useCopy } from '../../lib/copy'
@@ -81,9 +86,15 @@ export function actionText(
     case 'connect_social':
       return {
         ...a.connectSocial,
-        title: a.connectSocial.title(action.platform === 'x' ? 'X' : 'LinkedIn'),
+        title: a.connectSocial.title(SOCIAL_NAMES[action.platform]),
       }
   }
+}
+
+const SOCIAL_NAMES: Record<SocialPlatform, string> = {
+  linkedin: 'LinkedIn',
+  x: 'X',
+  tiktok: 'TikTok',
 }
 
 const LEVEL: Record<OverviewDiagnosis['level'], { icon: LucideIcon; className: string }> = {

@@ -1014,6 +1014,7 @@ export const ptBR: Copy = {
     notConfigured: 'Faltam as chaves do app no servidor',
     connect: (name: string) => `Conectar ${name}`,
     reconnect: (name: string) => `Conectar ${name} de novo`,
+    connectAnother: (name: string) => `Conectar outra conta do ${name}`,
   },
   publishingAccounts: {
     heading: (project: string) => `Quem publica onde, em ${project}`,

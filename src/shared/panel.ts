@@ -539,6 +539,9 @@ export type UsageMonthView = {
   }[]
 }
 
+/** A social platform an account connects to with OAuth, from the Setup page. */
+export type SocialPlatform = 'linkedin' | 'x' | 'tiktok'
+
 /** A creator the outreach agent found (module 19), with the search result it came from. */
 export type CreatorView = {
   id: string
@@ -773,7 +776,7 @@ export type OverviewNeed =
   | { kind: 'failed_cards'; count: number }
   | { kind: 'failed_runs'; count: number }
   | { kind: 'chatgpt' }
-  | { kind: 'connect'; platform: 'linkedin' | 'x' }
+  | { kind: 'connect'; platform: SocialPlatform }
   | { kind: 'google'; reason: 'not_connected' | 'missing_permission' | 'failed' }
 
 /** One thing an agent did, is doing or is about to do. */
@@ -886,7 +889,7 @@ export type OverviewAction =
   | { kind: 'improve_search'; to: string; impressions: number; clicks: number }
   | { kind: 'fix_seo'; to: string; count: number }
   | { kind: 'check_signups'; to: string; visits: number }
-  | { kind: 'connect_social'; to: string; platform: 'linkedin' | 'x' }
+  | { kind: 'connect_social'; to: string; platform: SocialPlatform }
 
 export type OverviewDiagnosis = {
   level: 'good' | 'attention' | 'critical'
