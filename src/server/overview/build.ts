@@ -4,7 +4,7 @@
  * and the diagnosis read from all of it. Visits, sign ups and Google come from Cloudflare and
  * Search Console, so their answer is kept for a few minutes while the page refreshes every minute.
  */
-import type { GoogleStatus, OverviewView } from '../../shared/panel'
+import type { GoogleStatus, OverviewView, SocialPlatform } from '../../shared/panel'
 import type { DailySources } from '../analytics/project'
 import { weekStart } from '../analytics/cloudflare'
 import { publishedByDay } from '../analytics/published'
@@ -27,7 +27,7 @@ export type OverviewDeps = {
   daily: (projectId: string, range: { from: string; to: string }) => Promise<DailySources>
   google: () => Promise<GoogleStatus>
   chatgptConnected: () => boolean
-  social: () => { platform: 'linkedin' | 'x'; configured: boolean; connected: boolean }[]
+  social: () => { platform: SocialPlatform; configured: boolean; connected: boolean }[]
   geo: (projectId: string) => Promise<
     {
       id: string

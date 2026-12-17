@@ -13,13 +13,11 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const serve = (connected: boolean, configured = true) =>
+const serve = (connected: boolean, configured = true, platform = 'linkedin') =>
   vi.stubGlobal(
     'fetch',
     vi.fn(async () =>
-      Response.json([
-        { platform: 'linkedin', configured, connected, connectPath: '/api/connect/linkedin' },
-      ]),
+      Response.json([{ platform, configured, connected, connectPath: `/api/connect/${platform}` }]),
     ),
   )
 
@@ -45,6 +43,15 @@ describe('the social connections on Setup', () => {
     expect(row.textContent).toContain('Connected')
     expect(row.querySelector('[data-platform="linkedin"]')).not.toBeNull()
     expect(screen.getByRole('link', { name: 'Connect LinkedIn again' })).toBeTruthy()
+  })
+
+  it('offers to connect one more TikTok account once one is connected', async () => {
+    serve(true, true, 'tiktok')
+    show()
+    const row = await screen.findByRole('row', { name: 'TikTok' })
+    expect(row.querySelector('[data-platform="tiktok"]')).not.toBeNull()
+    const link = screen.getByRole('link', { name: 'Connect another TikTok account' })
+    expect(link.getAttribute('href')).toBe('/api/connect/tiktok')
   })
 
   it('says which platform still lacks its app keys', async () => {

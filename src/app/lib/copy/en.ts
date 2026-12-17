@@ -1005,6 +1005,7 @@ export const en = {
     notConfigured: 'App keys missing on the server',
     connect: (name: string) => `Connect ${name}`,
     reconnect: (name: string) => `Connect ${name} again`,
+    connectAnother: (name: string) => `Connect another ${name} account`,
   },
   publishingAccounts: {
     heading: (project: string) => `Who posts where, for ${project}`,

@@ -154,14 +154,27 @@ META_APP_SECRET=
 ## TikTok (module 13)
 
 1. In [TikTok for Developers](https://developers.tiktok.com/), create an app and add **Login Kit**
-   and the **Content Posting API**.
-2. Add the redirect URI `http://localhost:3000/api/connect/tiktok/callback`.
-3. Until TikTok audits the app, posts can only be private to the account.
+   and the **Content Posting API**, with the scopes `user.info.basic`, `user.info.profile` and
+   `video.upload`.
+2. Add the redirect URI on the deployed domain, for example
+   `https://gtm.getloopscale.com/api/connect/tiktok/callback`. TikTok takes only `https` URIs, so a
+   local run cannot connect.
+3. Put the app keys in `.env`:
 
 ```bash
 TIKTOK_CLIENT_KEY=
 TIKTOK_CLIENT_SECRET=
 ```
+
+4. Open the Setup page while signed in to the account on tiktok.com and click **Connect TikTok**.
+   Sign out, sign in to the next account and connect again: each account keeps its own tokens.
+
+With `video.upload`, a video goes to the account's TikTok inbox as a draft, and you post it from
+the app. TikTok keeps at most five drafts per account that have not been posted in 24 hours.
+
+Posting directly needs `video.publish` and an audit by TikTok. Until the app passes it, direct posts
+can only be private to the account, and they stay private. After the audit, set
+`TIKTOK_DIRECT_POST=1` and connect each account again so it grants the new scope.
 
 ## Telegram (module 4)
 

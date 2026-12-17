@@ -67,6 +67,7 @@ describe('what waits for the owner', () => {
         social: [
           { platform: 'linkedin', configured: true, connected: false },
           { platform: 'x', configured: false, connected: false },
+          { platform: 'tiktok', configured: true, connected: false },
         ],
         google: {
           state: 'connected',
@@ -79,6 +80,7 @@ describe('what waits for the owner', () => {
       { kind: 'failed_runs', count: 2 },
       { kind: 'chatgpt' },
       { kind: 'connect', platform: 'linkedin' },
+      { kind: 'connect', platform: 'tiktok' },
       { kind: 'google', reason: 'missing_permission' },
     ])
   })

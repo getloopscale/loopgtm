@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- TikTok accounts connect from the Setup page, each one with its own tokens, so an English and a Portuguese account can both be connected. The overview asks you to connect TikTok once its app keys are set (#330).
+
 ## [0.73.0] - 2026-12-16
 
 ### Changed
