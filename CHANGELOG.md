@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.75.0] - 2026-12-18
+
 ### Added
 
 - `TIKTOK_SANDBOX=1` connects TikTok accounts through the app's sandbox keys (`TIKTOK_SANDBOX_CLIENT_KEY`, `TIKTOK_SANDBOX_CLIENT_SECRET`), so accounts can be connected while TikTok reviews the app (#333).
@@ -1337,7 +1339,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.74.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.75.0...develop
+[0.75.0]: https://github.com/getloopscale/loopgtm/compare/v0.74.0...v0.75.0
 [0.74.0]: https://github.com/getloopscale/loopgtm/compare/v0.73.0...v0.74.0
 [0.73.0]: https://github.com/getloopscale/loopgtm/compare/v0.72.0...v0.73.0
 [0.72.0]: https://github.com/getloopscale/loopgtm/compare/v0.71.0...v0.72.0
