@@ -166,6 +166,18 @@ TIKTOK_CLIENT_KEY=
 TIKTOK_CLIENT_SECRET=
 ```
 
+Until TikTok reviews the app, only its sandbox can sign in, and only the accounts listed under
+**Target users** in the sandbox settings. Put the sandbox keys in `.env` and turn sandbox mode on:
+
+```bash
+TIKTOK_SANDBOX=1
+TIKTOK_SANDBOX_CLIENT_KEY=
+TIKTOK_SANDBOX_CLIENT_SECRET=
+```
+
+Once the review passes, remove `TIKTOK_SANDBOX` and connect each account again: tokens from the
+sandbox do not work with the production keys.
+
 4. Open the Setup page while signed in to the account on tiktok.com and click **Connect TikTok**.
    Sign out, sign in to the next account and connect again: each account keeps its own tokens.
 

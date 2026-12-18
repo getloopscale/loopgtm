@@ -69,13 +69,28 @@ export function tiktokAccounts(env: NodeJS.ProcessEnv = process.env): string[] {
 
 type Config = { clientKey: string; clientSecret: string; redirectUri: string; scopes: string[] }
 
+/**
+ * Until TikTok reviews the app, only its sandbox can sign in, and only the accounts listed as its
+ * target users. `TIKTOK_SANDBOX=1` points LoopGTM at the sandbox keys; turning it off after the
+ * review moves every new connection to the production app.
+ */
+function keyNames(env: NodeJS.ProcessEnv): [key: string, secret: string] {
+  return env.TIKTOK_SANDBOX === '1'
+    ? ['TIKTOK_SANDBOX_CLIENT_KEY', 'TIKTOK_SANDBOX_CLIENT_SECRET']
+    : ['TIKTOK_CLIENT_KEY', 'TIKTOK_CLIENT_SECRET']
+}
+
 function tiktokConfig(env: NodeJS.ProcessEnv): { config: Config } | { missing: string[] } {
-  const missing = ['TIKTOK_CLIENT_KEY', 'TIKTOK_CLIENT_SECRET'].filter((k) => !env[k])
-  if (missing.length) return { missing }
+  const [keyName, secretName] = keyNames(env)
+  const clientKey = env[keyName]
+  const clientSecret = env[secretName]
+  if (!clientKey || !clientSecret) {
+    return { missing: [keyName, secretName].filter((name) => !env[name]) }
+  }
   return {
     config: {
-      clientKey: env.TIKTOK_CLIENT_KEY!,
-      clientSecret: env.TIKTOK_CLIENT_SECRET!,
+      clientKey,
+      clientSecret,
       redirectUri: `${publicOrigin(env)}${CALLBACK}`,
       scopes: env.TIKTOK_DIRECT_POST === '1' ? [...SCOPES, DIRECT_POST_SCOPE] : SCOPES,
     },
