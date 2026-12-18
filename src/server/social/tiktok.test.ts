@@ -103,6 +103,47 @@ describe('connecting a TikTok account', () => {
     expect(scope).toBe('user.info.basic,user.info.profile,video.upload,video.publish')
   })
 
+  it('uses the sandbox keys while the app waits for TikTok review', () => {
+    const sandbox = {
+      ...env,
+      TIKTOK_SANDBOX: '1',
+      TIKTOK_SANDBOX_CLIENT_KEY: 'sandbox-key',
+      TIKTOK_SANDBOX_CLIENT_SECRET: 'sandbox-secret',
+    }
+
+    const start = startTiktokConnect(sandbox)
+
+    expect(new URL(start.headers.get('location')!).searchParams.get('client_key')).toBe(
+      'sandbox-key',
+    )
+  })
+
+  it('trades the code with the sandbox secret in sandbox mode', async () => {
+    const calls: Call[] = []
+    env = {
+      ...env,
+      TIKTOK_SANDBOX: '1',
+      TIKTOK_SANDBOX_CLIENT_KEY: 'sandbox-key',
+      TIKTOK_SANDBOX_CLIENT_SECRET: 'sandbox-secret',
+    }
+
+    await connectAs(tiktok(calls))
+
+    expect(form(calls[0]!)).toMatchObject({
+      client_key: 'sandbox-key',
+      client_secret: 'sandbox-secret',
+    })
+  })
+
+  it('names the sandbox keys when sandbox mode is on and they are missing', async () => {
+    const start = startTiktokConnect({ ...env, TIKTOK_SANDBOX: '1' })
+
+    expect(start.status).toBe(503)
+    expect(await start.json()).toMatchObject({
+      missing: ['TIKTOK_SANDBOX_CLIENT_KEY', 'TIKTOK_SANDBOX_CLIENT_SECRET'],
+    })
+  })
+
   it('says the app keys are missing instead of sending the owner away', async () => {
     const start = startTiktokConnect({ LOOPGTM_DOMAIN: 'gtm.example' })
 
