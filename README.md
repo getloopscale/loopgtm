@@ -163,8 +163,7 @@ Or paste this into Claude Code or Codex and let the agent run the steps:
 Clone https://github.com/getloopscale/loopgtm and run it on this machine by following its README, with LOOPGTM_DEMO_DATA=1 so I can try Gauge before I connect my analytics. Then walk me through the GitHub sign in and the ChatGPT connection.
 ```
 
-Sign in with GitHub or Google ([`docs/ACCOUNTS.md`](./docs/ACCOUNTS.md) sets up the OAuth apps and
-every other integration), connect the ChatGPT subscription the agents run on, and add your site.
+Sign in with GitHub or Google, connect the ChatGPT subscription the agents run on, and add your site.
 [`.env.example`](./.env.example) describes every variable. [`AGENTS.md`](./AGENTS.md) has the commands and
 conventions for changing the code.
 
@@ -208,7 +207,7 @@ certificate on its own.
    LOOPMEM_WORKER_PASSWORD=
    ```
 
-   Add a GitHub or Google sign in and the keys from `docs/ACCOUNTS.md`; without a sign in nobody
+   Add a GitHub or Google sign in and the keys you need; without a sign in nobody
    enters the panel. Leave `DATABASE_URL`, `LOOPZERO_SEARCH` and `LOOPMEM_URL` out, since the
    compose file sets them.
 

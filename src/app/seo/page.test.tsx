@@ -12,7 +12,6 @@ import {
 } from '../../shared/panel'
 import { CopyProvider, LANGUAGE_KEY } from '../lib/copy'
 import { en } from '../lib/copy/en'
-import { ACCOUNTS_DOC } from '../lib/docs'
 
 import SeoPage, { QUEUED_FOR_MS, groupFindings, stillQueued } from './page'
 
@@ -143,7 +142,7 @@ describe('the SEO audit page', () => {
     serve(
       withAudit({
         run: run({
-          speedNote: 'Speed scores need PAGESPEED_API_KEY; see docs/ACCOUNTS.md.',
+          speedNote: 'Speed scores need PAGESPEED_API_KEY.',
           linksUnverified: [{ url: 'https://www.npmjs.com/package/loopscale', status: 403 }],
         }),
         findings: [],
@@ -181,10 +180,10 @@ describe('the SEO audit page', () => {
     expect(unverified.getByText(`${en.seo.status} 403`)).toBeDefined()
   })
 
-  it('says why speed scores are missing and links to the key, instead of an empty table', async () => {
+  it('says why speed scores are missing, instead of an empty table', async () => {
     serve(
       withAudit({
-        run: run({ speedNote: 'Speed scores need PAGESPEED_API_KEY; see docs/ACCOUNTS.md.' }),
+        run: run({ speedNote: 'Speed scores need PAGESPEED_API_KEY.' }),
         findings: [],
         speed: [],
       }),
@@ -192,9 +191,6 @@ describe('the SEO audit page', () => {
     mount()
     const speedBlock = within(await screen.findByRole('region', { name: en.seo.speed }))
     expect(speedBlock.getByText(/PAGESPEED_API_KEY/)).toBeDefined()
-    expect(speedBlock.getByRole('link', { name: en.seo.speedHowTo }).getAttribute('href')).toBe(
-      ACCOUNTS_DOC.pageSpeed,
-    )
     expect(speedBlock.queryByRole('table')).toBeNull()
   })
 

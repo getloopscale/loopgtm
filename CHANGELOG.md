@@ -8,6 +8,11 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Removed
+
+- The `docs/ACCOUNTS.md` setup guide and the links to it from the SEO, GEO and Analytics pages
+- The one-off scripts in `scripts/`, among them the brand importer and the README bot renderer
+
 ## [0.75.0] - 2026-12-18
 
 ### Added

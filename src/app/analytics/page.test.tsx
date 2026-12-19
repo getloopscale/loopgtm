@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AnalyticsView } from '../../shared/panel'
 import { CopyProvider, LANGUAGE_KEY } from '../lib/copy'
 import { en } from '../lib/copy/en'
-import { ACCOUNTS_DOC } from '../lib/docs'
 
 import AnalyticsPage from './page'
 
@@ -111,7 +110,7 @@ describe('the analytics page', () => {
     ])
   })
 
-  it('names the missing variables and links the setup steps when Cloudflare is not connected', async () => {
+  it('names the missing variables when Cloudflare is not connected', async () => {
     serve({
       from: '2026-11-23',
       cloudflare: { state: 'not_configured', missing: ['CLOUDFLARE_ACCOUNT_ID'] },
@@ -121,9 +120,6 @@ describe('the analytics page', () => {
     mount()
     expect(await screen.findByText(t.notConfigured)).toBeDefined()
     expect(screen.getByText(t.missing('CLOUDFLARE_ACCOUNT_ID'))).toBeDefined()
-    expect(screen.getByRole('link', { name: t.howTo }).getAttribute('href')).toBe(
-      ACCOUNTS_DOC.cloudflare,
-    )
   })
 
   it('says Web Analytics has nothing for the project site instead of showing zero visits', async () => {

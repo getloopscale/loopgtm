@@ -7,7 +7,6 @@ import { BRAVE_SUBMIT_URL } from '../../shared/brave'
 import type { GeoAnswerView, GeoPromptView, GeoView } from '../../shared/panel'
 import { CopyProvider, LANGUAGE_KEY } from '../lib/copy'
 import { en } from '../lib/copy/en'
-import { ACCOUNTS_DOC } from '../lib/docs'
 
 import GeoPage, { citationRate, lastRound, roundProgress } from './page'
 
@@ -184,7 +183,6 @@ describe('the GEO page', () => {
     const engines = within(screen.getByRole('region', { name: en.geo.enginesTitle }))
     expect(engines.getByText('ChatGPT')).toBeDefined()
     expect(engines.getByText(en.geo.enginesMore)).toBeDefined()
-    expect(engines.getByRole('link').getAttribute('href')).toBe(ACCOUNTS_DOC.geoAssistants)
   })
 
   it('says that Claude searches with Brave and links the form that asks Brave to read a page', async () => {

@@ -35,7 +35,7 @@ export async function runAudit(
     const key = env.PAGESPEED_API_KEY
     let speedNote: string | null = null
     if (!key) {
-      speedNote = 'Speed scores need PAGESPEED_API_KEY; see docs/ACCOUNTS.md.'
+      speedNote = 'Speed scores need PAGESPEED_API_KEY.'
     } else {
       for (const url of await sitemapPages(project.siteUrl, fetch)) {
         await extendLease(LEASE_PER_PAGE_SECONDS)

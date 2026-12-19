@@ -1,12 +1,11 @@
 import { Alert } from '@getloopscale/ui'
-import { ChartLine, ExternalLink, Search } from 'lucide-react'
+import { ChartLine, Search } from 'lucide-react'
 import { Link } from 'react-router'
 
 import type { AnalyticsView, AnalyticsWeekView, PublishedWeekView } from '../../shared/panel'
 import { ProjectScope } from '../components/ProjectScope'
 import { PageHeader, Quiet, STACK, Surface, TABLE } from '../components/ui/Surface'
 import { useCopy } from '../lib/copy'
-import { ACCOUNTS_DOC } from '../lib/docs'
 import { useResource } from '../lib/live'
 
 import { MarketingMix } from './MarketingMix'
@@ -55,20 +54,7 @@ function Traffic({ view }: { view: AnalyticsView }) {
       <Alert
         intent="info"
         title={t.analytics.notConfigured}
-        description={
-          <span className="space-y-1">
-            <span className="block">{t.analytics.missing(cloudflare.missing.join(', '))}</span>
-            <a
-              href={ACCOUNTS_DOC.cloudflare}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 underline underline-offset-2"
-            >
-              {t.analytics.howTo}
-              <ExternalLink aria-hidden className="size-3" />
-            </a>
-          </span>
-        }
+        description={t.analytics.missing(cloudflare.missing.join(', '))}
       />
     )
   }
