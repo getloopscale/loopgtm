@@ -378,6 +378,8 @@ export const en = {
     skipped: 'skipped',
     failed: 'failed',
     needs_check: 'check the channel',
+    planned: 'you post it',
+    posted: 'you posted it',
   },
   queue: {
     heading: 'Approval queue',
@@ -537,9 +539,6 @@ export const en = {
         'Finds recent threads on the strategy topics and drafts replies that follow each subreddit rules and say you founded the product, for approval.',
     },
   } as Record<string, { label: string; about: string }>,
-  docs: {
-    accounts: 'docs/ACCOUNTS.md',
-  },
   automations: {
     heading: 'Automations',
     lede: 'When each agent runs by itself. An agent with no schedule runs only when you ask.',
@@ -1075,7 +1074,7 @@ export const en = {
     install: 'Install the GitHub App',
     installHint: 'on another repository, then check again.',
     noApp:
-      'This server has no GitHub App. Set GITHUB_APP_ID, GITHUB_APP_SLUG and GITHUB_APP_PRIVATE_KEY_FILE (docs/ACCOUNTS.md).',
+      'This server has no GitHub App. Set GITHUB_APP_ID, GITHUB_APP_SLUG and GITHUB_APP_PRIVATE_KEY_FILE.',
     truncated: 'Only the first 200 repositories the App reaches are listed.',
   },
   team: {
@@ -1252,7 +1251,6 @@ export const en = {
     status: 'Status',
     speed: 'Speed',
     speedMissing: 'No speed scores in this audit',
-    speedHowTo: 'How to add the key',
     speedError: 'Not scored',
     page: 'Page',
     performance: 'Performance',
@@ -1703,7 +1701,6 @@ export const en = {
     notConfigured: 'Cloudflare is not connected',
     missing: (names: string) => `Set ${names} in .env and restart the app.`,
     failed: 'Cloudflare could not be read',
-    howTo: 'How to connect Cloudflare',
     noData: 'Cloudflare Web Analytics has no visits for this site',
     noDataHosts: (hosts: string) =>
       `No page view was recorded for ${hosts} in these weeks. Add the site to Web Analytics in the same Cloudflare account to see its visits here.`,
@@ -1794,7 +1791,6 @@ export const en = {
     enginesTitle: 'Assistants asked',
     enginesMore:
       'Gemini, Perplexity and other assistants join when their key is set. Each answer from them costs money.',
-    enginesHowTo: 'How to add them',
     braveTitle: 'Claude and Brave Search',
     braveNote:
       'Claude searches the web with Brave Search. Brave reads no sitemap and has no console, so ask it to read each new page, one address at a time.',

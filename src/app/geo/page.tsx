@@ -28,7 +28,6 @@ import { PageHeader, Quiet, READABLE, STACK, Stats, Surface } from '../component
 import { patch, post, put } from '../lib/api'
 import { useCopy } from '../lib/copy'
 import { openOutside } from '../lib/links'
-import { ACCOUNTS_DOC } from '../lib/docs'
 import { dateTime, shortDateTime } from '../lib/format'
 import { useResource } from '../lib/live'
 
@@ -738,15 +737,6 @@ function ProjectGeo({ project, choice }: { project: ProjectView; choice: ReactNo
               ))}
             </ul>
             <p className="text-sm text-muted-foreground">{g.enginesMore}</p>
-            <a
-              href={ACCOUNTS_DOC.geoAssistants}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 text-sm underline underline-offset-2"
-            >
-              {g.enginesHowTo} ({t.docs.accounts})
-              <ExternalLink aria-hidden className="size-3" />
-            </a>
           </Surface>
           <Surface title={g.braveTitle} icon={Search} padded>
             <p className="text-sm text-muted-foreground">{g.braveNote}</p>

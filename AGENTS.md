@@ -4,10 +4,6 @@ Context for coding agents working **on this repository** — Cursor, Copilot, Cl
 LoopZero itself all read this file. It sits at the root and is discovered from any subdirectory, so
 it is the right place for what someone needs to know before changing code here.
 
-> **Not the same file as `.loopzero/LOOPZERO.md`.** This one describes the codebase, for agents that
-> write it. That one describes your product, for the agent that talks to your users. Two audiences,
-> two files — see the table at the bottom.
-
 ## Commands
 
 | What                 | Command                                 |
@@ -45,14 +41,3 @@ reads that file, not a convention.
 - **Validate at the boundary.** A route validates input with Zod once, then trusts it.
 - **Side effects get a human.** A tool that touches the real world is gated with `.approval(...)`
   in `chat.ts`, not with a check buried inside the tool.
-
-## The two context files
-
-|          | `AGENTS.md` (this file)                     | `.loopzero/LOOPZERO.md`              |
-| -------- | ------------------------------------------- | ------------------------------------ |
-| Audience | agents that **write** this code             | the agent your **users** talk to     |
-| Content  | commands, layout, conventions               | product facts, domain vocabulary     |
-| Read by  | many tools (root, walks up to the git root) | LoopZero only, this directory        |
-| Priority | 10 — anything else can override it          | 60 — the strongest file-layer source |
-
-Because `LOOPZERO.md` wins conflicts, keep facts there and preferences here.

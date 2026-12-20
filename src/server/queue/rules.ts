@@ -21,6 +21,10 @@ export type DraftStatus =
   | 'skipped'
   | 'failed'
   | 'needs_check'
+  /** The owner posts it outside LoopGTM, on a date: shown on the calendar, never published from here. */
+  | 'planned'
+  /** The owner posted it outside LoopGTM; the card records where and when. */
+  | 'posted'
 
 export type DraftState = {
   status: DraftStatus
@@ -222,14 +226,49 @@ export function reschedule(
   draft: DraftState,
   at: Date,
   now: Date,
-): { status: 'draft' | 'scheduled'; scheduledFor: Date; version: number } {
-  if (!['draft', 'approved', 'scheduled'].includes(draft.status)) {
+): { status: 'draft' | 'scheduled' | 'planned'; scheduledFor: Date; version: number } {
+  if (!['draft', 'approved', 'scheduled', 'planned'].includes(draft.status)) {
     throw new DecisionError(`A ${draft.status} card cannot move`)
   }
   if (at <= now) throw new DecisionError('A card cannot move to the past')
   return {
-    status: draft.status === 'draft' ? 'draft' : 'scheduled',
+    // The owner posts a planned card by hand, so a new date never hands it to the publisher.
+    status: draft.status === 'draft' || draft.status === 'planned' ? draft.status : 'scheduled',
     scheduledFor: at,
+    version: draft.version + 1,
+  }
+}
+
+/** Where a post the owner makes by hand stands: planned for its date, or posted at an address. */
+export function ownPostState(input: { at: Date; url?: string | null }): {
+  status: 'planned' | 'posted'
+  scheduledFor: Date
+  publishedAt: Date | null
+  externalUrl: string | null
+} {
+  if (input.url) {
+    return {
+      status: 'posted',
+      scheduledFor: input.at,
+      publishedAt: input.at,
+      externalUrl: input.url,
+    }
+  }
+  return { status: 'planned', scheduledFor: input.at, publishedAt: null, externalUrl: null }
+}
+
+/** Records that a planned card was posted by hand, at an address and a time. */
+export function markPosted(
+  draft: DraftState,
+  input: { url: string; at: Date },
+): { status: 'posted'; publishedAt: Date; externalUrl: string; version: number } {
+  if (draft.status !== 'planned') {
+    throw new DecisionError(`Only a planned card can be marked posted; this one is ${draft.status}`)
+  }
+  return {
+    status: 'posted',
+    publishedAt: input.at,
+    externalUrl: input.url,
     version: draft.version + 1,
   }
 }

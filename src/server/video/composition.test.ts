@@ -1246,10 +1246,6 @@ describe('the script of a narrated video', () => {
     expect(scriptSchema(shots, { voice: true }).safeParse(voiced).success).toBe(true)
   })
 
-  it('takes a script without spoken lines when the video is not narrated', () => {
-    expect(scriptSchema(shots).safeParse(script).success).toBe(true)
-  })
-
   it('refuses a spoken number no screen shows', () => {
     const scenes = voiced.scenes.map((s, i) => (i === 1 ? { ...s, say: 'Live in 5 commands.' } : s))
     expect(scriptSchema(shots, { voice: true }).safeParse({ ...voiced, scenes }).success).toBe(

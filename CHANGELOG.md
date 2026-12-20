@@ -8,6 +8,17 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.76.0] - 2026-12-20
+
+### Added
+
+- Posts the owner makes by hand, outside LoopGTM, can go on the calendar through `POST /api/projects/:id/own-posts`: planned for a date, or posted with their address. LoopGTM never publishes them, and `POST /api/projects/:id/own-posts/:postId` marks a planned one as posted (#339)
+
+### Removed
+
+- The `docs/ACCOUNTS.md` setup guide and the links to it from the SEO, GEO and Analytics pages
+- The one-off scripts in `scripts/`, among them the brand importer and the README bot renderer
+
 ## [0.75.0] - 2026-12-18
 
 ### Added

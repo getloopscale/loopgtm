@@ -2,7 +2,6 @@ import { Alert, Badge, Button } from '@getloopscale/ui'
 import {
   CircleCheck,
   ClipboardCopy,
-  ExternalLink,
   Gauge,
   LinkIcon,
   ListChecks,
@@ -25,7 +24,6 @@ import { Rankings } from './Rankings'
 import { PageHeader, Quiet, READABLE, STACK, Stats, Surface, TABLE } from '../components/ui/Surface'
 import { post } from '../lib/api'
 import { useCopy } from '../lib/copy'
-import { ACCOUNTS_DOC } from '../lib/docs'
 import { dateTime, pathOf } from '../lib/format'
 import { useResource } from '../lib/live'
 
@@ -195,24 +193,7 @@ function Speed({ note, speed }: { note: string | null; speed: PageSpeedView[] })
   if (note) {
     return (
       <Surface title={t.seo.speed} icon={Gauge} padded>
-        <Alert
-          intent="info"
-          title={t.seo.speedMissing}
-          description={
-            <span className="space-y-1">
-              <span className="block">{note}</span>
-              <a
-                href={ACCOUNTS_DOC.pageSpeed}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 underline underline-offset-2"
-              >
-                {t.seo.speedHowTo}
-                <ExternalLink aria-hidden className="size-3" />
-              </a>
-            </span>
-          }
-        />
+        <Alert intent="info" title={t.seo.speedMissing} description={note} />
       </Surface>
     )
   }

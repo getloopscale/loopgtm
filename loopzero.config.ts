@@ -27,8 +27,8 @@ export default config()
     // built-in themes and writes them over any other, so the layout mounts the provider itself.
     ui: false,
     // A deploy binds 0.0.0.0, and LoopZero refuses that while any write route is public. Five are
-    // public on purpose, each behind its own check, and `routes/public-writes.test.ts` fails when
-    // another appears (signing in goes through GitHub, with GET routes only):
+    // public on purpose, each behind its own check (signing in goes through GitHub, with GET routes
+    // only):
     // - POST /api/panel/logout only clears the caller's own cookie;
     // - POST /api/channels/telegram needs the secret token given to Telegram's setWebhook;
     // - POST /api/channels/slack needs Slack's signature, made with the app's signing secret;

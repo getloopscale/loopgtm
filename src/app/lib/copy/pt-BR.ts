@@ -375,6 +375,8 @@ export const ptBR: Copy = {
     skipped: 'pulado',
     failed: 'falhou',
     needs_check: 'confira no canal',
+    planned: 'você publica',
+    posted: 'você publicou',
   },
   queue: {
     heading: 'Fila de aprovação',
@@ -535,9 +537,6 @@ export const ptBR: Copy = {
       about:
         'Acha threads recentes sobre os temas da estratégia e rascunha respostas que seguem as regras de cada subreddit e dizem que você fundou o produto, para aprovação.',
     },
-  },
-  docs: {
-    accounts: 'docs/ACCOUNTS.md',
   },
   automations: {
     heading: 'Automações',
@@ -1085,7 +1084,7 @@ export const ptBR: Copy = {
     install: 'Instalar o GitHub App',
     installHint: 'em outro repositório e conferir de novo.',
     noApp:
-      'Este servidor não tem GitHub App. Defina GITHUB_APP_ID, GITHUB_APP_SLUG e GITHUB_APP_PRIVATE_KEY_FILE (docs/ACCOUNTS.md).',
+      'Este servidor não tem GitHub App. Defina GITHUB_APP_ID, GITHUB_APP_SLUG e GITHUB_APP_PRIVATE_KEY_FILE.',
     truncated: 'Só os primeiros 200 repositórios que o App alcança aparecem na lista.',
   },
   team: {
@@ -1263,7 +1262,6 @@ export const ptBR: Copy = {
     status: 'Status',
     speed: 'Velocidade',
     speedMissing: 'Sem notas de velocidade nesta auditoria',
-    speedHowTo: 'Como adicionar a chave',
     speedError: 'Sem nota',
     page: 'Página',
     performance: 'Desempenho',
@@ -1719,7 +1717,6 @@ export const ptBR: Copy = {
     notConfigured: 'O Cloudflare não está conectado',
     missing: (names: string) => `Defina ${names} no .env e reinicie o app.`,
     failed: 'Não foi possível ler o Cloudflare',
-    howTo: 'Como conectar o Cloudflare',
     noData: 'O Cloudflare Web Analytics não tem visitas deste site',
     noDataHosts: (hosts: string) =>
       `Nenhuma visualização de página foi registrada para ${hosts} nessas semanas. Adicione o site ao Web Analytics na mesma conta do Cloudflare para ver as visitas aqui.`,
@@ -1813,7 +1810,6 @@ export const ptBR: Copy = {
     enginesTitle: 'Assistentes consultados',
     enginesMore:
       'Gemini, Perplexity e outros assistentes entram quando a chave deles estiver configurada. Cada resposta deles custa dinheiro.',
-    enginesHowTo: 'Como adicionar',
     braveTitle: 'O Claude e o Brave Search',
     braveNote:
       'O Claude busca na web pelo Brave Search. O Brave não lê sitemap e não tem console, então peça que ele leia cada página nova, um endereço por vez.',

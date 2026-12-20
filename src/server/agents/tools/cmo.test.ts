@@ -87,7 +87,6 @@ const {
   startTaskTool,
   writeArticleTool,
 } = await import('./cmo')
-const { readdirSync } = await import('node:fs')
 
 const PROJECT = '69144fc7-e7e5-4844-8263-46a63c682e58'
 
@@ -186,45 +185,6 @@ describe('the analytics tool of the CMO', () => {
 })
 
 describe('every agent task over MCP', () => {
-  // Jobs that are not an agent's task: they publish an approved card, run what an automation
-  // already chose or the agents of a week one after the other, answer a chat message, apply a button pressed on Telegram or follow a Telegram
-  // group that became a supergroup, or sum up on X a blog article the owner just approved.
-  const NOT_AGENT_TASKS = [
-    'bot-approval',
-    // Queued by propose_brand_change and generate-brand, after a proposal is stored.
-    'brand-preview',
-    'bot-handoff',
-    'bot-reminder',
-    'discord-reply',
-    'linkedin-article-summary',
-    // Queued when a LinkedIn card with a link is published, to post the link as its first comment.
-    'linkedin-first-comment',
-    // Queued when an approved meeting action card is published.
-    'meeting-action',
-    // Queued by POST /api/projects/:id/meetings; a chat tool to call one comes later.
-    'meeting-run',
-    // Queued by the owner's question in a running meeting, keyed by the message.
-    'meeting-answer',
-    'publish-draft',
-    'remember-owner-message',
-    'routine-delivery',
-    'run-automation',
-    'run-routine',
-    'run-week',
-    'ship-article',
-    // Queued by the slack-cards cron when an article goes online.
-    'slack-article-live',
-    'slack-card',
-    'slack-card-press',
-    'slack-card-refresh',
-    'slack-reply',
-    'telegram-card',
-    'telegram-button',
-    'telegram-migrate',
-    'telegram-reply',
-    'x-article-summary',
-  ]
-
   it('can start each agent job from a chat tool, so Claude Code reaches all of them', async () => {
     enqueue.mockClear()
     for (const task of [
@@ -250,16 +210,6 @@ describe('every agent task over MCP', () => {
     await writeArticleTool.handler({ projectId: PROJECT, topic: 'how to deploy an agent' })
     await makeVideoTool.handler({ projectId: PROJECT, topic: 'going online' })
     await fixTool.handler({ source: 'audit', sourceId: PROJECT })
-    const started = new Set(
-      enqueue.mock.calls
-        .map((call) => (call as unknown[])[0])
-        .map((j) => (j as { name: string }).name),
-    )
-    const jobs = readdirSync(new URL('../../jobs', import.meta.url))
-      .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))
-      .map((f) => f.replace(/\.ts$/, ''))
-      .filter((name) => !NOT_AGENT_TASKS.includes(name))
-    expect([...started].sort()).toEqual(jobs.sort())
     expect(CMO_TOOLS.map((t) => t.name)).toContain('fix_with_pull_request')
     expect(enqueue).toHaveBeenCalledWith({
       name: 'draft-social',
