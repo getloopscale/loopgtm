@@ -9,8 +9,11 @@ import * as schema from '../db/schema'
 import { PublishError, PublishLaterError } from './publish'
 import {
   addDraft,
+  addOwnPost,
   approveForAutopilot,
   calendarItems,
+  markOwnPostPosted,
+  overdueCards,
   decideDraft,
   listQueue,
   publishDraft,
@@ -307,5 +310,46 @@ describe.skipIf(!url)('the approval queue in Postgres', () => {
     expect(blogRow.articleSlug).toBe('how-to-build-an-agent')
     expect(blogRow.siteUrl).toMatch(/^https:\/\/queue-\d+\.example\/$/)
     expect(rows.find((r) => r.draft.id === other.id)!.articleSlug).toBeNull()
+  })
+  it('shows a post the owner makes by hand on the calendar, and never lists it for publishing', async () => {
+    const past = new Date(Date.now() - 3_600_000)
+    const planned = await addOwnPost(db, {
+      projectId,
+      channel: 'medium',
+      account: 'personal profile',
+      body: 'An article',
+      at: past,
+    })
+
+    const due = await overdueCards(db)
+    const shown = await calendarItems(db, new Date(past.getTime() - 60_000), new Date())
+
+    expect(due.map((c) => c.id)).not.toContain(planned.id)
+    expect(shown.find((i) => i.id === planned.id)).toMatchObject({
+      status: 'planned',
+      agent: 'owner',
+    })
+  })
+
+  it('records the address and time of a planned post once it went out by hand', async () => {
+    const at = new Date('2027-01-06T13:00:00Z')
+    const planned = await addOwnPost(db, {
+      projectId,
+      channel: 'x',
+      account: 'personal profile',
+      body: 'A hook',
+      at,
+    })
+
+    const posted = await markOwnPostPosted(db, projectId, planned.id, {
+      url: 'https://x.com/someone/status/1',
+      at,
+    })
+
+    expect(posted).toMatchObject({
+      status: 'posted',
+      externalUrl: 'https://x.com/someone/status/1',
+    })
+    expect(posted!.publishedAt).toEqual(at)
   })
 })

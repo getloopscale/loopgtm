@@ -221,6 +221,10 @@ export type DraftStatus =
   | 'skipped'
   | 'failed'
   | 'needs_check'
+  /** The owner posts it outside LoopGTM, on a date: shown on the calendar, never published from here. */
+  | 'planned'
+  /** The owner posted it outside LoopGTM; the card records where and when. */
+  | 'posted'
 
 /** One card an agent wrote: a row of the `drafts` table as the server sends it. */
 export type DraftView = {
@@ -277,7 +281,7 @@ export type QueueDecision =
   | { action: 'try-again' }
 
 /** The statuses a card can be moved from, as `POST /api/queue/:id/reschedule` accepts. */
-export const MOVABLE: readonly DraftStatus[] = ['draft', 'approved', 'scheduled']
+export const MOVABLE: readonly DraftStatus[] = ['draft', 'approved', 'scheduled', 'planned']
 
 /** One row of `GET /api/calendar`: a card at its publish time, or its scheduled time. */
 export type CalendarItem = {

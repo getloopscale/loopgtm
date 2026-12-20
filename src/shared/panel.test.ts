@@ -25,6 +25,8 @@ describe('the statuses a card can move from', () => {
       'skipped',
       'failed',
       'needs_check',
+      'planned',
+      'posted',
     ] as const
     const movable = all.filter((status) => {
       try {

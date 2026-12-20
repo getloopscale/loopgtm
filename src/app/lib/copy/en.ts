@@ -378,6 +378,8 @@ export const en = {
     skipped: 'skipped',
     failed: 'failed',
     needs_check: 'check the channel',
+    planned: 'you post it',
+    posted: 'you posted it',
   },
   queue: {
     heading: 'Approval queue',
