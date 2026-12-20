@@ -375,6 +375,8 @@ export const ptBR: Copy = {
     skipped: 'pulado',
     failed: 'falhou',
     needs_check: 'confira no canal',
+    planned: 'você publica',
+    posted: 'você publicou',
   },
   queue: {
     heading: 'Fila de aprovação',

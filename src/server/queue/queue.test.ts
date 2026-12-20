@@ -7,6 +7,8 @@ import {
   POST_GAP_MS,
   autopilotApproval,
   DecisionError,
+  markPosted,
+  ownPostState,
   publishGate,
   reschedule,
   type DraftState,
@@ -238,6 +240,53 @@ describe('reschedule', () => {
     for (const status of ['published', 'publishing', 'skipped'] as const) {
       expect(() => reschedule(draft({ status }), at, now)).toThrow(/cannot move/)
     }
+  })
+})
+
+describe('a post the owner makes by hand', () => {
+  const at = new Date('2027-01-06T13:00:00Z')
+
+  it('is planned for its date when it has no address yet', () => {
+    expect(ownPostState({ at })).toEqual({
+      status: 'planned',
+      scheduledFor: at,
+      publishedAt: null,
+      externalUrl: null,
+    })
+  })
+
+  it('is posted at its date when its address is given', () => {
+    const url = 'https://medium.com/@someone/a-post'
+    expect(ownPostState({ at, url })).toMatchObject({
+      status: 'posted',
+      publishedAt: at,
+      externalUrl: url,
+    })
+  })
+
+  it('is never handed to a publisher, planned or posted', () => {
+    for (const status of ['planned', 'posted'] as const) {
+      expect(publishGate(draft({ status, approvedBy: 'owner' })).allowed).toBe(false)
+    }
+  })
+
+  it('stays planned when moved to another date, so moving it never queues a publish', () => {
+    expect(reschedule(draft({ status: 'planned', approvedBy: 'owner' }), at, now)).toEqual({
+      status: 'planned',
+      scheduledFor: at,
+      version: 2,
+    })
+  })
+
+  it('can be marked posted only while it is planned', () => {
+    const url = 'https://x.com/someone/status/1'
+    expect(markPosted(draft({ status: 'planned' }), { url, at })).toEqual({
+      status: 'posted',
+      publishedAt: at,
+      externalUrl: url,
+      version: 2,
+    })
+    expect(() => markPosted(draft({ status: 'scheduled' }), { url, at })).toThrow(DecisionError)
   })
 })
 

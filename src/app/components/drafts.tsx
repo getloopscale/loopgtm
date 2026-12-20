@@ -14,6 +14,8 @@ export const STATUS_TONE: Record<DraftStatus, Tone> = {
   skipped: 'neutral',
   failed: 'destructive',
   needs_check: 'warning',
+  planned: 'info',
+  posted: 'success',
 }
 
 const BADGE = {
@@ -25,6 +27,8 @@ const BADGE = {
   skipped: 'outline',
   failed: 'destructive',
   needs_check: 'warning',
+  planned: 'accent',
+  posted: 'success',
 } as const
 
 /** A card's status in the owner's words. */

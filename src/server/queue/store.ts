@@ -13,12 +13,17 @@ import {
   decide,
   DecisionError,
   DoesNotFitError,
+  markPosted,
+  ownPostState,
   POST_GAP_MS,
   publishGate,
   reschedule,
   type Decision,
   type DraftState,
 } from './rules'
+
+/** The author of a post the owner makes by hand, so the calendar and the bots tell it from an agent's. */
+export const OWN_POST_AGENT = 'owner'
 
 /** How a card's publish job is queued; the caller passes `ctx.queue.enqueue` or the job backend. */
 export type EnqueuePublish = (
@@ -349,6 +354,65 @@ export async function overdueCards(db: Database, now = new Date()) {
         and(eq(drafts.status, 'scheduled'), lte(drafts.scheduledFor, now)),
       ),
     )
+}
+
+/**
+ * Puts on the calendar a post the owner makes by hand, outside LoopGTM: planned for a date, or
+ * already posted at an address. Neither status is ever handed to a publisher.
+ */
+export async function addOwnPost(
+  db: Pick<Database, 'insert'>,
+  input: {
+    projectId: string
+    channel: string
+    title?: string | null
+    body: string
+    at: Date
+    url?: string | null
+    /** Where it goes out from, such as the owner's personal profile, shown on the card. */
+    account: string
+  },
+) {
+  const [row] = await db
+    .insert(drafts)
+    .values({
+      projectId: input.projectId,
+      agent: OWN_POST_AGENT,
+      channel: input.channel,
+      title: input.title ?? null,
+      body: input.body,
+      media: [],
+      rationale: `Posted by hand from ${input.account}`,
+      payload: { account: input.account },
+      approvedBy: 'owner',
+      ...ownPostState({ at: input.at, url: input.url }),
+    })
+    .returning()
+  if (!row) throw new Error('Could not add the post to the calendar')
+  return row
+}
+
+/** Marks a planned card of a project as posted by hand, under a row lock. */
+export async function markOwnPostPosted(
+  db: Database,
+  projectId: string,
+  draftId: string,
+  input: { url: string; at: Date },
+) {
+  return db.transaction(async (tx) => {
+    const [current] = await tx
+      .select()
+      .from(drafts)
+      .where(and(eq(drafts.id, draftId), eq(drafts.projectId, projectId)))
+      .for('update')
+    if (!current) return undefined
+    const [updated] = await tx
+      .update(drafts)
+      .set(markPosted(asState(current), input))
+      .where(eq(drafts.id, draftId))
+      .returning()
+    return updated
+  })
 }
 
 /** Moves one card to another time, under a row lock; an approved card gets a publish job for it. */
