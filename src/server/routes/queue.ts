@@ -31,6 +31,11 @@ export const GET = route()
       const action = meeting.get(draft.id)
       const comment = draft.channel === 'linkedin' ? draft.payload?.comment : undefined
       const replyTo = draft.channel === 'x-reply' ? draft.payload?.replyTo : undefined
+      const repostOf = draft.channel === 'x-repost' ? draft.payload?.repostOf : undefined
+      const afterCard =
+        draft.channel === 'x-reply' || draft.channel === 'x-repost'
+          ? draft.payload?.afterCard
+          : undefined
       const story = storyOf(draft.payload?.story)
       return {
         draft,
@@ -40,6 +45,8 @@ export const GET = route()
         ...(action ? { meeting: action } : {}),
         ...(typeof comment === 'string' ? { firstComment: comment } : {}),
         ...(typeof replyTo === 'string' ? { replyTo } : {}),
+        ...(typeof repostOf === 'string' ? { repostOf } : {}),
+        ...(typeof afterCard === 'string' ? { afterCard } : {}),
         ...(story ? { story } : {}),
       }
     })

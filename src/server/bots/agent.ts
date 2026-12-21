@@ -49,6 +49,7 @@ import {
   queueLinkedinPostTool,
   queueXPostTool,
   queueXReplyTool,
+  queueXRepostTool,
   teamDayTool,
   routineTools,
 } from './tools'
@@ -283,11 +284,14 @@ export function turnTools(
     ...(depth < MAX_HANDOFFS ? [handOffTool(bot, depth)] : []),
     ...(bot.tools.includes('team_day') ? [teamDayTool(bot)] : []),
     ...(bot.tools.includes('queue_x_post') ? [queueXPostTool(bot)] : []),
-    // Replies go out from the bot's browser only, so a bot signed in to X there gets the tool.
-    ...(bot.tools.includes('queue_x_post') &&
-    bot.browserProfile &&
-    profileSite(bot.browserProfile) === 'x'
-      ? [queueXReplyTool(bot)]
+    // Replies and reposts go out from the bot's browser only, so a bot signed in to X there gets them.
+    ...(bot.browserProfile && profileSite(bot.browserProfile) === 'x'
+      ? [
+          ...(bot.tools.includes('queue_x_post') || bot.tools.includes('queue_x_reply')
+            ? [queueXReplyTool(bot)]
+            : []),
+          ...(bot.tools.includes('queue_x_repost') ? [queueXRepostTool(bot)] : []),
+        ]
       : []),
     ...(bot.tools.includes('queue_linkedin_post')
       ? [queueLinkedinPostTool(bot), listVideosTool(bot)]

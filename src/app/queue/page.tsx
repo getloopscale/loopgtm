@@ -96,6 +96,18 @@ function StoryFacts({ story }: { story: Story }) {
   )
 }
 
+/** The post on X a reply or a repost acts on, as a link. */
+function TargetLine({ label, url }: { label: string; url: string }) {
+  return (
+    <p className={`text-[13px] text-muted-foreground ${READABLE}`}>
+      <span className="font-medium text-foreground/80">{label}: </span>
+      <a href={url} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+        {url}
+      </a>
+    </p>
+  )
+}
+
 /**
  * What the card says: its title, its text (or the box to edit it), its images, the first comment a
  * LinkedIn post gets and why it was written.
@@ -105,29 +117,28 @@ function Content({
   editor,
   firstComment,
   replyTo,
+  repostOf,
+  afterCard,
   story,
 }: {
   draft: DraftView
   editor?: ReactNode
   firstComment?: string
   replyTo?: string
+  repostOf?: string
+  afterCard?: string
   story?: Story
 }) {
   const { t } = useCopy()
   return (
     <div className="space-y-2">
       {draft.title ? <h3 className="text-sm font-semibold">{draft.title}</h3> : null}
-      {replyTo ? (
+      {replyTo ? <TargetLine label={t.queue.replyTo} url={replyTo} /> : null}
+      {repostOf ? <TargetLine label={t.queue.repostOf} url={repostOf} /> : null}
+      {afterCard ? (
         <p className={`text-[13px] text-muted-foreground ${READABLE}`}>
-          <span className="font-medium text-foreground/80">{t.queue.replyTo}: </span>
-          <a
-            href={replyTo}
-            target="_blank"
-            rel="noreferrer"
-            className="underline underline-offset-2"
-          >
-            {replyTo}
-          </a>
+          <span className="font-medium text-foreground/80">{t.queue.afterCard}: </span>
+          {afterCard}
         </p>
       ) : null}
       {editor ?? <Body draft={draft} />}
@@ -425,6 +436,8 @@ export function WaitingCard({
           firstComment={entry.firstComment}
           story={entry.story}
           replyTo={entry.replyTo}
+          repostOf={entry.repostOf}
+          afterCard={entry.afterCard}
         />
       )}
 
@@ -558,6 +571,8 @@ function AttentionCard({
           draft={draft}
           firstComment={entry.firstComment}
           replyTo={entry.replyTo}
+          repostOf={entry.repostOf}
+          afterCard={entry.afterCard}
           story={entry.story}
         />
       )}
