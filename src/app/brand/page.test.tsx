@@ -27,6 +27,7 @@ const PROJECT: ProjectView = {
   linkedinPage: null,
   linkedinArticleSummaries: true,
   role: 'owner',
+  team: true,
   createdAt: '2026-12-02T00:00:00Z',
 }
 const BRAND = '/api/projects/p1/brand'

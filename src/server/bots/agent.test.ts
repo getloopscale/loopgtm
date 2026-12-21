@@ -40,6 +40,34 @@ function bot(handle: string, change: Partial<Bot> = {}): Bot {
 const project = { id: '00000000-0000-0000-0000-000000000002', name: 'LoopScale', language: 'en' }
 
 describe('the prompt of a bot', () => {
+  it('names every project the team serves, with the id to pass for each', () => {
+    const served = [
+      { id: project.id, name: 'LoopScale', siteUrl: 'https://www.getloopscale.com/' },
+      {
+        id: '00000000-0000-0000-0000-000000000003',
+        name: 'LoopZero',
+        siteUrl: 'https://www.getloopscale.com/loopzero/',
+      },
+    ]
+    const prompt = botSystemPrompt(bot('quill'), { ...project, served })
+    expect(prompt).toContain('## The projects this team serves')
+    expect(prompt).toContain(
+      'LoopZero (id 00000000-0000-0000-0000-000000000003, https://www.getloopscale.com/loopzero/)',
+    )
+    expect(prompt).toMatch(
+      /cards, routines, hand-offs and meetings you create belong to the team project/i,
+    )
+    expect(botSystemPrompt(bot('quill'), { ...project, served }, [], 'group')).not.toContain(
+      'Only this project is yours',
+    )
+  })
+
+  it('keeps one project as its only one when the install has a single project', () => {
+    const prompt = botSystemPrompt(bot('quill'), project, [], 'group')
+    expect(prompt).not.toContain('## The projects this team serves')
+    expect(prompt).toContain('Only this project is yours')
+  })
+
   it('carries its name, role, voice and instructions', () => {
     const quill = bot('quill', { voice: 'Dry, no exclamation marks.' })
     const prompt = botSystemPrompt(quill, project)

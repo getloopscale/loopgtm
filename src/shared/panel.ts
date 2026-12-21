@@ -25,6 +25,8 @@ export type ProjectView = {
   linkedinArticleSummaries: boolean
   /** What the signed-in person may do on it. */
   role: 'owner' | 'editor' | 'viewer'
+  /** Whether the marketing team lives in this project; one team works for every project. */
+  team: boolean
   createdAt: string
 }
 
