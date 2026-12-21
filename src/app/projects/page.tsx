@@ -2,7 +2,6 @@
 import { Alert, Badge, Button, Input } from '@getloopscale/ui'
 import { FileText, FolderKanban, Plus, RefreshCw } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { useSearchParams } from 'react-router'
 
 import type { CrawlRunView, PageView, ProjectPagesView, ProjectView } from '../../shared/panel'
 import {
@@ -19,6 +18,7 @@ import { ApiError, post } from '../lib/api'
 import { useCopy } from '../lib/copy'
 import { dateTime, pathOf } from '../lib/format'
 import { useResource } from '../lib/live'
+import { useProjectChoice } from '../lib/project-choice'
 
 const RUN_TONE = { running: 'primary', done: 'success', failed: 'destructive' } as const
 
@@ -312,11 +312,8 @@ function ProjectDetail({ project }: { project: ProjectView }) {
 export default function ProjectsPage() {
   const { t } = useCopy()
   const projects = useResource<ProjectView[]>('/api/projects', { everyMs: 60_000 })
-  const [params, setParams] = useSearchParams()
   const list = projects.data ?? []
-  const wanted = params.get('project')
-  const selected = list.find((p) => p.id === wanted) ?? list[0]
-  const choose = (id: string) => setParams({ project: id }, { replace: true })
+  const { selected, choose } = useProjectChoice(list)
 
   return (
     <Workbench

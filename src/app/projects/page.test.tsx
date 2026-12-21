@@ -25,6 +25,7 @@ const project = (id: string, name: string, siteUrl: string): ProjectView => ({
   linkedinPage: null,
   linkedinArticleSummaries: true,
   role: 'owner',
+  team: true,
   createdAt: '2026-12-02T00:00:00Z',
 })
 const LOOPSCALE = project('p1', 'LoopScale', 'https://www.getloopscale.com/')

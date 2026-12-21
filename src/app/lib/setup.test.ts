@@ -13,6 +13,7 @@ const project: ProjectView = {
   linkedinPage: null,
   linkedinArticleSummaries: true,
   role: 'owner',
+  team: true,
   createdAt: '2026-12-02T00:00:00Z',
 }
 const connected = { connected: true, login: { status: 'idle' as const } }

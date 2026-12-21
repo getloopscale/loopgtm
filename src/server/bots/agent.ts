@@ -66,6 +66,33 @@ export type BotProject = {
   linkedinLanguage?: string | null
   /** The owner's rules for how the team works; null or absent keeps DEFAULT_TEAM_RULES. */
   teamRules?: string | null
+  /**
+   * Every project of the install, this one included, when the team serves more than one. The team
+   * lives in this project and works on the others by their ids.
+   */
+  served?: readonly ServedProject[]
+}
+
+/** A project the team works for, as its bots see it. */
+export type ServedProject = { id: string; name: string; siteUrl: string }
+
+/** Whether the team works for other projects besides its own. */
+function servesSeveral(project: BotProject): boolean {
+  return (project.served ?? []).some((p) => p.id !== project.id)
+}
+
+/** The projects the team serves and which id to pass for each; empty with a single project. */
+function servedSection(project: BotProject): string {
+  if (!servesSeveral(project)) return ''
+  const lines = (project.served ?? []).map(
+    (p) =>
+      `- ${p.name} (id ${p.id}, ${p.siteUrl})${p.id === project.id ? ': the team project' : ''}`,
+  )
+  return [
+    '## The projects this team serves',
+    "One team works for all of these projects. The cards, routines, hand-offs and meetings you create belong to the team project, and posts go out from its accounts whatever product they are about. To read or work on a product (its pages, rankings, articles, brand or videos), pass that project's id to the tool. When the owner does not say which product, ask, or work on the team project.",
+    ...lines,
+  ].join('\n')
 }
 
 /**
@@ -115,7 +142,10 @@ Not now
 const GROUP_RULES = `## Talking in a group
 - You are answering in a group chat linked to this project (a Telegram group or a Slack channel). Several people talk there; each message says who wrote it. Answer the person who asked, by name when it helps.
 - Keep answers short: a few lines, Markdown that chat apps show (bold, italics, links, lists). No Markdown tables.
-- Only this project is yours to talk about. Your profile and routines change only in the LoopGTM app, so when someone asks for that, say the owner can do it there.`
+- Your profile and routines change only in the LoopGTM app, so when someone asks for that, say the owner can do it there.`
+
+/** For a team that serves a single project, a group sticks to that project. */
+const GROUP_ONE_PROJECT = '- Only this project is yours to talk about.'
 
 const ROUTINE_RULES = `## Running a routine
 - This message is one of your routines, on its schedule. Your answer may be sent to a Slack channel or a Telegram topic as it is, so write it for the whole team.
@@ -144,10 +174,13 @@ export function botSystemPrompt(
   const linkedin = LANGUAGES.find((l) => l === project.linkedinLanguage && l !== project.language)
   return [
     `You are ${bot.name} (@${bot.handle}), part of the LoopGTM marketing team of the project "${project.name}". Your job: ${bot.role}.`,
-    `The project id is ${project.id} and its language is "${project.language}". Use this id in every tool call.`,
+    servesSeveral(project)
+      ? `The team project id is ${project.id} and its language is "${project.language}". Use this id in every tool call unless the work is about another project listed below.`
+      : `The project id is ${project.id} and its language is "${project.language}". Use this id in every tool call.`,
     linkedin
       ? `LinkedIn posts are written in ${languageName(linkedin)}, whatever language the conversation or the sources are in.`
       : '',
+    servedSection(project),
     `## Your voice\n${bot.voice}`,
     `## What you do\n${bot.instructions}`,
     writesCopy(bot) ? storyMethod('post', 'article') : '',
@@ -161,6 +194,7 @@ export function botSystemPrompt(
     ownerTalks(channel) ? OWNER_RULES : '',
     channel === 'app' ? APP_RULES : '',
     channel === 'group' ? GROUP_RULES : '',
+    channel === 'group' && !servesSeveral(project) ? GROUP_ONE_PROJECT : '',
     channel === 'routine' ? ROUTINE_RULES : '',
   ]
     .filter(Boolean)

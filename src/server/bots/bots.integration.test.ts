@@ -11,6 +11,7 @@ import {
   askBotForReply,
   BotNotFoundError,
   botOfMessage,
+  loadBotProject,
   listMessages,
   notePlatformMessage,
   type BotRun,
@@ -48,6 +49,15 @@ describe.skipIf(!url)('bots in Postgres', () => {
 
   afterAll(async () => {
     await pool.end()
+  })
+
+  it('gives a bot every project its team serves, its own included', async () => {
+    const project = await loadBotProject(db, b)
+    expect(project?.id).toBe(b)
+    const ids = project?.served?.map((p) => p.id) ?? []
+    expect(ids).toContain(a)
+    expect(ids).toContain(b)
+    expect(await loadBotProject(db, '00000000-0000-0000-0000-000000000000')).toBeUndefined()
   })
 
   it('gives a new project the preset team, once', async () => {

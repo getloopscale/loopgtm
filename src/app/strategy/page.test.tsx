@@ -26,6 +26,7 @@ const LOOPSCALE: ProjectView = {
   linkedinPage: null,
   linkedinArticleSummaries: true,
   role: 'owner',
+  team: true,
   createdAt: '2026-12-02T00:00:00Z',
 }
 const OTHER: ProjectView = { ...LOOPSCALE, id: 'p2', name: 'Other', siteUrl: 'https://o.test/' }

@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, like, or } from 'drizzle-orm'
+import { and, asc, desc, eq, isNull, like, or } from 'drizzle-orm'
 import { z } from 'zod'
 
 import type { BotAnswer } from '../analysis/turn'
@@ -131,6 +131,37 @@ export async function askBot(
   return (await askBotForReply(db, projectId, handle, message, opts)).reply
 }
 
+/**
+ * The project a bot works in, with every project of the install, oldest first, as the ones its
+ * team serves. Undefined when the project is gone.
+ */
+export async function loadBotProject(
+  db: Database,
+  projectId: string,
+): Promise<BotProject | undefined> {
+  const rows = await db
+    .select({
+      id: projects.id,
+      name: projects.name,
+      siteUrl: projects.siteUrl,
+      language: projects.language,
+      linkedinLanguage: projects.linkedinLanguage,
+      teamRules: projects.teamRules,
+    })
+    .from(projects)
+    .orderBy(asc(projects.createdAt))
+  const own = rows.find((r) => r.id === projectId)
+  if (!own) return undefined
+  return {
+    id: own.id,
+    name: own.name,
+    language: own.language,
+    linkedinLanguage: own.linkedinLanguage,
+    teamRules: own.teamRules,
+    served: rows.map(({ id, name, siteUrl }) => ({ id, name, siteUrl })),
+  }
+}
+
 /** {@link askBot}, also returning the stored answer's id, which a Telegram message id is tied to. */
 export async function askBotForReply(
   db: Database,
@@ -143,16 +174,7 @@ export async function askBotForReply(
   const bot = team.find((b) => b.handle === handle)
   if (!bot) throw new BotNotFoundError(projectId, handle)
   if (!bot.enabled) throw new BotError(`@${handle} is turned off`)
-  const [project] = await db
-    .select({
-      id: projects.id,
-      name: projects.name,
-      language: projects.language,
-      linkedinLanguage: projects.linkedinLanguage,
-      teamRules: projects.teamRules,
-    })
-    .from(projects)
-    .where(eq(projects.id, projectId))
+  const project = await loadBotProject(db, projectId)
   if (!project) throw new BotNotFoundError(projectId, handle)
 
   const chatKey = opts.chat?.key ?? opts.thread ?? null
@@ -271,20 +293,12 @@ export async function resumeBotTurn(
   if (!row) throw new BotError(`The bot of request ${pending.approvalId} no longer exists`)
   const team = await listBots(db, row.projectId)
   const bot = team.find((b) => b.id === pending.botId)!
-  const [project] = await db
-    .select({
-      id: projects.id,
-      name: projects.name,
-      language: projects.language,
-      linkedinLanguage: projects.linkedinLanguage,
-      teamRules: projects.teamRules,
-    })
-    .from(projects)
-    .where(eq(projects.id, row.projectId))
+  const project = await loadBotProject(db, row.projectId)
+  if (!project) throw new BotError(`The project of request ${pending.approvalId} no longer exists`)
   const channel = botChannelSchema.parse(pending.channel)
   const answer = await runBotTurn({
     bot,
-    project: project!,
+    project,
     teammates: team.filter((b) => b.enabled).map((b) => b.handle),
     message: '',
     history: [],

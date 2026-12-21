@@ -8,6 +8,17 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.78.0] - 2026-12-21
+
+### Changed
+
+- One marketing team works for every project. It lives in the oldest project, or the one `TEAM_PROJECT_ID` names, and its bots see every project and read or work on each by its id, while their cards, routines and meetings stay in the team project. The Bots page always shows that team, Telegram answers with it, and the daily diagnosis meeting runs there. `TELEGRAM_PROJECT_ID` still works as the old name of `TEAM_PROJECT_ID` (#346)
+
+### Fixed
+
+- The panel opened on the newest project, so creating a project hid the team and its accounts. It now opens on the project you chose last in this browser, else on the team project (#346)
+- With more than one project and no `TELEGRAM_PROJECT_ID`, messages to a bot on Telegram failed. They now go to the team project (#346)
+
 ## [0.77.0] - 2026-12-21
 
 ### Added

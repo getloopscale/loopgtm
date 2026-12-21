@@ -21,7 +21,7 @@ import {
   sentByOwner,
 } from '../team-chat/inbox'
 import { chooseTeammate } from '../team-chat/router'
-import { telegramProjectId } from '../telegram/team'
+import { teamProjectId } from '../team/home'
 import { sharedTransport } from '../telegram/transport'
 import { telegramMessageSchema } from '../telegram/updates'
 
@@ -82,7 +82,7 @@ export default defineJob('telegram-reply', {
           ledger: { agent: 'chat', projectId: null },
         }),
       askBot: async (handle, text) => {
-        const projectId = await telegramProjectId(db)
+        const projectId = await teamProjectId(db)
         try {
           const asked = await askBotForReply(db, projectId, handle, text, {
             channel: 'telegram',

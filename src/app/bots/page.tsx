@@ -18,8 +18,9 @@ import type {
   BotMessageView,
   BotRoutineView,
   BotRoutinesView,
-  BotsView,
   BotView,
+  BotsView,
+  ProjectView,
 } from '../../shared/panel'
 import { isAnalyst } from '../../shared/analysis'
 import { splitChoices } from '../../shared/choices'
@@ -1074,16 +1075,26 @@ const FIT = {
   expanded: 'h-[calc(100dvh-8.5rem)]',
 } as const
 
-/** The project's team of bots, and a conversation with each one. */
+/**
+ * The marketing team and a conversation with each bot. One team works for every project and lives
+ * in the team project, so the page shows it whatever project the other pages are on; a member who
+ * cannot open the team project sees the team of the project they can open.
+ */
 export default function BotsPage() {
   const { t } = useCopy()
   const width = useWidth()
+  const projects = useResource<ProjectView[]>('/api/projects', { everyMs: 60_000 })
+  const home = projects.data?.find((p) => p.team)
   return (
     <div className={`flex min-h-[28rem] flex-col gap-4 ${FIT[width]}`}>
       <PageHeader title={t.bots.heading} lede={width === 'compact' ? undefined : t.bots.lede} />
-      <ProjectScope label={t.bots.team} empty={t.bots.noProject}>
-        {({ project }) => <ProjectBots key={project.id} projectId={project.id} />}
-      </ProjectScope>
+      {home ? (
+        <ProjectBots key={home.id} projectId={home.id} />
+      ) : (
+        <ProjectScope label={t.bots.team} empty={t.bots.noProject}>
+          {({ project }) => <ProjectBots key={project.id} projectId={project.id} />}
+        </ProjectScope>
+      )}
     </div>
   )
 }

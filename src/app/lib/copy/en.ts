@@ -1321,7 +1321,7 @@ export const en = {
   },
   bots: {
     heading: 'Bots',
-    lede: 'Your marketing team. Each bot has a name, a voice and its own tools; talk to any of them here.',
+    lede: 'Your marketing team, one for every project. Each bot has a name, a voice and its own tools; talk to any of them here.',
     team: 'Team',
     noProject: 'Add a project to meet its team.',
     loading: 'Loading the team…',

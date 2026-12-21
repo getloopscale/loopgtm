@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
 import { addressedBot, answerTelegram } from './bot'
-import { chooseTelegramProject } from './team'
 
 describe('a message addressed to one bot', () => {
   it('reads the handle and the request after it', () => {
@@ -105,25 +104,5 @@ describe('answering a message addressed to a bot', () => {
     )
     expect(result).toBe('ignored')
     expect(asked).toBe(false)
-  })
-})
-
-describe('the project the Telegram bots belong to', () => {
-  const one = ['p1']
-  it('is TELEGRAM_PROJECT_ID when it names a project', () => {
-    expect(chooseTelegramProject(['p1', 'p2'], { TELEGRAM_PROJECT_ID: 'p2' })).toBe('p2')
-  })
-
-  it('is the only project when there is one and no variable', () => {
-    expect(chooseTelegramProject(one, {})).toBe('p1')
-  })
-
-  it('fails naming the variable when there are several projects and none is chosen', () => {
-    expect(() => chooseTelegramProject(['p1', 'p2'], {})).toThrow(/TELEGRAM_PROJECT_ID/)
-  })
-
-  it('fails when the variable names a project that does not exist, or there is no project', () => {
-    expect(() => chooseTelegramProject(one, { TELEGRAM_PROJECT_ID: 'gone' })).toThrow(/gone/)
-    expect(() => chooseTelegramProject([], {})).toThrow(/no project/)
   })
 })
