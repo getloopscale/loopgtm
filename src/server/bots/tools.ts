@@ -1,3 +1,4 @@
+import { queueXRepost, X_REPOSTS_PER_DAY, XRepostError } from '../social/x-repost'
 import { and, desc, eq } from 'drizzle-orm'
 import { tool } from 'loopzero/server/define'
 import { z } from 'zod'
@@ -291,7 +292,15 @@ export function queueXReplyTool(bot: Pick<Bot, 'projectId' | 'handle'>) {
         postUrl: z
           .string()
           .min(1)
+          .optional()
           .describe('The address of the post you answer, as https://x.com/<account>/status/<id>.'),
+        afterCard: z
+          .string()
+          .min(1)
+          .optional()
+          .describe(
+            'Instead of postUrl: the id of an X post card of this project that is not out yet; the reply waits for that post and answers it.',
+          ),
         reply: z.string().min(1).describe('The text of the reply.'),
         rationale: z
           .string()
@@ -300,12 +309,13 @@ export function queueXReplyTool(bot: Pick<Bot, 'projectId' | 'handle'>) {
           .describe('Why this post, and what the reply adds to it.'),
       }),
     )
-    .execute(async ({ postUrl, reply, rationale }) => {
+    .execute(async ({ postUrl, afterCard, reply, rationale }) => {
       try {
         const card = await queueXReply(getDb(), {
           projectId: bot.projectId,
           agent: bot.handle,
-          postUrl,
+          ...(postUrl ? { postUrl } : {}),
+          ...(afterCard ? { afterCard } : {}),
           reply,
           rationale,
         })
@@ -413,6 +423,48 @@ export function listVideosTool(bot: Pick<Bot, 'projectId'>) {
             `- ${v.id}: ${v.title ?? v.topic ?? 'untitled'} (${v.variants.map((x) => x.ratio).join(', ')}; made ${v.createdAt.toISOString().slice(0, 10)})`,
         )
         .join('\n')
+    })
+    .build()
+}
+
+/**
+ * The tool a bot reposts a post on X with: the repost goes to the approval queue, and once the owner
+ * approves it the bot's browser presses Repost (`social/x-repost.ts`).
+ */
+export function queueXRepostTool(bot: Pick<Bot, 'projectId' | 'handle'>) {
+  return tool('queue_x_repost')
+    .describe(
+      `Put a repost of a post on X in the approval queue. Once the owner approves it, your browser reposts it from your account. At most ${X_REPOSTS_PER_DAY} reposts a day. Give the post's address, or the id of an X post card of this project that is not out yet, and the repost waits for that post.`,
+    )
+    .input(
+      z.object({
+        postUrl: z
+          .string()
+          .min(1)
+          .optional()
+          .describe('The address of the post, as https://x.com/<account>/status/<id>.'),
+        afterCard: z
+          .string()
+          .min(1)
+          .optional()
+          .describe('Instead of postUrl: the id of an X post card of this project not out yet.'),
+        rationale: z.string().min(1).max(400).describe('Why this post is worth a repost.'),
+      }),
+    )
+    .execute(async ({ postUrl, afterCard, rationale }) => {
+      try {
+        const card = await queueXRepost(getDb(), {
+          projectId: bot.projectId,
+          agent: bot.handle,
+          ...(postUrl ? { postUrl } : {}),
+          ...(afterCard ? { afterCard } : {}),
+          rationale,
+        })
+        return `Queued for approval (card ${card.id}).`
+      } catch (error) {
+        if (error instanceof XRepostError) return `Not queued: ${error.message}.`
+        throw error
+      }
     })
     .build()
 }

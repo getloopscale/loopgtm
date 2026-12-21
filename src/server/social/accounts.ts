@@ -50,7 +50,8 @@ export async function cardAccount(
   apiAccount: ApiAccount,
   otherAccounts: readonly string[],
 ): Promise<string | null> {
-  if (card.channel !== 'x' && card.channel !== 'x-reply' && card.channel !== 'linkedin') return null
+  const browserOnX = card.channel === 'x-reply' || card.channel === 'x-repost'
+  if (card.channel !== 'x' && !browserOnX && card.channel !== 'linkedin') return null
   const [bot] = await db
     .select({
       browserProfile: bots.browserProfile,
@@ -75,7 +76,7 @@ export async function cardAccount(
       : 'the personal LinkedIn profile connected in Setup'
   }
 
-  if (card.channel === 'x-reply') {
+  if (browserOnX) {
     const profile = bot?.browserProfile
     return profile && profileSite(profile) === 'x'
       ? `@${profileAccount(profile)} on X`

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { readCardPress, slackCardMessage, slackDecidedMessage, type SlackCard } from './cards'
+import {
+  cardTargetLine,
+  readCardPress,
+  slackCardMessage,
+  slackDecidedMessage,
+  type SlackCard,
+} from './cards'
 
 const CARD = '0b5c9a8e-1f00-4c1e-9d2a-3f4b5c6d7e8f'
 const card: SlackCard = {
@@ -176,5 +182,23 @@ describe('reading a press on a card button', () => {
     expect(readCardPress(`task:yes:${CARD}`)).toBeNull()
     expect(readCardPress('card:publish:not-a-card')).toBeNull()
     expect(readCardPress(`card:adjust:${CARD}`)).toBeNull()
+  })
+})
+
+describe('the line that says which post on X a card acts on', () => {
+  it('names the post a repost reposts', () => {
+    expect(
+      cardTargetLine({ channel: 'x-repost', payload: { repostOf: 'https://x.com/a/status/1' } }),
+    ).toBe('Reposts: https://x.com/a/status/1')
+  })
+
+  it('names the card a reply waits for when its post has no address yet', () => {
+    expect(cardTargetLine({ channel: 'x-reply', payload: { afterCard: 'c1' } })).toBe(
+      'Replies to the X post of card c1, once that card goes out',
+    )
+  })
+
+  it('says nothing for a post of its own', () => {
+    expect(cardTargetLine({ channel: 'x', payload: { afterCard: 'c1' } })).toBeNull()
   })
 })

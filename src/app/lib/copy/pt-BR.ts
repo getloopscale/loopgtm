@@ -412,6 +412,8 @@ export const ptBR: Copy = {
       noOffer: 'Nenhuma, só ensina',
     },
     replyTo: 'Responde a',
+    repostOf: 'Reposta',
+    afterCard: 'Espera o post no X do card',
     media: 'Imagens',
     written: 'Escrito',
     scheduledFor: 'Sai em',

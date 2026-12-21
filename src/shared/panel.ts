@@ -265,6 +265,10 @@ export type QueueEntry = {
   firstComment?: string
   /** For an X reply, the address of the post it answers. */
   replyTo?: string
+  /** For an X repost, the address of the post it reposts. */
+  repostOf?: string
+  /** For an X reply or repost, the card whose post it waits for, when the post has no address yet. */
+  afterCard?: string
   /** The story a post or an article tells, as its writer stated it. */
   story?: Story
   /** For a brand card, the kit change it proposes and its renders before and after. */

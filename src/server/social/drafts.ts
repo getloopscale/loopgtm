@@ -16,6 +16,7 @@ import { renderSlide, slideIssues, type Slide } from '../images/slide'
 import { runForResult } from '../models/run'
 import { topNews } from '../news/store'
 import { addDraft, recordRefused } from '../queue/store'
+import { followedCard } from './x-follow'
 import { STORY_FIELD, storyMethod } from '../story/method'
 import { StoryRefusedError, storyReviewer, writeReviewed, type ReviewStory } from '../story/review'
 import { storySources } from '../story/sources'
@@ -661,15 +662,18 @@ export const X_REPLIES_PER_DAY = 4
  */
 export async function queueXReply(
   db: Database,
-  input: { projectId: string; agent: string; postUrl: string; reply: string; rationale: string },
+  input: {
+    projectId: string
+    agent: string
+    /** The post answered; or `afterCard`, an X post card of the project that is not out yet. */
+    postUrl?: string
+    afterCard?: string
+    reply: string
+    rationale: string
+  },
   now = new Date(),
 ) {
-  const target = xStatus(input.postUrl)
-  if (!target) {
-    throw new XReplyError(
-      `${input.postUrl} is not one post on X; give its address, as https://x.com/<account>/status/<id>`,
-    )
-  }
+  const target = await replyTarget(db, input)
   const text = input.reply.trim()
   const issues = [
     ...postIssues('x-reply', text),
@@ -690,8 +694,8 @@ export async function queueXReply(
       ),
     )
   const live = recent.filter((r) => r.status !== 'skipped')
-  if (live.some((r) => r.payload.replyTo === target.url)) {
-    throw new XReplyError(`There is already a reply to ${target.url} in the queue`)
+  if (live.some((r) => r.payload[target.field] === target.value)) {
+    throw new XReplyError(`There is already a reply to ${target.label} in the queue`)
   }
   if (live.length >= X_REPLIES_PER_DAY) {
     throw new XReplyError(
@@ -702,11 +706,36 @@ export async function queueXReply(
     projectId: input.projectId,
     agent: input.agent,
     channel: 'x-reply',
-    title: `Reply to @${target.user}`,
+    title: target.title,
     body: text,
-    payload: { replyTo: target.url },
+    payload: { [target.field]: target.value },
     rationale: input.rationale,
   })
+}
+
+async function replyTarget(
+  db: Database,
+  input: { projectId: string; postUrl?: string; afterCard?: string },
+): Promise<{ field: 'replyTo' | 'afterCard'; value: string; label: string; title: string }> {
+  if (input.postUrl && input.afterCard) {
+    throw new XReplyError('Give the post address or the card it follows, not both')
+  }
+  if (input.afterCard) {
+    const card = await followedCard(db, input.projectId, input.afterCard, XReplyError)
+    return { ...card, title: `Reply to ${card.label}` }
+  }
+  const target = xStatus(input.postUrl ?? '')
+  if (!target) {
+    throw new XReplyError(
+      `${input.postUrl ?? 'Nothing'} is not one post on X; give its address, as https://x.com/<account>/status/<id>`,
+    )
+  }
+  return {
+    field: 'replyTo',
+    value: target.url,
+    label: target.url,
+    title: `Reply to @${target.user}`,
+  }
 }
 
 /** A LinkedIn post a bot wrote that cannot go to the queue as it is; the message says what to fix. */
