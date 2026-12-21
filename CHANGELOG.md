@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.79.0] - 2026-12-21
+
 ### Added
 
 - Short link clicks per week, channel and post. The analytics page lists them under "Short link clicks", the analysts read them with the `clicks_by_channel` metric, and the published review and launch meetings bring them to the table. They come from the `short_link_clicks` table that the site keeps in the sign up database, so they are exact, leave out crawlers and link previews, and start on the day the site began counting (#350)
