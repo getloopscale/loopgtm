@@ -11,6 +11,7 @@ import {
 
 import {
   cloudflareConfig,
+  fetchShortLinkClicks,
   fetchSignups,
   type DaySignups,
   type DayVisits,
@@ -72,6 +73,12 @@ export async function projectAnalytics(projectId: string, weeks: number): Promis
       ? ({ from }) => {
           if (!('config' in cloudflare)) throw new Error('Cloudflare is not configured')
           return fetchSignups({ ...cloudflare.config, databaseId, from })
+        }
+      : null,
+    clicks: databaseId
+      ? ({ from }) => {
+          if (!('config' in cloudflare)) throw new Error('Cloudflare is not configured')
+          return fetchShortLinkClicks({ ...cloudflare.config, databaseId, from })
         }
       : null,
     published: (from) => publishedByWeek(getDb(), projectId, from),

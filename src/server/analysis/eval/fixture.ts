@@ -256,6 +256,7 @@ export function evalWorld(now = new Date()): EvalWorld {
           conversion: sum(w.signups) / w.visits,
         })),
       },
+      shortLinks: { state: 'not_tracked' },
       searchConsole: {
         state: 'ok',
         site: 'sc-domain:demo.example',

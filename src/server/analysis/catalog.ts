@@ -60,6 +60,7 @@ export type AnalysisSources = {
 export const METRIC_NAMES = [
   'traffic',
   'signups_by_source',
+  'clicks_by_channel',
   'search',
   'published',
   'keyword_ranks',
@@ -75,6 +76,8 @@ export const METRIC_GUIDE: Record<MetricName, string> = {
   traffic:
     'visits, page views, sign ups and conversion (sign ups / visits) per week. Visits come from Cloudflare Web Analytics and are sampled estimates; sign ups are exact. Visits have no source.',
   signups_by_source: 'sign ups per week and per source (the page or campaign that brought them).',
+  clicks_by_channel:
+    'clicks by people on the short links /go/<page>/<channel>/<piece> per week, channel and post, counted exactly by the site. Crawlers and link previews are not counted. Read it next to signups_by_source to see which channel sends people and which converts them.',
   search: 'Google clicks, impressions and average position per week, from Search Console.',
   published: 'items published per week and per channel (blog, x, linkedin...).',
   keyword_ranks:
@@ -308,6 +311,76 @@ async function signupsBySource(sources: AnalysisSources, q: MetricQuery): Promis
     rows,
     stats,
     notes: rows.length === 0 ? ['No sign ups in these weeks.'] : [],
+  }
+}
+
+async function clicksByChannel(sources: AnalysisSources, q: MetricQuery): Promise<MetricResult> {
+  const today = sources.today()
+  const span = q.weeks ?? DEFAULT_WEEKS
+  const wanted = weeksOf(today, span, q.include_current_week ?? false)
+  const view = await sources.analytics(span + 1)
+  const links = view.shortLinks
+  if (links.state !== 'ok') {
+    const why: Record<Exclude<typeof links.state, 'ok'>, string> = {
+      not_connected:
+        'The project has no sign up database connected, which is where the site counts its short link clicks.',
+      not_tracked:
+        'The sign up database has no short_link_clicks table: this site does not count its short links.',
+      failed: 'Reading the short link clicks failed.',
+    }
+    throw new MetricUnavailableError(
+      `${why[links.state]}${'error' in links ? ` ${links.error}` : ''} There are no clicks per channel.`,
+    )
+  }
+  const rows: Row[] = links.weeks
+    .filter((w) => wanted.includes(w.week))
+    .map((w) => ({
+      week: w.week,
+      channel: w.channel,
+      page: w.page,
+      piece: w.piece,
+      clicks: w.clicks,
+    }))
+  const totals = new Map<string, number>()
+  for (const r of rows)
+    totals.set(String(r.channel), (totals.get(String(r.channel)) ?? 0) + Number(r.clicks))
+  const stats: Stat[] = [...totals.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([channel, value]) => ({
+      key: `total_${channel.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
+      column: 'clicks',
+      label: `total clicks from ${channel}`,
+      value,
+      unit: 'count' as const,
+      signed: false,
+    }))
+  stats.unshift({
+    key: 'total',
+    column: 'clicks',
+    label: 'total clicks',
+    value: [...totals.values()].reduce((a, b) => a + b, 0),
+    unit: 'count',
+    signed: false,
+  })
+  return {
+    metric: 'clicks_by_channel',
+    title: 'Short link clicks per week, channel and post',
+    definition:
+      'Weeks run Monday to Sunday, UTC. A click is a browser opening /go/<page>/<channel>/<piece>; crawlers, link preview bots and scripts are not counted. Counting started on 2026-12-21, so earlier weeks have no clicks.',
+    source: withSample('the short link counter of the site (Cloudflare D1)', view),
+    ...(view.sample ? { sample: true } : {}),
+    from: wanted[0]!,
+    to: addDays(wanted[wanted.length - 1]!, 6),
+    columns: [
+      week(),
+      { key: 'channel', label: 'channel', role: 'dimension', unit: 'text' },
+      { key: 'page', label: 'page', role: 'dimension', unit: 'text' },
+      { key: 'piece', label: 'post', role: 'dimension', unit: 'text' },
+      { key: 'clicks', label: 'clicks', role: 'measure', unit: 'count', additive: true },
+    ],
+    rows,
+    stats,
+    notes: rows.length === 0 ? ['No short link clicks in these weeks.'] : [],
   }
 }
 
@@ -749,6 +822,8 @@ export async function runMetric(
       return traffic(sources, query)
     case 'signups_by_source':
       return signupsBySource(sources, query)
+    case 'clicks_by_channel':
+      return clicksByChannel(sources, query)
     case 'search':
       return search(sources, query)
     case 'published':

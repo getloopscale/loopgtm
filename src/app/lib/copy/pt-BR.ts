@@ -1724,6 +1724,19 @@ export const ptBR: Copy = {
     signupsNotConnected: 'As inscrições não estão conectadas neste projeto.',
     connectSignups: 'Defina a lista de espera no Setup',
     notYet: 'O Google Analytics ainda não aparece nesta página.',
+    shortLinks: {
+      heading: 'Cliques nos links curtos',
+      channel: 'Canal',
+      post: 'Post',
+      page: 'Abre',
+      clicks: 'Cliques',
+      exact:
+        'Pessoas que abriram um link curto /go/, contadas pelo próprio site. Robôs e prévias de link não contam. A contagem começou em 21 de dezembro de 2026.',
+      none: 'Nenhum link curto foi clicado nestas semanas.',
+      notTracked:
+        'Este site não conta os cliques dos links curtos: o banco de cadastros não tem a tabela short_link_clicks.',
+      failed: 'Não foi possível ler os cliques dos links curtos',
+    },
     google: {
       heading: 'Busca no Google',
       clicks: 'Cliques',

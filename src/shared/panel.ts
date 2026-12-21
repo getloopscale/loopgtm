@@ -494,6 +494,18 @@ export type AnalyticsWeekView = {
   conversion: number | null
 }
 
+/** Clicks by people on the short links of one post in a week, counted by the site itself. */
+export type ShortLinkWeekView = {
+  week: string
+  /** Where the link was posted: devto, x, linkedin... */
+  channel: string
+  /** The site page the link opens. */
+  page: string
+  /** The post that carried the link. */
+  piece: string
+  clicks: number
+}
+
 /** How many items an agent published on a channel in a week. */
 export type PublishedWeekView = { week: string; agent: string; channel: string; published: number }
 
@@ -519,6 +531,15 @@ export type AnalyticsView = {
     | { state: 'not_configured'; missing: string[] }
     | { state: 'not_connected' }
     | { state: 'no_property' }
+    | { state: 'failed'; error: string }
+  /**
+   * Short link clicks, from the `short_link_clicks` table of the sign up database. `not_tracked`
+   * when that database has no such table, `not_connected` when the project has no sign up database.
+   */
+  shortLinks:
+    | { state: 'ok'; weeks: ShortLinkWeekView[] }
+    | { state: 'not_connected' }
+    | { state: 'not_tracked' }
     | { state: 'failed'; error: string }
   published: PublishedWeekView[]
   /** Set when the numbers are sample data, never a real reading; citations carry it. */

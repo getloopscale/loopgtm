@@ -21,6 +21,7 @@ describe('the analytics report', () => {
         asked.push(`signups ${from}`)
         return [{ day: '2026-12-02', source: 'x', signups: 1 }]
       },
+      clicks: null,
       published: async (from) => {
         asked.push(`published ${from}`)
         return [{ week: '2026-11-30', agent: 'writer', channel: 'blog', published: 1 }]
@@ -53,6 +54,7 @@ describe('the analytics report', () => {
         ],
       },
       searchConsole: { state: 'not_connected' },
+      shortLinks: { state: 'not_connected' },
       published: [{ week: '2026-11-30', agent: 'writer', channel: 'blog', published: 1 }],
     })
   })
@@ -69,6 +71,7 @@ describe('the analytics report', () => {
         return [{ day: '2026-06-09', pageViews: 4, visits: 3 }]
       },
       signups: async () => [{ day: '2026-01-14', source: 'direct', signups: 2 }],
+      clicks: null,
       published: async () => [],
       searchConsole: async () => ({ state: 'not_connected' }),
     })
@@ -99,6 +102,7 @@ describe('the analytics report', () => {
       signups: async () => {
         throw new Error('must not be called')
       },
+      clicks: null,
       published: async () => [],
       searchConsole: async () => ({ state: 'not_connected' }),
     })
@@ -118,6 +122,7 @@ describe('the analytics report', () => {
         throw new Error('Cloudflare Web Analytics query failed: not authorized')
       },
       signups: async () => [],
+      clicks: null,
       published: async () => [{ week: '2026-11-30', agent: 'x', channel: 'x', published: 2 }],
       searchConsole: async () => ({ state: 'not_connected' }),
     })
@@ -136,6 +141,7 @@ describe('the analytics report', () => {
       hosts,
       visits: async () => [{ day: '2026-12-01', pageViews: 12, visits: 10 }],
       signups: null,
+      clicks: null,
       published: async () => [],
       searchConsole: async () => ({ state: 'not_connected' }),
     })
@@ -163,9 +169,63 @@ describe('the analytics report', () => {
       hosts,
       visits: async () => [],
       signups: null,
+      clicks: null,
       published: async () => [],
       searchConsole: async () => ({ state: 'not_connected' }),
     })
     expect(report.cloudflare).toEqual({ state: 'no_data', hosts })
+  })
+})
+
+describe('short link clicks in the analytics report', () => {
+  const report = (overrides: Partial<Parameters<typeof analyticsReport>[0]>) =>
+    analyticsReport({
+      weeks: 2,
+      today: '2026-12-23',
+      cloudflare: { config },
+      hosts,
+      visits: async () => [{ day: '2026-12-22', pageViews: 3, visits: 2 }],
+      signups: async () => [],
+      clicks: null,
+      published: async () => [],
+      searchConsole: async () => ({ state: 'not_connected' }),
+      ...overrides,
+    })
+
+  it('adds the clicks up per week from the first week of the report', async () => {
+    let asked = ''
+    const view = await report({
+      clicks: async ({ from }) => {
+        asked = from
+        return [
+          { day: '2026-12-21', channel: 'x', page: 'loopzero', piece: 'series-02', clicks: 1 },
+          { day: '2026-12-22', channel: 'x', page: 'loopzero', piece: 'series-02', clicks: 2 },
+        ]
+      },
+    })
+    expect(asked).toBe('2026-12-14')
+    expect(view.shortLinks).toEqual({
+      state: 'ok',
+      weeks: [
+        { week: '2026-12-21', channel: 'x', page: 'loopzero', piece: 'series-02', clicks: 3 },
+      ],
+    })
+  })
+
+  it('says the project has no sign up database, the site does not count clicks, or the read failed', async () => {
+    expect((await report({ clicks: null })).shortLinks).toEqual({ state: 'not_connected' })
+    expect((await report({ clicks: async () => null })).shortLinks).toEqual({
+      state: 'not_tracked',
+    })
+    const failed = await report({
+      clicks: async () => {
+        throw new Error('D1 query failed (403): no access')
+      },
+    })
+    expect(failed.shortLinks).toEqual({
+      state: 'failed',
+      error: 'D1 query failed (403): no access',
+    })
+    expect(failed.cloudflare.state).toBe('ok')
   })
 })

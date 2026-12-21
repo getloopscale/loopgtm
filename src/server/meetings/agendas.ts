@@ -106,6 +106,7 @@ export const AGENDAS: Record<MeetingAgenda, AgendaTemplate> = {
       { kind: 'metric', query: { metric: 'published', weeks: 4 } },
       { kind: 'metric', query: { metric: 'post_performance' } },
       { kind: 'metric', query: { metric: 'signups_by_source', weeks: 4 } },
+      { kind: 'metric', query: { metric: 'clicks_by_channel', weeks: 4 } },
       { kind: 'metric', query: { metric: 'traffic', weeks: 4 } },
     ],
     domains: { measurement: [4, 3], content: [2, 1], strategy: [1, 3] },
@@ -125,6 +126,7 @@ export const AGENDAS: Record<MeetingAgenda, AgendaTemplate> = {
     sources: [
       { kind: 'metric', query: { metric: 'traffic', weeks: 4 } },
       { kind: 'metric', query: { metric: 'signups_by_source', weeks: 4 } },
+      { kind: 'metric', query: { metric: 'clicks_by_channel', weeks: 4 } },
       { kind: 'metric', query: { metric: 'published', weeks: 4 } },
       { kind: 'metric', query: { metric: 'post_performance' } },
       { kind: 'metric', query: { metric: 'ai_citations' } },

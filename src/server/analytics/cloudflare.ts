@@ -5,7 +5,7 @@
  * leaves the database, because the waiting list promises the address is not shared.
  */
 
-import type { AnalyticsWeekView } from '../../shared/panel'
+import type { AnalyticsWeekView, ShortLinkWeekView } from '../../shared/panel'
 
 const API = 'https://api.cloudflare.com/client/v4'
 
@@ -18,6 +18,13 @@ export type CloudflareConfig = {
 
 export type DayVisits = { day: string; pageViews: number; visits: number }
 export type DaySignups = { day: string; source: string; signups: number }
+export type DayClicks = {
+  day: string
+  channel: string
+  page: string
+  piece: string
+  clicks: number
+}
 export type WeekReport = AnalyticsWeekView
 
 const VARIABLES = {
@@ -196,26 +203,88 @@ export async function fetchSignups(opts: {
   from: string
   fetch?: Fetch
 }): Promise<DaySignups[]> {
+  const rows = await queryD1<DaySignups>({ ...opts, sql: SIGNUPS_SQL, params: [opts.from] })
+  return rows.map(({ day, source, signups }) => ({ day, source, signups: Number(signups) }))
+}
+
+/** Runs one read-only statement on a D1 database and returns its rows. */
+async function queryD1<T>(opts: {
+  token: string
+  accountId: string
+  databaseId: string
+  sql: string
+  params: unknown[]
+  fetch?: Fetch
+}): Promise<T[]> {
   const fetch = opts.fetch ?? globalThis.fetch
   const res = await fetch(
     `${API}/accounts/${opts.accountId}/d1/database/${opts.databaseId}/query`,
     {
       method: 'POST',
       headers: { authorization: `Bearer ${opts.token}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ sql: SIGNUPS_SQL, params: [opts.from] }),
+      body: JSON.stringify({ sql: opts.sql, params: opts.params }),
     },
   )
   const body = (await res.json().catch(() => ({}))) as {
     success?: boolean
     errors?: { message: string }[]
-    result?: { results?: DaySignups[] }[]
+    result?: { results?: T[] }[]
   }
   const rows = body.result?.[0]?.results
   if (!res.ok || !body.success || !rows) {
     const reason = body.errors?.map((e) => e.message).join('; ') || res.statusText
     throw new Error(`D1 query failed (${res.status}): ${reason}`)
   }
-  return rows.map(({ day, source, signups }) => ({ day, source, signups: Number(signups) }))
+  return rows
+}
+
+const CLICKS_TABLE_SQL = `SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'short_link_clicks'`
+
+const CLICKS_SQL = `SELECT day, channel, page, piece, clicks
+FROM short_link_clicks
+WHERE day >= ?
+ORDER BY day, channel, page, piece`
+
+/**
+ * Short link clicks per day and post since `from`, or null when the database has no
+ * `short_link_clicks` table: the site of that project does not count its short links.
+ */
+export async function fetchShortLinkClicks(opts: {
+  token: string
+  accountId: string
+  databaseId: string
+  from: string
+  fetch?: Fetch
+}): Promise<DayClicks[] | null> {
+  const tables = await queryD1<{ name: string }>({ ...opts, sql: CLICKS_TABLE_SQL, params: [] })
+  if (tables.length === 0) return null
+  const rows = await queryD1<DayClicks>({ ...opts, sql: CLICKS_SQL, params: [opts.from] })
+  return rows.map((r) => ({ ...r, clicks: Number(r.clicks) }))
+}
+
+/** Clicks added up per week and post, oldest week first, then by channel, page and post. */
+export function weeklyClicks(days: DayClicks[]): ShortLinkWeekView[] {
+  const weeks = new Map<string, ShortLinkWeekView>()
+  for (const d of days) {
+    const week = weekStart(d.day)
+    const key = [week, d.channel, d.page, d.piece].join('\u0000')
+    const row = weeks.get(key) ?? {
+      week,
+      channel: d.channel,
+      page: d.page,
+      piece: d.piece,
+      clicks: 0,
+    }
+    row.clicks += d.clicks
+    weeks.set(key, row)
+  }
+  return [...weeks.values()].sort(
+    (a, b) =>
+      a.week.localeCompare(b.week) ||
+      a.channel.localeCompare(b.channel) ||
+      a.page.localeCompare(b.page) ||
+      a.piece.localeCompare(b.piece),
+  )
 }
 
 /**
