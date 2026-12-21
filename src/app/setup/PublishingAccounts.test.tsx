@@ -13,6 +13,7 @@ const PROJECT: ProjectView = {
   siteUrl: 'https://acme.example/',
   createdAt: '2026-12-02T00:00:00Z',
   role: 'owner',
+  team: true,
   language: 'en',
   linkedinLanguage: null,
   linkedinArticleSummaries: false,

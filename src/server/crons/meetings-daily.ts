@@ -1,7 +1,6 @@
 import { defineCron } from 'loopzero/server/cron'
 
 import { getDb } from '../db'
-import { projects } from '../db/schema'
 import { expireWaitingCards } from '../meetings/actions'
 import { diagnosisMeetings } from '../meetings/diagnosis-trigger'
 import { packDeps } from '../meetings/pack/sources'
@@ -11,11 +10,12 @@ import { trackTargets } from '../meetings/tracking'
 import { chatgptConnection } from '../models/chatgpt-login'
 import { buildOverview } from '../overview/build'
 import { overviewDeps } from '../overview/deps'
+import { teamProjectId } from '../team/home'
 
 /**
  * Once a day: fails the meetings that stopped moving, skips the action cards that waited a week,
  * reads the number of every started action again, judging those past their deadline, and calls a
- * weekly-diagnosis meeting for each project whose marketing numbers are in trouble. Each step runs
+ * weekly-diagnosis meeting when the team project's marketing numbers are in trouble. Each step runs
  * even when one before it failed; the first failure is thrown once all have run.
  */
 export default defineCron('meetings-daily', {
@@ -32,8 +32,8 @@ export default defineCron('meetings-daily', {
     const diagnosis = await Promise.allSettled([
       diagnosisMeetings(db, {
         now,
-        projectIds: async () =>
-          (await db.select({ id: projects.id }).from(projects)).map((p) => p.id),
+        // The team lives in one project and meets there; the other projects have no team of their own.
+        projectIds: async () => [await teamProjectId(db)],
         overview: (projectId) => buildOverview(projectId, overviewDeps()),
         chatgptConnected: () => chatgptConnection().connected,
         enqueue: enqueueMeetingRun,

@@ -1334,7 +1334,7 @@ export const ptBR: Copy = {
   },
   bots: {
     heading: 'Bots',
-    lede: 'Seu time de marketing. Cada bot tem nome, voz e ferramentas próprias; converse com qualquer um aqui.',
+    lede: 'Seu time de marketing, um só para todos os projetos. Cada bot tem nome, voz e ferramentas próprias; converse com qualquer um aqui.',
     team: 'Time',
     noProject: 'Adicione um projeto para conhecer o time dele.',
     loading: 'Carregando o time…',

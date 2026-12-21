@@ -5,14 +5,20 @@ import { z } from 'zod'
 import { getDb } from '../db'
 import { projects } from '../db/schema'
 import { memberLogin, ownerOnly, signedIn } from '../panel/policy'
+import { chooseTeamProject } from '../team/home'
 import { memberRoles } from '../team/store'
 import { projectSite } from '../../shared/site'
 
-/** The projects this person may open, each with their role on it: all of them for the owner. */
+/**
+ * The projects this person may open, newest first, each with their role on it (all of them for the
+ * owner) and whether the team lives in it.
+ */
 export const GET = route()
   .policy(signedIn)
   .handler(async ({ ctx }) => {
-    const all = await getDb().select().from(projects).orderBy(desc(projects.createdAt))
+    const rows = await getDb().select().from(projects).orderBy(desc(projects.createdAt))
+    const teamId = rows.length > 0 ? chooseTeamProject(rows.map((p) => p.id).reverse()) : null
+    const all = rows.map((p) => ({ ...p, team: p.id === teamId }))
     const login = memberLogin(ctx.subject)
     if (!login) return all.map((p) => ({ ...p, role: 'owner' as const }))
     const roles = new Map((await memberRoles(getDb(), login)).map((r) => [r.projectId, r.role]))

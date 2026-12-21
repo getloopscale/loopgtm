@@ -15,6 +15,7 @@ const PROJECT = {
   linkedinPage: null,
   linkedinArticleSummaries: true,
   role: 'owner' as const,
+  team: true,
   createdAt: '2026-12-02T00:00:00Z',
 }
 const BASE = `/api/projects/${PROJECT.id}/discord`

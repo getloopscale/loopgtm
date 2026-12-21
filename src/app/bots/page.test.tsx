@@ -93,12 +93,13 @@ function serve(
     readRefused?: boolean
     computer?: ComputerView
     computerRefused?: boolean
+    projects?: object[]
   } = {},
 ) {
   let computer: ComputerView = opts.computer ?? { state: 'off' }
   let team = opts.team ?? TEAM
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
-    if (url === '/api/projects') return Response.json([PROJECT])
+    if (url === '/api/projects') return Response.json(opts.projects ?? [PROJECT])
     if (url === '/api/projects/p1/bots' && init?.method === 'POST') {
       team = [...team, opts.created!]
       return Response.json(opts.created, { status: 201 })
@@ -166,6 +167,21 @@ const mount = (at = '/bots') =>
   )
 
 describe('the bots page', () => {
+  it('shows the team of the team project, even when another project is chosen', async () => {
+    const fetch = serve({
+      projects: [
+        { id: 'p2', name: 'LoopZero', siteUrl: 'https://z.test/', createdAt: '', team: false },
+        { ...PROJECT, team: true },
+      ],
+    })
+    mount('/bots?project=p2')
+    const team = await screen.findByRole('list', { name: t.team })
+    expect(within(team).getByText('Scout')).toBeTruthy()
+    expect(fetch.mock.calls.some(([url]) => String(url).startsWith('/api/projects/p2/'))).toBe(
+      false,
+    )
+  })
+
   it('lists the team with each name, handle and role', async () => {
     serve()
     mount()

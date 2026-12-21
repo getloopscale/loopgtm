@@ -1,10 +1,11 @@
 import { Alert } from '@getloopscale/ui'
 import { useEffect, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link } from 'react-router'
 
 import type { ProjectView } from '../../shared/panel'
 import { useCopy } from '../lib/copy'
 import { useResource } from '../lib/live'
+import { useProjectChoice } from '../lib/project-choice'
 import { Quiet, Surface } from './ui/Surface'
 
 /** The projects, as a choice; one project needs no choice, only its name. */
@@ -40,7 +41,8 @@ export function ProjectChoice({
 }
 
 /**
- * The project a page is about: the one named by `?project=` in the address, else the first. The page
+ * The project a page is about: the one named by `?project=` in the address, else the one chosen
+ * last in this browser, else the project the team lives in. The page
  * renders `children` with it once the projects are read, and says so when there is none. The
  * interface switches to the project's language.
  */
@@ -57,9 +59,8 @@ export function ProjectScope({
 }) {
   const { t, language, setLanguage } = useCopy()
   const projects = useResource<ProjectView[]>('/api/projects', { everyMs: 60_000 })
-  const [params, setParams] = useSearchParams()
   const list = projects.data ?? []
-  const selected = list.find((p) => p.id === params.get('project')) ?? list[0]
+  const { selected, choose } = useProjectChoice(list)
   // The interface speaks the project's language (module 22), like its agents and its content.
   const projectLanguage = selected?.language
   useEffect(() => {
@@ -86,21 +87,6 @@ export function ProjectScope({
       </Surface>
     )
   }
-  const choice = (
-    <ProjectChoice
-      projects={list}
-      selected={selected}
-      onSelect={(id) =>
-        setParams(
-          (prev) => {
-            const next = new URLSearchParams(prev)
-            next.set('project', id)
-            return next
-          },
-          { replace: true },
-        )
-      }
-    />
-  )
+  const choice = <ProjectChoice projects={list} selected={selected} onSelect={choose} />
   return <>{children({ project: selected, choice })}</>
 }

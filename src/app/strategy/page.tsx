@@ -18,6 +18,7 @@ import { useCopy } from '../lib/copy'
 import { openOutside } from '../lib/links'
 import { dateTime, pathOf } from '../lib/format'
 import { useResource } from '../lib/live'
+import { pickProject, rememberedProject, rememberProject } from '../lib/project-choice'
 
 import { News } from './News'
 
@@ -477,7 +478,7 @@ export default function StrategyPage() {
   const projects = useResource<ProjectView[]>('/api/projects', { everyMs: 60_000 })
   const [params, setParams] = useSearchParams()
   const list = projects.data ?? []
-  const selected = list.find((p) => p.id === params.get('project')) ?? list[0]
+  const selected = pickProject(list, params.get('project'), rememberedProject())
 
   return (
     <Workbench
@@ -517,7 +518,10 @@ export default function StrategyPage() {
           key={selected.id}
           project={selected}
           projects={list}
-          onProject={(id) => setParams({ project: id }, { replace: true })}
+          onProject={(id) => {
+            rememberProject(id)
+            setParams({ project: id }, { replace: true })
+          }}
         />
       )}
     </Workbench>
