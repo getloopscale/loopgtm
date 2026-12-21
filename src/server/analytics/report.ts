@@ -2,9 +2,11 @@ import type { AnalyticsView } from '../../shared/panel'
 
 import {
   visitsKeptFrom,
+  weeklyClicks,
   weeklyReport,
   weekStart,
   type CloudflareConfig,
+  type DayClicks,
   type DaySignups,
   type DayVisits,
 } from './cloudflare'
@@ -25,6 +27,11 @@ export async function analyticsReport(deps: {
   visits: (range: { from: string; to: string }) => Promise<DayVisits[]>
   /** Null when the project has no sign up source connected. */
   signups: ((range: { from: string }) => Promise<DaySignups[]>) | null
+  /**
+   * Short link clicks since `from`, null inside when the sign up database does not count them.
+   * Null itself when the project has no sign up database.
+   */
+  clicks: ((range: { from: string }) => Promise<DayClicks[] | null>) | null
   published: (from: string) => Promise<WeekPublished[]>
   /** Never throws: it answers the state the page shows. */
   searchConsole: (range: { from: string; to: string }) => Promise<AnalyticsReport['searchConsole']>
@@ -59,6 +66,32 @@ export async function analyticsReport(deps: {
       cloudflare = { state: 'failed', error: message }
     }
   }
+  const shortLinks = await shortLinkClicks(deps, from)
   const searchConsole = await deps.searchConsole({ from, to: deps.today })
-  return { from, cloudflare, searchConsole, published: await deps.published(from) }
+  return { from, cloudflare, searchConsole, shortLinks, published: await deps.published(from) }
+}
+
+/** The short link clicks of the report; a failure is shown with its message, and logged. */
+async function shortLinkClicks(
+  deps: {
+    cloudflare: { config: CloudflareConfig } | { missing: string[] }
+    clicks: Parameters<typeof analyticsReport>[0]['clicks']
+  },
+  from: string,
+): Promise<AnalyticsReport['shortLinks']> {
+  if (deps.clicks === null) return { state: 'not_connected' }
+  if ('missing' in deps.cloudflare) {
+    return {
+      state: 'failed',
+      error: `Cloudflare is not configured: ${deps.cloudflare.missing.join(', ')}`,
+    }
+  }
+  try {
+    const days = await deps.clicks({ from })
+    return days === null ? { state: 'not_tracked' } : { state: 'ok', weeks: weeklyClicks(days) }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    console.error(JSON.stringify({ level: 'error', msg: 'analytics.short_links', error: message }))
+    return { state: 'failed', error: message }
+  }
 }

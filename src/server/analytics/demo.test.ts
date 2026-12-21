@@ -73,6 +73,7 @@ describe('the sample analytics', () => {
       hosts: [],
       visits: async (range) => demoDays(range, today).visits,
       signups: async ({ from }) => demoDays({ from, to: today }, today).signups,
+      clicks: null,
       published: noPublished,
       searchConsole: async () => view.searchConsole,
     })

@@ -1,5 +1,5 @@
 import { Alert } from '@getloopscale/ui'
-import { ChartLine, Search } from 'lucide-react'
+import { ChartLine, Link2, Search } from 'lucide-react'
 import { Link } from 'react-router'
 
 import type { AnalyticsView, AnalyticsWeekView, PublishedWeekView } from '../../shared/panel'
@@ -110,6 +110,51 @@ function Traffic({ view }: { view: AnalyticsView }) {
   )
 }
 
+function ShortLinks({ state }: { state: AnalyticsView['shortLinks'] }) {
+  const { t } = useCopy()
+  const c = t.analytics.shortLinks
+  // A project without a sign up database already gets the Setup link under the traffic table.
+  if (state.state === 'not_connected') return null
+  if (state.state === 'not_tracked') return <Alert intent="info" title={c.notTracked} />
+  if (state.state === 'failed') {
+    return <Alert intent="destructive" title={c.failed} description={state.error} />
+  }
+  const weeks = [...state.weeks].reverse()
+  return (
+    <Surface title={c.heading} icon={Link2} count={weeks.length}>
+      <Quiet>{c.exact}</Quiet>
+      {weeks.length === 0 ? (
+        <Quiet>{c.none}</Quiet>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className={TABLE.table} aria-label={c.heading}>
+            <thead className={TABLE.head}>
+              <tr>
+                <th className={TABLE.th}>{t.analytics.week}</th>
+                <th className={TABLE.th}>{c.channel}</th>
+                <th className={TABLE.th}>{c.post}</th>
+                <th className={TABLE.th}>{c.page}</th>
+                <th className={`${TABLE.th} text-right`}>{c.clicks}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {weeks.map((w) => (
+                <tr key={`${w.week} ${w.channel} ${w.page} ${w.piece}`} className={TABLE.row}>
+                  <td className={`${TABLE.td} font-mono`}>{w.week}</td>
+                  <td className={TABLE.td}>{w.channel}</td>
+                  <td className={TABLE.td}>{w.piece}</td>
+                  <td className={`${TABLE.td} font-mono`}>/{w.page}/</td>
+                  <td className={TABLE.number}>{w.clicks}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Surface>
+  )
+}
+
 function GoogleSearch({ state }: { state: AnalyticsView['searchConsole'] }) {
   const { t } = useCopy()
   const g = t.analytics.google
@@ -188,6 +233,7 @@ function ProjectAnalytics({ projectId }: { projectId: string }) {
   return (
     <div className={STACK}>
       <Traffic view={analytics.data} />
+      <ShortLinks state={analytics.data.shortLinks} />
       <GoogleSearch state={analytics.data.searchConsole} />
       <MarketingMix projectId={projectId} />
       <PostMetrics projectId={projectId} />

@@ -146,6 +146,8 @@ export async function demoAnalytics(deps: {
     hosts: [DEMO_HOST],
     visits: async (range) => demoDays(range, today).visits,
     signups: async ({ from }) => demoDays({ from, to: today }, today).signups,
+    // The sample site has no short links, so the page says so instead of inventing clicks.
+    clicks: async () => null,
     published: deps.published,
     searchConsole: async (range) => ({
       state: 'ok',

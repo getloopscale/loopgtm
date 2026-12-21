@@ -2,10 +2,12 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   cloudflareConfig,
+  fetchShortLinkClicks,
   fetchSignups,
   fetchVisits,
   siteHosts,
   visitsKeptFrom,
+  weeklyClicks,
   weeklyReport,
   weekStart,
 } from './cloudflare'
@@ -237,5 +239,76 @@ describe('the configuration', () => {
     expect(cloudflareConfig({ CLOUDFLARE_API_TOKEN: 't', CLOUDFLARE_ACCOUNT_ID: 'a' })).toEqual({
       config: { token: 't', accountId: 'a' },
     })
+  })
+})
+
+describe('short link clicks from D1', () => {
+  const d1 = (answers: unknown[][]) => {
+    const sent: { sql: string; params: unknown[] }[] = []
+    return {
+      sent,
+      fetch: async (_url: string, init?: RequestInit) => {
+        sent.push(JSON.parse(String(init?.body)))
+        return Response.json({ success: true, result: [{ results: answers[sent.length - 1] }] })
+      },
+    }
+  }
+
+  it('reads the clicks per day and post since the first day', async () => {
+    const db = d1([
+      [{ name: 'short_link_clicks' }],
+      [{ day: '2026-12-21', channel: 'devto', page: 'loopzero', piece: 'series-01', clicks: '2' }],
+    ])
+    const rows = await fetchShortLinkClicks({
+      ...base,
+      databaseId: 'db',
+      from: '2026-12-01',
+      fetch: db.fetch,
+    })
+    expect(rows).toEqual([
+      { day: '2026-12-21', channel: 'devto', page: 'loopzero', piece: 'series-01', clicks: 2 },
+    ])
+    expect(db.sent[1]!.params).toEqual(['2026-12-01'])
+    expect(db.sent[1]!.sql).toMatch(/FROM short_link_clicks/)
+  })
+
+  it('answers null, not zero, when the database has no clicks table', async () => {
+    const db = d1([[]])
+    expect(
+      await fetchShortLinkClicks({
+        ...base,
+        databaseId: 'db',
+        from: '2026-12-01',
+        fetch: db.fetch,
+      }),
+    ).toBeNull()
+    expect(db.sent).toHaveLength(1)
+  })
+
+  it('fails with the D1 message when the query is refused', async () => {
+    await expect(
+      fetchShortLinkClicks({
+        ...base,
+        databaseId: 'db',
+        from: '2026-12-01',
+        fetch: async () =>
+          Response.json({ success: false, errors: [{ message: 'no access' }] }, { status: 403 }),
+      }),
+    ).rejects.toThrow(/D1 query failed \(403\): no access/)
+  })
+
+  it('adds the clicks up per week and post', () => {
+    expect(
+      weeklyClicks([
+        { day: '2026-12-21', channel: 'x', page: 'loopzero', piece: 'series-02', clicks: 1 },
+        { day: '2026-12-23', channel: 'x', page: 'loopzero', piece: 'series-02', clicks: 2 },
+        { day: '2026-12-22', channel: 'devto', page: 'loopzero', piece: 'series-02', clicks: 4 },
+        { day: '2026-12-28', channel: 'x', page: 'loopzero', piece: 'series-02', clicks: 1 },
+      ]),
+    ).toEqual([
+      { week: '2026-12-21', channel: 'devto', page: 'loopzero', piece: 'series-02', clicks: 4 },
+      { week: '2026-12-21', channel: 'x', page: 'loopzero', piece: 'series-02', clicks: 3 },
+      { week: '2026-12-28', channel: 'x', page: 'loopzero', piece: 'series-02', clicks: 1 },
+    ])
   })
 })

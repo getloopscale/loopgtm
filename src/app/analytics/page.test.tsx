@@ -59,6 +59,7 @@ describe('the analytics page', () => {
         ],
       },
       searchConsole: { state: 'not_connected' },
+      shortLinks: { state: 'not_tracked' },
       published: [{ week: '2026-11-30', agent: 'writer', channel: 'blog', published: 2 }],
     })
     mount()
@@ -96,6 +97,7 @@ describe('the analytics page', () => {
         ],
       },
       searchConsole: { state: 'not_connected' },
+      shortLinks: { state: 'not_tracked' },
       published: [],
     })
     mount()
@@ -115,6 +117,7 @@ describe('the analytics page', () => {
       from: '2026-11-23',
       cloudflare: { state: 'not_configured', missing: ['CLOUDFLARE_ACCOUNT_ID'] },
       searchConsole: { state: 'not_connected' },
+      shortLinks: { state: 'not_tracked' },
       published: [],
     })
     mount()
@@ -127,6 +130,7 @@ describe('the analytics page', () => {
       from: '2026-11-23',
       cloudflare: { state: 'no_data', hosts: ['acme.test', 'www.acme.test'] },
       searchConsole: { state: 'not_connected' },
+      shortLinks: { state: 'not_tracked' },
       published: [],
     })
     mount()
@@ -153,6 +157,7 @@ describe('the analytics page', () => {
         ],
       },
       searchConsole: { state: 'not_connected' },
+      shortLinks: { state: 'not_tracked' },
       published: [],
     })
     mount()
@@ -176,6 +181,7 @@ describe('the analytics page', () => {
         error: 'Cloudflare Web Analytics query failed: not authorized',
       },
       searchConsole: { state: 'not_connected' },
+      shortLinks: { state: 'not_tracked' },
       published: [],
     })
     mount()
@@ -184,10 +190,59 @@ describe('the analytics page', () => {
   })
 })
 
+describe('short link clicks on the analytics page', () => {
+  const base = {
+    from: '2026-12-14',
+    cloudflare: { state: 'ok' as const, signupsConnected: true, weeks: [] },
+    searchConsole: { state: 'not_connected' as const },
+    published: [],
+  }
+
+  it('lists the clicks per week, channel and post, newest week first', async () => {
+    serve({
+      ...base,
+      shortLinks: {
+        state: 'ok',
+        weeks: [
+          { week: '2026-12-14', channel: 'devto', page: 'loopzero', piece: 'series-01', clicks: 2 },
+          { week: '2026-12-21', channel: 'x', page: 'loopzero', piece: 'series-02', clicks: 5 },
+        ],
+      },
+    })
+    mount()
+    const table = await screen.findByRole('table', { name: t.shortLinks.heading })
+    expect(
+      within(table)
+        .getAllByRole('row')
+        .slice(1)
+        .map((r) =>
+          within(r)
+            .getAllByRole('cell')
+            .map((c) => c.textContent),
+        ),
+    ).toEqual([
+      ['2026-12-21', 'x', 'series-02', '/loopzero/', '5'],
+      ['2026-12-14', 'devto', 'series-01', '/loopzero/', '2'],
+    ])
+    expect(screen.getByText(t.shortLinks.exact)).toBeDefined()
+  })
+
+  it('says when the site does not count its short links, and shows a failed read', async () => {
+    serve({ ...base, shortLinks: { state: 'not_tracked' } })
+    mount()
+    expect(await screen.findByText(t.shortLinks.notTracked)).toBeDefined()
+    cleanup()
+    serve({ ...base, shortLinks: { state: 'failed', error: 'D1 query failed (403): no access' } })
+    mount()
+    expect(await screen.findByText('D1 query failed (403): no access')).toBeDefined()
+  })
+})
+
 describe('Google search on the analytics page', () => {
   const base = {
     from: '2026-11-23',
     cloudflare: { state: 'ok' as const, signupsConnected: true, weeks: [] },
+    shortLinks: { state: 'not_tracked' as const },
     published: [],
   }
 

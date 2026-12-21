@@ -69,6 +69,42 @@ describe('signups_by_source', () => {
   })
 })
 
+describe('clicks_by_channel', () => {
+  const withClicks: AnalysisSources = {
+    ...world.sources,
+    analytics: async (weeks) => ({
+      ...world.analytics(weeks),
+      shortLinks: {
+        state: 'ok',
+        weeks: [
+          { week: '2026-11-23', channel: 'x', page: 'loopzero', piece: 'series-01', clicks: 9 },
+          { week: '2026-11-30', channel: 'devto', page: 'loopzero', piece: 'series-01', clicks: 2 },
+          { week: '2026-11-30', channel: 'x', page: 'loopzero', piece: 'series-02', clicks: 3 },
+          { week: '2026-12-07', channel: 'x', page: 'loopzero', piece: 'series-02', clicks: 5 },
+        ],
+      },
+    }),
+  }
+
+  it('gives one row per week, channel and post, and the total of each channel, largest first', async () => {
+    const result = await read({ metric: 'clicks_by_channel', weeks: 1 }, withClicks)
+    expect(result.rows).toEqual([
+      { week: '2026-11-30', channel: 'devto', page: 'loopzero', piece: 'series-01', clicks: 2 },
+      { week: '2026-11-30', channel: 'x', page: 'loopzero', piece: 'series-02', clicks: 3 },
+    ])
+    expect(result.stats.map((s) => [s.key, s.value])).toEqual([
+      ['total', 5],
+      ['total_x', 3],
+      ['total_devto', 2],
+    ])
+  })
+
+  it('refuses with the reason when the site does not count its short links', async () => {
+    await expect(read({ metric: 'clicks_by_channel' })).rejects.toThrow(MetricUnavailableError)
+    await expect(read({ metric: 'clicks_by_channel' })).rejects.toThrow(/short_link_clicks/)
+  })
+})
+
 describe('search', () => {
   it('gives clicks, impressions and position, and no total of a position', async () => {
     const result = await read({ metric: 'search', weeks: 2 })
