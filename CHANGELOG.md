@@ -10,11 +10,11 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ### Added
 
-- The chat agent can search the web, read any page as markdown, including pages built with JavaScript, and crawl a site of up to 25 pages per call, through Firecrawl when `FIRECRAWL_API_KEY` is set. `LOOPZERO_SEARCH=firecrawl` moves every web search in LoopGTM to Firecrawl (#PR)
+- The chat agent can search the web, read any page as markdown, including pages built with JavaScript, and crawl a site of up to 25 pages per call, through Firecrawl when `FIRECRAWL_API_KEY` is set. `LOOPZERO_SEARCH=firecrawl` moves every web search in LoopGTM to Firecrawl (#343)
 
 ### Changed
 
-- `loopzero-agents` goes from 0.7 to 0.13, which brings the Firecrawl tools (#PR)
+- `loopzero-agents` goes from 0.7 to 0.13, which brings the Firecrawl tools (#343)
 
 ## [0.76.0] - 2026-12-20
 
