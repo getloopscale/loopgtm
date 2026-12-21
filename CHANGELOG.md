@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.77.0] - 2026-12-21
+
 ### Added
 
 - The chat agent can search the web, read any page as markdown, including pages built with JavaScript, and crawl a site of up to 25 pages per call, through Firecrawl when `FIRECRAWL_API_KEY` is set. `LOOPZERO_SEARCH=firecrawl` moves every web search in LoopGTM to Firecrawl (#343)
@@ -1358,7 +1360,9 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - Sign in to the panel with GitHub, limited to the accounts listed by the owner (!26)
 - The CMO chat reads the project's analytics (!29)
 
-[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.75.0...develop
+[Unreleased]: https://github.com/getloopscale/loopgtm/compare/v0.77.0...develop
+[0.77.0]: https://github.com/getloopscale/loopgtm/compare/v0.76.0...v0.77.0
+[0.76.0]: https://github.com/getloopscale/loopgtm/compare/v0.75.0...v0.76.0
 [0.75.0]: https://github.com/getloopscale/loopgtm/compare/v0.74.0...v0.75.0
 [0.74.0]: https://github.com/getloopscale/loopgtm/compare/v0.73.0...v0.74.0
 [0.73.0]: https://github.com/getloopscale/loopgtm/compare/v0.72.0...v0.73.0
