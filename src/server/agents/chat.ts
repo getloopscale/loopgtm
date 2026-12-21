@@ -9,6 +9,7 @@ import { BASE_INSTRUCTIONS } from './prompts/instructions.js'
 import { toolAuditHooks } from './hooks/tool-audit.js'
 import { CMO_TOOLS } from './tools/cmo.js'
 import { currentTimeTool } from './tools/current-time.js'
+import { webTools } from './tools/web.js'
 
 /**
  * The `chat` agent — served at `POST /api/agents/chat` and bound by `useAgent('chat')`. This file IS the
@@ -49,6 +50,8 @@ export default AgentBuilder.create()
   .system(BASE_INSTRUCTIONS)
   .tools(CMO_TOOLS)
   .tool(currentTimeTool)
+  // Web search, and Firecrawl page reading and crawling when its key is set (`tools/web.ts`).
+  .tools(webTools())
   // Lifecycle hooks — one structured log line per tool call, with its duration. This is the
   // observability half of the wiring: without it, a slow or looping agent is something you infer
   // from a complaint instead of something you read in a log. `hooks/tool-audit.ts` explains the
