@@ -1708,6 +1708,19 @@ export const en = {
     signupsNotConnected: 'Sign ups are not connected for this project.',
     connectSignups: 'Set the waiting list on Setup',
     notYet: 'Google Analytics is not on this page yet.',
+    shortLinks: {
+      heading: 'Short link clicks',
+      channel: 'Channel',
+      post: 'Post',
+      page: 'Opens',
+      clicks: 'Clicks',
+      exact:
+        'People who opened a /go/ short link, counted by the site. Crawlers and link previews are not counted. Counting started on 21 December 2026.',
+      none: 'No short link was clicked in these weeks.',
+      notTracked:
+        'This site does not count its short links: its sign up database has no short_link_clicks table.',
+      failed: 'The short link clicks could not be read',
+    },
     google: {
       heading: 'Google search',
       clicks: 'Clicks',
