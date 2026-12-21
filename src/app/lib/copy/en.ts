@@ -415,6 +415,8 @@ export const en = {
       noOffer: 'None, it only teaches',
     },
     replyTo: 'Replies to',
+    repostOf: 'Reposts',
+    afterCard: 'Waits for the X post of card',
     media: 'Images',
     written: 'Written',
     scheduledFor: 'Goes out',

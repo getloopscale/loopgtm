@@ -8,6 +8,12 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.80.0] - 2026-12-21
+
+### Added
+
+- Bots signed in to X in their browser can repost with `queue_x_repost`, pressed by their Chrome once approved, under the same daily cap, gap and pause as replies; a reply or a repost can follow an X post card that is not out yet and act on the post it publishes; `queue_x_reply` can be given to a bot on its own (#353)
+
 ## [0.79.0] - 2026-12-21
 
 ### Added

@@ -44,6 +44,10 @@ export const BOT_TOOLS = [
   'browser',
   // Puts an X post the bot wrote itself in the approval queue, under the bot's handle.
   'queue_x_post',
+  // Replies and reposts on someone's post on X, pressed by the bot's own browser once approved;
+  // a bot with queue_x_post gets the reply tool too.
+  'queue_x_reply',
+  'queue_x_repost',
   // The same for a LinkedIn post, with the link it points to kept for its first comment.
   'queue_linkedin_post',
   // Reads the project's brand kit, and proposes a change to it as an approval card: the kit
@@ -64,6 +68,8 @@ export type BotTool = (typeof BOT_TOOLS)[number]
 export const TURN_BUILT_TOOLS: readonly BotTool[] = [
   'browser',
   'queue_x_post',
+  'queue_x_reply',
+  'queue_x_repost',
   'queue_linkedin_post',
   // The chat has these too, with a project argument; a bot's are bound to its own project.
   'read_brand',

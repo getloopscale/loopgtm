@@ -110,8 +110,8 @@ export function slackCardMessage(
 ): { text: string; blocks: CardBlock[] } {
   const brand = card.channel === BRAND_CHANNEL
   const agenda = cardAgenda(card)
-  // A reply is no post of its own; the owner reads where it goes as plain words.
-  const where = card.channel === 'x-reply' ? 'X' : card.channel
+  // A reply or a repost is no post of its own; the owner reads where it goes as plain words.
+  const where = onX(card.channel) ? 'X' : card.channel
   const what = card.title
     ? `*${card.title}*`
     : brand
@@ -149,13 +149,8 @@ export function slackCardMessage(
     text: { type: 'mrkdwn', text: fit(quote(card.body), SECTION_MAX) },
   })
   blocks.push(...mediaBlocks(card, opts.queueUrl))
-  const replyTo = card.channel === 'x-reply' ? card.payload?.replyTo : undefined
-  if (typeof replyTo === 'string') {
-    blocks.push({
-      type: 'context',
-      elements: [{ type: 'mrkdwn', text: `Replies to: ${replyTo}` }],
-    })
-  }
+  const target = cardTargetLine(card)
+  if (target) blocks.push({ type: 'context', elements: [{ type: 'mrkdwn', text: target }] })
   const comment = card.channel === 'linkedin' ? card.payload?.comment : undefined
   if (typeof comment === 'string') {
     blocks.push({
@@ -196,12 +191,30 @@ export function slackCardMessage(
   return { text: head, blocks }
 }
 
+/** Channels a bot's browser acts on someone's post on X with. */
+const onX = (channel: string) => channel === 'x-reply' || channel === 'x-repost'
+
+/** The post a reply or a repost acts on, or the card it waits for; null on other channels. */
+export function cardTargetLine(card: {
+  channel: string
+  payload?: Record<string, unknown> | null
+}) {
+  if (!onX(card.channel)) return null
+  const verb = card.channel === 'x-reply' ? 'Replies to' : 'Reposts'
+  const url = card.payload?.[card.channel === 'x-reply' ? 'replyTo' : 'repostOf']
+  if (typeof url === 'string') return `${verb}: ${url}`
+  const after = card.payload?.afterCard
+  return typeof after === 'string'
+    ? `${verb} the X post of card ${after}, once that card goes out`
+    : null
+}
+
 /** The time in the reader's own time zone, with UTC for a client that cannot show it. */
 const slackTime = (at: Date) =>
   `<!date^${Math.floor(at.getTime() / 1000)}^{time}|${at.toISOString().slice(11, 16)} UTC>`
 
 function outcomeText(card: SlackCard, outcome: CardOutcome, queueUrl: string): string {
-  const where = card.channel === 'x-reply' ? 'X' : card.channel
+  const where = onX(card.channel) ? 'X' : card.channel
   switch (outcome.status) {
     case 'published':
       return PRIVATE_CHANNELS.has(card.channel)

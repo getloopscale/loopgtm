@@ -34,6 +34,9 @@ export function postIssues(channel: string, body: string): string[] {
             ]
           : []
       })
+    // The body of a repost card only names the post; nothing of it is published.
+    case 'x-repost':
+      return []
     case 'x-reply': {
       if (splitThread(body).length > 1) return ['An X reply is one post, not a thread']
       const { weightedLength } = twitter.parseTweet(body)
