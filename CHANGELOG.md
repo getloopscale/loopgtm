@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.82.1] - 2026-12-22
+
 ### Fixed
 
 - A release whose notes only say that dependencies were updated no longer takes one of the day's 3 release posts, nor hides the release with news that came before it (#370)
