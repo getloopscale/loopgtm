@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.80.1] - 2026-12-22
+
 ### Fixed
 
 - An approved post that goes out from the bots' Chrome (an X post, reply or repost, a LinkedIn page post) waits for a busy Chrome and tries again every 2 minutes, without counting the attempt, where it used to fail for good after one retry a minute later; two browser actions of the app also take turns, so one bot's reply no longer stops Chrome under its own repost (#356)
