@@ -23,6 +23,31 @@ describe('which releases become posts', () => {
     expect(tooOld).toEqual([])
   })
 
+  it('leaves out a release that only updated dependencies, and still writes about the news before it', () => {
+    const bumped =
+      '\n### Patch Changes\n\n- Updated dependencies [cb621f9]\n  - loopzero-agents@0.13.0\n'
+    const news =
+      '### Minor Changes\n\n- fc9fb14: Jobs run in parallel.\n- Updated dependencies [99a982e]\n  - x@1.0.0'
+    const { write, superseded, dependenciesOnly } = releasesToWrite(
+      [release(2, daysAgo(1), { body: bumped }), release(1, daysAgo(2), { body: news })],
+      new Set(),
+      now,
+    )
+    expect(write.map((r) => r.id)).toEqual([1])
+    expect(dependenciesOnly.map((r) => r.id)).toEqual([2])
+    expect(superseded).toEqual([])
+  })
+
+  it('keeps a release without notes, which says nothing about dependencies', () => {
+    const { write, dependenciesOnly } = releasesToWrite(
+      [release(1, daysAgo(1), { body: '' })],
+      new Set(),
+      now,
+    )
+    expect(write.map((r) => r.id)).toEqual([1])
+    expect(dependenciesOnly).toEqual([])
+  })
+
   it('never writes twice about a release it already saw', () => {
     const { write, tooOld } = releasesToWrite([release(1, daysAgo(2))], new Set([1]), now)
     expect(write).toEqual([])
