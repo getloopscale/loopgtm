@@ -11,6 +11,7 @@ import { and, eq } from 'drizzle-orm'
 import { chromium, type Page } from 'playwright-core'
 
 import { BrowserBusyError, type BrowserService } from '../browser/service'
+import { waitForBrowser, withBrowserTurn } from '../browser/turn'
 import type { Database } from '../db'
 import { cardVideo } from '../../shared/card-media'
 import { bots, projects } from '../db/schema'
@@ -41,6 +42,8 @@ export type AccountPublisherDeps = {
   post?: BrowserPoster
   /** Reads a card's file; the library and the video studio by default. */
   load?: (url: string) => Promise<MediaFile>
+  /** The clock a busy Chrome's retry is set from. */
+  now?: () => Date
 }
 
 /** LinkedIn takes up to 20 images, or one video, on a post; never both. */
@@ -115,38 +118,36 @@ export function linkedinAccountPublisher(deps: AccountPublisherDeps): Publisher 
       )
     }
     try {
-      await deps.service.start(bot.id, 'agent', profile)
-    } catch (error) {
-      if (error instanceof BrowserBusyError) {
-        throw refused(`The bots' Chrome is busy: ${error.message}`, true)
-      }
-      throw error
-    }
-    try {
-      return await (deps.post ?? browserPoster)({
-        endpoint: await deps.service.cdpEndpoint(),
-        text: card.title ? `${card.title}\n\n${card.body}` : card.body,
-        files,
-        ...(page ? { page } : {}),
+      return await withBrowserTurn(deps.service, bot.id, profile, async (endpoint) => {
+        try {
+          return await (deps.post ?? browserPoster)({
+            endpoint,
+            text: card.title ? `${card.title}\n\n${card.body}` : card.body,
+            files,
+            ...(page ? { page } : {}),
+          })
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error)
+          console.error(
+            JSON.stringify({
+              event: 'linkedin_browser_post_failed',
+              cardId: card.id,
+              profile,
+              message,
+            }),
+          )
+          if (error instanceof NothingPostedError)
+            throw refused(`The browser posted nothing: ${message}`)
+          throw new PublishError(
+            `The browser failed after pressing Post (${message}); check the profile's posts before publishing again`,
+            { created: 'unknown' },
+          )
+        }
       })
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      console.error(
-        JSON.stringify({
-          event: 'linkedin_browser_post_failed',
-          cardId: card.id,
-          profile,
-          message,
-        }),
-      )
-      if (error instanceof NothingPostedError)
-        throw refused(`The browser posted nothing: ${message}`)
-      throw new PublishError(
-        `The browser failed after pressing Post (${message}); check the profile's posts before publishing again`,
-        { created: 'unknown' },
-      )
-    } finally {
-      await deps.service.stop()
+      if (error instanceof BrowserBusyError)
+        throw waitForBrowser(error, (deps.now ?? (() => new Date()))())
+      throw error
     }
   }
 }

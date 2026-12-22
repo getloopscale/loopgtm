@@ -12,6 +12,7 @@ import { chromium, type Page } from 'playwright-core'
 import { profileSite } from '../../shared/browser-profile'
 import { xStatus } from '../../shared/x-status'
 import { BrowserBusyError, type BrowserService } from '../browser/service'
+import { waitForBrowser, withBrowserTurn } from '../browser/turn'
 import type { Database } from '../db'
 import { bots, drafts } from '../db/schema'
 import { PublishError, PublishLaterError, type Publisher } from '../queue/publish'
@@ -206,37 +207,43 @@ export async function runXBrowserAction(
     )
   }
   try {
-    await deps.service.start(bot.id, 'agent', profile)
+    return await withBrowserTurn(deps.service, bot.id, profile, async (endpoint) => {
+      try {
+        return await act({ endpoint, postUrl: target.url })
+      } catch (error) {
+        throw actionFailure(error, card, profile, action)
+      }
+    })
   } catch (error) {
-    if (error instanceof BrowserBusyError)
-      throw refused(`The bots' Chrome is busy: ${error.message}`, true)
+    if (error instanceof BrowserBusyError) throw waitForBrowser(error, now)
     throw error
   }
-  try {
-    return await act({ endpoint: await deps.service.cdpEndpoint(), postUrl: target.url })
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    console.error(
-      JSON.stringify({
-        event: `x_browser_${action.noun}_failed`,
-        cardId: card.id,
-        profile,
-        message,
-      }),
-    )
-    if (error instanceof XBlockedError) {
-      throw refused(
-        `${BLOCKED} (${message}); sign in on @${card.agent}'s Computer tab and clear it`,
-      )
-    }
-    if (error instanceof NoReplySentError) throw refused(`The browser sent nothing: ${message}`)
-    throw new PublishError(
-      `The browser failed after acting on the post (${message}); check the account on X before publishing again`,
-      { created: 'unknown' },
-    )
-  } finally {
-    await deps.service.stop()
+}
+
+/** What a failed action on X means for the card: refused when nothing went out, else to check. */
+function actionFailure(
+  error: unknown,
+  card: Parameters<Publisher>[0],
+  profile: string,
+  action: XBrowserAction,
+): Error {
+  const message = error instanceof Error ? error.message : String(error)
+  console.error(
+    JSON.stringify({
+      event: `x_browser_${action.noun}_failed`,
+      cardId: card.id,
+      profile,
+      message,
+    }),
+  )
+  if (error instanceof XBlockedError) {
+    return refused(`${BLOCKED} (${message}); sign in on @${card.agent}'s Computer tab and clear it`)
   }
+  if (error instanceof NoReplySentError) return refused(`The browser sent nothing: ${message}`)
+  return new PublishError(
+    `The browser failed after acting on the post (${message}); check the account on X before publishing again`,
+    { created: 'unknown' },
+  )
 }
 
 export function xReplyPublisher(deps: XReplyDeps): Publisher {
