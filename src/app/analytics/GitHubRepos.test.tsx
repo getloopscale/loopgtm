@@ -55,11 +55,11 @@ describe('GitHub repositories on the analytics page', () => {
     expect(within(row).getByText('news.ycombinator.com (60)')).toBeTruthy()
   })
 
-  it('says which token permission is missing when traffic could not be read', async () => {
+  it('says traffic is out of reach and which permission is missing', async () => {
     serve([repo({ views: null, viewers: null, clones: null, trafficError: 'GitHub answered 403' })])
     mount()
     const row = await screen.findByRole('row', { name: 'getloopscale/loopgtm' })
-    expect(within(row).getAllByText('No traffic')).toHaveLength(3)
+    expect(within(row).getAllByText('No access')).toHaveLength(3)
     expect(screen.getByText(/Administration read permission/)).toBeTruthy()
   })
 
