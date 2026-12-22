@@ -12,7 +12,7 @@ type Fetch = (input: string, init?: RequestInit) => Promise<Response>
 const CONNECT_PATH = '/api/connect/google'
 const TOKEN_INFO = 'https://oauth2.googleapis.com/tokeninfo'
 const SCOPE: Record<keyof GooglePermissions, string> = {
-  searchConsole: 'https://www.googleapis.com/auth/webmasters.readonly',
+  searchConsole: 'https://www.googleapis.com/auth/webmasters',
   analytics: 'https://www.googleapis.com/auth/analytics.readonly',
   ads: 'https://www.googleapis.com/auth/adwords',
 }

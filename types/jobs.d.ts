@@ -25,6 +25,8 @@ declare module 'loopzero/server/jobs' {
     'linkedin-article-summary': { articleId: string }
     'linkedin-first-comment': { draftId: string; waited?: number }
     'ship-article': { draftId: string }
+    'submit-article-index': { articleId: string }
+    'check-article-index': { articleId: string }
     'slack-card': { cardId: string; reminder: boolean }
     'slack-card-refresh': { cardId: string }
     'slack-article-live': { draftId: string }

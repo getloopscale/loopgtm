@@ -54,7 +54,7 @@ describe('the Google connection on Setup', () => {
       env: env(true),
       now: () => NOW,
       fetch: tokenInfo(
-        'https://www.googleapis.com/auth/webmasters.readonly https://www.googleapis.com/auth/analytics.readonly',
+        'https://www.googleapis.com/auth/webmasters https://www.googleapis.com/auth/analytics.readonly',
       ),
     })
     expect(status).toEqual({
@@ -64,12 +64,23 @@ describe('the Google connection on Setup', () => {
     })
   })
 
+  it('shows Search Console as missing for a sign in made with the old read only scope', async () => {
+    const status = await googleStatus({
+      env: env(true),
+      now: () => NOW,
+      fetch: tokenInfo(
+        'https://www.googleapis.com/auth/webmasters.readonly https://www.googleapis.com/auth/analytics.readonly',
+      ),
+    })
+    expect(status).toMatchObject({ permissions: { searchConsole: false, analytics: true } })
+  })
+
   it('reports every permission once the sign in includes Google Ads', async () => {
     const status = await googleStatus({
       env: env(true),
       now: () => NOW,
       fetch: tokenInfo(
-        'https://www.googleapis.com/auth/adwords https://www.googleapis.com/auth/webmasters.readonly https://www.googleapis.com/auth/analytics.readonly',
+        'https://www.googleapis.com/auth/adwords https://www.googleapis.com/auth/webmasters https://www.googleapis.com/auth/analytics.readonly',
       ),
     })
     expect(status).toMatchObject({
