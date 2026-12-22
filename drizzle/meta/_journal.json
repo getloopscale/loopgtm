@@ -484,6 +484,13 @@
       "when": 1797452803226,
       "tag": "0068_video_screen_words",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1797951915742,
+      "tag": "0069_article_indexing",
+      "breakpoints": true
     }
   ]
 }

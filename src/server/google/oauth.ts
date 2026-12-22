@@ -28,7 +28,8 @@ export const GOOGLE_STATE_COOKIE = 'loopgtm_google_state'
 const CALLBACK = '/api/connect/google/callback'
 const TOKEN_URL = 'https://oauth2.googleapis.com/token'
 const SCOPES = [
-  'https://www.googleapis.com/auth/webmasters.readonly',
+  // Full access only to submit the sitemap when an article goes online; nothing else is written.
+  'https://www.googleapis.com/auth/webmasters',
   'https://www.googleapis.com/auth/analytics.readonly',
   // Google Ads has no read only scope; LoopGTM only reads keyword ideas with it (module 7).
   'https://www.googleapis.com/auth/adwords',

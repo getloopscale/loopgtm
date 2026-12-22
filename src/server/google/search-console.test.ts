@@ -2,12 +2,14 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { GoogleNotConnectedError } from './oauth'
 import {
+  inspectUrl,
   searchConsoleDays,
   searchConsoleQueries,
   searchConsoleQueryDays,
   searchConsoleSite,
   searchConsoleState,
   searchConsoleWeeks,
+  submitSitemap,
 } from './search-console'
 
 const SITES = 'https://www.googleapis.com/webmasters/v3/sites'
@@ -202,5 +204,87 @@ describe('the searches the site already shows up for', () => {
       { query: 'ai agent infrastructure', clicks: 0, impressions: 40, position: 38.3 },
       { query: 'loopscale', clicks: 3, impressions: 12, position: 1 },
     ])
+  })
+})
+
+describe('telling Google about a new page', () => {
+  it('submits the sitemap with a PUT on the property, without a body', async () => {
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      expect(init?.method).toBe('PUT')
+      expect(init?.body).toBeUndefined()
+      expect(new Headers(init?.headers).get('authorization')).toBe('Bearer tok')
+      expect(url).toBe(
+        `${SITES}/sc-domain%3Agetloopscale.com/sitemaps/https%3A%2F%2Fwww.getloopscale.com%2Fsitemap.xml`,
+      )
+      return new Response(null, { status: 204 })
+    })
+    await submitSitemap(
+      'tok',
+      'sc-domain:getloopscale.com',
+      'https://www.getloopscale.com/sitemap.xml',
+      fetch,
+    )
+    expect(fetch).toHaveBeenCalledOnce()
+  })
+
+  it("fails with Google's message when the sign in may only read", async () => {
+    const fetch = vi.fn(async () =>
+      Response.json(
+        { error: { message: 'Request had insufficient authentication scopes.' } },
+        { status: 403 },
+      ),
+    )
+    await expect(
+      submitSitemap('tok', 'sc-domain:getloopscale.com', 'https://x.com/sitemap.xml', fetch),
+    ).rejects.toThrow(
+      'Search Console update failed (403): Request had insufficient authentication scopes.',
+    )
+  })
+
+  it('reads an indexed page as PASS from the URL Inspection API', async () => {
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      expect(url).toBe('https://searchconsole.googleapis.com/v1/urlInspection/index:inspect')
+      expect(init?.method).toBe('POST')
+      expect(JSON.parse(String(init?.body))).toEqual({
+        inspectionUrl: 'https://www.getloopscale.com/blog/a/',
+        siteUrl: 'sc-domain:getloopscale.com',
+        languageCode: 'en-US',
+      })
+      return Response.json({
+        inspectionResult: {
+          indexStatusResult: { verdict: 'PASS', coverageState: 'Submitted and indexed' },
+        },
+      })
+    })
+    expect(
+      await inspectUrl(
+        'tok',
+        'sc-domain:getloopscale.com',
+        'https://www.getloopscale.com/blog/a/',
+        fetch,
+      ),
+    ).toEqual({
+      url: 'https://www.getloopscale.com/blog/a/',
+      indexed: true,
+      verdict: 'PASS',
+      coverage: 'Submitted and indexed',
+    })
+  })
+
+  it('reads a page Google does not know as not indexed', async () => {
+    const fetch = vi.fn(async () =>
+      Response.json({
+        inspectionResult: {
+          indexStatusResult: { verdict: 'NEUTRAL', coverageState: 'URL is unknown to Google' },
+        },
+      }),
+    )
+    const verdict = await inspectUrl(
+      'tok',
+      'sc-domain:getloopscale.com',
+      'https://www.getloopscale.com/blog/b/',
+      fetch,
+    )
+    expect(verdict).toMatchObject({ indexed: false, coverage: 'URL is unknown to Google' })
   })
 })

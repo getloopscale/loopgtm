@@ -58,7 +58,7 @@ describe('connecting Google', () => {
     const to = new URL(res.headers.get('location')!)
     expect(to.origin + to.pathname).toBe('https://accounts.google.com/o/oauth2/v2/auth')
     expect(to.searchParams.get('scope')).toBe(
-      'https://www.googleapis.com/auth/webmasters.readonly https://www.googleapis.com/auth/analytics.readonly https://www.googleapis.com/auth/adwords',
+      'https://www.googleapis.com/auth/webmasters https://www.googleapis.com/auth/analytics.readonly https://www.googleapis.com/auth/adwords',
     )
     expect(to.searchParams.get('access_type')).toBe('offline')
     expect(to.searchParams.get('prompt')).toBe('consent')

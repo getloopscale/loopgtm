@@ -10,9 +10,15 @@ const SITES = 'https://www.googleapis.com/webmasters/v3/sites'
 
 export type SearchDay = { day: string; clicks: number; impressions: number; position: number }
 
-async function call<T>(url: string, token: string, fetch: Fetch, body?: unknown): Promise<T> {
+async function call<T>(
+  url: string,
+  token: string,
+  fetch: Fetch,
+  body?: unknown,
+  method: 'GET' | 'POST' | 'PUT' = body ? 'POST' : 'GET',
+): Promise<T> {
   const res = await fetch(url, {
-    method: body ? 'POST' : 'GET',
+    method,
     headers: {
       authorization: `Bearer ${token}`,
       accept: 'application/json',
@@ -23,7 +29,7 @@ async function call<T>(url: string, token: string, fetch: Fetch, body?: unknown)
   const answer = (await res.json().catch(() => ({}))) as T & { error?: { message?: string } }
   if (!res.ok) {
     throw new Error(
-      `Search Console query failed (${res.status}): ${answer.error?.message ?? res.statusText}`,
+      `Search Console ${method === 'GET' || method === 'POST' ? 'query' : 'update'} failed (${res.status}): ${answer.error?.message ?? res.statusText}`,
     )
   }
   return answer
@@ -193,4 +199,43 @@ export async function searchConsoleState(
   return found.state === 'ok'
     ? { state: 'ok', site: found.site, weeks: searchConsoleWeeks(found.days) }
     : found
+}
+
+/**
+ * Tells Google the site's sitemap changed, through the Search Console API. Google calls a sitemap
+ * "merely a hint", so this asks for a crawl and promises none. Needs the full `webmasters` scope.
+ */
+export async function submitSitemap(
+  token: string,
+  site: string,
+  sitemapUrl: string,
+  fetch: Fetch = globalThis.fetch,
+): Promise<void> {
+  await call(
+    `${SITES}/${encodeURIComponent(site)}/sitemaps/${encodeURIComponent(sitemapUrl)}`,
+    token,
+    fetch,
+    undefined,
+    'PUT',
+  )
+}
+
+const INSPECT = 'https://searchconsole.googleapis.com/v1/urlInspection/index:inspect'
+
+/** Whether Google has a page in its index: `PASS` when it does, and Google's words for its state. */
+export type IndexVerdict = { url: string; indexed: boolean; verdict: string; coverage: string }
+
+/** Asks the URL Inspection API whether Google indexed `url`, a page of the property `site`. */
+export async function inspectUrl(
+  token: string,
+  site: string,
+  url: string,
+  fetch: Fetch = globalThis.fetch,
+): Promise<IndexVerdict> {
+  const answer = await call<{
+    inspectionResult?: { indexStatusResult?: { verdict?: string; coverageState?: string } }
+  }>(INSPECT, token, fetch, { inspectionUrl: url, siteUrl: site, languageCode: 'en-US' })
+  const status = answer.inspectionResult?.indexStatusResult
+  const verdict = status?.verdict ?? 'VERDICT_UNSPECIFIED'
+  return { url, indexed: verdict === 'PASS', verdict, coverage: status?.coverageState ?? 'unknown' }
 }

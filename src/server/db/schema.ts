@@ -533,6 +533,10 @@ export const articles = pgTable(
     error: text('error'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     finishedAt: timestamp('finished_at', { withTimezone: true }),
+    /** When Google was told the sitemap changed, once the article was online. */
+    indexSubmittedAt: timestamp('index_submitted_at', { withTimezone: true }),
+    /** When the article's pages were checked in Google's index, a while after the submission. */
+    indexCheckedAt: timestamp('index_checked_at', { withTimezone: true }),
   },
   (t) => [index('articles_project_idx').on(t.projectId, t.createdAt)],
 )

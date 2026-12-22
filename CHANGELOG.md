@@ -8,8 +8,13 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Changed
+
+- The Google connection asks for full Search Console access instead of read only, so it can submit the sitemap; Setup shows Search Console as missing until Google is connected again (#361)
+
 ### Added
 
+- When a blog article goes online, LoopGTM submits the site's sitemap to Google through Search Console, and 36 hours later checks each version of the article in Google's index and tells the owner in Slack which ones are missing, with the link to request indexing (#361)
 - Every bot reads two writing skills, a humanize pass and an anti AI slop pass, before it writes a post, reply, article, comment or email (#360)
 
 ## [0.80.1] - 2026-12-22
