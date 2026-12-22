@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- Every bot reads two writing skills, a humanize pass and an anti AI slop pass, before it writes a post, reply, article, comment or email (#360)
+
 ## [0.80.1] - 2026-12-22
 
 ### Fixed
