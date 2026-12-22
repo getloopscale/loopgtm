@@ -104,8 +104,10 @@ export async function runReleasePosts(
   const now = deps.now ?? new Date()
   const api = deps.api ?? githubApi({ token: (deps.env ?? process.env).GITHUB_TOKEN })
   const queue = deps.queue ?? queueSocialPosts
-  const repos = await db.select().from(githubRepos).where(eq(githubRepos.projectId, projectId))
-  if (!repos.length) return 'No GitHub repository is followed: add one in Setup.'
+  const followed = await db.select().from(githubRepos).where(eq(githubRepos.projectId, projectId))
+  if (!followed.length) return 'No GitHub repository is followed: add one in Setup.'
+  const repos = followed.filter((repo) => repo.releasePosts)
+  if (!repos.length) return 'Release posts are off for every repository the project follows.'
 
   // Release posts go to the releases bot's own account when the team has one (owner decision,
   // 2026-12-14); otherwise launches on X are the X specialist's (owner decision, 2026-12-11).

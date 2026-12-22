@@ -643,8 +643,9 @@ export const ptBR: Copy = {
   },
   githubRepos: {
     heading: 'Repositórios no GitHub',
-    lede: 'Estrelas, visitas, clones e os sites que mandam gente para cada repositório que você segue, lidos toda manhã. Cada release nova também vira um post de X e um de LinkedIn na fila de aprovação.',
+    lede: 'Estrelas, visitas, clones e os sites que mandam gente para cada repositório que você segue, lidos toda manhã. Uma release nova também vira posts na fila de aprovação, nos repositórios com os posts de release ligados.',
     table: 'Repositórios no GitHub',
+    releasePosts: 'Posts de release',
     repo: 'Repositório',
     stars: 'Estrelas',
     starsWeek: 'Estrelas em 7 dias',

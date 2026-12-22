@@ -491,6 +491,13 @@
       "when": 1797951915742,
       "tag": "0069_article_indexing",
       "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1797970205988,
+      "tag": "0070_release_posts_per_repo",
+      "breakpoints": true
     }
   ]
 }
