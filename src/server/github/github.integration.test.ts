@@ -1,3 +1,4 @@
+import { GitHubAppNotInstalledError } from './app'
 import { and, eq, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
@@ -424,7 +425,7 @@ describe.skipIf(!url)('GitHub repositories of a project in Postgres', () => {
       clones: async () => [{ day: '2026-12-08', count: 4, uniques: 2 }],
       referrers: async () => [{ referrer: 'news.ycombinator.com', views: 25, viewers: 20 }],
     })
-    expect(await readGitHubMetrics(db, { api, now })).toMatch(/^Read (\d+) of \1 GitHub/)
+    expect(await readGitHubMetrics(db, { api, now, app: null })).toMatch(/^Read (\d+) of \1 GitHub/)
     const [summary] = await repoSummaries(db, project, now)
     expect(summary).toMatchObject({
       fullName: 'acme/tool',
@@ -447,9 +448,70 @@ describe.skipIf(!url)('GitHub repositories of a project in Postgres', () => {
       clones: denied,
       referrers: denied,
     })
-    await readGitHubMetrics(db, { api, now })
+    await readGitHubMetrics(db, { api, now, app: null })
     const [summary] = await repoSummaries(db, project, now)
     expect(summary!.stars).toBe(43)
     expect(summary!.trafficError).toMatch(/Administration read permission/)
+  })
+  it("reads traffic with the GitHub App's token for the repository when the App is set up", async () => {
+    const tokens: string[] = []
+    const app = {
+      slug: 'loopgtm',
+      installUrl: 'https://github.com/apps/loopgtm/installations/new',
+      repoToken: async (owner: string, repo: string) => {
+        tokens.push(`${owner}/${repo}`)
+        return 'app-token'
+      },
+      reachableRepos: async () => ({ repos: [], truncated: false }),
+    }
+    const denied = async () => {
+      throw new GitHubReadError(`${TRAFFIC_PERMISSION}. GitHub answered 403`, 403)
+    }
+    const api = fakeApi({
+      counts: async () => ({ stars: 44, forks: 3 }),
+      views: denied,
+      clones: denied,
+      referrers: denied,
+    })
+    const byApp = fakeApi({
+      views: async () => [{ day: '2026-12-08', count: 9, uniques: 6 }],
+      clones: async () => [],
+      referrers: async () => [],
+    })
+    const readers: string[] = []
+    await readGitHubMetrics(db, {
+      api,
+      now,
+      app,
+      apiFor: (token) => {
+        readers.push(token)
+        return byApp
+      },
+    })
+    const [summary] = await repoSummaries(db, project, now)
+    expect(tokens).toContain('acme/tool')
+    expect(readers).toContain('app-token')
+    expect(summary).toMatchObject({ stars: 44, trafficError: null })
+    expect(summary!.views).toBeGreaterThanOrEqual(9)
+  })
+
+  it('says the App cannot reach a repository it is not installed on, and keeps the stars', async () => {
+    const app = {
+      slug: 'loopgtm',
+      installUrl: 'https://github.com/apps/loopgtm/installations/new',
+      repoToken: async (owner: string, repo: string): Promise<string> => {
+        throw new GitHubAppNotInstalledError(
+          owner,
+          repo,
+          'https://github.com/apps/loopgtm/installations/new',
+        )
+      },
+      reachableRepos: async () => ({ repos: [], truncated: false }),
+    }
+    const api = fakeApi({ counts: async () => ({ stars: 45, forks: 3 }) })
+    await readGitHubMetrics(db, { api, now, app })
+    const [summary] = await repoSummaries(db, project, now)
+    expect(summary!.stars).toBe(45)
+    expect(summary!.trafficError).toMatch(/^LoopGTM's GitHub App cannot read acme\/tool/)
   })
 })

@@ -653,8 +653,8 @@ export const ptBR: Copy = {
     clones: 'Clones em 7 dias',
     referrers: 'Principais origens, 14 dias',
     trafficHelp:
-      'Visitas, clones e origens precisam de um token do GitHub (GITHUB_TOKEN) com acesso de escrita ao repositório e a permissão Administration: read. As estrelas são lidas sem ele.',
-    noTraffic: 'Sem tráfego',
+      'Visitas, clones e origens vêm pelo GitHub App do LoopGTM, que precisa da permissão Administration de leitura e do repositório na instalação; sem o App configurado, o GITHUB_TOKEN é usado. Passe o mouse na célula para ver o que o GitHub respondeu. As estrelas são lidas sem isso.',
+    noTraffic: 'Sem acesso',
     notYet: 'Ainda não lido',
     remove: 'Deixar de seguir',
     addLabel: 'Repositórios para seguir, um por linha (dono/nome ou o endereço)',

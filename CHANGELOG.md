@@ -8,6 +8,13 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.81.1] - 2026-12-22
+
+### Fixed
+
+- GitHub traffic (visits, clones, referrers) is read with LoopGTM's GitHub App token for each repository, since the server's token never had the permission and every repository answered 403; the panel says "No access" instead of "No traffic" when GitHub refuses (#364)
+- A sitemap submission or index check that fails is tried again the next hour instead of being held back for 14 days (#364)
+
 ## [0.81.0] - 2026-12-22
 
 ### Changed
