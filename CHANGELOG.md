@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.81.0] - 2026-12-22
+
 ### Changed
 
 - The Google connection asks for full Search Console access instead of read only, so it can submit the sitemap; Setup shows Search Console as missing until Google is connected again (#361)
