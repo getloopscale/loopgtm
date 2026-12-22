@@ -8,6 +8,12 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.82.0] - 2026-12-22
+
+### Added
+
+- Release posts can be turned on or off for each GitHub repository the project follows, on the Analytics page. A repository with them off still has its stars and traffic read (#367)
+
 ## [0.81.1] - 2026-12-22
 
 ### Fixed

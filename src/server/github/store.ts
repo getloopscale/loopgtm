@@ -58,9 +58,25 @@ export async function unfollowRepo(db: Database, projectId: string, repoId: stri
   return removed.length > 0
 }
 
+/** Turns the posts about a repository's releases on or off. False when it is not followed. */
+export async function setReleasePosts(
+  db: Database,
+  projectId: string,
+  repoId: string,
+  releasePosts: boolean,
+) {
+  const changed = await db
+    .update(githubRepos)
+    .set({ releasePosts })
+    .where(and(eq(githubRepos.projectId, projectId), eq(githubRepos.id, repoId)))
+    .returning({ id: githubRepos.id })
+  return changed.length > 0
+}
+
 /**
  * The projects that follow a repository, by its lower case `owner/name`, and want posts about its
- * releases: one that paused the `releases` automation gets none from the webhook either.
+ * releases: one that paused the `releases` automation, or the posts of this repository, gets none
+ * from the webhook either.
  */
 export async function projectsFollowing(db: Database, fullName: string): Promise<string[]> {
   const rows = await db
@@ -76,6 +92,7 @@ export async function projectsFollowing(db: Database, fullName: string): Promise
     .where(
       and(
         eq(githubRepos.fullName, fullName),
+        eq(githubRepos.releasePosts, true),
         or(isNull(automationRules.id), eq(automationRules.enabled, true)),
       ),
     )
@@ -251,6 +268,7 @@ export async function repoSummaries(
       clones: sum('clones'),
       referrers,
       trafficError: repo.trafficError,
+      releasePosts: repo.releasePosts,
     })
   }
   return out

@@ -24,6 +24,7 @@ const repo = (over: Partial<GitHubRepoView> = {}): GitHubRepoView => ({
   clones: 9,
   referrers: [{ referrer: 'news.ycombinator.com', views: 60, viewers: 50 }],
   trafficError: null,
+  releasePosts: true,
   ...over,
 })
 
@@ -45,6 +46,20 @@ const mount = () =>
   )
 
 describe('GitHub repositories on the analytics page', () => {
+  it('turns the release posts of one repository off', async () => {
+    const fetch = serve([repo()])
+    mount()
+    const box = await screen.findByRole('checkbox', { name: 'Release posts getloopscale/loopgtm' })
+    expect((box as HTMLInputElement).checked).toBe(true)
+    fireEvent.click(box)
+    await vi.waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith(
+        '/api/projects/p1/github/r1',
+        expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ releasePosts: false }) }),
+      ),
+    )
+  })
+
   it('shows the stars, the week and the top referrer of each repository', async () => {
     serve([repo()])
     mount()

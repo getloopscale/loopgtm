@@ -1,0 +1,1 @@
+ALTER TABLE "github_repos" ADD COLUMN "release_posts" boolean DEFAULT true NOT NULL;

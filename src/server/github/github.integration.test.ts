@@ -19,6 +19,7 @@ import {
   projectsFollowing,
   readGitHubMetrics,
   repoSummaries,
+  setReleasePosts,
   unfollowRepo,
 } from './store'
 import { acceptsStory, STORY } from '../story/story-fixture'
@@ -214,6 +215,29 @@ describe.skipIf(!url)('GitHub repositories of a project in Postgres', () => {
     expect(await runReleasePosts(project, ctx(), { api, now, queue })).toBe(
       'Queued 2 posts about 1 release for approval. GitHub could not find acme/gone: it may be private, renamed or deleted.',
     )
+  })
+
+  it('writes no post about a repository whose release posts are off, and still reads its numbers', async () => {
+    const tool = (await repoSummaries(db, project)).find((r) => r.fullName === 'acme/tool')!
+    expect(tool.releasePosts).toBe(true)
+    expect(await setReleasePosts(db, project, tool.id, false)).toBe(true)
+    try {
+      const asked: string[] = []
+      const api = fakeApi({
+        releases: async (repo) => {
+          asked.push(repo)
+          return []
+        },
+      })
+      await runReleasePosts(project, ctx(), { api, now })
+      expect(asked).not.toContain('acme/tool')
+      expect(await projectsFollowing(db, 'acme/tool')).not.toContain(project)
+      const after = await repoSummaries(db, project)
+      expect(after.find((r) => r.id === tool.id)?.releasePosts).toBe(false)
+    } finally {
+      await setReleasePosts(db, project, tool.id, true)
+    }
+    expect(await projectsFollowing(db, 'acme/tool')).toContain(project)
   })
 
   it('still fails the run when GitHub refuses for another reason', async () => {

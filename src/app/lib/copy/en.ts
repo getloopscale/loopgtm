@@ -643,8 +643,9 @@ export const en = {
   },
   githubRepos: {
     heading: 'GitHub repositories',
-    lede: 'Stars, visits, clones and the sites that send people to each repository you follow, read every morning. Each new release also becomes an X and a LinkedIn post in the approval queue.',
+    lede: 'Stars, visits, clones and the sites that send people to each repository you follow, read every morning. A new release also becomes posts in the approval queue, for the repositories where release posts are on.',
     table: 'GitHub repositories',
+    releasePosts: 'Release posts',
     repo: 'Repository',
     stars: 'Stars',
     starsWeek: 'Stars in 7 days',

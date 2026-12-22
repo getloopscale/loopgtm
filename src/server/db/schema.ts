@@ -1128,6 +1128,8 @@ export const githubRepos = pgTable(
      * read permission; null when the traffic was read.
      */
     trafficError: text('traffic_error'),
+    /** Whether a new release becomes posts; off, the repository only has its numbers read. */
+    releasePosts: boolean('release_posts').notNull().default(true),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('github_repos_project_name_idx').on(t.projectId, t.fullName)],
