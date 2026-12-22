@@ -653,8 +653,8 @@ export const en = {
     clones: 'Clones in 7 days',
     referrers: 'Top referrers, 14 days',
     trafficHelp:
-      'Visits, clones and referrers need a GitHub token (GITHUB_TOKEN) with write access to the repository and the Administration read permission. Stars are read without it.',
-    noTraffic: 'No traffic',
+      "Visits, clones and referrers come through LoopGTM's GitHub App, which needs the Administration read permission and the repository in its installation; GITHUB_TOKEN is tried when the App is not set up. Hover a cell to see what GitHub answered. Stars are read without it.",
+    noTraffic: 'No access',
     notYet: 'Not read yet',
     remove: 'Stop following',
     addLabel: 'Repositories to follow, one per line (owner/name or the address)',

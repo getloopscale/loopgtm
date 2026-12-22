@@ -11,6 +11,7 @@ import { automationRules, githubReferrers, githubRepoDays, githubRepos } from '.
 import type { GitHubRepoView } from '../../shared/panel'
 
 import { GitHubReadError, githubApi, repoName, type GitHubApi } from './api'
+import { GitHubAppError, githubAppFromEnv, type GitHubApp } from './app'
 
 /** Repositories one project may follow; enough for a whole organization of products. */
 export const MAX_REPOS = 50
@@ -89,10 +90,38 @@ const dayOf = (date: Date) => date.toISOString().slice(0, 10)
  */
 export async function readGitHubMetrics(
   db: Database,
-  deps: { api?: GitHubApi; env?: NodeJS.ProcessEnv; now?: Date } = {},
+  deps: {
+    api?: GitHubApi
+    env?: NodeJS.ProcessEnv
+    now?: Date
+    /** LoopGTM's GitHub App, whose token reads traffic; from the environment by default. */
+    app?: GitHubApp | null
+    /** Builds the reader for a token; the real GitHub by default. */
+    apiFor?: (token: string) => GitHubApi
+  } = {},
 ): Promise<string> {
   const now = deps.now ?? new Date()
-  const api = deps.api ?? githubApi({ token: (deps.env ?? process.env).GITHUB_TOKEN })
+  const env = deps.env ?? process.env
+  const api = deps.api ?? githubApi({ token: env.GITHUB_TOKEN })
+  const app = deps.app === undefined ? githubAppFromEnv(env) : deps.app
+  /**
+   * Traffic needs write access and the Administration read permission. The App's token for the
+   * repository carries them once the App asks for them; without an App, GITHUB_TOKEN is tried.
+   */
+  const trafficApi = async (fullName: string): Promise<GitHubApi> => {
+    if (!app) return api
+    const [owner, name] = fullName.split('/') as [string, string]
+    try {
+      const token = await app.repoToken(owner, name)
+      return (deps.apiFor ?? ((t) => githubApi({ token: t })))(token)
+    } catch (error) {
+      if (!(error instanceof GitHubAppError)) throw error
+      throw new GitHubReadError(
+        `LoopGTM's GitHub App cannot read ${fullName}: ${error.message}`,
+        error.status ?? 0,
+      )
+    }
+  }
   const repos = await db.select().from(githubRepos).orderBy(asc(githubRepos.fullName))
   if (!repos.length) return 'No GitHub repository is followed.'
   const today = dayOf(now)
@@ -109,10 +138,11 @@ export async function readGitHubMetrics(
     }
     await upsertDay(db, repo.id, today, counts)
     try {
+      const reader = await trafficApi(repo.fullName)
       const [views, clones, referrers] = await Promise.all([
-        api.views(repo.fullName),
-        api.clones(repo.fullName),
-        api.referrers(repo.fullName),
+        reader.views(repo.fullName),
+        reader.clones(repo.fullName),
+        reader.referrers(repo.fullName),
       ])
       const days = new Set([...views.map((v) => v.day), ...clones.map((c) => c.day)])
       for (const day of days) {
