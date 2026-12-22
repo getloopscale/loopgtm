@@ -4,8 +4,13 @@ import { getDb } from '../db'
 import { articlesToCheck, articlesToSubmit } from '../indexing/articles'
 import { pageIsLive } from '../social/live'
 
-/** A submission or a check runs once per article; the key outlives every retry. */
-const KEY_SECONDS = 14 * 86_400
+/**
+ * Holds back a second job for the same article while one runs or just failed. A success notes its
+ * time on the article, which keeps it out of the next selection, so the key only has to cover an
+ * hour: a submission that failed (Google not connected yet, a missing permission) is tried again
+ * the next hour instead of never.
+ */
+const KEY_SECONDS = 3_600
 
 /**
  * Every 10 minutes, tells Google about each published article that went online, and checks in
