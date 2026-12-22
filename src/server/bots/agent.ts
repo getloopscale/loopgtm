@@ -1,6 +1,7 @@
 import { profileSite } from '../../shared/browser-profile'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
+import { WRITING_SKILLS, WRITING_SKILLS_RULE } from './skills/writing'
 
 import { AgentBuilder, compileAgentDefinition, type HookHandlers } from 'loopzero-agents'
 import { Provider } from 'loopzero-sdk'
@@ -188,6 +189,7 @@ export function botSystemPrompt(
     team.length > 0 ? `## Your teammates\n${team.map((h) => `@${h}`).join(', ')}` : '',
     memory ? rememberedSection(memory) : '',
     SHARED_RULES,
+    WRITING_SKILLS_RULE,
     teamRulesOf(project)
       ? `## How this team works\nThe owner set these rules for every bot of the project.\n${teamRulesOf(project)}`
       : '',
@@ -463,6 +465,7 @@ export async function runBotTurn(input: {
         botSystemPrompt(input.bot, input.project, input.teammates, input.channel, input.memory),
       )
       .tools(tools)
+      .skills([...WRITING_SKILLS])
       .hooks({
         ...toolAuditHooks,
         pre_tool_call: async (ctx) => {
