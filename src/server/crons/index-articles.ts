@@ -24,14 +24,14 @@ export default defineCron('index-articles', {
       queue.enqueue(
         'submit-article-index',
         { articleId },
-        { idempotencyKey: `submit-article-index:${articleId}`, keepKeyForSeconds: KEY_SECONDS },
+        { idempotencyKey: `article-index-submit:${articleId}`, keepKeyForSeconds: KEY_SECONDS },
       )
     }
     for (const articleId of await articlesToCheck(db)) {
       queue.enqueue(
         'check-article-index',
         { articleId },
-        { idempotencyKey: `check-article-index:${articleId}`, keepKeyForSeconds: KEY_SECONDS },
+        { idempotencyKey: `article-index-check:${articleId}`, keepKeyForSeconds: KEY_SECONDS },
       )
     }
   },
