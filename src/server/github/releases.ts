@@ -35,7 +35,28 @@ export function releasePackage(tag: string): string {
 }
 
 /**
- * Which of a repository's releases to write about now. Only the newest new release of each package
+ * Whether the notes only say that dependencies were updated, as changesets writes for a package
+ * that moved because another one did:
+ *
+ *     ### Patch Changes
+ *     - Updated dependencies [cb621f9]
+ *       - loopzero-agents@0.13.0
+ */
+function onlyUpdatesDependencies(notes: string | null): boolean {
+  const lines = (notes ?? '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith('#'))
+  return (
+    lines.some((line) => line.startsWith('- Updated dependencies')) &&
+    lines.every((line) => /^- (Updated dependencies\b.*|\S+@\d\S*)$/.test(line))
+  )
+}
+
+/**
+ * Which of a repository's releases to write about now. A release that only updated dependencies has
+ * no news: it is set aside before the newest of each package is picked, so it never hides the one
+ * before it. Only the newest new release of each package
  * becomes posts: a repository that shipped four versions in a day gets one set of posts, not four,
  * and the older ones are marked superseded. A monorepo tags each package on its own
  * (`loopzero@0.7.0`, `loopclaw@0.3.0`), so each package keeps its own newest release. Drafts and pre-releases are left alone, unmarked, so they still count
@@ -46,7 +67,8 @@ export function releasesToWrite(releases: GitHubRelease[], seen: Set<number>, no
   const fresh = releases
     .filter((r) => !r.draft && !r.prerelease && r.published_at && !seen.has(r.id))
     .sort((a, b) => Date.parse(b.published_at!) - Date.parse(a.published_at!))
-  const recent = fresh.filter((r) => Date.parse(r.published_at!) >= since)
+  const inWindow = fresh.filter((r) => Date.parse(r.published_at!) >= since)
+  const recent = inWindow.filter((r) => !onlyUpdatesDependencies(r.body))
   const packages = new Set<string>()
   const write: GitHubRelease[] = []
   const superseded: GitHubRelease[] = []
@@ -61,6 +83,7 @@ export function releasesToWrite(releases: GitHubRelease[], seen: Set<number>, no
   return {
     write,
     superseded,
+    dependenciesOnly: inWindow.filter((r) => onlyUpdatesDependencies(r.body)),
     tooOld: fresh.filter((r) => Date.parse(r.published_at!) < since),
   }
 }
@@ -133,13 +156,18 @@ export async function runReleasePosts(
       repo.id,
       releases.map((r) => r.id),
     )
-    const { write, superseded, tooOld } = releasesToWrite(releases, seen, now)
+    const { write, superseded, dependenciesOnly, tooOld } = releasesToWrite(releases, seen, now)
     const skipped = [
       ...tooOld.map((r) => ({ ...row(repo.id, r), draftedAt: now, outcome: 'too-old' as const })),
       ...superseded.map((r) => ({
         ...row(repo.id, r),
         draftedAt: now,
         outcome: 'superseded' as const,
+      })),
+      ...dependenciesOnly.map((r) => ({
+        ...row(repo.id, r),
+        draftedAt: now,
+        outcome: 'internal' as const,
       })),
     ]
     if (skipped.length) await db.insert(githubReleases).values(skipped).onConflictDoNothing()
