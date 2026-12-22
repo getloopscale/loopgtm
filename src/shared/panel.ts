@@ -1014,4 +1014,6 @@ export type GitHubRepoView = {
   referrers: { referrer: string; views: number; viewers: number }[]
   /** Why traffic could not be read, such as a missing token permission; null when it was. */
   trafficError: string | null
+  /** Whether a new release becomes posts in the approval queue. */
+  releasePosts: boolean
 }

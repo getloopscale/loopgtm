@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react'
 
 import type { GitHubRepoView } from '../../shared/panel'
 import { Quiet, Surface, TABLE } from '../components/ui/Surface'
-import { del, post } from '../lib/api'
+import { del, patch, post } from '../lib/api'
 import { useCopy } from '../lib/copy'
 import { useResource } from '../lib/live'
 
@@ -73,6 +73,7 @@ export function GitHubRepos({ projectId }: { projectId: string }) {
                   <th className={`${TABLE.th} text-right`}>{g.viewers}</th>
                   <th className={`${TABLE.th} text-right`}>{g.clones}</th>
                   <th className={TABLE.th}>{g.referrers}</th>
+                  <th className={TABLE.th}>{g.releasePosts}</th>
                   <th className={TABLE.th}>
                     <span className="sr-only">{g.remove}</span>
                   </th>
@@ -101,6 +102,18 @@ export function GitHubRepos({ projectId }: { projectId: string }) {
                         .slice(0, 3)
                         .map((r) => `${r.referrer} (${r.views})`)
                         .join(', ')}
+                    </td>
+                    <td className={TABLE.td}>
+                      <input
+                        type="checkbox"
+                        aria-label={`${g.releasePosts} ${repo.fullName}`}
+                        checked={repo.releasePosts}
+                        disabled={busy}
+                        onChange={(e) => {
+                          const releasePosts = e.target.checked
+                          void act(() => patch(`${path}/${repo.id}`, { releasePosts }))
+                        }}
+                      />
                     </td>
                     <td className={TABLE.td}>
                       <Button
