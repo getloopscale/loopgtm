@@ -8,7 +8,7 @@ import { BrowserBusyError, type BrowserService } from '../browser/service'
 import type { Database } from '../db'
 import * as schema from '../db/schema'
 import type { MediaFile } from './card-media'
-import { PublishError, type Publisher } from '../queue/publish'
+import { PublishError, PublishLaterError, type Publisher } from '../queue/publish'
 import {
   linkedinAccountPublisher,
   NothingPostedError,
@@ -177,15 +177,22 @@ describe.skipIf(!url)(
       expect(api).not.toHaveBeenCalled()
     })
 
-    it('tries again later when Chrome is busy with another bot, with nothing posted', async () => {
+    it('tries again in two minutes when Chrome is busy with another bot, with nothing posted', async () => {
+      const now = new Date('2026-12-22T13:00:00Z')
+      const post = vi.fn<BrowserPoster>()
       const error = await linkedinAccountPublisher({
         db,
         service: fakeService({ busy: true }),
         api: vi.fn<Publisher>(),
-        post: vi.fn<BrowserPoster>(),
+        post,
+        now: () => now,
       })(card('ledger')).catch((e: unknown) => e)
 
-      expect(error).toMatchObject({ created: false, retryable: true })
+      expect(error).toBeInstanceOf(PublishLaterError)
+      expect(error instanceof PublishLaterError && error.at).toEqual(
+        new Date(now.getTime() + 2 * 60_000),
+      )
+      expect(post).not.toHaveBeenCalled()
     })
 
     it("attaches the card's images to the post, in the card's order", async () => {

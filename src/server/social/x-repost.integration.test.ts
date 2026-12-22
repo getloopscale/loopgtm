@@ -4,7 +4,8 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import pg from 'pg'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { BrowserService } from '../browser/service'
+import { BrowserBusyError, type BrowserService } from '../browser/service'
+import { withBrowserTurn } from '../browser/turn'
 import type { Database } from '../db'
 import * as schema from '../db/schema'
 import { PublishError, PublishLaterError, type Publisher } from '../queue/publish'
@@ -115,6 +116,48 @@ describe.skipIf(!url)('reposting and following a card on X from a bot browser', 
     expect(result).toEqual({ externalUrl: LAUNCH })
     expect(repost).toHaveBeenCalledWith({ endpoint: 'http://10.0.0.2:9222', postUrl: LAUNCH })
     expect(calls).toEqual([`start ${luis} agent x-luisgutenberg`, 'stop'])
+  })
+
+  it('tries again in two minutes, without opening Chrome, while another browser action runs', async () => {
+    const { service, calls } = fakeService()
+    const repost = vi.fn<BrowserReposter>(async ({ postUrl }) => ({ externalUrl: postUrl }))
+    let release = () => {}
+    const other = withBrowserTurn(service, 'other-bot', 'x-other', async () => {
+      await new Promise<void>((resolve) => {
+        release = resolve
+      })
+    })
+
+    const error = await xRepostPublisher({ db, service, repost, now: () => now })(
+      card({ repostOf: LAUNCH }),
+    ).catch((e: unknown) => e)
+    release()
+    await other
+
+    expect(error).toBeInstanceOf(PublishLaterError)
+    expect(error instanceof PublishLaterError && error.at).toEqual(
+      new Date(now.getTime() + 2 * 60_000),
+    )
+    expect(repost).not.toHaveBeenCalled()
+    expect(calls.filter((c) => c.includes(luis))).toEqual([])
+  })
+
+  it('tries again in two minutes when another bot has Chrome in the browser service', async () => {
+    const { service } = fakeService()
+    service.start = async () => {
+      throw new BrowserBusyError('gauge-bot')
+    }
+    const repost = vi.fn<BrowserReposter>()
+
+    const error = await xRepostPublisher({ db, service, repost, now: () => now })(
+      card({ repostOf: LAUNCH }),
+    ).catch((e: unknown) => e)
+
+    expect(error).toBeInstanceOf(PublishLaterError)
+    expect(error instanceof PublishLaterError && error.at).toEqual(
+      new Date(now.getTime() + 2 * 60_000),
+    )
+    expect(repost).not.toHaveBeenCalled()
   })
 
   it('waits, without opening Chrome, while the card it follows has not gone out', async () => {
