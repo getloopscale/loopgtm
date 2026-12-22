@@ -9,6 +9,7 @@ import { chromium, type Page } from 'playwright-core'
 
 import { splitThread } from '../../shared/limits'
 import { BrowserBusyError, type BrowserService } from '../browser/service'
+import { waitForBrowser, withBrowserTurn } from '../browser/turn'
 import type { Database } from '../db'
 import { bots } from '../db/schema'
 import { PublishError, type Publisher } from '../queue/publish'
@@ -41,6 +42,8 @@ export type XAccountPublisherDeps = {
   apiAs?: (account: string) => Publisher
   post?: BrowserPoster
   reply?: BrowserReplier
+  /** The clock a busy Chrome's retry is set from. */
+  now?: () => Date
 }
 
 const refused = (message: string, retryable = false) =>
@@ -91,53 +94,58 @@ export function xAccountPublisher(deps: XAccountPublisherDeps): Publisher {
         `The X account in the browser profile ${profile} is signed out: sign in again on @${card.agent}'s Computer tab`,
       )
     }
-    try {
-      await deps.service.start(bot.id, 'agent', profile)
-    } catch (error) {
-      if (error instanceof BrowserBusyError) {
-        throw refused(`The bots' Chrome is busy: ${error.message}`, true)
-      }
-      throw error
-    }
     const out: string[] = []
     try {
-      const endpoint = await deps.service.cdpEndpoint()
-      const [first, ...rest] = splitThread(card.body)
-      out.push((await (deps.post ?? browserPoster)({ endpoint, text: first ?? '' })).externalUrl)
-      // Each later post answers the one before it, so the thread reads in order.
-      for (const text of rest) {
-        const { externalUrl } = await (deps.reply ?? browserReplier)({
-          endpoint,
-          postUrl: out.at(-1)!,
-          text,
-        })
-        out.push(externalUrl)
-      }
-      return { externalUrl: out[0]! }
+      return await withBrowserTurn(deps.service, bot.id, profile, async (endpoint) => {
+        try {
+          const [first, ...rest] = splitThread(card.body)
+          out.push(
+            (await (deps.post ?? browserPoster)({ endpoint, text: first ?? '' })).externalUrl,
+          )
+          // Each later post answers the one before it, so the thread reads in order.
+          for (const text of rest) {
+            const { externalUrl } = await (deps.reply ?? browserReplier)({
+              endpoint,
+              postUrl: out.at(-1)!,
+              text,
+            })
+            out.push(externalUrl)
+          }
+          return { externalUrl: out[0]! }
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error)
+          console.error(
+            JSON.stringify({
+              event: 'x_browser_post_failed',
+              cardId: card.id,
+              profile,
+              out,
+              message,
+            }),
+          )
+          const already = out.length ? `. Already out: ${out.join(', ')}` : ''
+          if (error instanceof XBlockedError) {
+            throw new PublishError(
+              `X asked the account for a check (${message}); sign in on @${card.agent}'s Computer tab and clear it${already}`,
+              { created: out.length ? 'unknown' : false, retryable: false },
+            )
+          }
+          if (error instanceof NoReplySentError) {
+            throw new PublishError(`The browser did not send the post: ${message}${already}`, {
+              created: out.length ? 'unknown' : false,
+              retryable: false,
+            })
+          }
+          throw new PublishError(
+            `The browser failed after pressing Post (${message}); check the account's posts before publishing again${already}`,
+            { created: 'unknown' },
+          )
+        }
+      })
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      console.error(
-        JSON.stringify({ event: 'x_browser_post_failed', cardId: card.id, profile, out, message }),
-      )
-      const already = out.length ? `. Already out: ${out.join(', ')}` : ''
-      if (error instanceof XBlockedError) {
-        throw new PublishError(
-          `X asked the account for a check (${message}); sign in on @${card.agent}'s Computer tab and clear it${already}`,
-          { created: out.length ? 'unknown' : false, retryable: false },
-        )
-      }
-      if (error instanceof NoReplySentError) {
-        throw new PublishError(`The browser did not send the post: ${message}${already}`, {
-          created: out.length ? 'unknown' : false,
-          retryable: false,
-        })
-      }
-      throw new PublishError(
-        `The browser failed after pressing Post (${message}); check the account's posts before publishing again${already}`,
-        { created: 'unknown' },
-      )
-    } finally {
-      await deps.service.stop()
+      if (error instanceof BrowserBusyError)
+        throw waitForBrowser(error, (deps.now ?? (() => new Date()))())
+      throw error
     }
   }
 }
