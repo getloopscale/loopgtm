@@ -20,7 +20,7 @@
     "db:migrate": "drizzle-kit migrate"
   },
   "dependencies": {
-    "@getloopscale/ui": "^0.38.0",
+    "@getloopscale/ui": "^0.39.0",
     "@slack/web-api": "^7.19.0",
     "cheerio": "^1.2.0",
     "cron-parser": "5.10.7",
@@ -39,8 +39,8 @@
     "loopzero-gateway-telegram": "^0.3.0",
     "loopzero-memory-loopmem": "^0.2.0",
     "loopzero-sdk": "^0.4.1",
-    "loopzero-ui": "^0.1.0",
-    "lucide-react": "^0.469.0",
+    "loopzero-ui": "^0.12.0",
+    "lucide-react": "^1.16.0",
     "mdast-util-from-markdown": "^2.0.0",
     "mdast-util-gfm": "^3.0.0",
     "mdast-util-to-hast": "^13.0.0",
@@ -48,23 +48,23 @@
     "modal": "0.12.0",
     "pg": "8.23.1",
     "playwright-core": "1.66.0",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "react-router": "^7.0.0",
     "roughjs": "4.6.6",
     "sharp": "0.35.5",
-    "shiki": "^1.0.0",
+    "shiki": "^4.8.2",
     "twitter-text": "^3.1.0",
     "zod": "^4.0.0"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.0.0",
+    "@tailwindcss/vite": "^4.3.5",
     "@testing-library/react": "^16.0.0",
     "@types/fontkit": "2.0.9",
     "@types/node": "^22.0.0",
     "@types/pg": "8.23.1",
-    "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.0.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
     "@types/twitter-text": "^3.1.10",
     "@vitejs/plugin-react": "^4.7.0",
     "drizzle-kit": "0.31.11",
@@ -72,11 +72,16 @@
     "eslint-config-prettier": "^10.0.0",
     "jsdom": "^25.0.0",
     "prettier": "^3.0.0",
-    "tailwindcss": "^4.0.0",
+    "tailwindcss": "^4.3.5",
     "tsx": "^4.22.4",
     "typescript": "^5.5.0",
     "typescript-eslint": "^8.0.0",
     "vite": "^7.3.7",
     "vitest": "^5.1.0"
+  },
+  "overrides": {
+    "loopzero": {
+      "loopzero-ui": "$loopzero-ui"
+    }
   }
 }

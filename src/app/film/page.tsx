@@ -1,4 +1,4 @@
-import { ThemeProvider } from 'loopzero-ui'
+import { ThemeProvider, loopscale } from 'loopzero-ui'
 import { useEffect } from 'react'
 import { useSearchParams } from 'react-router'
 
@@ -7,7 +7,6 @@ import { Surface } from '../components/ui/Surface'
 import { CopyProvider, type Language, useCopy } from '../lib/copy'
 import { MeetingRoom } from '../meetings/MeetingChat'
 import { WaitingCard } from '../queue/page'
-import { loopscale, THEMES } from '../theme'
 
 import { acmeMeeting, acmeQueueEntry, acmeTeam } from './acme'
 
@@ -83,7 +82,7 @@ export default function FilmPage() {
     // Each mode keeps its own storage, so a scene never takes the mode of the one recorded before
     // it, nor of the owner's panel in the same browser, and ignores the computer's preference.
     <ThemeProvider
-      themes={THEMES}
+      themes={[loopscale]}
       defaultTheme={loopscale.name}
       defaultMode={mode}
       respectSystemMode={false}
