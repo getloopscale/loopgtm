@@ -1,6 +1,6 @@
 import { readStoredOAuth, resolveCredential } from 'loopzero-sdk/auth'
 
-import { CHATGPT_STORE } from './chatgpt-login'
+import { CHATGPT_STORE } from './chatgpt-store'
 
 /**
  * The OpenAI device login's OAuth settings, needed to refresh the stored credential. They mirror the

@@ -141,6 +141,11 @@ describe('the prompt of a bot', () => {
     expect(botSystemPrompt(bot('scout'), project, [], 'app')).not.toContain('NOTHING_NEW')
   })
 
+  it('tells a routine to say NOT_DONE when it could not do its job', () => {
+    expect(botSystemPrompt(bot('scout'), project, [], 'routine')).toContain('NOT_DONE:')
+    expect(botSystemPrompt(bot('scout'), project, [], 'app')).not.toContain('NOT_DONE:')
+  })
+
   it('says nothing about memory when the bot remembers nothing', () => {
     const empty = botSystemPrompt(bot('gauge'), project, [], 'app', {
       instructions: [],

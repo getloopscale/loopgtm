@@ -290,6 +290,64 @@ describe.skipIf(!url)('bot routines in Postgres', () => {
     expect(listed?.runs[0]).toMatchObject({ state: 'done' })
   })
 
+  describe('a run that did not do its job', () => {
+    /** Runs one routine of a bot with a fixed answer and returns the run as the panel lists it. */
+    async function ranWith(handle: string, run: BotRun) {
+      const routine = await createRoutine(db, projectId, handle, daily)
+      const runId = await testRoutine(db, projectId, handle, routine.id, async () => {})
+      await runRoutine(db, runId, { run })
+      const [listed] = (await listRoutines(db, projectId, handle)).filter(
+        (r) => r.id === routine.id,
+      )
+      await deleteRoutine(db, projectId, handle, routine.id)
+      return listed?.runs[0]
+    }
+    const card = (agent: string, status: 'draft' | 'skipped') => ({
+      projectId,
+      agent,
+      channel: 'x',
+      body: `A ${status} post`,
+      status,
+      skipReason: status === 'skipped' ? 'Story review: the proof is not in the sources.' : null,
+    })
+
+    it('fails when the answer is empty', async () => {
+      const ran = await ranWith('scout', async () => '  ')
+      expect(ran).toMatchObject({ state: 'failed', error: 'The bot gave an empty answer' })
+    })
+
+    it('fails with the reason when the bot says it could not do it, and keeps the answer', async () => {
+      const ran = await ranWith(
+        'relay',
+        async () => "NOT_DONE: I couldn't read Monday's plan.\n\nNothing was queued.",
+      )
+      expect(ran).toMatchObject({
+        state: 'failed',
+        error: "I couldn't read Monday's plan.",
+        result: "I couldn't read Monday's plan.\n\nNothing was queued.",
+      })
+    })
+
+    it('fails when the reviewer refused every card, whatever the bot answers', async () => {
+      const ran = await ranWith('quill', async () => {
+        await db.insert(schema.drafts).values(card('quill', 'skipped'))
+        return 'All set for today.'
+      })
+      expect(ran).toMatchObject({
+        state: 'failed',
+        error: 'No card was queued. Story review: the proof is not in the sources.',
+      })
+    })
+
+    it('is done when one card reached the queue, though another was refused', async () => {
+      const ran = await ranWith('atlas', async () => {
+        await db.insert(schema.drafts).values([card('atlas', 'skipped'), card('atlas', 'draft')])
+        return 'Queued one post.'
+      })
+      expect(ran).toMatchObject({ state: 'done', error: null })
+    })
+  })
+
   it('keeps a routine with no destination in the panel only', async () => {
     const routine = await createRoutine(db, projectId, 'pixel', daily)
     expect(routine.destinations).toEqual([])

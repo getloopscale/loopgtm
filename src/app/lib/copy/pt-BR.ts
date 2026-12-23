@@ -142,7 +142,8 @@ export const ptBR: Copy = {
       chatgpt: {
         label: 'Assinatura do ChatGPT',
         ok: 'Conectada. Os agentes respondem com ela.',
-        missing: 'Não conectada. O chat e os agentes não têm modelo para responder.',
+        missing:
+          'Não conectada, ou o login expirou. O chat e os agentes não têm modelo para responder.',
       },
       project: {
         label: 'Um projeto',

@@ -8,6 +8,15 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Changed
+
+- A routine that did not do its job is marked as failed, with the reason: when the bot's answer is empty, when the bot says it could not do it, or when the reviewer refused every card it wrote. Such runs used to show as done (#382)
+
+### Fixed
+
+- Setup and the Overview say that ChatGPT is not connected when OpenAI refuses the stored sign-in, and offer to sign in again. They used to say Connected as long as a credential was on disk, while every model call failed (#382)
+- Site visits leave out the page loads Cloudflare marks as automated (#382)
+
 ## [0.82.4] - 2026-12-22
 
 ### Fixed

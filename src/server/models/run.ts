@@ -11,6 +11,7 @@ import { z } from 'zod'
 
 import { getDb } from '../db'
 import { recordUsage, usageOfRun } from '../usage/ledger'
+import { watchChatgptSignIn } from './chatgpt-health'
 import { withModelFallback, type ModelChoice } from './fallback'
 import { agentModel } from './model'
 import { NoResultError, settleRun, stoppingCapture, type RunReport } from './settle'
@@ -204,13 +205,16 @@ export async function runChatTurn(input: {
   const compiled = compileAgentDefinition(chatAgent)
   const runner = AgentRunner.fromSpec({ name: 'chat', compiled, maxIterations: 8 }).build()
   const { apiKey } = resolveProvider(compiled.model, { plugins: compiled.plugins })
-  const run = await runner.run(input.message, {
-    apiKey,
-    budget: 2,
-    sessionId: input.sessionId,
-    signal: input.signal,
-  })
-  await recordModelRun(input.ledger, compiled.model ?? agentModel(), run)
+  const model = compiled.model ?? agentModel()
+  const run = await watchChatgptSignIn(model, () =>
+    runner.run(input.message, {
+      apiKey,
+      budget: 2,
+      sessionId: input.sessionId,
+      signal: input.signal,
+    }),
+  )
+  await recordModelRun(input.ledger, model, run)
   return run.response
 }
 
@@ -237,11 +241,16 @@ export async function runText(input: {
   )
   const runner = AgentRunner.fromSpec({ name: input.name, compiled, maxIterations: 1 }).build()
   const { apiKey } = resolveProvider(compiled.model, { plugins: compiled.plugins })
-  const run = await runner.run(input.prompt, {
-    apiKey,
-    budget: input.budgetUsd ?? 1,
-    ...(input.signal ? { signal: input.signal } : {}),
-  })
+  const run = await watchChatgptSignIn(
+    model,
+    () =>
+      runner.run(input.prompt, {
+        apiKey,
+        budget: input.budgetUsd ?? 1,
+        ...(input.signal ? { signal: input.signal } : {}),
+      }),
+    input.env,
+  )
   await recordModelRun(input.ledger, model, run)
   return run.response
 }

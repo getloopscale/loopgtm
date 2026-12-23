@@ -1,6 +1,7 @@
 import { runWithApiErrorHandling } from 'loopzero-agents'
 import { RateLimitError } from 'loopzero-sdk/errors'
 
+import { watchChatgptSignIn } from './chatgpt-health'
 import { agentModel } from './model'
 
 /** A model to run on, with its own key when its provider needs one the main model does not. */
@@ -74,19 +75,25 @@ export function isProviderBusyError(error: unknown): boolean {
 export async function withModelFallback<R>(
   choices: readonly ModelChoice[],
   run: (choice: ModelChoice) => Promise<R>,
-  opts: { toolWasCalled?: () => boolean } = {},
+  opts: { toolWasCalled?: () => boolean; env?: NodeJS.ProcessEnv } = {},
 ): Promise<{ value: R; model: string; fellBackFrom: string | null }> {
   if (choices.length === 0) throw new Error('withModelFallback needs at least one model')
   let index = 0
-  const value = await runWithApiErrorHandling(() => run(choices[index]!), {
-    maxAttempts: choices.length,
-    processApiError: ({ error }) => {
-      const retry =
-        index + 1 < choices.length && isModelLimitError(error) && !opts.toolWasCalled?.()
-      if (retry) index++
-      return { retry }
+  const value = await runWithApiErrorHandling(
+    () => {
+      const choice = choices[index]!
+      return watchChatgptSignIn(choice.model, () => run(choice), opts.env)
     },
-  })
+    {
+      maxAttempts: choices.length,
+      processApiError: ({ error }) => {
+        const retry =
+          index + 1 < choices.length && isModelLimitError(error) && !opts.toolWasCalled?.()
+        if (retry) index++
+        return { retry }
+      },
+    },
+  )
   return {
     value,
     model: choices[index]!.model,

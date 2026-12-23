@@ -40,7 +40,7 @@ import { LANGUAGES } from '../team/store'
 import { MAX_HANDOFFS } from './handoff'
 import { jobBackend } from '../db/job-backend'
 import { reminderTool, type ReminderPlace, type ReminderQueue } from './reminders'
-import { NOTHING_NEW } from './routine-delivery'
+import { NOT_DONE, NOTHING_NEW } from './routine-delivery'
 import { botMeetingTool, botMeetingTrigger } from '../meetings/tools'
 import {
   handOffTool,
@@ -151,7 +151,8 @@ const GROUP_ONE_PROJECT = '- Only this project is yours to talk about.'
 
 const ROUTINE_RULES = `## Running a routine
 - This message is one of your routines, on its schedule. Your answer may be sent to a Slack channel or a Telegram topic as it is, so write it for the whole team.
-- When there is nothing new since your last run, answer exactly ${NOTHING_NEW} and nothing else: then nothing is sent.`
+- When there is nothing new since your last run, answer exactly ${NOTHING_NEW} and nothing else: then nothing is sent.
+- When you could not do what the routine asks (a plan, a source or an access is missing, or nothing you tried was queued), start the answer with ${NOT_DONE} and say why in one sentence. The run is then marked as failed, so the owner sees it.`
 
 /** The tools that put words in front of the project's readers. */
 const COPY_TOOLS = ['queue_x_post', 'queue_linkedin_post', 'write_article', 'make_video']
