@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.82.4] - 2026-12-22
+
 ### Fixed
 
 - A reply sent on X's new post page keeps its own address, and not the one of the post it answers (#379)
