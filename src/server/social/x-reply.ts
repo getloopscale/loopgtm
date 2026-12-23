@@ -7,7 +7,7 @@
  * check.
  */
 import { and, desc, eq, gte, inArray, isNotNull } from 'drizzle-orm'
-import { chromium, type Page } from 'playwright-core'
+import { chromium, type Browser, type Page } from 'playwright-core'
 
 import { profileSite } from '../../shared/browser-profile'
 import { xStatus } from '../../shared/x-status'
@@ -326,18 +326,30 @@ export async function replyOnPage(
       { cause: error },
     )
   }
-  const box = page.locator(REPLY_BOX).first()
+  // The page without test ids opens its box in a dialog, from the post's own reply button, and may
+  // draw a second box in the page behind it. Whatever is typed and pressed stays in the dialog.
+  const dialog = page.getByRole('dialog').filter({ has: page.locator(REPLY_BOX) })
+  const composer = async () => ((await dialog.count()) ? dialog.last() : page)
   try {
-    // The page without test ids shows its box only after the post's own reply button.
-    if (!(await box.isVisible())) {
-      const open = post.getByRole('button', { name: /\bRepl(y|ies)\. Reply$/ }).first()
-      await box
-        .or(open)
+    const inPage = page.locator(REPLY_BOX).first()
+    const open = post.getByRole('button', { name: /\bRepl(y|ies)\. Reply$/ }).first()
+    await inPage
+      .or(open)
+      .first()
+      .waitFor({ timeout: wait / 2 })
+    if (!(await inPage.isVisible())) {
+      await open.click({ timeout: wait / 2 })
+      await dialog
+        .or(inPage)
         .first()
         .waitFor({ timeout: wait / 2 })
-      if (!(await box.isVisible())) await open.click({ timeout: wait / 2 })
     }
-    await box.click({ timeout: wait / 2 })
+    await (
+      await composer()
+    )
+      .locator(REPLY_BOX)
+      .first()
+      .click({ timeout: wait / 2 })
   } catch (error) {
     throw new NoReplySentError(`${postUrl} shows no reply box; replies may be limited`, {
       cause: error,
@@ -350,7 +362,7 @@ export async function replyOnPage(
   const oldSend = page.locator('[data-testid="tweetButtonInline"]')
   const send = (await oldSend.count())
     ? oldSend.first()
-    : page.getByRole('button', { name: 'Reply', exact: true }).first()
+    : (await composer()).getByRole('button', { name: 'Reply', exact: true }).first()
   try {
     await send.waitFor({ timeout: 10_000 })
     if (await send.isDisabled()) throw new Error('the Reply button stays disabled')
@@ -378,12 +390,23 @@ export async function replyOnPage(
   return { externalUrl: new URL(href, 'https://x.com').toString() }
 }
 
+/**
+ * A new tab, with every other one closed. The browser service brings back the tabs of the last
+ * session, and pages of X left there by earlier runs kept the server too busy to answer a click.
+ */
+export async function onlyTab(browser: Browser): Promise<Page> {
+  const context = browser.contexts()[0] ?? (await browser.newContext())
+  const left = context.pages()
+  const page = await context.newPage()
+  await Promise.all(left.map((tab) => tab.close()))
+  return page
+}
+
 /** Opens the post in the bot's browser and replies to it. */
 export const browserReplier: BrowserReplier = async ({ endpoint, postUrl, text }) => {
   const browser = await chromium.connectOverCDP(endpoint)
   try {
-    const context = browser.contexts()[0] ?? (await browser.newContext())
-    const page = await context.newPage()
+    const page = await onlyTab(browser)
     try {
       await page.goto(postUrl, { waitUntil: 'domcontentloaded', timeout: 60_000 })
       await pause(page, 2_000, 5_000)
