@@ -1,7 +1,7 @@
 import { Alert, Button } from '@getloopscale/ui'
 import { ArrowDown, ArrowUp, Download, X } from 'lucide-react'
 import { useTheme } from 'loopzero-ui'
-import { Markdown } from 'loopzero-ui/markdown'
+import { Markdown, preloadMarkdown } from 'loopzero-ui/markdown'
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 
 import {
@@ -19,6 +19,10 @@ import { resultCsv, sortRows } from '../lib/analysis'
 import { useCopy } from '../lib/copy'
 import { useResource } from '../lib/live'
 import { loadEcharts } from '../lib/echarts'
+
+// `Markdown` loads its parser on first use and shows the source until then, which for an answer is
+// the raw `[49](#cite-0)` of each citation. Starting with the page, the parser is there first.
+void preloadMarkdown()
 
 type Result = AnswerView['results'][number]
 
