@@ -8,6 +8,12 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.82.2] - 2026-12-22
+
+### Fixed
+
+- Replies on X go out again from accounts that X moved to its new post page. The bot looked for marks that page no longer has and reported the post as deleted. Both versions of the page work, and the message now says that X may have changed the page (#373)
+
 ## [0.82.1] - 2026-12-22
 
 ### Fixed
