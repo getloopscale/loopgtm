@@ -2,7 +2,7 @@
 import 'loopzero-ui/styles.css'
 import './globals.css'
 
-import { ThemeProvider } from 'loopzero-ui'
+import { ThemeProvider, loopscale } from 'loopzero-ui'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router'
 
@@ -23,7 +23,6 @@ import { useWidthClass, WidthContext, type WidthClass } from './lib/media'
 import { QUEUE_CHANGED, waitingCards } from './lib/queue'
 import { useSetup } from './lib/setup'
 import type { QueueEntry } from '../shared/panel'
-import { loopscale, THEMES } from './theme'
 
 /** The title and the favicon say how many items wait, for a tab the owner is not looking at. */
 function useTabSigns(count: number) {
@@ -202,7 +201,7 @@ function Shell() {
 
   return (
     <WidthContext.Provider value={width}>
-      <ThemeProvider themes={THEMES} defaultTheme={loopscale.name} defaultMode="dark">
+      <ThemeProvider themes={[loopscale]} defaultTheme={loopscale.name} defaultMode="dark">
         <ConversationsProvider>
           <WeekProvider enabled={signedIn}>
             <div
