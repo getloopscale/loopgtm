@@ -286,7 +286,99 @@ export async function typeLikeAPerson(page: Page, text: string) {
   }
 }
 
-/** Opens the post, types the reply at a person's pace, presses Reply and reads the new post's address. */
+/**
+ * The post at `postUrl` on its own page. X serves two versions of that page: the one with test ids,
+ * and, to some accounts since 2026-12-22, one without them. Both hold a post in an `article` that
+ * links to its own address; on a reply's page the post it answers comes first, so the address says
+ * which one it is.
+ */
+export function postOnPage(page: Page, postUrl: string) {
+  const id = xStatus(postUrl)?.id
+  if (!id) throw new NoReplySentError(`${postUrl} is not one post on X`)
+  const own = ['', '/analytics', '/quotes']
+    .map((rest) => `a[href$="/status/${id}${rest}"]`)
+    .join(', ')
+  return page
+    .locator('article')
+    .filter({ has: page.locator(own) })
+    .first()
+}
+
+const REPLY_BOX = '[data-testid="tweetTextarea_0"], textarea[aria-label="Post your reply"]'
+
+/**
+ * Types the reply under the post on the open page, at a person's pace, presses Reply and reads the
+ * new post's address. `NoReplySentError` means nothing was sent; any other error came after Reply
+ * was pressed.
+ */
+export async function replyOnPage(
+  page: Page,
+  input: { postUrl: string; text: string; waitMs?: number },
+): Promise<{ externalUrl: string }> {
+  const { postUrl, text } = input
+  const wait = input.waitMs ?? 30_000
+  const post = postOnPage(page, postUrl)
+  try {
+    await post.waitFor({ timeout: wait })
+  } catch (error) {
+    throw new NoReplySentError(
+      `${postUrl} did not show the post; it may be deleted or private, or X changed the page`,
+      { cause: error },
+    )
+  }
+  const box = page.locator(REPLY_BOX).first()
+  try {
+    // The page without test ids shows its box only after the post's own reply button.
+    if (!(await box.isVisible())) {
+      const open = post.getByRole('button', { name: /\bRepl(y|ies)\. Reply$/ }).first()
+      await box
+        .or(open)
+        .first()
+        .waitFor({ timeout: wait / 2 })
+      if (!(await box.isVisible())) await open.click({ timeout: wait / 2 })
+    }
+    await box.click({ timeout: wait / 2 })
+  } catch (error) {
+    throw new NoReplySentError(`${postUrl} shows no reply box; replies may be limited`, {
+      cause: error,
+    })
+  }
+  await pause(page, 800, 2_000)
+  await typeLikeAPerson(page, text)
+  await pause(page, 1_500, 4_000)
+  await checkWall(page)
+  const oldSend = page.locator('[data-testid="tweetButtonInline"]')
+  const send = (await oldSend.count())
+    ? oldSend.first()
+    : page.getByRole('button', { name: 'Reply', exact: true }).first()
+  try {
+    await send.waitFor({ timeout: 10_000 })
+    if (await send.isDisabled()) throw new Error('the Reply button stays disabled')
+  } catch (error) {
+    throw new NoReplySentError(
+      `The Reply button could not be pressed: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
+    )
+  }
+  await send.click()
+  // The confirmation links to the reply; without one, the reply itself shows up on the page.
+  const firstLine = text.split('\n')[0]!.slice(0, 80)
+  const reply = page
+    .locator('[data-testid="toast"] a[href*="/status/"]')
+    .or(page.locator('article').filter({ hasText: firstLine }).locator('a[href*="/status/"]'))
+    .first()
+  let href: string | null
+  try {
+    await reply.waitFor({ state: 'attached', timeout: Math.min(wait, 20_000) })
+    href = await reply.getAttribute('href')
+  } catch (error) {
+    throw new Error('Reply was pressed, and the page did not show the reply', { cause: error })
+  }
+  if (!href) throw new Error('Reply was pressed, and the page shows no address for the reply')
+  return { externalUrl: new URL(href, 'https://x.com').toString() }
+}
+
+/** Opens the post in the bot's browser and replies to it. */
 export const browserReplier: BrowserReplier = async ({ endpoint, postUrl, text }) => {
   const browser = await chromium.connectOverCDP(endpoint)
   try {
@@ -296,41 +388,7 @@ export const browserReplier: BrowserReplier = async ({ endpoint, postUrl, text }
       await page.goto(postUrl, { waitUntil: 'domcontentloaded', timeout: 60_000 })
       await pause(page, 2_000, 5_000)
       await checkWall(page)
-      try {
-        await page.locator('[data-testid="tweet"]').first().waitFor({ timeout: 30_000 })
-      } catch (error) {
-        throw new NoReplySentError(`${postUrl} shows no post; it may be deleted or private`, {
-          cause: error,
-        })
-      }
-      const box = page.locator('[data-testid="tweetTextarea_0"]').first()
-      try {
-        await box.click({ timeout: 15_000 })
-      } catch (error) {
-        throw new NoReplySentError(`${postUrl} shows no reply box; replies may be limited`, {
-          cause: error,
-        })
-      }
-      await pause(page, 800, 2_000)
-      await typeLikeAPerson(page, text)
-      await pause(page, 1_500, 4_000)
-      await checkWall(page)
-      const send = page.locator('[data-testid="tweetButtonInline"]').first()
-      try {
-        await send.waitFor({ timeout: 10_000 })
-        if (await send.isDisabled()) throw new Error('the Reply button stays disabled')
-      } catch (error) {
-        throw new NoReplySentError(
-          `The Reply button could not be pressed: ${error instanceof Error ? error.message : String(error)}`,
-          { cause: error },
-        )
-      }
-      await send.click()
-      const view = page.locator('[data-testid="toast"] a[href*="/status/"]').first()
-      await view.waitFor({ timeout: 20_000 })
-      const href = await view.getAttribute('href')
-      if (!href) throw new Error('the confirmation has no link to the reply')
-      return { externalUrl: new URL(href, 'https://x.com').toString() }
+      return await replyOnPage(page, { postUrl, text })
     } finally {
       await page.close()
     }
