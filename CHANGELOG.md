@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Fixed
+
+- Replies on X's new post page go through the window its reply button opens, and not the box behind it. Tabs left by earlier runs are closed before a reply or a repost, because they made the page too slow to answer a click (#376)
+
 ## [0.82.2] - 2026-12-22
 
 ### Fixed
