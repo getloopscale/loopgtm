@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.83.0] - 2026-12-23
+
 ### Changed
 
 - A routine that did not do its job is marked as failed, with the reason: when the bot's answer is empty, when the bot says it could not do it, or when the reviewer refused every card it wrote. Such runs used to show as done (#382)
