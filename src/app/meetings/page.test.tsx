@@ -492,7 +492,7 @@ describe('the meetings page', () => {
     mount('/meetings?project=p1&meeting=m1')
     const chat = within(await screen.findByRole('region', { name: t.thread }))
     expect(await chat.findByText(/what moved in Google/)).toBeDefined()
-    expect(chat.getAllByRole('link', { name: '49' }).length).toBeGreaterThan(0)
+    expect((await chat.findAllByRole('link', { name: '49' })).length).toBeGreaterThan(0)
     expect(chat.getByText(t.missed.refused('Atlas', 'cites no fact'))).toBeDefined()
     const owner = chat.getByText(
       (_, el) =>

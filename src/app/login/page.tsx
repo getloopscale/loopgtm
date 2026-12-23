@@ -1,5 +1,6 @@
 // Adapted from getloopscale/aifactory (Apache-2.0), src/app/login/page.tsx. See NOTICE.
-import { Check, Github } from 'lucide-react'
+import { GitHubIcon } from '@getloopscale/ui'
+import { Check } from 'lucide-react'
 import { useState, type CSSProperties, type ReactNode } from 'react'
 
 import { BrandMark } from '../components/shell/BrandMark'
@@ -205,7 +206,7 @@ export default function LoginPage() {
                 href="/api/auth/github"
                 className={`${BUTTON} bg-foreground text-background hover:bg-foreground/90`}
               >
-                <Github aria-hidden className="size-[18px]" />
+                <GitHubIcon aria-hidden className="size-[18px]" />
                 {t.login.github}
               </a>
               <a
