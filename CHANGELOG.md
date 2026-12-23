@@ -8,9 +8,15 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.83.1] - 2026-12-23
+
 ### Changed
 
 - The panel uses the LoopScale theme that ships with `loopzero-ui` 0.12 in place of its own copy, and `accent` is the brand lime again instead of gray. Code in answers is easier to read, and a long link or table no longer pushes the page sideways
+
+### Fixed
+
+- Answers and meetings no longer flash the raw link of each citation before the text is formatted
 
 ## [0.83.0] - 2026-12-23
 
