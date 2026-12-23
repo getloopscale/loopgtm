@@ -36,7 +36,8 @@ const NEW = `
         document.title = box.value
         document.getElementById('composer').innerHTML = ''
         const mine = document.createElement('article')
-        mine.innerHTML = '<a href="/me">Me</a><a href="/me/status/555">now</a>'
+        mine.innerHTML = '<a href="/me">Me</a><a href="/someone/status/100">sending</a>'
+        setTimeout(() => { mine.querySelector('a:nth-of-type(2)').outerHTML = '<a href="/me/status/555">now</a>' }, 400)
         mine.append(box.value)
         document.body.append(mine)
       }
