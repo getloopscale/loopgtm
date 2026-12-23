@@ -52,6 +52,8 @@ describe('visits from Cloudflare Web Analytics', () => {
     })
     expect(sent?.query).toContain('rumPageloadEventsAdaptiveGroups')
     expect(sent?.query).toContain('requestHost_in: $hosts')
+    // Page loads Cloudflare marks as automated are not visits (#342).
+    expect(sent?.query).toContain('bot: 0')
     expect(sent?.variables).toMatchObject({
       account: 'acc',
       hosts: ['www.acme.test', 'acme.test'],

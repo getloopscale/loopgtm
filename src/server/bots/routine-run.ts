@@ -4,25 +4,33 @@ import { answerUrl, chartImageUrl, piecePng, piecesOf, slackBlocks } from '../an
 import type { Database } from '../db'
 import type { BotMemory } from '../memory/bot-memory'
 import { botMemory } from '../memory/default'
-import { botRoutineRuns, botRoutines, bots, projects } from '../db/schema'
+import { botRoutineRuns, botRoutines, bots, drafts, projects } from '../db/schema'
 import { publicOrigin } from '../oauth-state'
 import { askBotForReply, routineThread, type BotRun, type HistoryMessage } from './conversation'
 import { routineOutbox } from './routine-outbox'
-import { deliveryRequests, saysNothingNew, type RoutineOutbox } from './routine-delivery'
+import {
+  deliveryRequests,
+  routineOutcome,
+  saysNothingNew,
+  type RoutineOutbox,
+} from './routine-delivery'
 
 /**
  * Runs one queued run: the instruction goes to the bot as a message on the routine's own thread,
- * and the answer is kept in the run and in that thread, which the owner's conversation shows. A failure is recorded, not thrown:
- * the run called a model, and running it again is the owner's call.
+ * and the answer is kept in the run and in that thread, which the owner's conversation shows. A run
+ * that answered without doing its job is failed too, and its answer still goes out, since it says
+ * why. A failure is recorded, not thrown: the run called a model, and running it again is the
+ * owner's call.
  */
 export async function runRoutine(
   db: Database,
   runId: string,
   opts: { run?: BotRun; signal?: AbortSignal; memory?: BotMemory; outbox?: RoutineOutbox } = {},
 ) {
+  const startedAt = new Date()
   const [claimed] = await db
     .update(botRoutineRuns)
-    .set({ state: 'running', startedAt: new Date() })
+    .set({ state: 'running', startedAt })
     .where(and(eq(botRoutineRuns.id, runId), eq(botRoutineRuns.state, 'queued')))
     .returning()
   if (!claimed) return
@@ -48,14 +56,22 @@ export async function runRoutine(
         background: await otherRoutines(db, row.routine.botId, row.routine.id),
       },
     )
-    const result = asked.reply
-    if (!saysNothingNew(result)) {
+    const { text: result, failure } = routineOutcome(
+      asked.reply,
+      await cardsSince(db, row.bot.handle, startedAt),
+    )
+    if (result !== '' && !saysNothingNew(result)) {
       await memory.noteReported(row.bot.id, linksIn(result))
-      await deliver(db, runId, row, asked, opts.outbox)
+      await deliver(db, runId, row, { ...asked, reply: result }, opts.outbox)
     }
     await db
       .update(botRoutineRuns)
-      .set({ state: 'done', result, finishedAt: new Date() })
+      .set({
+        state: failure === null ? 'done' : 'failed',
+        result,
+        error: failure,
+        finishedAt: new Date(),
+      })
       .where(eq(botRoutineRuns.id, runId))
   } catch (error) {
     await db
@@ -67,6 +83,14 @@ export async function runRoutine(
       })
       .where(eq(botRoutineRuns.id, runId))
   }
+}
+
+/** The cards a bot wrote since a moment, for any project: the team serves them all. */
+function cardsSince(db: Database, handle: string, since: Date) {
+  return db
+    .select({ status: drafts.status, skipReason: drafts.skipReason })
+    .from(drafts)
+    .where(and(eq(drafts.agent, handle), gte(drafts.createdAt, since)))
 }
 
 /** How far back a routine reads the answers of the bot's other routines: a week, for the Monday plan. */
