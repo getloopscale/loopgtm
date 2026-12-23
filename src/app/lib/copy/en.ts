@@ -148,7 +148,8 @@ export const en = {
       chatgpt: {
         label: 'ChatGPT subscription',
         ok: 'Connected. The agents answer with it.',
-        missing: 'Not connected. The chat and the agents have no model to answer with.',
+        missing:
+          'Not connected, or the sign-in expired. The chat and the agents have no model to answer with.',
       },
       project: {
         label: 'A project',

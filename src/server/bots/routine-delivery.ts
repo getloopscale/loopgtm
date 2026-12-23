@@ -40,6 +40,36 @@ export function saysNothingNew(text: string): boolean {
   return text.trim().replace(/\.$/, '') === NOTHING_NEW
 }
 
+/** How a routine's answer starts when the bot could not do what the routine asks. */
+export const NOT_DONE = 'NOT_DONE:'
+
+/** What a run came to: the answer to show, and why it failed when it did not do its job. */
+export type RoutineOutcome = { text: string; failure: string | null }
+
+/**
+ * Reads what a run came to from the answer and from the cards it left. The cards win over the
+ * answer: when the reviewer refused every one, nothing reached the queue, whatever the bot says.
+ */
+export function routineOutcome(
+  answer: string,
+  cards: readonly { status: string; skipReason: string | null }[],
+): RoutineOutcome {
+  const text = answer.trim()
+  if (text === '') return { text, failure: 'The bot gave an empty answer' }
+  if (text.startsWith(NOT_DONE)) {
+    const said = text.slice(NOT_DONE.length).trim()
+    return {
+      text: said,
+      failure: said.split('\n')[0] || 'The bot could not do it and gave no reason',
+    }
+  }
+  if (cards.length > 0 && cards.every((c) => c.status === 'skipped')) {
+    const reason = cards.find((c) => c.skipReason)?.skipReason
+    return { text, failure: ['No card was queued.', reason].filter(Boolean).join(' ') }
+  }
+  return { text, failure: null }
+}
+
 /** The part of the gateway's outbox a routine uses. */
 export type RoutineOutbox = {
   send(req: DeliveryRequest, opts: { key: string }): Promise<unknown>

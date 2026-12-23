@@ -1,26 +1,14 @@
 // Adapted from getloopscale/aifactory (Apache-2.0), src/server/factory/chatgpt-login.ts. See NOTICE.
-import { homedir } from 'node:os'
+import { CODEX_PROVIDER, loginWithDevice, readStoredOAuth } from 'loopzero-agents/auth'
 
-import {
-  CODEX_PROVIDER,
-  loginWithDevice,
-  readStoredOAuth,
-  type CredentialStoreConfig,
-} from 'loopzero-agents/auth'
+import { chatgptRejected } from './chatgpt-health'
+import { CHATGPT_STORE } from './chatgpt-store'
 
 /**
- * The owner's ChatGPT subscription as the agents' model. The framework's `openai-chatgpt` provider
- * reads its credential from this store, so the login must write there and nowhere else. It is the OpenAI
- * device login: the owner opens an address, types a short code, and the credential is kept (0600) and
- * refreshed by the framework. `useOwnCredentialHome` points `LOOPZERO_AUTH_HOME` at LoopGTM's own directory, so this is never
- * aifactory's login: a refresh token rotates, and two users of one login would invalidate each other.
+ * The owner's ChatGPT subscription as the agents' model, through the OpenAI device login: the owner
+ * opens an address, types a short code, and the credential is kept (0600) and refreshed by the
+ * framework.
  */
-export const CHATGPT_STORE: CredentialStoreConfig = {
-  home: homedir(),
-  dirName: '.loopzero',
-  fileName: 'auth.json',
-  homeEnvVar: 'LOOPZERO_AUTH_HOME',
-}
 
 export type LoginState =
   | { status: 'idle' }
@@ -37,11 +25,11 @@ export type LoginDeps = {
 
 let current: LoginState = { status: 'idle' }
 
-/** Whether a ChatGPT credential is kept, and where a login in progress is. */
+/** Whether a ChatGPT credential is kept that OpenAI still takes, and where a login in progress is. */
 export function chatgptConnection(deps: LoginDeps = {}): ChatgptConnection {
   const read = deps.read ?? readStoredOAuth
-  const stored = read(CHATGPT_STORE, deps.env ?? process.env)
-  const connected = stored !== undefined
+  const env = deps.env ?? process.env
+  const connected = read(CHATGPT_STORE, env) !== undefined && !chatgptRejected(env)
   // A login that finished leaves its credential behind; what it showed is no longer worth showing.
   if (connected && current.status === 'waiting') current = { status: 'idle' }
   return { connected, login: current }

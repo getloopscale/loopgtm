@@ -1,7 +1,7 @@
 import { authFilePath } from 'loopzero-agents/auth'
 import { describe, expect, it } from 'vitest'
 
-import { CHATGPT_STORE } from './chatgpt-login'
+import { CHATGPT_STORE } from './chatgpt-store'
 import { useOwnCredentialHome } from './credential-home'
 
 describe('the credential home', () => {

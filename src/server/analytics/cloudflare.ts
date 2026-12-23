@@ -90,12 +90,13 @@ export function weekStart(day: string): string {
   return date.toISOString().slice(0, 10)
 }
 
+/** Page loads of people: `bot: 0` leaves out the ones Cloudflare marks as automated (#342). */
 const VISITS_QUERY = `query ($account: String!, $hosts: [string!], $from: Date!, $to: Date!) {
   viewer {
     accounts(filter: { accountTag: $account }) {
       rumPageloadEventsAdaptiveGroups(
         limit: 1000
-        filter: { requestHost_in: $hosts, date_geq: $from, date_leq: $to }
+        filter: { requestHost_in: $hosts, date_geq: $from, date_leq: $to, bot: 0 }
       ) {
         count
         sum { visits }

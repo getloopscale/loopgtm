@@ -2,12 +2,12 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
 import {
-  CHATGPT_STORE,
   chatgptConnection,
   resetChatgptLogin,
   startChatgptLogin,
   type LoginDeps,
 } from './chatgpt-login'
+import { CHATGPT_STORE } from './chatgpt-store'
 
 afterEach(() => resetChatgptLogin())
 
