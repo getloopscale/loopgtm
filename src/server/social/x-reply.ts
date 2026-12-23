@@ -373,11 +373,13 @@ export async function replyOnPage(
     )
   }
   await send.click()
-  // The confirmation links to the reply; without one, the reply itself shows up on the page.
+  // The confirmation links to the reply; without one, the reply itself shows up on the page. For a
+  // moment X draws it with a link to the post it answers, so that address never counts.
+  const own = `a[href*="/status/"]:not([href*="/status/${xStatus(postUrl)?.id}"])`
   const firstLine = text.split('\n')[0]!.slice(0, 80)
   const reply = page
-    .locator('[data-testid="toast"] a[href*="/status/"]')
-    .or(page.locator('article').filter({ hasText: firstLine }).locator('a[href*="/status/"]'))
+    .locator(`[data-testid="toast"] ${own}`)
+    .or(page.locator('article').filter({ hasText: firstLine }).locator(own))
     .first()
   let href: string | null
   try {
