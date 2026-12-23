@@ -17,6 +17,7 @@ import { followedCard } from './x-follow'
 import {
   NoReplySentError,
   checkWall,
+  onlyTab,
   pause,
   runXBrowserAction,
   type XBrowserAction,
@@ -124,8 +125,7 @@ async function repostTarget(
 export const browserReposter: BrowserReposter = async ({ endpoint, postUrl }) => {
   const browser = await chromium.connectOverCDP(endpoint)
   try {
-    const context = browser.contexts()[0] ?? (await browser.newContext())
-    const page = await context.newPage()
+    const page = await onlyTab(browser)
     try {
       await page.goto(postUrl, { waitUntil: 'domcontentloaded', timeout: 60_000 })
       await pause(page, 2_000, 5_000)
