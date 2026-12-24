@@ -129,7 +129,13 @@ async function otherRoutines(
       result && !saysNothingNew(result)
         ? [
             { role: 'owner' as const, channel: 'routine', fromHandle: null, text: instruction },
-            { role: 'bot' as const, channel: 'routine', fromHandle: null, text: result },
+            {
+              role: 'bot' as const,
+              channel: 'routine',
+              fromHandle: null,
+              text: result,
+              whole: true,
+            },
           ]
         : [],
     )
