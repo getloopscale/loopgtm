@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { PooledDatabase } from '../db'
 import * as schema from '../db/schema'
+import { turnMessage } from './agent'
 import { askBot, BotNotFoundError, listMessages, type BotRun } from './conversation'
 import {
   createRoutine,
@@ -229,6 +230,31 @@ describe.skipIf(!url)('bot routines in Postgres', () => {
     expect(seen).toContain('Monday: deploy times. Tuesday: billing.')
     const [listed] = (await listRoutines(db, projectId, 'relay')).filter((r) => r.id === write.id)
     expect(listed?.runs[0]?.result).toBe('Writing the deploy times article.')
+  })
+
+  it('reads a long plan to its last day', async () => {
+    const plan = await createRoutine(db, projectId, 'relay', {
+      ...daily,
+      instruction: 'Plan the week in detail.',
+    })
+    const write = await createRoutine(db, projectId, 'relay', {
+      ...daily,
+      instruction: "Write today's article from the detailed plan.",
+    })
+    const planRun = await testRoutine(db, projectId, 'relay', plan.id, async () => {})
+    const longPlan = `${'Monday: deploy times. '.repeat(200)}Thursday: what an agent may do alone.`
+    await runRoutine(db, planRun, { run: async () => longPlan })
+    let read = ''
+
+    const writeRun = await testRoutine(db, projectId, 'relay', write.id, async () => {})
+    await runRoutine(db, writeRun, {
+      run: async ({ history, message }) => {
+        read = turnMessage(history, message)
+        return 'Writing it.'
+      },
+    })
+
+    expect(read).toContain('Thursday: what an agent may do alone.')
   })
 
   it("leaves a routine's messages out of what the bot reads when the owner talks", async () => {

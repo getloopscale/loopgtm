@@ -38,6 +38,8 @@ export type HistoryMessage = {
   /** Who wrote it in a group; null for the owner. */
   author?: string | null
   text: string
+  /** The bot works from this text, such as the week's plan, so it is never cut. */
+  whole?: boolean
 }
 
 /**
