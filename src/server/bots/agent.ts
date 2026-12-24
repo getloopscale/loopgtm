@@ -341,7 +341,7 @@ export function botTaskGuard(bot: Bot): PreToolCall {
   }
 }
 
-/** Characters of one earlier message a bot reads; a long article is cut. */
+/** Characters of one earlier message a bot reads; a longer one is cut unless it is `whole`. */
 const HISTORY_MESSAGE_CHARS = 1_500
 
 function speaker(m: HistoryMessage) {
@@ -361,7 +361,7 @@ export function turnMessage(
   if (history.length === 0) return asked
   const lines = history.map((m) => {
     const text =
-      m.text.length > HISTORY_MESSAGE_CHARS
+      !m.whole && m.text.length > HISTORY_MESSAGE_CHARS
         ? `${m.text.slice(0, HISTORY_MESSAGE_CHARS)} [cut]`
         : m.text
     return `${speaker(m)}: ${text}`

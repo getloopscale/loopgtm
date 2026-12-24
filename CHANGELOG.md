@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Fixed
+
+- A routine reads the whole answer of the bot's other routines. A weekly plan longer than 1,500 characters was cut, so the bot could not see what to write on the later days of the week (#387)
+
 ## [0.83.1] - 2026-12-23
 
 ### Changed
