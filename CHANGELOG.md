@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Changed
+
+- The screens use `loopzero-ui` 0.13: labels are set in the mono font, and the sparkle icon no longer stands for a model or an agent in the shared components.
+
 ## [0.83.2] - 2026-12-24
 
 ### Fixed
