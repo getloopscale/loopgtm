@@ -1,4 +1,5 @@
 import { Alert, Badge, Button, Input, Textarea } from '@getloopscale/ui'
+import { MetaLine } from 'loopzero-ui/meta-line'
 import { Markdown } from 'loopzero-ui/markdown'
 import {
   Bot,
@@ -7,7 +8,7 @@ import {
   MessageSquareQuote,
   Plus,
   Search,
-  Sparkles,
+  MessageCircleQuestion,
   Tag,
   Trash2,
 } from 'lucide-react'
@@ -220,7 +221,7 @@ function Timeline({ engine, answers }: { engine: EngineView; answers: GeoAnswerV
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className="font-mono text-[11px] text-muted-foreground">
-        {g.history} · {engine.label}
+        <MetaLine items={[g.history, engine.label]} />
       </span>
       <ol
         className="flex flex-wrap items-center gap-1"
@@ -380,7 +381,7 @@ function AddPrompts({
             disabled={suggesting}
             onClick={suggest}
           >
-            <Sparkles aria-hidden className="size-4" />
+            <MessageCircleQuestion aria-hidden className="size-4" />
             {g.suggest}
           </Button>
         </div>
@@ -682,7 +683,7 @@ function ProjectGeo({ project, choice }: { project: ProjectView; choice: ReactNo
           items={[
             {
               label: g.rate,
-              value: rate.total === 0 ? '·' : `${Math.round((rate.cited / rate.total) * 100)}%`,
+              value: rate.total === 0 ? '–' : `${Math.round((rate.cited / rate.total) * 100)}%`,
               note: rate.total === 0 ? g.noRate : g.rateNote(rate.cited, rate.total),
             },
             { label: g.tracked, value: tracked },
@@ -691,7 +692,7 @@ function ProjectGeo({ project, choice }: { project: ProjectView; choice: ReactNo
               value: data.engines.length,
               note: data.engines.map((e) => e.label).join(', '),
             },
-            { label: g.lastRound, value: last ? shortDateTime(last, language) : '·' },
+            { label: g.lastRound, value: last ? shortDateTime(last, language) : '–' },
           ]}
         />
       </Surface>

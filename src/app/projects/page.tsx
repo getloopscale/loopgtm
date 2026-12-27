@@ -1,5 +1,6 @@
 // Adapted from getloopscale/aifactory (Apache-2.0), src/app/agents/page.tsx. See NOTICE.
 import { Alert, Badge, Button, Input } from '@getloopscale/ui'
+import { MetaLine } from 'loopzero-ui/meta-line'
 import { FileText, FolderKanban, Plus, RefreshCw } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 
@@ -177,8 +178,12 @@ function LastRun({ run }: { run: CrawlRunView | null }) {
       }
     >
       <p className="border-b border-border px-4 py-2 text-xs text-muted-foreground">
-        {t.projects.started} {dateTime(run.startedAt, language)}
-        {run.finishedAt ? ` · ${t.projects.finished} ${dateTime(run.finishedAt, language)}` : ''}
+        <MetaLine
+          items={[
+            `${t.projects.started} ${dateTime(run.startedAt, language)}`,
+            run.finishedAt && `${t.projects.finished} ${dateTime(run.finishedAt, language)}`,
+          ]}
+        />
       </p>
       {run.error ? (
         <p role="alert" className="border-b border-border px-4 py-2 text-sm text-destructive">

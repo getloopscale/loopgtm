@@ -1,4 +1,5 @@
 import { Button } from '@getloopscale/ui'
+import { MetaLine } from 'loopzero-ui/meta-line'
 import { CircleAlert, CircleCheck, LoaderCircle, OctagonAlert, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
@@ -169,7 +170,9 @@ export function Diagnosis({ diagnosis }: { diagnosis: OverviewDiagnosis }) {
         <p className="mt-3 text-lg leading-snug font-medium text-balance md:text-xl">
           {sentences.map((s) => `${s}.`).join(' ')}
         </p>
-        <p className="mt-2 text-sm text-muted-foreground">{facts(diagnosis, o).join(' · ')}</p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          <MetaLine items={facts(diagnosis, o)} />
+        </p>
       </div>
       <div className="min-w-0 space-y-2.5 p-4">
         <h2 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">

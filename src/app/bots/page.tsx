@@ -1,4 +1,5 @@
 import { Alert, Badge, Button } from '@getloopscale/ui'
+import { MetaLine } from 'loopzero-ui/meta-line'
 import {
   CalendarClock,
   ChevronLeft,
@@ -792,8 +793,13 @@ function RoutineRow({
     <li className="space-y-1.5 px-4 py-3 text-sm">
       <p className="whitespace-pre-wrap">{routine.instruction}</p>
       <p className="text-xs text-muted-foreground">
-        {describeSchedule(routine.schedule, t, language)} · {routine.timezone}
-        {routine.enabled ? null : ` · ${c.paused}`}
+        <MetaLine
+          items={[
+            describeSchedule(routine.schedule, t, language),
+            routine.timezone,
+            !routine.enabled && c.paused,
+          ]}
+        />
       </p>
       {last ? (
         <p className="text-xs text-muted-foreground">

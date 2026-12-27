@@ -4,6 +4,7 @@
  * cost. The page polls the meeting every few seconds while it runs.
  */
 import { Alert, Button, Textarea } from '@getloopscale/ui'
+import { MetaLine } from 'loopzero-ui/meta-line'
 import { Check, ThumbsDown, ThumbsUp } from 'lucide-react'
 import {
   createContext,
@@ -261,14 +262,12 @@ function PackTable({ view }: { view: MeetingView }) {
               <td className={TABLE.td}>
                 <span className="block">{f.label}</span>
                 <span className="block font-mono text-[11px] text-muted-foreground">
-                  {f.id}
-                  {f.trackable ? ` · ${c.trackable}` : ''}
-                  {f.stale ? ` · ${c.stale}` : ''}
+                  <MetaLine items={[f.id, f.trackable && c.trackable, f.stale && c.stale]} />
                 </span>
               </td>
               <td className={TABLE.number}>{f.text}</td>
               <td className={`${TABLE.td} whitespace-nowrap font-mono text-xs`}>
-                {f.periodFrom === f.periodTo ? f.periodTo : `${f.periodFrom} · ${f.periodTo}`}
+                {f.periodFrom === f.periodTo ? f.periodTo : `${f.periodFrom} – ${f.periodTo}`}
               </td>
               <td className={`${TABLE.td} text-xs`}>{f.source}</td>
             </tr>
@@ -364,7 +363,7 @@ function BotMessage({
 }: {
   handle: string
   name: string
-  note: string
+  note: React.ReactNode
   view: MeetingView
   children: React.ReactNode
 }) {
@@ -398,7 +397,7 @@ function IdeaCard({
   return (
     <article
       aria-label={`${c.idea}: ${idea.title}`}
-      className={`mt-2 rounded-lg border border-border border-l-[3px] border-l-primary bg-background px-3 py-2 ${idea.dismissed ? 'opacity-60' : ''}`}
+      className={`mt-2 rounded-lg border border-border bg-background px-3 py-2 ${idea.dismissed ? 'opacity-60' : ''}`}
     >
       <div className="flex flex-wrap items-start gap-2">
         <h4 className={`min-w-0 flex-1 font-semibold ${idea.dismissed ? 'line-through' : ''}`}>
@@ -631,7 +630,7 @@ function ThreadEntry({
         <BotMessage
           handle={item.handle}
           name={item.name}
-          note={`${c.answering} · ${clock(item.at, language)}`}
+          note={<MetaLine items={[c.answering, clock(item.at, language)]} />}
           view={view}
         >
           <Cited text={item.text} view={view} />
@@ -642,7 +641,7 @@ function ThreadEntry({
         <BotMessage
           handle={item.handle}
           name={item.name}
-          note={`${c.closes} · ${clock(item.at, language)}`}
+          note={<MetaLine items={[c.closes, clock(item.at, language)]} />}
           view={view}
         >
           <Cited text={item.text} view={view} />
@@ -942,7 +941,7 @@ function Rail({
       </RailSection>
       <RailSection title={c.costHead}>
         <p className="text-xs text-muted-foreground">
-          {c.calls(meeting.callsUsed, meeting.callBudget)} · {tokens} · {cost}
+          <MetaLine items={[c.calls(meeting.callsUsed, meeting.callBudget), tokens, cost]} />
         </p>
         <div
           role="meter"
@@ -1024,8 +1023,12 @@ export function MeetingRoom({
             <div className="min-w-0">
               <h2 className="text-base font-semibold">{c.agendas[meeting.agenda]}</h2>
               <p className="text-xs text-muted-foreground">
-                {c.ledBy(meeting.convener, dateTime(meeting.createdAt, language))}
-                {active ? ` · ${c.live}` : ''}
+                <MetaLine
+                  items={[
+                    c.ledBy(meeting.convener, dateTime(meeting.createdAt, language)),
+                    active && c.live,
+                  ]}
+                />
               </p>
             </div>
             <StageBar view={view} />

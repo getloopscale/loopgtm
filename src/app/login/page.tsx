@@ -1,5 +1,6 @@
 // Adapted from getloopscale/aifactory (Apache-2.0), src/app/login/page.tsx. See NOTICE.
 import { GitHubIcon } from '@getloopscale/ui'
+import { MetaLine } from 'loopzero-ui/meta-line'
 import { Check } from 'lucide-react'
 import { useState, type CSSProperties, type ReactNode } from 'react'
 
@@ -84,7 +85,9 @@ function QueuePicture() {
             <span className="rounded-full bg-warning/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warning">
               {m.waiting}
             </span>
-            <span className="ml-auto font-mono text-[10px] text-muted-foreground">x · writer</span>
+            <span className="ml-auto font-mono text-[10px] text-muted-foreground">
+              <MetaLine items={['x', 'writer']} />
+            </span>
           </div>
           <p className="mt-3 text-[13px] leading-relaxed text-foreground">{m.post}</p>
           <p className="mt-2 text-[11px] text-muted-foreground">{m.why}</p>
@@ -109,7 +112,9 @@ function QueuePicture() {
             </span>
           </div>
           <p className="mt-2 text-[13px] font-medium leading-snug text-foreground">{m.article}</p>
-          <p className="mt-1 font-mono text-[10px] text-muted-foreground">en · pt-br</p>
+          <p className="mt-1 font-mono text-[10px] text-muted-foreground">
+            <MetaLine items={['en', 'pt-br']} />
+          </p>
         </MockCard>
         <MockCard style={{ ...after(550), marginRight: '3rem' }}>
           <p className="text-[11px] text-muted-foreground">{m.geo}</p>
