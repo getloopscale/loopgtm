@@ -1,4 +1,5 @@
 import { Alert, Button, Input } from '@getloopscale/ui'
+import { MetaLine } from 'loopzero-ui/meta-line'
 import { Newspaper, RefreshCw, X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 
@@ -88,13 +89,15 @@ export function News({ projectId }: { projectId: string }) {
                   {story.title}
                 </a>
                 <p className="font-mono text-[11px] text-muted-foreground">
-                  {[
-                    story.confidence === 'confirmed'
-                      ? n.confirmed(story.sourceCount)
-                      : n.singleSource,
-                    story.sources.join(', '),
-                    dateTime(story.publishedAt, language),
-                  ].join(' · ')}
+                  <MetaLine
+                    items={[
+                      story.confidence === 'confirmed'
+                        ? n.confirmed(story.sourceCount)
+                        : n.singleSource,
+                      story.sources.join(', '),
+                      dateTime(story.publishedAt, language),
+                    ]}
+                  />
                 </p>
               </li>
             ))}

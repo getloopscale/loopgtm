@@ -132,7 +132,9 @@ describe('the queue page', () => {
     expect(card.getByText('X')).toBeDefined()
     expect(card.getByText(en.draftStatus.draft)).toBeDefined()
     expect(card.getByText('Agents need a home.')).toBeDefined()
-    expect(card.getByText(/LoopScale · x · Written/)).toBeDefined()
+    for (const fact of ['LoopScale', 'x', /^Written /]) {
+      expect(card.getByText(fact)).toBeDefined()
+    }
     expect(card.getByText(new RegExp(en.queue.scheduledFor))).toBeDefined()
     expect(card.getByRole('img', { name: 'The pricing table' }).getAttribute('src')).toBe(
       'https://img.test/a.png',

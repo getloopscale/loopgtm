@@ -1,5 +1,6 @@
 // Adapted from getloopscale/aifactory (Apache-2.0), src/app/agents/page.tsx. See NOTICE.
 import { Alert, Badge, Button, Textarea } from '@getloopscale/ui'
+import { MetaLine } from 'loopzero-ui/meta-line'
 import { Markdown } from 'loopzero-ui/markdown'
 import { BookOpenText, FileText, Link2, PenLine, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -97,9 +98,12 @@ function DocumentList({
                 <span className="block truncate">{t.strategy.kinds[kind]}</span>
                 {changed || row?.editedAt ? (
                   <span className="block truncate text-[11px] font-normal text-muted-foreground">
-                    {[changed ? t.strategy.changedMark : '', row?.editedAt ? t.strategy.edited : '']
-                      .filter(Boolean)
-                      .join(' · ')}
+                    <MetaLine
+                      items={[
+                        changed && t.strategy.changedMark,
+                        row?.editedAt && t.strategy.edited,
+                      ]}
+                    />
                   </span>
                 ) : null}
               </span>
@@ -255,8 +259,8 @@ function DocumentDetail({
   const when = [
     row?.generatedAt ? `${t.strategy.written} ${dateTime(row.generatedAt, language)}` : '',
     row?.editedAt ? `${t.strategy.editedAt} ${dateTime(row.editedAt, language)}` : '',
-    row?.model ?? '',
-  ].filter(Boolean)
+    row?.model,
+  ]
 
   return (
     <>
@@ -272,7 +276,9 @@ function DocumentDetail({
       >
         {/* Under the heading and not in it, so the buttons wrap on a phone instead of leaving the screen. */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-2">
-          <p className="min-w-60 flex-1 text-xs text-muted-foreground">{when.join(' · ')}</p>
+          <p className="min-w-60 flex-1 text-xs text-muted-foreground">
+            <MetaLine items={when} />
+          </p>
           <div className="flex flex-wrap items-center gap-2">{actions}</div>
         </div>
         {state === 'writing' ? <Quiet role="status">{t.strategy.writingNow}</Quiet> : null}

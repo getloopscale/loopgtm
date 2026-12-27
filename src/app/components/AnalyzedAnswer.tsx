@@ -1,4 +1,5 @@
 import { Alert, Button } from '@getloopscale/ui'
+import { MetaLine } from 'loopzero-ui/meta-line'
 import { ArrowDown, ArrowUp, Download, X } from 'lucide-react'
 import { useTheme } from 'loopzero-ui'
 import { Markdown, preloadMarkdown } from 'loopzero-ui/markdown'
@@ -244,7 +245,6 @@ function CitationDetail({
   const query = Object.entries(entry.query)
     .filter(([, v]) => v !== undefined && v !== false)
     .map(([k, v]) => `${k}: ${String(v)}`)
-    .join(' · ')
   return (
     <section
       aria-label={`${c.cited}: ${citation.text}`}
@@ -255,7 +255,7 @@ function CitationDetail({
           <p className="font-medium">
             {c.cited}: <span className="tabular-nums">{citation.text}</span>
             {stat ? (
-              <span className="font-normal text-muted-foreground"> · {stat.label}</span>
+              <span className="ml-3 font-normal text-muted-foreground">{stat.label}</span>
             ) : null}
           </p>
           <p className="text-muted-foreground">
@@ -282,7 +282,9 @@ function CitationDetail({
         <dt className="text-muted-foreground">{c.readAt}</dt>
         <dd>{when(entry.readAt, language)}</dd>
         <dt className="text-muted-foreground">{c.query}</dt>
-        <dd className="min-w-0 font-mono text-xs break-words">{query}</dd>
+        <dd className="min-w-0 font-mono text-xs break-words">
+          <MetaLine items={query} />
+        </dd>
       </dl>
       {result.notes.length > 0 ? (
         <ul className="list-disc pl-5 text-muted-foreground">
@@ -300,16 +302,17 @@ function CitationDetail({
       {stat ? (
         <p className="text-muted-foreground">
           {c.figures}:{' '}
-          {result.stats
-            .filter((s) => s.column === citation.column)
-            .map((s) => `${s.label} ${formatValue(s.value, s.unit, language, s.signed)}`)
-            .join(' · ')}
+          <MetaLine
+            items={result.stats
+              .filter((s) => s.column === citation.column)
+              .map((s) => `${s.label} ${formatValue(s.value, s.unit, language, s.signed)}`)}
+          />
         </p>
       ) : null}
       <div>
         <Button size="sm" variant="secondary" onClick={() => downloadCsv(result)}>
           <Download aria-hidden className="size-4" />
-          {c.csv} · {c.rows(result.rows.length)}
+          <MetaLine items={[c.csv, c.rows(result.rows.length)]} />
         </Button>
       </div>
     </section>

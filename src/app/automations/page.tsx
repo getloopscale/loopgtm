@@ -1,4 +1,5 @@
 import { Alert, Badge, Button } from '@getloopscale/ui'
+import { MetaLine } from 'loopzero-ui/meta-line'
 import { History, Workflow } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 
@@ -60,8 +61,12 @@ function RunRow({ run }: { run: AutomationRunView }) {
           {t.automations.runState[run.state]}
         </Badge>
         <span className="font-mono text-[11px] text-muted-foreground">
-          {t.automations.scheduledFor} {dateTime(run.scheduledFor, language)}
-          {seconds !== null ? ` · ${t.automations.took(seconds)}` : ''}
+          <MetaLine
+            items={[
+              `${t.automations.scheduledFor} ${dateTime(run.scheduledFor, language)}`,
+              seconds !== null && t.automations.took(seconds),
+            ]}
+          />
         </span>
       </div>
       {run.error ? (

@@ -715,7 +715,7 @@ export const en = {
     run: 'Run the week',
     starting: 'Starting…',
     queued: 'Waiting for the team to start',
-    running: (done: number, total: number) => `The team is working · ${done} of ${total} done`,
+    running: (done: number, total: number) => `The team is working: ${done} of ${total} done`,
     workingHere: 'The team is working here',
     steps: {
       news: 'Reads the news on your topics',
@@ -1565,7 +1565,7 @@ export const en = {
     dismissed: 'dismissed',
     dismissIdea: (title: string) => `Dismiss the idea "${title}"`,
     actionLine: (owner: string, metric: string, baseline: string, target: string, days: number) =>
-      `@${owner} · ${metric} ${baseline} → ${target} in ${days} days after you approve`,
+      `@${owner}: ${metric} ${baseline} → ${target} in ${days} days after you approve`,
     approve: 'Approve',
     skip: 'Skip',
     skipReason: 'Skipped from the meeting',
@@ -1586,7 +1586,7 @@ export const en = {
           : `You have ${n} questions left in this meeting`,
     noQuestionsLeft: 'No questions left: remove the @ to send it as a note to the table.',
     closedComposer: 'The meeting is over, so the bots no longer read the chat.',
-    onTable: (n: number) => (n === 1 ? 'On the table · 1 number' : `On the table · ${n} numbers`),
+    onTable: (n: number) => (n === 1 ? 'On the table: 1 number' : `On the table: ${n} numbers`),
     citedHelp:
       'Click a number in the chat to see its source and period. A bot that types a number off the table is refused.',
     noneCited: 'No number cited yet.',

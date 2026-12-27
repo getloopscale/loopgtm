@@ -1,5 +1,6 @@
 import { cardVideo } from '../../shared/card-media'
 import { Alert, Button, Input, Textarea } from '@getloopscale/ui'
+import { MetaLine } from 'loopzero-ui/meta-line'
 import { Markdown } from 'loopzero-ui/markdown'
 import { CheckCheck, CircleAlert, ExternalLink, Inbox } from 'lucide-react'
 import { Fragment, useState, type FormEvent, type ReactNode } from 'react'
@@ -58,8 +59,12 @@ function Meta({ entry }: { entry: QueueEntry }) {
     draft.agent,
     `${t.queue.written} ${dateTime(draft.createdAt, language)}`,
     draft.scheduledFor ? `${t.queue.scheduledFor} ${dateTime(draft.scheduledFor, language)}` : '',
-  ].filter(Boolean)
-  return <p className="font-mono text-[11px] text-muted-foreground">{parts.join(' · ')}</p>
+  ]
+  return (
+    <p className="font-mono text-[11px] text-muted-foreground">
+      <MetaLine items={parts} />
+    </p>
+  )
 }
 
 /**
@@ -207,9 +212,9 @@ function BrandChanges({ changes }: { changes: BrandChange[] }) {
       {changes.map((c) => (
         <li key={c.label} className="flex flex-wrap items-center gap-2">
           <span className="font-medium">{c.label}</span>
-          {c.color ? <Swatch value={c.before} /> : <span>{c.before ?? '·'}</span>}
+          {c.color ? <Swatch value={c.before} /> : <span>{c.before ?? '–'}</span>}
           <span aria-hidden>→</span>
-          {c.color ? <Swatch value={c.after} /> : <span>{c.after ?? '·'}</span>}
+          {c.color ? <Swatch value={c.after} /> : <span>{c.after ?? '–'}</span>}
         </li>
       ))}
     </ul>
@@ -268,9 +273,8 @@ function BrandProposal({ entry }: { entry: QueueEntry }) {
       <h3 className="text-sm font-semibold">
         {t.queue.brand.version(proposal.version)}
         {proposal.baseVersion !== null ? (
-          <span className="font-normal text-muted-foreground">
-            {' '}
-            · {t.queue.brand.builtOn(proposal.baseVersion)}
+          <span className="ml-3 font-normal text-muted-foreground">
+            {t.queue.brand.builtOn(proposal.baseVersion)}
           </span>
         ) : null}
       </h3>

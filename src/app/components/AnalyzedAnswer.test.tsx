@@ -68,7 +68,8 @@ describe('an analyst answer in the panel', () => {
     const detail = screen.getByRole('region', { name: 'Cited value: 905' })
     expect(within(detail).getByText('Cloudflare Web Analytics')).toBeTruthy()
     expect(within(detail).getByText(/Nov 24, 2026/)).toBeTruthy()
-    expect(within(detail).getByText('metric: traffic · weeks: 2')).toBeTruthy()
+    expect(within(detail).getByText('metric: traffic')).toBeTruthy()
+    expect(within(detail).getByText('weeks: 2')).toBeTruthy()
     expect(within(detail).getByRole('button', { name: /Download CSV/ })).toBeTruthy()
   })
 

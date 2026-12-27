@@ -113,7 +113,7 @@ export function sparkOption(values: (number | null)[], days: string[], name: str
       formatter: (points: AxisPoint[]) => {
         const i = points[0]?.dataIndex ?? 0
         const v = values[i]
-        return `${escape(c.day(days[i]!))}<br/>${escape(name)}: <b>${v === null || v === undefined ? '·' : c.number(v)}</b>`
+        return `${escape(c.day(days[i]!))}<br/>${escape(name)}: <b>${v === null || v === undefined ? '–' : c.number(v)}</b>`
       },
     },
     xAxis: { type: 'category', show: false, data: days, boundaryGap: false },
@@ -257,7 +257,7 @@ export function positionOption(input: {
       formatter: (points: AxisPoint[]) => {
         const i = points[0]?.dataIndex ?? 0
         const v = position[i]
-        return `${escape(c.day(days[i]!))}<br/>${escape(input.label)}: <b>${v === null || v === undefined ? '·' : c.number(v)}</b>`
+        return `${escape(c.day(days[i]!))}<br/>${escape(input.label)}: <b>${v === null || v === undefined ? '–' : c.number(v)}</b>`
       },
     },
     xAxis: dayAxis(days, c),
