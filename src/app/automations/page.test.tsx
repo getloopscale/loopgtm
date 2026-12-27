@@ -141,7 +141,7 @@ describe('the automations page', () => {
     expect(crawler.getByText(/Every hour, on the hour/)).toBeDefined()
     expect(crawler.getByText(en.automations.inZone('America/Sao_Paulo'))).toBeDefined()
     expect(crawler.getByText('Crawled 22 pages: 0 new, 0 changed, 0 failed.')).toBeDefined()
-    expect(crawler.getByText(/· 30s/)).toBeDefined()
+    expect(crawler.getByText(/^30s$/)).toBeDefined()
     expect(crawler.getByText('The site answered 503')).toBeDefined()
     expect(crawler.getByText(en.automations.runState.failed)).toBeDefined()
     const geo = within(await card(en.agents.geo!.label))

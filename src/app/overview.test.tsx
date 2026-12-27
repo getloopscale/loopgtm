@@ -216,7 +216,7 @@ describe('the diagnosis', () => {
     expect(diagnosis.textContent).toContain(
       'Visits fell 65%, from 620 to 220. Nothing went out in the last 7 days, against 6 in the 7 before. None of 3 AI answers cites you yet.',
     )
-    expect(diagnosis.textContent).toContain('220 visits against 620 · 1 Google click in 28 days')
+    expect(diagnosis.textContent).toContain('220 visits against 620 1 Google click in 28 days')
   })
 
   it('lists what to do, by impact, each with its detail', async () => {
@@ -294,7 +294,7 @@ describe('the health strip', () => {
     const google = within(strip).getByRole('group', { name: 'Google' })
     expect(within(google).getByText('Few clicks').getAttribute('data-status')).toBe('warn')
     const ai = within(strip).getByRole('group', { name: 'AI answers' })
-    expect(ai.textContent).toContain('ChatGPT 0/2 · Gemini 0/1')
+    expect(ai.textContent).toContain('ChatGPT 0/2 Gemini 0/1')
     expect(within(strip).getByRole('group', { name: 'Site health' }).textContent).toContain(
       'To fix',
     )
@@ -413,9 +413,6 @@ it('says which days it compares and when the numbers were read', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date('2026-12-12T10:20:00Z') })
   serve(VIEW)
   show()
-  expect(
-    await screen.findByText(
-      'Last 7 days (Dec 5 to Dec 11) against the 7 before · Updated 5 minutes ago',
-    ),
-  ).toBeTruthy()
+  expect(await screen.findByText('Last 7 days (Dec 5 to Dec 11) against the 7 before')).toBeTruthy()
+  expect(screen.getByText('Updated 5 minutes ago')).toBeTruthy()
 })

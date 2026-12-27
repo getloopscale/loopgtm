@@ -584,7 +584,7 @@ export async function generateBrand(
     kit: kitToStore,
     origin: 'site',
     author: deps.author ?? 'generate',
-    summary: [`Generated from ${project.siteUrl}: ${draft.summary}`, ...notes].join(' · '),
+    summary: [`Generated from ${project.siteUrl}: ${draft.summary}`, ...notes].join('\n'),
     baseVersionId: active?.id ?? null,
   })
   const final = active ? version : await activate(db, version.id)

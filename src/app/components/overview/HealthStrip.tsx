@@ -1,3 +1,4 @@
+import { MetaLine } from 'loopzero-ui/meta-line'
 import { useMemo, type ReactNode } from 'react'
 
 import type { OverviewArea, OverviewStatus, OverviewView } from '../../../shared/panel'
@@ -90,7 +91,7 @@ function Change({
   if (change === null || previous === null) {
     return (
       <p className="mt-0.5 text-xs text-muted-foreground">
-        {[h.noCompare, extra].filter(Boolean).join(' · ')}
+        <MetaLine items={[h.noCompare, extra]} />
       </p>
     )
   }
@@ -103,8 +104,18 @@ function Change({
     change > 0 ? 'text-success' : change < 0 ? 'text-destructive' : 'text-muted-foreground'
   return (
     <p className="mt-0.5 text-xs">
-      <span className={`font-medium ${tone}`}>{h.change(text, previous)}</span>
-      {extra ? <span className="text-muted-foreground"> · {extra}</span> : null}
+      <MetaLine
+        items={[
+          <span key="change" className={`font-medium ${tone}`}>
+            {h.change(text, previous)}
+          </span>,
+          extra && (
+            <span key="extra" className="text-muted-foreground">
+              {extra}
+            </span>
+          ),
+        ]}
+      />
     </p>
   )
 }
@@ -217,9 +228,9 @@ export function HealthStrip({ view }: { view: OverviewView }) {
               </span>
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              {areas.ai.engines
-                .map((e) => `${engineName(e.engine)} ${e.cited}/${e.asked}`)
-                .join(' · ')}
+              <MetaLine
+                items={areas.ai.engines.map((e) => `${engineName(e.engine)} ${e.cited}/${e.asked}`)}
+              />
             </p>
           </>
         ) : (

@@ -499,11 +499,12 @@ describe('the meetings page', () => {
         el?.tagName === 'P' && el.textContent === 'The peak was the launch. @atlas which pages?',
     )
     expect(within(owner).getByText('@atlas').tagName).toBe('B')
+    expect(chat.getByText(t.answering)).toBeDefined()
     expect(
-      chat.getByText(
-        `${t.answering} · ${new Intl.DateTimeFormat('en', { timeStyle: 'short' }).format(new Date(at(2)))}`,
-      ),
-    ).toBeDefined()
+      chat.getAllByText(
+        `${new Intl.DateTimeFormat('en', { timeStyle: 'short' }).format(new Date(at(2)))}`,
+      ).length,
+    ).toBeGreaterThan(0)
 
     const idea = within(
       chat.getByRole('article', { name: `${t.idea}: Fix the titles of the pages Google shows` }),
@@ -533,9 +534,9 @@ describe('the meetings page', () => {
       },
     })
     mount('/meetings?project=p1&meeting=m1')
-    expect(
-      await screen.findByText(`${t.calls(10, 11)} · ${t.tokens('20.5K')} · ${t.costUnknown}`),
-    ).toBeDefined()
+    expect(await screen.findByText(t.calls(10, 11))).toBeDefined()
+    expect(screen.getByText(t.tokens('20.5K'))).toBeDefined()
+    expect(screen.getByText(t.costUnknown)).toBeDefined()
   })
 
   it('opens every number of the pack and what was missing from the rail', async () => {

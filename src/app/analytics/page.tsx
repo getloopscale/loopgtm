@@ -1,4 +1,5 @@
 import { Alert } from '@getloopscale/ui'
+import { MetaLine } from 'loopzero-ui/meta-line'
 import { ChartLine, Link2, Search } from 'lucide-react'
 import { Link } from 'react-router'
 
@@ -15,12 +16,11 @@ import { PostMetrics } from './PostMetrics'
 /** How many weeks the page shows, counting the current one. */
 const WEEKS = 8
 
-/** The sources of a week, the biggest first: `x 2 · direct 1`. */
-function sources(bySource: Record<string, number>): string {
+/** The sources of a week, the biggest first: `x 2`, `direct 1`. */
+function sources(bySource: Record<string, number>): string[] {
   return Object.entries(bySource)
     .sort(([a, x], [b, y]) => y - x || a.localeCompare(b))
     .map(([source, n]) => `${source} ${n}`)
-    .join(' · ')
 }
 
 function percent(rate: number | null): string {
@@ -32,7 +32,6 @@ function WeekRow({ week, published }: { week: AnalyticsWeekView; published: Publ
   const out = published
     .filter((p) => p.week === week.week)
     .map((p) => `${p.agent} on ${p.channel}: ${p.published}`)
-    .join(' · ')
   return (
     <tr className={TABLE.row}>
       <td className={`${TABLE.td} font-mono`}>{week.week}</td>
@@ -40,8 +39,12 @@ function WeekRow({ week, published }: { week: AnalyticsWeekView; published: Publ
       <td className={TABLE.number}>{week.pageViews ?? t.analytics.notKept}</td>
       <td className={TABLE.number}>{week.signups ?? t.analytics.notConnected}</td>
       <td className={TABLE.number}>{percent(week.conversion)}</td>
-      <td className={TABLE.td}>{sources(week.bySource)}</td>
-      <td className={TABLE.td}>{out || t.analytics.nothing}</td>
+      <td className={TABLE.td}>
+        <MetaLine items={sources(week.bySource)} />
+      </td>
+      <td className={TABLE.td}>
+        {out.length > 0 ? <MetaLine items={out} /> : t.analytics.nothing}
+      </td>
     </tr>
   )
 }

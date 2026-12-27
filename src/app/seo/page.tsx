@@ -183,7 +183,7 @@ function Clean({ pages, links }: { pages: number; links: number }) {
 }
 
 function score(value: number | null): ReactNode {
-  if (value === null) return '·'
+  if (value === null) return '–'
   const tone = value >= 90 ? 'text-success' : value >= 50 ? 'text-warning' : 'text-destructive'
   return <span className={tone}>{value}</span>
 }
@@ -231,10 +231,10 @@ function Speed({ note, speed }: { note: string | null; speed: PageSpeedView[] })
                     <td className={TABLE.number}>{score(row.bestPractices)}</td>
                     <td className={TABLE.number}>{score(row.seo)}</td>
                     <td className={TABLE.number}>
-                      {row.lcpMs === null ? '·' : `${(row.lcpMs / 1000).toFixed(1)} s`}
+                      {row.lcpMs === null ? '–' : `${(row.lcpMs / 1000).toFixed(1)} s`}
                     </td>
-                    <td className={TABLE.number}>{row.cls === null ? '·' : row.cls.toFixed(2)}</td>
-                    <td className={TABLE.number}>{row.tbtMs === null ? '·' : `${row.tbtMs} ms`}</td>
+                    <td className={TABLE.number}>{row.cls === null ? '–' : row.cls.toFixed(2)}</td>
+                    <td className={TABLE.number}>{row.tbtMs === null ? '–' : `${row.tbtMs} ms`}</td>
                   </>
                 )}
               </tr>
@@ -327,8 +327,8 @@ function ProjectAudit({ project, choice }: { project: ProjectView; choice: React
             <Stats
               label={t.seo.summary}
               items={[
-                { label: t.seo.pages, value: run.pages ?? '·' },
-                { label: t.seo.links, value: run.linksChecked ?? '·' },
+                { label: t.seo.pages, value: run.pages ?? '–' },
+                { label: t.seo.links, value: run.linksChecked ?? '–' },
                 { label: t.seo.findings, value: findings.length },
                 { label: t.seo.unverified, value: unverified.length },
               ]}

@@ -4,6 +4,7 @@
  * Google, AI answers, site health and publishing. Every block leads to the page with the detail.
  */
 import { Alert, Button } from '@getloopscale/ui'
+import { MetaLine } from 'loopzero-ui/meta-line'
 import { MessageSquare } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
@@ -54,8 +55,12 @@ function Window({ view }: { view: OverviewView }) {
   const to = view.days.at(-1)
   return (
     <p className="text-xs text-muted-foreground">
-      {from && to ? `${t.overview.range(day(from), day(to))} · ` : ''}
-      {t.overview.updated(ago(view.generatedAt))}
+      <MetaLine
+        items={[
+          from && to && t.overview.range(day(from), day(to)),
+          t.overview.updated(ago(view.generatedAt)),
+        ]}
+      />
     </p>
   )
 }

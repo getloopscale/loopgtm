@@ -8,6 +8,13 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.83.4] - 2026-12-27
+
+### Changed
+
+- The screens use `loopzero-ui` 0.14: cards, tags and messages are neutral, and the brand color marks what is selected or running. Space separates the details of an item, in place of a middle dot.
+- Generating the brand and suggesting questions no longer show a sparkle icon, and an idea in a meeting has no green edge.
+
 ## [0.83.3] - 2026-12-25
 
 ### Changed

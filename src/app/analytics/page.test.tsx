@@ -72,7 +72,7 @@ describe('the analytics page', () => {
           .map((c) => c.textContent),
       ),
     ).toEqual([
-      ['2026-11-30', '692', '873', '3', '0.43%', 'x 2 · direct 1', 'writer on blog: 2'],
+      ['2026-11-30', '692', '873', '3', '0.43%', 'x 2 direct 1', 'writer on blog: 2'],
       ['2026-11-23', '8', '10', '0', '0.00%', '', t.nothing],
     ])
     expect(screen.getByText(t.notYet)).toBeDefined()

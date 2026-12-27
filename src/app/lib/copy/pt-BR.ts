@@ -717,7 +717,7 @@ export const ptBR: Copy = {
     starting: 'Começando…',
     queued: 'Esperando o time começar',
     running: (done: number, total: number) =>
-      `O time está trabalhando · ${done} de ${total} prontos`,
+      `O time está trabalhando: ${done} de ${total} prontos`,
     workingHere: 'O time está trabalhando aqui',
     steps: {
       news: 'Lê as notícias dos seus temas',
@@ -1581,7 +1581,7 @@ export const ptBR: Copy = {
     dismissed: 'descartada',
     dismissIdea: (title: string) => `Descartar a ideia "${title}"`,
     actionLine: (owner: string, metric: string, baseline: string, target: string, days: number) =>
-      `@${owner} · ${metric} ${baseline} → ${target} em ${days} dias depois da sua aprovação`,
+      `@${owner}: ${metric} ${baseline} → ${target} em ${days} dias depois da sua aprovação`,
     approve: 'Aprovar',
     skip: 'Pular',
     skipReason: 'Pulada na reunião',
@@ -1602,7 +1602,7 @@ export const ptBR: Copy = {
           : `Você ainda tem ${n} perguntas nesta reunião`,
     noQuestionsLeft: 'Sem perguntas: tire o @ para mandar como recado à mesa.',
     closedComposer: 'A reunião acabou, então os bots não leem mais a conversa.',
-    onTable: (n: number) => (n === 1 ? 'Na mesa · 1 número' : `Na mesa · ${n} números`),
+    onTable: (n: number) => (n === 1 ? 'Na mesa: 1 número' : `Na mesa: ${n} números`),
     citedHelp:
       'Clique num número da conversa para ver fonte e período. Bot que digita número fora da mesa é barrado.',
     noneCited: 'Nenhum número citado ainda.',

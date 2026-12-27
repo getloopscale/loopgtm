@@ -158,7 +158,7 @@ export function GooglePanel({ view }: { view: OverviewView }) {
             columns={[o.table.day, o.google.impressions, o.google.clicks, o.google.positionShort]}
             rows={view.days.map((d, i) => {
               const shown = (v: number | null | undefined) =>
-                v === null || v === undefined ? '·' : number(v)
+                v === null || v === undefined ? '–' : number(v)
               return [
                 day(d),
                 shown(search.impressions[i]),
@@ -234,7 +234,7 @@ export function AiPanel({ view }: { view: OverviewView }) {
                           data-cited={
                             cited === null || cited === undefined ? 'none' : String(cited)
                           }
-                          title={`${engineName(engine)} · ${o.ai.question(i + 1)}: ${p.prompt}\n${word}`}
+                          title={`${engineName(engine)}, ${o.ai.question(i + 1)}: ${p.prompt}\n${word}`}
                           className={`h-7 rounded-md text-center ${cell.className}`}
                         >
                           <Icon aria-hidden className="mx-auto size-3.5" />
@@ -401,7 +401,7 @@ function activityText(a: OverviewActivity, t: T): string {
       return o.audit(Number(a.subject ?? 0))
     default: {
       const channel = a.channel ? (t.channels[a.channel] ?? a.channel) : null
-      return [a.subject, channel].filter(Boolean).join(' · ')
+      return [a.subject, channel].filter(Boolean).join(', ')
     }
   }
 }
@@ -448,9 +448,10 @@ export function TeamPanel({ activity }: { activity: OverviewActivity[] }) {
               }
               detail={
                 <span className="line-clamp-1 whitespace-normal text-muted-foreground">
-                  {activityText(a, t)}
-                  {a.state !== 'done' ? ` · ${o.state[a.state]}` : ''}
-                  {a.error ? <span className="text-destructive"> · {a.error}</span> : null}
+                  {[activityText(a, t), a.state !== 'done' && o.state[a.state]]
+                    .filter(Boolean)
+                    .join(', ')}
+                  {a.error ? <span className="ml-3 text-destructive">{a.error}</span> : null}
                 </span>
               }
               trail={<span className="font-mono text-[11px]">{ago(a.at)}</span>}

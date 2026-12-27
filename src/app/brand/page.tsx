@@ -1,13 +1,14 @@
 import { Alert, Badge, Button, Input } from '@getloopscale/ui'
+import { MetaLine } from 'loopzero-ui/meta-line'
 import {
   Ban,
   History,
   Image,
   Images,
-  Palette,
+  Globe,
   RotateCcw,
   Shapes,
-  Sparkles,
+  Palette,
   Type,
   Upload,
 } from 'lucide-react'
@@ -531,13 +532,15 @@ function VersionRow({
           </Button>
         ) : null}
       </div>
-      <p className="text-sm">{version.summary}</p>
+      <p className="text-sm whitespace-pre-line">{version.summary}</p>
       <p className="font-mono text-[11px] text-muted-foreground">
-        {[
-          t.brand.origin[version.origin],
-          version.author,
-          dateTime(version.createdAt, language),
-        ].join(' · ')}
+        <MetaLine
+          items={[
+            t.brand.origin[version.origin],
+            version.author,
+            dateTime(version.createdAt, language),
+          ]}
+        />
       </p>
     </li>
   )
@@ -621,7 +624,7 @@ function ProjectBrand({ project, choice }: { project: ProjectView; choice: React
                 disabled={generation === 'starting'}
                 onClick={() => void generate()}
               >
-                <Sparkles aria-hidden className="size-3.5" />
+                <Globe aria-hidden className="size-3.5" />
                 {generation === 'starting' ? t.brand.generating : t.brand.generate}
               </Button>
               {generation === 'queued' ? (
