@@ -31,7 +31,7 @@
     "grammy": "^1.48.0",
     "hast-util-sanitize": "^5.0.0",
     "hast-util-to-jsx-runtime": "^2.0.0",
-    "loopzero": "^0.22.4",
+    "loopzero": "^0.22.5",
     "loopzero-agents": "^0.18.0",
     "loopzero-gateway": "^0.7.0",
     "loopzero-gateway-discord": "^0.4.0",

@@ -19,6 +19,7 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ### Fixed
 
+- A tab left open during a deploy moves to the new version by itself. It used to show "Something went wrong" until the page was reloaded.
 - GEO tracking renews the ChatGPT sign-in when OpenAI refuses it before it expires, and asks again.
 
 ## [0.85.1] - 2026-12-28
