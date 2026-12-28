@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Input, Textarea } from '@getloopscale/ui'
+import { Alert, Badge, Button, Checkbox, Input, Textarea } from '@getloopscale/ui'
 import { MetaLine } from 'loopzero-ui/meta-line'
 import { Markdown } from 'loopzero-ui/markdown'
 import {
@@ -400,16 +400,15 @@ function AddPrompts({
           <legend className="text-sm font-medium">{g.suggestions}</legend>
           {suggestions.map((s) => (
             <label key={s} className="flex items-start gap-2 text-sm">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={chosen.has(s)}
-                onChange={(e) => {
+                onCheckedChange={(on) => {
                   const next = new Set(chosen)
-                  if (e.target.checked) next.add(s)
+                  if (on === true) next.add(s)
                   else next.delete(s)
                   setChosen(next)
                 }}
-                className="mt-0.5 size-4 shrink-0 accent-primary"
+                className="mt-0.5"
               />
               <span>{s}</span>
             </label>

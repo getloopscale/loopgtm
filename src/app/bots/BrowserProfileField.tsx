@@ -1,4 +1,4 @@
-import { Button } from '@getloopscale/ui'
+import { Button, Input } from '@getloopscale/ui'
 import { useId, useState, type FormEvent } from 'react'
 
 import { patch } from '../lib/api'
@@ -48,14 +48,14 @@ export function BrowserProfileField({
         {c.browserProfile}
       </label>
       <div className="flex gap-2">
-        <input
+        <Input
           id={inputId}
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="x-yourbrand"
           aria-describedby={hintId}
           maxLength={40}
-          className="min-w-0 flex-1 rounded-md border border-border bg-background px-2 py-1"
+          className="min-w-0 flex-1"
         />
         <Button type="submit" size="sm" variant="secondary" disabled={saving}>
           {c.browserProfileSave}

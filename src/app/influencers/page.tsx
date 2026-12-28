@@ -1,16 +1,14 @@
-import { Button, Input } from '@getloopscale/ui'
+import { NativeSelect } from 'loopzero-ui/native-select'
+import { Button, Input, Table } from '@getloopscale/ui'
 import { ExternalLink, Megaphone } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 
 import type { CampaignState, CampaignView, CreatorView } from '../../shared/panel'
 import { ProjectScope } from '../components/ProjectScope'
-import { PageHeader, Quiet, STACK, Surface, TABLE } from '../components/ui/Surface'
+import { PageHeader, Quiet, STACK, Surface } from '../components/ui/Surface'
 import { patch, post } from '../lib/api'
 import { useCopy } from '../lib/copy'
 import { useResource } from '../lib/live'
-
-const SELECT =
-  'h-8 rounded-md border border-border bg-background px-2 text-sm text-foreground disabled:opacity-50'
 
 /** The step after each state; dropping is offered until a campaign is paid. */
 const NEXT: Partial<Record<CampaignState, CampaignState>> = {
@@ -63,15 +61,17 @@ function CampaignRow({
       }),
     )
   return (
-    <tr aria-label={c.campaignOf(name)} className={TABLE.row}>
-      <td className={TABLE.td}>{name}</td>
-      <td className={TABLE.td}>{campaign.brief}</td>
-      <td className={TABLE.td}>{c.states[campaign.state]}</td>
-      <td className={TABLE.number}>{campaign.feeUsd === null ? '' : `$${campaign.feeUsd}`}</td>
-      <td className={TABLE.td}>
+    <Table.Row aria-label={c.campaignOf(name)}>
+      <Table.Cell>{name}</Table.Cell>
+      <Table.Cell>{campaign.brief}</Table.Cell>
+      <Table.Cell>{c.states[campaign.state]}</Table.Cell>
+      <Table.Cell align="right" numeric>
+        {campaign.feeUsd === null ? '' : `$${campaign.feeUsd}`}
+      </Table.Cell>
+      <Table.Cell>
         {campaign.postUrl ? <Link href={campaign.postUrl}>{c.post}</Link> : null}
-      </td>
-      <td className={`${TABLE.td} space-y-1`}>
+      </Table.Cell>
+      <Table.Cell className="space-y-1">
         {next === 'published' ? (
           <Input
             aria-label={c.postUrl}
@@ -91,8 +91,8 @@ function CampaignRow({
             </Button>
           </span>
         ) : null}
-      </td>
-    </tr>
+      </Table.Cell>
+    </Table.Row>
   )
 }
 
@@ -139,51 +139,51 @@ function ProjectInfluencers({ projectId }: { projectId: string }) {
         {creators.error ? <Quiet>{creators.error}</Quiet> : null}
         {creators.data && list.length === 0 ? <Quiet>{c.noCreators}</Quiet> : null}
         {list.length > 0 ? (
-          <table aria-label={c.creators} className={TABLE.table}>
-            <thead className={TABLE.head}>
-              <tr>
-                <th className={TABLE.th}>{c.creator}</th>
-                <th className={TABLE.th}>{c.platform}</th>
-                <th className={TABLE.th}>{c.fit}</th>
-                <th className={TABLE.th}>{c.source}</th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table aria-label={c.creators}>
+            <Table.Header>
+              <Table.Row>
+                <Table.HeaderCell>{c.creator}</Table.HeaderCell>
+                <Table.HeaderCell>{c.platform}</Table.HeaderCell>
+                <Table.HeaderCell>{c.fit}</Table.HeaderCell>
+                <Table.HeaderCell>{c.source}</Table.HeaderCell>
+              </Table.Row>
+            </Table.Header>
+            <Table.Body>
               {list.map((creator) => (
-                <tr key={creator.id} aria-label={at(creator)} className={TABLE.row}>
-                  <td className={TABLE.td}>
+                <Table.Row key={creator.id} aria-label={at(creator)}>
+                  <Table.Cell>
                     <Link href={creator.profileUrl}>{at(creator)}</Link>
                     {creator.name ? <span className="block text-xs">{creator.name}</span> : null}
-                  </td>
-                  <td className={TABLE.td}>{creator.platform === 'x' ? 'X' : 'LinkedIn'}</td>
-                  <td className={TABLE.td}>{creator.fit}</td>
-                  <td className={TABLE.td}>
+                  </Table.Cell>
+                  <Table.Cell>{creator.platform === 'x' ? 'X' : 'LinkedIn'}</Table.Cell>
+                  <Table.Cell>{creator.fit}</Table.Cell>
+                  <Table.Cell>
                     <Link href={creator.sourceUrl}>{c.source}</Link>
-                  </td>
-                </tr>
+                  </Table.Cell>
+                </Table.Row>
               ))}
-            </tbody>
-          </table>
+            </Table.Body>
+          </Table>
         ) : null}
       </Surface>
       <Surface title={c.campaigns} icon={Megaphone} lede={c.campaignsLede} padded>
         {campaigns.error ? <Quiet>{campaigns.error}</Quiet> : null}
         {campaigns.data && running.length === 0 ? <Quiet>{c.noCampaigns}</Quiet> : null}
         {running.length > 0 ? (
-          <table aria-label={c.campaigns} className={TABLE.table}>
-            <thead className={TABLE.head}>
-              <tr>
-                <th className={TABLE.th}>{c.creator}</th>
-                <th className={TABLE.th}>{c.brief}</th>
-                <th className={TABLE.th}>{c.state}</th>
-                <th className={TABLE.th}>{c.fee}</th>
-                <th className={TABLE.th}>{c.post}</th>
-                <th className={TABLE.th}>
+          <Table aria-label={c.campaigns}>
+            <Table.Header>
+              <Table.Row>
+                <Table.HeaderCell>{c.creator}</Table.HeaderCell>
+                <Table.HeaderCell>{c.brief}</Table.HeaderCell>
+                <Table.HeaderCell>{c.state}</Table.HeaderCell>
+                <Table.HeaderCell>{c.fee}</Table.HeaderCell>
+                <Table.HeaderCell>{c.post}</Table.HeaderCell>
+                <Table.HeaderCell>
                   <span className="sr-only">{c.actions}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
+                </Table.HeaderCell>
+              </Table.Row>
+            </Table.Header>
+            <Table.Body>
               {running.map((campaign) => (
                 <CampaignRow
                   key={campaign.id}
@@ -194,25 +194,25 @@ function ProjectInfluencers({ projectId }: { projectId: string }) {
                   base={base}
                 />
               ))}
-            </tbody>
-          </table>
+            </Table.Body>
+          </Table>
         ) : null}
         {list.length > 0 ? (
           <form onSubmit={start} className="flex flex-wrap items-end gap-2">
             <label className="text-sm">
               <span className="block">{c.creator}</span>
-              <select
+              <NativeSelect
                 aria-label={c.creator}
                 value={chosen}
                 onChange={(e) => setCreatorId(e.target.value)}
-                className={`${SELECT} mt-1`}
+                className="mt-1"
               >
                 {list.map((creator) => (
                   <option key={creator.id} value={creator.id}>
                     {at(creator)}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </label>
             <label className="text-sm">
               <span className="block">{c.brief}</span>

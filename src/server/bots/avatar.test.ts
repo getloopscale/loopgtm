@@ -12,29 +12,39 @@ describe("a teammate's face address", () => {
       look: { shape: 'quill', color: 'violet' },
     })
 
-    expect(path).toBe('/api/avatars/quill-violet-1.png')
+    expect(path).toBe('/api/avatars/drop-violet-1.png')
   })
 
-  it('reads back what it wrote, and nothing else', () => {
+  it('names the hair, the headwear and the rest of a picked face', () => {
+    const look = { shape: 'cat', color: 'pink', hair: 'wave', item: 'pen' } as const
+    const path = avatarPath({ handle: 'nova', stage: 'content', preset: false, look })
+
+    expect(path).toBe('/api/avatars/cat-pink-1-hair.wave-item.pen.png')
+    expect(readAvatarFile(path.replace('/api/avatars/', ''))).toEqual({ ...look, accessory: true })
+  })
+
+  it('reads the address of a message sent before the shapes had new names, and nothing else', () => {
     expect(readAvatarFile('quill-violet-1.png')).toEqual({
-      shape: 'quill',
+      shape: 'drop',
       color: 'violet',
       accessory: true,
     })
     expect(readAvatarFile('gauge-green-0.png')).toEqual({
-      shape: 'gauge',
+      shape: 'dome',
       color: 'green',
       accessory: false,
     })
     expect(readAvatarFile('dragon-violet-1.png')).toBeNull()
     expect(readAvatarFile('quill-black-1.png')).toBeNull()
+    expect(readAvatarFile('drop-violet-1-hair.crown.png')).toBeNull()
+    expect(readAvatarFile('drop-violet-1-name.nova.png')).toBeNull()
     expect(readAvatarFile('../quill-violet-1.png')).toBeNull()
     expect(readAvatarFile('quill-violet-1.svg')).toBeNull()
   })
 })
 
 it('draws the face as a square PNG Slack can show', async () => {
-  const png = await avatarPng({ shape: 'scout', color: 'blue', accessory: true })
+  const png = await avatarPng({ shape: 'round', color: 'blue', accessory: true })
 
   const meta = await sharp(png).metadata()
   expect(meta.format).toBe('png')

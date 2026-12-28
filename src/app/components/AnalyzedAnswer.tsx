@@ -1,6 +1,6 @@
-import { Alert, Button } from '@getloopscale/ui'
+import { Alert, Button, Table } from '@getloopscale/ui'
 import { MetaLine } from 'loopzero-ui/meta-line'
-import { ArrowDown, ArrowUp, Download, X } from 'lucide-react'
+import { Download, X } from 'lucide-react'
 import { useTheme } from 'loopzero-ui'
 import { Markdown, preloadMarkdown } from 'loopzero-ui/markdown'
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
@@ -139,63 +139,50 @@ function ResultTable({
       : indexed
   return (
     <div className="max-w-full overflow-x-auto rounded-lg border border-border">
-      <table className="w-full text-sm">
+      <Table>
         {title ? <caption className="px-3 py-2 text-left font-medium">{title}</caption> : null}
-        <thead className="bg-muted/60 text-muted-foreground">
-          <tr>
+        <Table.Header>
+          <Table.Row>
             {columns.map((c) => {
               const active = sort?.key === c.key
               return (
-                <th
+                <Table.HeaderCell
                   key={c.key}
-                  scope="col"
-                  aria-sort={
-                    active ? (sort.direction === 'asc' ? 'ascending' : 'descending') : 'none'
+                  align={c.role === 'measure' ? 'right' : 'left'}
+                  sortDirection={active ? sort.direction : 'none'}
+                  onSort={() =>
+                    setSort({
+                      key: c.key,
+                      direction: active && sort.direction === 'desc' ? 'asc' : 'desc',
+                    })
                   }
-                  className={`px-3 py-1.5 font-medium ${c.role === 'measure' ? 'text-right' : 'text-left'}`}
                 >
-                  <button
-                    type="button"
-                    className="inline-flex items-center gap-1 hover:text-foreground"
-                    onClick={() =>
-                      setSort({
-                        key: c.key,
-                        direction: active && sort.direction === 'desc' ? 'asc' : 'desc',
-                      })
-                    }
-                  >
-                    {c.label}
-                    {active ? (
-                      sort.direction === 'asc' ? (
-                        <ArrowUp aria-hidden className="size-3" />
-                      ) : (
-                        <ArrowDown aria-hidden className="size-3" />
-                      )
-                    ) : null}
-                  </button>
-                </th>
+                  {c.label}
+                </Table.HeaderCell>
               )
             })}
-          </tr>
-        </thead>
-        <tbody>
+          </Table.Row>
+        </Table.Header>
+        <Table.Body>
           {shown.map(({ row, index }) => (
-            <tr key={index} className="border-t border-border">
+            <Table.Row key={index}>
               {columns.map((c) => {
                 const hit = marked?.row === index && marked.column === c.key
                 return (
-                  <td
+                  <Table.Cell
                     key={c.key}
-                    className={`px-3 py-1.5 whitespace-nowrap ${c.role === 'measure' ? 'text-right tabular-nums' : ''} ${hit ? 'bg-primary/15 font-semibold' : ''}`}
+                    align={c.role === 'measure' ? 'right' : 'left'}
+                    numeric={c.role === 'measure'}
+                    className={`whitespace-nowrap ${hit ? 'bg-primary/15 font-semibold' : ''}`}
                   >
                     {formatCell(row[c.key] ?? null, c, language)}
-                  </td>
+                  </Table.Cell>
                 )
               })}
-            </tr>
+            </Table.Row>
           ))}
-        </tbody>
-      </table>
+        </Table.Body>
+      </Table>
     </div>
   )
 }

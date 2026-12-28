@@ -1,16 +1,14 @@
-import { Button, Input } from '@getloopscale/ui'
+import { NativeSelect } from 'loopzero-ui/native-select'
+import { Button, Checkbox, Input, Table } from '@getloopscale/ui'
 import { Users } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 
 import { linkedinPageUrl } from '../../shared/linkedin-page'
 import type { MemberView, ProjectView } from '../../shared/panel'
-import { Quiet, Surface, TABLE } from '../components/ui/Surface'
+import { Quiet, Surface } from '../components/ui/Surface'
 import { del, put } from '../lib/api'
 import { useCopy } from '../lib/copy'
 import { useResource } from '../lib/live'
-
-const SELECT =
-  'h-8 rounded-md border border-border bg-background px-2 text-sm text-foreground disabled:opacity-50'
 
 /** Who may open one project and what they may do, and the language the project works in. */
 export function Team({ project }: { project: ProjectView }) {
@@ -77,38 +75,37 @@ export function Team({ project }: { project: ProjectView }) {
     <Surface title={c.heading(project.name)} icon={Users} lede={c.lede} padded>
       <label className="flex items-center gap-2 text-sm">
         <span>{c.language}</span>
-        <select
+        <NativeSelect
           aria-label={c.language}
           value={language}
           disabled={busy}
           onChange={(e) => changeLanguage(e.target.value as ProjectView['language'])}
-          className={SELECT}
+          className="w-auto"
         >
           <option value="en">English</option>
           <option value="pt-BR">Português (Brasil)</option>
-        </select>
+        </NativeSelect>
       </label>
       <label className="flex items-center gap-2 text-sm">
         <span>{c.linkedinLanguage}</span>
-        <select
+        <NativeSelect
           aria-label={c.linkedinLanguage}
           value={linkedinLanguage}
           disabled={busy}
           onChange={(e) => changeLinkedinLanguage(e.target.value)}
-          className={SELECT}
+          className="w-auto"
         >
           <option value="">{c.sameAsProject}</option>
           <option value="en">English</option>
           <option value="pt-BR">Português (Brasil)</option>
-        </select>
+        </NativeSelect>
       </label>
       <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
+        <Checkbox
           aria-label={c.articleSummaries}
           checked={articleSummaries}
           disabled={busy}
-          onChange={(e) => changeArticleSummaries(e.target.checked)}
+          onCheckedChange={(on) => changeArticleSummaries(on === true)}
         />
         <span>{c.articleSummaries}</span>
       </label>
@@ -131,22 +128,22 @@ export function Team({ project }: { project: ProjectView }) {
       {members.error ? <Quiet>{members.error}</Quiet> : null}
       {members.data && list.length === 0 ? <Quiet>{c.empty}</Quiet> : null}
       {list.length > 0 ? (
-        <table aria-label={c.table} className={TABLE.table}>
-          <thead className={TABLE.head}>
-            <tr>
-              <th className={TABLE.th}>{c.login}</th>
-              <th className={TABLE.th}>{c.role}</th>
-              <th className={TABLE.th}>
+        <Table aria-label={c.table}>
+          <Table.Header>
+            <Table.Row>
+              <Table.HeaderCell>{c.login}</Table.HeaderCell>
+              <Table.HeaderCell>{c.role}</Table.HeaderCell>
+              <Table.HeaderCell>
                 <span className="sr-only">{c.actions}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
+              </Table.HeaderCell>
+            </Table.Row>
+          </Table.Header>
+          <Table.Body>
             {list.map((m) => (
-              <tr key={m.login} aria-label={m.login} className={TABLE.row}>
-                <td className={TABLE.td}>{m.login}</td>
-                <td className={TABLE.td}>{c.roles[m.role]}</td>
-                <td className={`${TABLE.td} text-right`}>
+              <Table.Row key={m.login} aria-label={m.login}>
+                <Table.Cell>{m.login}</Table.Cell>
+                <Table.Cell>{c.roles[m.role]}</Table.Cell>
+                <Table.Cell align="right">
                   <Button
                     variant="ghost"
                     size="sm"
@@ -158,11 +155,11 @@ export function Team({ project }: { project: ProjectView }) {
                   >
                     {c.removeShort}
                   </Button>
-                </td>
-              </tr>
+                </Table.Cell>
+              </Table.Row>
             ))}
-          </tbody>
-        </table>
+          </Table.Body>
+        </Table>
       ) : null}
       <form onSubmit={invite} className="flex flex-wrap items-end gap-2">
         <label className="text-sm">
@@ -177,15 +174,15 @@ export function Team({ project }: { project: ProjectView }) {
         </label>
         <label className="text-sm">
           <span className="block">{c.role}</span>
-          <select
+          <NativeSelect
             aria-label={c.role}
             value={role}
             onChange={(e) => setRole(e.target.value as MemberView['role'])}
-            className={`${SELECT} mt-1`}
+            className="mt-1"
           >
             <option value="viewer">{c.roles.viewer}</option>
             <option value="editor">{c.roles.editor}</option>
-          </select>
+          </NativeSelect>
         </label>
         <Button type="submit" size="sm" disabled={busy || login.trim() === ''}>
           {c.invite}

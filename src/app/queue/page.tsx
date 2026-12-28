@@ -1,5 +1,5 @@
 import { cardVideo } from '../../shared/card-media'
-import { Alert, Button, Input, Textarea } from '@getloopscale/ui'
+import { Alert, Button, Input, Table, Textarea } from '@getloopscale/ui'
 import { MetaLine } from 'loopzero-ui/meta-line'
 import { Markdown } from 'loopzero-ui/markdown'
 import { CheckCheck, CircleAlert, ExternalLink, Inbox } from 'lucide-react'
@@ -283,30 +283,30 @@ function BrandProposal({ entry }: { entry: QueueEntry }) {
       ) : (
         <Body draft={draft} />
       )}
-      <table className="w-full table-fixed text-sm">
-        <thead>
-          <tr className="text-left text-xs text-muted-foreground">
-            <th className="w-28 font-normal" />
-            <th className="font-normal">{t.queue.brand.before}</th>
-            <th className="font-normal">{t.queue.brand.after}</th>
-          </tr>
-        </thead>
-        <tbody>
+      <Table className="table-fixed">
+        <Table.Header>
+          <Table.Row>
+            <Table.HeaderCell className="w-28" />
+            <Table.HeaderCell>{t.queue.brand.before}</Table.HeaderCell>
+            <Table.HeaderCell>{t.queue.brand.after}</Table.HeaderCell>
+          </Table.Row>
+        </Table.Header>
+        <Table.Body>
           {PREVIEW_KINDS.map((kind) => (
-            <tr key={kind} className="align-top">
-              <th scope="row" className="py-1 pr-2 text-left text-xs font-normal">
+            <Table.Row key={kind} className="align-top">
+              <Table.HeaderCell scope="row" className="text-xs">
                 {t.queue.brand[kind]}
-              </th>
-              <td className="p-1">
+              </Table.HeaderCell>
+              <Table.Cell>
                 <PreviewCell preview={proposal.before} kind={kind} side={t.queue.brand.before} />
-              </td>
-              <td className="p-1">
+              </Table.Cell>
+              <Table.Cell>
                 <PreviewCell preview={proposal.after} kind={kind} side={t.queue.brand.after} />
-              </td>
-            </tr>
+              </Table.Cell>
+            </Table.Row>
           ))}
-        </tbody>
-      </table>
+        </Table.Body>
+      </Table>
       {draft.rationale ? (
         <p className={`text-[13px] text-muted-foreground ${READABLE}`}>
           <span className="font-medium text-foreground/80">{t.queue.rationale}: </span>

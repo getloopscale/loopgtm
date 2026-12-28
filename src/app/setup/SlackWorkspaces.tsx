@@ -1,9 +1,9 @@
-import { Button } from '@getloopscale/ui'
+import { Button, Table } from '@getloopscale/ui'
 import { useEffect, useRef, useState } from 'react'
 
 import type { ProjectView, SlackWorkspacesView } from '../../shared/panel'
 import { PlatformMark } from '../components/ui/PlatformMark'
-import { Quiet, Surface, TABLE } from '../components/ui/Surface'
+import { Quiet, Surface } from '../components/ui/Surface'
 import { del, patch } from '../lib/api'
 import { useCopy } from '../lib/copy'
 import { dateTime } from '../lib/format'
@@ -87,23 +87,23 @@ export function SlackWorkspaces({ project }: { project: ProjectView }) {
         {data && !data.configured ? <Quiet>{c.notConfigured}</Quiet> : null}
         {data?.configured && data.workspaces.length === 0 ? <Quiet>{c.empty}</Quiet> : null}
         {data && data.workspaces.length > 0 ? (
-          <table aria-label={c.table} className={TABLE.table}>
-            <thead className={TABLE.head}>
-              <tr>
-                <th className={TABLE.th}>{c.workspace}</th>
-                <th className={TABLE.th}>{c.answersIn}</th>
-                <th className={TABLE.th}>{c.publishesIn}</th>
-                <th className={TABLE.th}>{c.connected}</th>
-                <th className={TABLE.th}>
+          <Table aria-label={c.table}>
+            <Table.Header>
+              <Table.Row>
+                <Table.HeaderCell>{c.workspace}</Table.HeaderCell>
+                <Table.HeaderCell>{c.answersIn}</Table.HeaderCell>
+                <Table.HeaderCell>{c.publishesIn}</Table.HeaderCell>
+                <Table.HeaderCell>{c.connected}</Table.HeaderCell>
+                <Table.HeaderCell>
                   <span className="sr-only">{c.actions}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
+                </Table.HeaderCell>
+              </Table.Row>
+            </Table.Header>
+            <Table.Body>
               {data.workspaces.map((w) => (
-                <tr key={w.teamId} aria-label={w.name} className={TABLE.row}>
-                  <td className={TABLE.td}>{w.name}</td>
-                  <td className={TABLE.td}>
+                <Table.Row key={w.teamId} aria-label={w.name}>
+                  <Table.Cell>{w.name}</Table.Cell>
+                  <Table.Cell>
                     <AnswerChannel
                       value={w.answerChannelId}
                       place={w.name}
@@ -114,8 +114,8 @@ export function SlackWorkspaces({ project }: { project: ProjectView }) {
                         await view.reload()
                       }}
                     />
-                  </td>
-                  <td className={TABLE.td}>
+                  </Table.Cell>
+                  <Table.Cell>
                     <AnswerChannel
                       value={w.publishChannelId}
                       place={w.name}
@@ -127,9 +127,9 @@ export function SlackWorkspaces({ project }: { project: ProjectView }) {
                         await view.reload()
                       }}
                     />
-                  </td>
-                  <td className={TABLE.td}>{dateTime(w.installedAt, language)}</td>
-                  <td className={`${TABLE.td} text-right`}>
+                  </Table.Cell>
+                  <Table.Cell>{dateTime(w.installedAt, language)}</Table.Cell>
+                  <Table.Cell align="right">
                     {asking === w.teamId ? (
                       <span
                         role="group"
@@ -165,11 +165,11 @@ export function SlackWorkspaces({ project }: { project: ProjectView }) {
                         {c.disconnect}
                       </Button>
                     )}
-                  </td>
-                </tr>
+                  </Table.Cell>
+                </Table.Row>
               ))}
-            </tbody>
-          </table>
+            </Table.Body>
+          </Table>
         ) : null}
         {data?.configured ? (
           <div className="space-y-3">

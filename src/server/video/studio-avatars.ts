@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm'
 
-import { mascotLook } from '../../shared/bot-look'
+import { botFace, type BotLook } from '../../shared/bot-look'
 import { avatarSvg } from '../bots/avatar'
 import { PRESET_BOTS } from '../bots/presets'
 import type { Database } from '../db'
@@ -12,17 +12,16 @@ type Member = {
   name: string
   stage: string
   preset: boolean
-  look?: Parameters<typeof mascotLook>[0]['look']
+  look?: BotLook | null
 }
 
 /** One agent's face as the app draws it, for the film. */
 export function studioAvatar(bot: Member): StudioAvatar {
-  const look = mascotLook(bot)
   return {
     handle: bot.handle,
     name: bot.name,
     role: bot.stage,
-    svg: avatarSvg({ shape: look.shape, color: look.colorName, accessory: look.accessory }),
+    svg: avatarSvg(botFace(bot)),
   }
 }
 

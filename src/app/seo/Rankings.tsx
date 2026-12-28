@@ -1,9 +1,9 @@
-import { Alert, Button, Textarea } from '@getloopscale/ui'
+import { Alert, Button, Table, Textarea } from '@getloopscale/ui'
 import { LineChart, RefreshCw } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 
 import type { KeywordRankView } from '../../shared/panel'
-import { Quiet, Surface, TABLE } from '../components/ui/Surface'
+import { Quiet, Surface } from '../components/ui/Surface'
 import { post } from '../lib/api'
 import { useCopy } from '../lib/copy'
 import { useResource } from '../lib/live'
@@ -75,65 +75,65 @@ export function Rankings({ projectId }: { projectId: string }) {
           <p className="text-sm text-muted-foreground">{r.empty}</p>
         ) : null}
         {keywords.length > 0 ? (
-          <table aria-label={r.table} className={TABLE.table}>
-            <thead>
-              <tr>
-                <th className={TABLE.th}>{r.keyword}</th>
-                <th className={`${TABLE.th} text-right`}>{r.position}</th>
-                <th className={`${TABLE.th} text-right`}>{r.clicks}</th>
-                <th className={`${TABLE.th} text-right`}>{r.impressions}</th>
-                <th className={TABLE.th}>{r.day}</th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table aria-label={r.table}>
+            <Table.Header>
+              <Table.Row>
+                <Table.HeaderCell>{r.keyword}</Table.HeaderCell>
+                <Table.HeaderCell align="right">{r.position}</Table.HeaderCell>
+                <Table.HeaderCell align="right">{r.clicks}</Table.HeaderCell>
+                <Table.HeaderCell align="right">{r.impressions}</Table.HeaderCell>
+                <Table.HeaderCell>{r.day}</Table.HeaderCell>
+              </Table.Row>
+            </Table.Header>
+            <Table.Body>
               {keywords.map((k) => {
                 const last = k.days.at(-1)
                 return (
-                  <tr key={k.id} aria-label={k.keyword}>
-                    <td className={TABLE.td}>{k.keyword}</td>
+                  <Table.Row key={k.id} aria-label={k.keyword}>
+                    <Table.Cell>{k.keyword}</Table.Cell>
                     {last ? (
                       <>
-                        <td className={`${TABLE.td} text-right`}>{position(last.position)}</td>
-                        <td className={`${TABLE.td} text-right`}>{last.clicks}</td>
-                        <td className={`${TABLE.td} text-right`}>{last.impressions}</td>
-                        <td className={TABLE.td}>{last.day}</td>
+                        <Table.Cell align="right">{position(last.position)}</Table.Cell>
+                        <Table.Cell align="right">{last.clicks}</Table.Cell>
+                        <Table.Cell align="right">{last.impressions}</Table.Cell>
+                        <Table.Cell>{last.day}</Table.Cell>
                       </>
                     ) : (
-                      <td className={`${TABLE.td} text-muted-foreground`} colSpan={4}>
+                      <Table.Cell className="text-muted-foreground" colSpan={4}>
                         {r.noData}
-                      </td>
+                      </Table.Cell>
                     )}
-                  </tr>
+                  </Table.Row>
                 )
               })}
-            </tbody>
-          </table>
+            </Table.Body>
+          </Table>
         ) : null}
         {keywords
           .filter((k) => k.days.length > 0)
           .map((k) => (
             <details key={k.id} className="text-sm">
               <summary className="cursor-pointer">{r.history(k.keyword)}</summary>
-              <table aria-label={r.history(k.keyword)} className={TABLE.table}>
-                <thead>
-                  <tr>
-                    <th className={TABLE.th}>{r.day}</th>
-                    <th className={`${TABLE.th} text-right`}>{r.position}</th>
-                    <th className={`${TABLE.th} text-right`}>{r.clicks}</th>
-                    <th className={`${TABLE.th} text-right`}>{r.impressions}</th>
-                  </tr>
-                </thead>
-                <tbody>
+              <Table aria-label={r.history(k.keyword)}>
+                <Table.Header>
+                  <Table.Row>
+                    <Table.HeaderCell>{r.day}</Table.HeaderCell>
+                    <Table.HeaderCell align="right">{r.position}</Table.HeaderCell>
+                    <Table.HeaderCell align="right">{r.clicks}</Table.HeaderCell>
+                    <Table.HeaderCell align="right">{r.impressions}</Table.HeaderCell>
+                  </Table.Row>
+                </Table.Header>
+                <Table.Body>
                   {[...k.days].reverse().map((d) => (
-                    <tr key={d.day}>
-                      <td className={TABLE.td}>{d.day}</td>
-                      <td className={`${TABLE.td} text-right`}>{position(d.position)}</td>
-                      <td className={`${TABLE.td} text-right`}>{d.clicks}</td>
-                      <td className={`${TABLE.td} text-right`}>{d.impressions}</td>
-                    </tr>
+                    <Table.Row key={d.day}>
+                      <Table.Cell>{d.day}</Table.Cell>
+                      <Table.Cell align="right">{position(d.position)}</Table.Cell>
+                      <Table.Cell align="right">{d.clicks}</Table.Cell>
+                      <Table.Cell align="right">{d.impressions}</Table.Cell>
+                    </Table.Row>
                   ))}
-                </tbody>
-              </table>
+                </Table.Body>
+              </Table>
             </details>
           ))}
         <form onSubmit={add} className="space-y-2">

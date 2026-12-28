@@ -1,13 +1,14 @@
 import { channelRendering } from 'loopzero-gateway'
+import type { BotFaceColor } from 'loopzero-ui/bot-face'
 
-import { mascotLook, type BotColor, type BotLook } from '../../shared/bot-look'
+import { botFace, type BotLook } from '../../shared/bot-look'
 
 /**
  * One emoji per face color, so the header of a bot's message in a group carries the color of its
  * face in the app. Telegram shows one name and one picture for the whole bot; this is how a reader
  * tells the teammates apart.
  */
-export const COLOR_EMOJI: Record<BotColor, string> = {
+export const COLOR_EMOJI: Record<BotFaceColor, string> = {
   blue: '🔵',
   sky: '🩵',
   teal: '🟢',
@@ -28,7 +29,7 @@ export function personaHeader(bot: {
   preset: boolean
   look?: BotLook | null
 }): string {
-  const emoji = COLOR_EMOJI[mascotLook(bot).colorName]
+  const emoji = COLOR_EMOJI[botFace(bot).color]
   return `${emoji} ${bot.name} · @${bot.handle}`
 }
 
