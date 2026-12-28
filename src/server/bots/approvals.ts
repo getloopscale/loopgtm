@@ -172,9 +172,11 @@ export type ResumeApproval = (
 ) => Promise<unknown>
 
 /**
- * Applies the owner's answer to a request: the record is taken from the store first, so two taps
- * resume the turn once, and put back when the resume fails, so the owner can tap again. A request
- * already answered, expired and swept, or unknown is `not_pending`.
+ * Applies the owner's answer to a request. A model can ask for two tasks in one step, and the
+ * runtime resumes only with a decision for each: the store keeps the first answer and the one that
+ * completes the turn resumes it, once, however many taps arrive. When the resume fails the request
+ * goes back, so the owner can tap again. An answer kept for the rest of its turn is `settled` too; a
+ * request already answered, expired and swept, or unknown is `not_pending`.
  */
 export async function answerApproval(
   db: Database,
@@ -186,10 +188,10 @@ export async function answerApproval(
     deps.store,
     approvalId,
     approved ? { approved: true } : { approved: false, reason: 'The owner denied it.' },
-    (record, decision) => resumeKept(db, record.approvalId, decision, deps.resume),
+    (record, _decision, turn) => resumeKept(db, record.approvalId, turn, deps.resume),
     { agentName: BOT_APPROVAL_AGENT },
   )
-  return outcome.status
+  return outcome.status === 'not_pending' ? 'not_pending' : 'settled'
 }
 
 /** Resumes every request nobody answered in time with its timeout's answer, a denial. */
@@ -199,21 +201,20 @@ export async function settleExpiredRequests(
 ): Promise<number> {
   return settleExpiredApprovals(
     deps.store,
-    (record, decision) => resumeKept(db, record.approvalId, decision, deps.resume),
+    (record, _decision, turn) => resumeKept(db, record.approvalId, turn, deps.resume),
     deps.now !== undefined ? { now: deps.now } : {},
   )
 }
 
 /**
- * Keeps one answer and resumes the turn once every request it made has one. A model can ask for two
- * tasks in one step, and the runtime resumes only with a decision for each; the answer that
- * completes the set is the one that resumes. The rows are locked while the answer is written, so two
- * taps at the same moment cannot both see the other one missing.
+ * Resumes the turn with every answer it waited for. Up to 0.85.0 the first of two answers was kept
+ * in `bot_approvals.decision` and its record left the store, so a turn asked before the upgrade and
+ * half answered then gets that answer from here.
  */
 async function resumeKept(
   db: Database,
   approvalId: string,
-  decision: ToolDecision,
+  turn: readonly ToolDecision[],
   resume: ResumeApproval,
 ) {
   const [pending] = await db
@@ -222,19 +223,17 @@ async function resumeKept(
     .where(eq(botApprovals.approvalId, approvalId))
   if (!pending) throw new ApprovalError(`No conversation is kept for request ${approvalId}`)
   const sameTurn = eq(botApprovals.sessionId, pending.sessionId)
-  const decisions = await db.transaction(async (tx) => {
-    const asked = await tx
-      .select({ approvalId: botApprovals.approvalId, decision: botApprovals.decision })
-      .from(botApprovals)
-      .where(sameTurn)
-      .orderBy(asc(botApprovals.approvalId))
-      .for('update')
-    await tx.update(botApprovals).set({ decision }).where(eq(botApprovals.approvalId, approvalId))
-    return asked.map((a) => (a.approvalId === approvalId ? decision : a.decision))
-  })
-  const answered = decisions.filter((d) => d !== null)
-  if (answered.length < decisions.length) return
-  await resume(pending, answered)
+  const asked = await db
+    .select({ decision: botApprovals.decision })
+    .from(botApprovals)
+    .where(sameTurn)
+    .orderBy(asc(botApprovals.approvalId))
+  const answeredNow = new Set(turn.map((d) => d.toolUseId))
+  const keptBefore = asked
+    .map((a) => a.decision)
+    .filter((d) => d !== null)
+    .filter((d) => !answeredNow.has(d.toolUseId))
+  await resume(pending, [...keptBefore, ...turn])
   await db.delete(botApprovals).where(sameTurn)
 }
 

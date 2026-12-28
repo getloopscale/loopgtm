@@ -147,7 +147,7 @@ the module.
 
 ## Run it
 
-You need Node 22.12 or newer and Docker.
+You need Node 22.19 or newer and Docker.
 
 ```bash
 npm install
