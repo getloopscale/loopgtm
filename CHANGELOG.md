@@ -8,6 +8,11 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Changed
+
+- The screens use `loopzero-ui` 0.17 and `@getloopscale/ui` 0.41: panels, fields and buttons share one outline color, one corner per role and one inner spacing, and cards have no shadow.
+- The state of a card, a routine, a document or an audit starts with a capital, such as "Approved" or "Running", in place of all capitals.
+
 ## [0.84.0] - 2026-12-28
 
 ### Added
