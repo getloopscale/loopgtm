@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.84.0] - 2026-12-28
+
 ### Added
 
 - A bot's look has more choices: hair, hats, glasses and other parts, next to the shape and the color. A bot that already exists keeps its face and color.
