@@ -1,6 +1,6 @@
 {
   "name": "loopgtm",
-  "version": "0.84.0",
+  "version": "0.85.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -20,7 +20,7 @@
     "db:migrate": "drizzle-kit migrate"
   },
   "dependencies": {
-    "@getloopscale/ui": "^0.40.0",
+    "@getloopscale/ui": "^0.41.0",
     "@slack/web-api": "^7.19.0",
     "cheerio": "^1.2.0",
     "cron-parser": "5.10.7",
@@ -39,7 +39,7 @@
     "loopzero-gateway-telegram": "^0.3.0",
     "loopzero-memory-loopmem": "^0.2.0",
     "loopzero-sdk": "^0.4.1",
-    "loopzero-ui": "^0.16.1",
+    "loopzero-ui": "^0.17.0",
     "lucide-react": "^1.16.0",
     "mdast-util-from-markdown": "^2.0.0",
     "mdast-util-gfm": "^3.0.0",
@@ -81,7 +81,7 @@
   },
   "overrides": {
     "loopzero": {
-      "loopzero-ui": "^0.16.1"
+      "loopzero-ui": "^0.17.0"
     }
   }
 }

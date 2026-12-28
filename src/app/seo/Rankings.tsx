@@ -1,5 +1,5 @@
 import { Alert, Button, Table, Textarea } from '@getloopscale/ui'
-import { LineChart, RefreshCw } from 'lucide-react'
+import { LineChart, RotateCw } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 
 import type { KeywordRankView } from '../../shared/panel'
@@ -62,7 +62,7 @@ export function Rankings({ projectId }: { projectId: string }) {
           disabled={busy || keywords.length === 0}
           onClick={() => void act(() => post(`${path}/track`), r.started)}
         >
-          <RefreshCw aria-hidden className="size-4" />
+          <RotateCw aria-hidden className="size-4" />
           {r.track}
         </Button>
       }

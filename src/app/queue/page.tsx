@@ -2,7 +2,7 @@ import { cardVideo } from '../../shared/card-media'
 import { Alert, Button, Input, Table, Textarea } from '@getloopscale/ui'
 import { MetaLine } from 'loopzero-ui/meta-line'
 import { Markdown } from 'loopzero-ui/markdown'
-import { CheckCheck, CircleAlert, ExternalLink, Inbox } from 'lucide-react'
+import { CheckCheck, ExternalLink, Inbox, TriangleAlert } from 'lucide-react'
 import { Fragment, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
@@ -737,7 +737,7 @@ export default function QueuePage() {
           {groups.attention.length > 0 ? (
             <Surface
               title={t.queue.attention}
-              icon={CircleAlert}
+              icon={TriangleAlert}
               tone="destructive"
               count={groups.attention.length}
             >

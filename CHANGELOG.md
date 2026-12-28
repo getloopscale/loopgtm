@@ -8,6 +8,19 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.85.0] - 2026-12-28
+
+### Changed
+
+- The screens use `loopzero-ui` 0.17 and `@getloopscale/ui` 0.41: panels, fields and buttons share one outline color, one corner per role and one inner spacing, and cards have no shadow.
+- The state of a card, a routine, a document, a meeting or an audit starts with a capital, such as "Approved" or "Running", in place of all capitals.
+- The tags of a meeting, of the overview's diagnosis and of its health strip are the kit's own, like every other tag.
+- A failed step shows a circled X, a warning a triangle and reload a clockwise arrow, as in the other LoopScale products.
+
+### Fixed
+
+- On a narrow screen, the buttons and tags of a row move under its text when less than 128px is left for it.
+
 ## [0.84.0] - 2026-12-28
 
 ### Added
