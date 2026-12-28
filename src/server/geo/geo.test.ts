@@ -1,5 +1,11 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { writeCredential } from 'loopzero-sdk/auth'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { CHATGPT_STORE } from '../models/chatgpt-store'
 import { analyzeAnswer, competitorNames, domainOf } from './analyze'
 import {
   chatgptEngine,
@@ -57,6 +63,46 @@ describe('the answer engines', () => {
         sse([{ type: 'response.failed', response: { error: { message: 'usage limit' } } }]),
     })
     await expect(engine.ask('x', new AbortController().signal)).rejects.toThrow(/usage limit/)
+  })
+
+  it('ChatGPT: signs with the stored credential, and renews one refused before it expires', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'geo-chatgpt-'))
+    const signed: Headers[] = []
+    writeCredential(
+      {
+        type: 'oauth',
+        provider: 'openai',
+        access: 'refused',
+        refresh: 'r1',
+        expires: Date.now() + 3_600_000,
+        account_id: 'acc',
+      },
+      CHATGPT_STORE,
+      { LOOPZERO_AUTH_HOME: home },
+    )
+    vi.stubEnv('LOOPZERO_AUTH_HOME', home)
+    vi.stubGlobal('fetch', async (input: string | URL, init?: RequestInit) => {
+      if (new URL(input).host === 'auth.openai.com') {
+        return Response.json({ access_token: 'renewed', refresh_token: 'r2', expires_in: 3600 })
+      }
+      const headers = new Headers(init?.headers)
+      signed.push(headers)
+      return headers.get('authorization') === 'Bearer renewed'
+        ? sse([{ type: 'response.output_text.delta', delta: 'Use LoopScale.' }])
+        : new Response('expired', { status: 401 })
+    })
+    try {
+      const engine = chatgptEngine({ model: 'm' })
+      const answer = await engine.ask('host my agent', new AbortController().signal)
+      expect(answer.answer).toBe('Use LoopScale.')
+    } finally {
+      vi.unstubAllGlobals()
+      vi.unstubAllEnvs()
+      rmSync(home, { recursive: true, force: true })
+    }
+    expect(signed.map((h) => h.get('authorization'))).toEqual(['Bearer refused', 'Bearer renewed'])
+    expect(signed[1]!.get('originator')).toBe('loopzero')
+    expect(signed[1]!.get('ChatGPT-Account-Id')).toBe('acc')
   })
 
   it('Gemini: grounds on Google Search and reads the domain of each source', async () => {

@@ -42,7 +42,11 @@ export function runsOnChatgpt(model: string): boolean {
   return model.startsWith(`${PROVIDER}/`)
 }
 
-const SIGN_IN_TEXT = /\bauth_failed\b|\bHTTP 401\b/i
+/**
+ * How the provider says it: a 401 passed through, or, since `loopzero-sdk` 0.15, the error it throws
+ * once renewing the token did not help either.
+ */
+const SIGN_IN_TEXT = /\bauth_failed\b|\bHTTP 401\b|\brejected the stored sign-in\b/i
 
 /** Whether a run failed because the provider refused its sign-in, however the run wraps the error. */
 export function isChatgptSignInError(error: unknown): boolean {

@@ -1,8 +1,13 @@
 import { mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { AgentBuilder, compileAgentDefinition } from 'loopzero-agents'
+import { Provider } from 'loopzero-sdk'
+import { writeCredential } from 'loopzero-sdk/auth'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 
+import { runOnRuntime } from '../bots/runtime-turn'
 import {
   chatgptRejected,
   isChatgptSignInError,
@@ -10,6 +15,7 @@ import {
   noteChatgptRejected,
 } from './chatgpt-health'
 import { chatgptConnection } from './chatgpt-login'
+import { CHATGPT_STORE } from './chatgpt-store'
 import { withModelFallback } from './fallback'
 
 const EXPIRED =
@@ -77,5 +83,52 @@ describe('a ChatGPT sign-in the provider refuses', () => {
     expect(isChatgptSignInError(new Error('meeting failed', { cause: new Error(EXPIRED) }))).toBe(
       true,
     )
+  })
+
+  it('is noticed when the provider gives up on the sign-in after failing to renew it', async () => {
+    writeCredential(
+      {
+        type: 'oauth',
+        provider: 'openai',
+        access: 'revoked',
+        refresh: 'spent',
+        expires: Date.now() + 3_600_000,
+      },
+      CHATGPT_STORE,
+      env,
+    )
+    const seen: string[] = []
+    vi.stubEnv('LOOPZERO_AUTH_HOME', home)
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+      seen.push(new URL(input instanceof Request ? input.url : input).host)
+      return Response.json({ error: { code: 'token_expired' } }, { status: 401 })
+    })
+    const model = 'openai-chatgpt/gpt-6.2-sol'
+    const compiled = compileAgentDefinition(
+      AgentBuilder.create()
+        .input(z.object({ message: z.string() }))
+        .model(model)
+        .plugins(Provider.builtins())
+        .system('You are a test bot.')
+        .build(),
+    )
+    try {
+      const failing = withModelFallback(
+        [{ model }],
+        () =>
+          runOnRuntime(compiled, '__oauth_lazy_token__', {
+            sessionId: 'rejected-sign-in',
+            message: 'Hello.',
+            baseDir: home,
+          }),
+        { env },
+      )
+      await expect(failing).rejects.toThrow(/sign in again/)
+    } finally {
+      vi.unstubAllGlobals()
+      vi.unstubAllEnvs()
+    }
+    expect(new Set(seen)).toEqual(new Set(['chatgpt.com', 'auth.openai.com']))
+    expect(chatgptRejected(env)).toBe(true)
   })
 })

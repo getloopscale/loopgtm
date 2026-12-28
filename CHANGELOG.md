@@ -8,6 +8,22 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.86.0] - 2026-12-28
+
+### Added
+
+- The CMO chat answers other agents over A2A 1.0 at `/api/agents/chat/a2a`, for the signed-in owner only.
+
+### Changed
+
+- LoopGTM runs on LoopZero 0.22 and needs Node 22.19 or newer. It was 22.12.
+- An answer of the CMO chat that a crash or a deploy cuts off is continued when the app starts again.
+
+### Fixed
+
+- A tab left open during a deploy moves to the new version by itself. It used to show "Something went wrong" until the page was reloaded.
+- GEO tracking renews the ChatGPT sign-in when OpenAI refuses it before it expires, and asks again.
+
 ## [0.85.1] - 2026-12-28
 
 ### Changed
