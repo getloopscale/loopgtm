@@ -5,7 +5,7 @@ import { CHATGPT_STORE } from './chatgpt-store'
 import { useOwnCredentialHome } from './credential-home'
 
 describe('the credential home', () => {
-  it('keeps the ChatGPT credential apart from the one aifactory uses', () => {
+  it('keeps the ChatGPT credential apart from the one loopfactory uses', () => {
     const env: NodeJS.ProcessEnv = {}
     useOwnCredentialHome(env, '/home/owner')
     expect(authFilePath(CHATGPT_STORE, env)).toBe('/home/owner/.loopgtm/auth.json')

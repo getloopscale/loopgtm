@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/server/routes/panel/chat/connection.ts. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/server/routes/panel/chat/connection.ts. See NOTICE.
 import { route } from 'loopzero/server/define'
 
 import { chatgptConnection, startChatgptLogin } from '../../models/chatgpt-login'

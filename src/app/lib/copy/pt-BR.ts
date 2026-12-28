@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/app/lib/copy/pt-BR.ts. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/app/lib/copy/pt-BR.ts. See NOTICE.
 import { WEEKLY_REPORT_INSTRUCTION } from '../../../shared/report'
 import type { Copy } from './en'
 

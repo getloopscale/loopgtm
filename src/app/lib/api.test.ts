@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/app/lib/api.test.ts. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/app/lib/api.test.ts. See NOTICE.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError, del, get, patch, post, put } from './api'

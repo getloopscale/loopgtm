@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/app/components/shell/Sidebar.test.tsx. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/app/components/shell/Sidebar.test.tsx. See NOTICE.
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import type { UIMessage } from 'loopzero/client'

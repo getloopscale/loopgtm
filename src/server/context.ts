@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/server/context.ts. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/server/context.ts. See NOTICE.
 import { ownerFromMcpToken } from './panel/mcp-token'
 import { memberSubject } from './panel/policy'
 import {

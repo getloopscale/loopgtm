@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/app/components/shell/Palette.tsx. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/app/components/shell/Palette.tsx. See NOTICE.
 import { CommandPalette } from '@getloopscale/ui'
 import { useTheme } from 'loopzero-ui'
 import { useMemo } from 'react'

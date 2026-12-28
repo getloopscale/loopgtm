@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/app/lib/live.ts. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/app/lib/live.ts. See NOTICE.
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { ApiError, get } from './api'

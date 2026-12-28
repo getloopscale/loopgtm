@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/app/components/shell/StatusBar.tsx. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/app/components/shell/StatusBar.tsx. See NOTICE.
 import { Link } from 'react-router'
 
 import { useCopy } from '../../lib/copy'

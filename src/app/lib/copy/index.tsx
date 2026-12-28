@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/app/lib/copy/index.tsx. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/app/lib/copy/index.tsx. See NOTICE.
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
 
 import { en, type Copy } from './en'

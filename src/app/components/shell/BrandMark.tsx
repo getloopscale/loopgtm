@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/app/components/shell/BrandMark.tsx. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/app/components/shell/BrandMark.tsx. See NOTICE.
 /**
  * The LoopScale symbol: two half circles around a point, each turn wider than the last. The loop takes the
  * colour of the text around it and the point is the one place the brand colour always shows.

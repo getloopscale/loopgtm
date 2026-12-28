@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/app/setup/page.tsx. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/app/setup/page.tsx. See NOTICE.
 import { Alert, Badge, Button } from '@getloopscale/ui'
 import { Fragment } from 'react'
 import { Link } from 'react-router'

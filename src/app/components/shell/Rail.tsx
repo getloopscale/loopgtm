@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/app/components/shell/Rail.tsx. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/app/components/shell/Rail.tsx. See NOTICE.
 import { Avatar, Button, DropdownMenu, Tooltip } from '@getloopscale/ui'
 import {
   BookOpenText,

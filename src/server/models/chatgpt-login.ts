@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/server/factory/chatgpt-login.ts. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/server/factory/chatgpt-login.ts. See NOTICE.
 import { CODEX_PROVIDER, loginWithDevice, readStoredOAuth } from 'loopzero-agents/auth'
 
 import { chatgptRejected } from './chatgpt-health'
