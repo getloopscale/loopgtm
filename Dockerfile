@@ -1,6 +1,6 @@
 # The production image: the built app, its migrations and the tools to apply them.
 # Node matches the version the pipeline pins.
-FROM node:22.12-bookworm-slim
+FROM node:22.19-bookworm-slim
 
 # Figures of blog articles are drawn as text by sharp; the slim image ships no font at all.
 # fontconfig brings fc-cache, which indexes the brand face the diagrams use (Hanken Grotesk, OFL).

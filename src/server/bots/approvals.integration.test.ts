@@ -219,6 +219,46 @@ describe.skipIf(!url)('a task a bot starts from a chat', () => {
     ).toEqual([])
   })
 
+  it('resumes a turn half answered before the upgrade with the answer kept then', async () => {
+    sent = []
+    const task = (name: string) => ({ name: 'start_task', input: { projectId, task: name } })
+    await scripted([{ toolCalls: [task('crawl'), task('geo')] }], () =>
+      askBot(db, projectId, 'atlas', 'Crawl and check the AI answers again.', {
+        channel: 'telegram',
+        choices,
+        record,
+        approvals: deps,
+      }),
+    )
+    const geoRequest = sent.find((s) => s.request.text.includes('*geo*'))!
+    const geoPress = geoRequest.request.buttons![0]![1]!.action
+    const geo = readApprovalData(geoPress.kind === 'callback' ? geoPress.data : '')!
+    const { sessionId } = (await deps.store.get(geo.approvalId))!
+    const crawl = (await deps.store.list()).find(
+      (r) => r.sessionId === sessionId && r.approvalId !== geo.approvalId,
+    )!
+    // What 0.85.0 left after the first tap: the answer in the row, and no record in the store.
+    await deps.store.delete(crawl.approvalId)
+    await db
+      .update(schema.botApprovals)
+      .set({ decision: { toolUseId: crawl.toolUseId, behavior: 'allow' } })
+      .where(eq(schema.botApprovals.approvalId, crawl.approvalId))
+    const before = await crawlJobs()
+    sent = []
+
+    const outcome = await scripted([{ text: 'The crawl is running.' }], () =>
+      answerApproval(db, geo.approvalId, false, {
+        store: deps.store,
+        resume: (pending, decisions) =>
+          resumeBotTurn(db, pending, decisions, { approvals: deps, choices, record }),
+      }),
+    )
+
+    expect(outcome).toBe('settled')
+    expect(await crawlJobs()).toBe(before + 1)
+    expect(sent[0]!.request.text).toContain('The crawl is running.')
+  })
+
   it('lets a task start at once in the app, where there is no button', async () => {
     sent = []
     const before = await crawlJobs()

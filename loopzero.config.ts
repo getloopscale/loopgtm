@@ -1,4 +1,7 @@
+import { join } from 'node:path'
+
 import { config } from 'loopzero'
+import { encodeProjectDir } from 'loopzero-sdk/persistence'
 
 import { JOB_WORKER, storageFromEnv } from './src/server/db/config'
 import { jobBackend } from './src/server/db/job-backend'
@@ -19,6 +22,11 @@ export default config()
   .serverDir('src/server')
   .agentsDir('src/server/agents')
   .set({
+    // Chat history and the turns a restart continues. LoopZero 0.13 moved them to the home directory,
+    // which a new container starts without; this is where they already were, on the `sessions` volume.
+    state: {
+      dir: join('.data', 'agent-sessions', 'projects', encodeProjectDir(process.cwd())),
+    },
     storage: storageFromEnv(),
     jobs: storageFromEnv() ? { backend: jobBackend(), worker: JOB_WORKER } : undefined,
     // The devtools button only exists in development. The chat screen keeps this corner empty for it.

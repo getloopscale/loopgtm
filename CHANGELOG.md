@@ -8,6 +8,15 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- The CMO chat answers other agents over A2A 1.0 at `/api/agents/chat/a2a`, for the signed-in owner only.
+
+### Changed
+
+- LoopGTM runs on LoopZero 0.22 and needs Node 22.19 or newer. It was 22.12.
+- An answer of the CMO chat that a crash or a deploy cuts off is continued when the app starts again.
+
 ## [0.85.1] - 2026-12-28
 
 ### Changed
