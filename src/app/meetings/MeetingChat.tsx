@@ -3,7 +3,7 @@
  * own messages, the composer, and a rail with the numbers cited, the actions taking shape and the
  * cost. The page polls the meeting every few seconds while it runs.
  */
-import { Avatar, Alert, Button, Table, Textarea } from '@getloopscale/ui'
+import { Avatar, Alert, Badge, Button, Table, Textarea } from '@getloopscale/ui'
 import { BotFace } from 'loopzero-ui/bot-face'
 import { MetaLine } from 'loopzero-ui/meta-line'
 import { Check, ThumbsDown, ThumbsUp } from 'lucide-react'
@@ -41,17 +41,8 @@ const isActive = (state: MeetingListItem['state']) => ACTIVE_MEETING_STATES.incl
 
 export function StateTag({ state }: { state: MeetingListItem['state'] }) {
   const { t } = useCopy()
-  const tone =
-    state === 'failed'
-      ? 'border-destructive/40 text-destructive'
-      : state === 'closed'
-        ? 'border-success/40 text-success'
-        : 'border-primary/40 text-primary'
-  return (
-    <span className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${tone}`}>
-      {t.meetings.states[state]}
-    </span>
-  )
+  const variant = state === 'failed' ? 'destructive' : state === 'closed' ? 'success' : 'primary'
+  return <Badge variant={variant}>{t.meetings.states[state]}</Badge>
 }
 
 /** The daily reads of a tracked metric as a line, oldest first; nothing below two reads. */
@@ -89,11 +80,11 @@ function Sparkline({
   )
 }
 
-const OUTCOME_TONE: Record<NonNullable<MeetingActionView['outcome']>, string> = {
-  hit: 'border-success/40 text-success',
-  miss: 'border-destructive/40 text-destructive',
-  unknown: 'border-border text-muted-foreground',
-}
+const OUTCOME_TONE = {
+  hit: 'success',
+  miss: 'destructive',
+  unknown: 'outline',
+} as const satisfies Record<NonNullable<MeetingActionView['outcome']>, string>
 
 /** Where the action's number stands: its last read, the reads so far and, past the deadline, the outcome. */
 function Tracked({ action }: { action: MeetingActionView }) {
@@ -105,11 +96,9 @@ function Tracked({ action }: { action: MeetingActionView }) {
       <span className="block font-mono tabular-nums">{action.currentText ?? c.notRead}</span>
       <Sparkline label={action.metricLabel} readings={action.readings} />
       {action.outcome ? (
-        <span
-          className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-[11px] font-medium ${OUTCOME_TONE[action.outcome]}`}
-        >
+        <Badge variant={OUTCOME_TONE[action.outcome]} className="mt-1">
           {c.outcomes[action.outcome]}
-        </span>
+        </Badge>
       ) : null}
       {action.outcomeReason ? (
         <span className="block text-xs text-muted-foreground">{action.outcomeReason}</span>
@@ -416,9 +405,7 @@ function IdeaCard({
           {idea.title}
         </h4>
         {idea.dismissed ? (
-          <span className="rounded-full border border-border px-2 text-[11px] text-muted-foreground">
-            {c.dismissed}
-          </span>
+          <Badge variant="outline">{c.dismissed}</Badge>
         ) : view.live.canDismiss ? (
           <Button
             size="sm"
@@ -910,10 +897,7 @@ function Rail({
           <ul className="divide-y divide-dashed divide-border">
             {view.actions.map((a) => (
               <li key={a.id} className="py-1.5 text-[12.5px]">
-                {a.rank}. {a.title}{' '}
-                <span className="rounded-full border border-border px-1.5 text-[11px] text-muted-foreground">
-                  {c.actionStates[a.state]}
-                </span>
+                {a.rank}. {a.title} <Badge variant="outline">{c.actionStates[a.state]}</Badge>
               </li>
             ))}
           </ul>
@@ -926,14 +910,12 @@ function Rail({
               >
                 {idea.title}{' '}
                 {idea.support > 0 ? (
-                  <span className="mr-1 rounded-full border border-success/40 px-1.5 text-[11px] text-success">
+                  <Badge variant="success" className="mr-1">
                     {c.supports(idea.support)}
-                  </span>
+                  </Badge>
                 ) : null}
                 {idea.challenge > 0 ? (
-                  <span className="rounded-full border border-warning/40 px-1.5 text-[11px] text-warning">
-                    {c.challenges(idea.challenge)}
-                  </span>
+                  <Badge variant="warning">{c.challenges(idea.challenge)}</Badge>
                 ) : null}
               </li>
             ))}

@@ -1,12 +1,6 @@
-import { Button } from '@getloopscale/ui'
+import { Badge, Button } from '@getloopscale/ui'
 import { MetaLine } from 'loopzero-ui/meta-line'
-import {
-  CircleCheck,
-  LoaderCircle,
-  type LucideIcon,
-  OctagonAlert,
-  TriangleAlert,
-} from 'lucide-react'
+import { CircleCheck, CircleX, LoaderCircle, type LucideIcon, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 
@@ -104,11 +98,11 @@ const SOCIAL_NAMES: Record<SocialPlatform, string> = {
   tiktok: 'TikTok',
 }
 
-const LEVEL: Record<OverviewDiagnosis['level'], { icon: LucideIcon; className: string }> = {
-  good: { icon: CircleCheck, className: 'bg-success/10 text-success' },
-  attention: { icon: TriangleAlert, className: 'bg-warning/10 text-warning' },
-  critical: { icon: OctagonAlert, className: 'bg-destructive/10 text-destructive' },
-}
+const LEVEL = {
+  good: { icon: CircleCheck, variant: 'success' },
+  attention: { icon: TriangleAlert, variant: 'warning' },
+  critical: { icon: CircleX, variant: 'destructive' },
+} as const satisfies Record<OverviewDiagnosis['level'], { icon: LucideIcon; variant: string }>
 
 /** "Run the week" in place: it starts the team, and the progress panel shows above. */
 function RunWeekButton({ label, onError }: { label: string; onError: (e: string) => void }) {
@@ -167,12 +161,10 @@ export function Diagnosis({ diagnosis }: { diagnosis: OverviewDiagnosis }) {
       className="grid overflow-hidden rounded-xl border border-border bg-card lg:grid-cols-[1.35fr_1fr]"
     >
       <div className="min-w-0 border-b border-border p-5 lg:border-r lg:border-b-0">
-        <span
-          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${level.className}`}
-        >
-          <LevelIcon aria-hidden className="size-3.5" />
+        <Badge variant={level.variant}>
+          <LevelIcon aria-hidden className="size-3" />
           {o.diagnosis.level[diagnosis.level]}
-        </span>
+        </Badge>
         <p className="mt-3 text-lg leading-snug font-medium text-balance md:text-xl">
           {sentences.map((s) => `${s}.`).join(' ')}
         </p>
