@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Changed
+
+- The overview's charts take their text, grid and background from the theme, the tag of a sample answer is the kit's own, and the box around a video or picture follows the theme in place of plain black.
+
 ## [0.85.0] - 2026-12-28
 
 ### Changed

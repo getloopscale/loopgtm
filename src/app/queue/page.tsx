@@ -157,7 +157,7 @@ function Content({
                   aria-label={m.alt}
                   controls
                   preload="metadata"
-                  className="h-48 max-w-80 rounded-md border border-border bg-black"
+                  className="h-48 max-w-80 rounded-md border border-border bg-muted"
                 />
               ) : (
                 <img

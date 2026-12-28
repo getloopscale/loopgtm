@@ -19,21 +19,20 @@ export const SERIES: Record<ChartMode, readonly [string, string, string]> = {
   dark: ['#86A62A', '#5F95D9', '#D9804F'],
 }
 
-/** Channels past the three, folded into one gray so no ninth hue is ever made up. */
-const OTHER: Record<ChartMode, string> = { light: '#8b908d', dark: '#6f7573' }
+/** Channels past the three, folded into the theme's quiet gray so no ninth hue is ever made up. */
+const OTHER = 'var(--muted-foreground)'
 
-/** The text, grid and surface tokens of `@getloopscale/ui`, which a chart cannot read as CSS. */
-export const INK: Record<
-  ChartMode,
-  { text: string; muted: string; grid: string; surface: string }
-> = {
-  light: { text: '#16191a', muted: '#5a615f', grid: '#dcdad3', surface: '#fbfaf7' },
-  dark: { text: '#e7e6e0', muted: '#9ba29f', grid: '#2a3032', surface: '#181c1d' },
+/** The text, grid and surface of the theme. The charts are SVG, so they follow it as CSS does. */
+const INK = {
+  text: 'var(--foreground)',
+  muted: 'var(--muted-foreground)',
+  grid: 'var(--border)',
+  surface: 'var(--card)',
 }
 
 export function channelColor(channel: string, mode: ChartMode): string {
   const slot = CHANNEL_ORDER.findIndex((c) => c === channel)
-  return slot >= 0 ? SERIES[mode][slot]! : OTHER[mode]
+  return slot >= 0 ? SERIES[mode][slot]! : OTHER
 }
 
 /**
@@ -62,41 +61,38 @@ const escape = (text: string) =>
 type AxisPoint = { dataIndex: number }
 
 function base(c: ChartText) {
-  const ink = INK[c.mode]
   return {
     animation: false,
     backgroundColor: 'transparent',
-    textStyle: { fontFamily: c.fontFamily, color: ink.text },
+    textStyle: { fontFamily: c.fontFamily, color: INK.text },
     tooltip: {
       trigger: 'axis',
       confine: true,
-      backgroundColor: ink.surface,
-      borderColor: ink.grid,
-      textStyle: { color: ink.text, fontFamily: c.fontFamily, fontSize: 12 },
-      axisPointer: { type: 'line', lineStyle: { color: ink.grid } },
+      backgroundColor: INK.surface,
+      borderColor: INK.grid,
+      textStyle: { color: INK.text, fontFamily: c.fontFamily, fontSize: 12 },
+      axisPointer: { type: 'line', lineStyle: { color: INK.grid } },
     },
   }
 }
 
 function dayAxis(days: string[], c: ChartText) {
-  const ink = INK[c.mode]
   return {
     type: 'category',
     data: days,
     boundaryGap: true,
-    axisLabel: { color: ink.muted, hideOverlap: true, formatter: c.day, fontSize: 11 },
-    axisLine: { lineStyle: { color: ink.grid } },
+    axisLabel: { color: INK.muted, hideOverlap: true, formatter: c.day, fontSize: 11 },
+    axisLine: { lineStyle: { color: INK.grid } },
     axisTick: { show: false },
   }
 }
 
 function valueAxis(c: ChartText, extra: Record<string, unknown> = {}) {
-  const ink = INK[c.mode]
   return {
     type: 'value',
     minInterval: 1,
-    axisLabel: { color: ink.muted, fontSize: 11, formatter: c.number },
-    splitLine: { lineStyle: { color: ink.grid, type: 'solid', width: 1 } },
+    axisLabel: { color: INK.muted, fontSize: 11, formatter: c.number },
+    splitLine: { lineStyle: { color: INK.grid, type: 'solid', width: 1 } },
     ...extra,
   }
 }
@@ -183,7 +179,7 @@ export function visitsOption(input: {
         name: labels.published,
         data: days.map((day, i) => (input.published.has(day) ? visits[i]! : null)),
         symbolSize: 10,
-        itemStyle: { color: marker, borderColor: INK[c.mode].surface, borderWidth: 2 },
+        itemStyle: { color: marker, borderColor: INK.surface, borderWidth: 2 },
         z: 3,
       },
     ],
@@ -271,7 +267,7 @@ export function positionOption(input: {
         showSymbol: true,
         symbolSize: 8,
         lineStyle: { width: 2, color },
-        itemStyle: { color, borderColor: INK[c.mode].surface, borderWidth: 2 },
+        itemStyle: { color, borderColor: INK.surface, borderWidth: 2 },
       },
     ],
   }
@@ -283,7 +279,6 @@ export function findingsOption(input: {
   text: ChartText
 }) {
   const { text: c } = input
-  const ink = INK[c.mode]
   const color = SERIES[c.mode][0]
   return {
     ...base(c),
@@ -294,7 +289,7 @@ export function findingsOption(input: {
       type: 'category',
       inverse: true,
       data: input.rows.map((r) => r.label),
-      axisLabel: { color: ink.text, fontSize: 12 },
+      axisLabel: { color: INK.text, fontSize: 12 },
       axisLine: { show: false },
       axisTick: { show: false },
     },
@@ -304,7 +299,7 @@ export function findingsOption(input: {
         data: input.rows.map((r) => r.count),
         barMaxWidth: 16,
         itemStyle: { color, borderRadius: [0, 4, 4, 0] },
-        label: { show: true, position: 'right', color: ink.text, formatter: '{c}' },
+        label: { show: true, position: 'right', color: INK.text, formatter: '{c}' },
       },
     ],
   }
@@ -317,7 +312,6 @@ export function publicationsOption(input: {
   text: ChartText
 }) {
   const { text: c } = input
-  const ink = INK[c.mode]
   return {
     ...base(c),
     tooltip: {
@@ -330,7 +324,7 @@ export function publicationsOption(input: {
       itemWidth: 10,
       itemHeight: 10,
       icon: 'roundRect',
-      textStyle: { color: ink.text, fontSize: 12 },
+      textStyle: { color: INK.text, fontSize: 12 },
     },
     grid: { left: 8, right: 16, top: 32, bottom: 8, containLabel: true },
     xAxis: dayAxis(
@@ -351,8 +345,12 @@ export function publicationsOption(input: {
       // 1px of surface colour on each segment: a 2px gap between neighbours, not a stroke.
       itemStyle: {
         color: channelColor(channel.key, c.mode),
-        borderColor: ink.surface,
+        borderColor: INK.surface,
         borderWidth: 1,
+      },
+      // The same colours on hover: ECharts lightens them there, and a CSS variable would vanish.
+      emphasis: {
+        itemStyle: { color: channelColor(channel.key, c.mode), borderColor: INK.surface },
       },
     })),
   }
