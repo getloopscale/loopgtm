@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.86.0] - 2026-12-28
+
 ### Added
 
 - The CMO chat answers other agents over A2A 1.0 at `/api/agents/chat/a2a`, for the signed-in owner only.
