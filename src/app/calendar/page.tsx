@@ -162,13 +162,15 @@ function DayCell({
         />
       ))}
       {hidden > 0 ? (
-        <button
+        <Button
+          variant="link"
+          size="sm"
           type="button"
           onClick={() => onMore(day)}
-          className="self-start px-1 text-[11px] text-muted-foreground underline-offset-2 hover:underline"
+          className="self-start px-1 text-[11px] text-muted-foreground"
         >
           {t.calendar.more(hidden)}
-        </button>
+        </Button>
       ) : null}
     </li>
   )

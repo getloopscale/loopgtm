@@ -41,12 +41,12 @@ describe('the autopilot switch', () => {
         <AutopilotSwitch base={BASE} />
       </CopyProvider>,
     )
-    const box = await screen.findByRole<HTMLInputElement>('checkbox', { name: /autopilot/i })
-    expect(box.checked).toBe(false)
+    const box = await screen.findByRole('switch', { name: /autopilot/i })
+    expect(box.getAttribute('aria-checked')).toBe('false')
 
     fireEvent.click(box)
 
-    await waitFor(() => expect(box.checked).toBe(true))
+    await waitFor(() => expect(box.getAttribute('aria-checked')).toBe('true'))
     expect(puts).toEqual([{ autopilot: true }])
   })
 
@@ -57,7 +57,7 @@ describe('the autopilot switch', () => {
         <AutopilotSwitch base={BASE} />
       </CopyProvider>,
     )
-    const box = await screen.findByRole<HTMLInputElement>('checkbox', { name: /autopilot/i })
-    expect(box.checked).toBe(true)
+    const box = await screen.findByRole('switch', { name: /autopilot/i })
+    expect(box.getAttribute('aria-checked')).toBe('true')
   })
 })

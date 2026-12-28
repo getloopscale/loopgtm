@@ -1,5 +1,5 @@
 // Adapted from getloopscale/aifactory (Apache-2.0), src/app/agents/page.tsx. See NOTICE.
-import { Alert, Badge, Button, Input } from '@getloopscale/ui'
+import { Alert, Badge, Button, Input, Table } from '@getloopscale/ui'
 import { MetaLine } from 'loopzero-ui/meta-line'
 import { FileText, FolderKanban, Plus, RefreshCw } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
@@ -12,7 +12,6 @@ import {
   READABLE,
   Stats,
   Surface,
-  TABLE,
   Workbench,
 } from '../components/ui/Surface'
 import { ApiError, post } from '../lib/api'
@@ -213,21 +212,21 @@ function PageTable({ pages }: { pages: PageView[] }) {
       {pages.length === 0 ? (
         <Quiet>{t.projects.noPages}</Quiet>
       ) : (
-        <table className={TABLE.table}>
-          <thead className={TABLE.head}>
-            <tr>
-              <th className={TABLE.th}>{c.url}</th>
-              <th className={TABLE.th}>{c.status}</th>
-              <th className={TABLE.th}>{c.title}</th>
-              <th className={TABLE.th}>{c.description}</th>
-              <th className={`${TABLE.th} text-right`}>{c.headings}</th>
-              <th className={TABLE.th}>{c.crawled}</th>
-            </tr>
-          </thead>
-          <tbody>
+        <Table>
+          <Table.Header>
+            <Table.Row>
+              <Table.HeaderCell>{c.url}</Table.HeaderCell>
+              <Table.HeaderCell>{c.status}</Table.HeaderCell>
+              <Table.HeaderCell>{c.title}</Table.HeaderCell>
+              <Table.HeaderCell>{c.description}</Table.HeaderCell>
+              <Table.HeaderCell align="right">{c.headings}</Table.HeaderCell>
+              <Table.HeaderCell>{c.crawled}</Table.HeaderCell>
+            </Table.Row>
+          </Table.Header>
+          <Table.Body>
             {pages.map((page) => (
-              <tr key={page.id} className={TABLE.row}>
-                <td className={`${TABLE.td} max-w-56 font-mono text-xs`}>
+              <Table.Row key={page.id}>
+                <Table.Cell className="max-w-56 font-mono text-xs">
                   <a
                     href={page.url}
                     target="_blank"
@@ -237,8 +236,8 @@ function PageTable({ pages }: { pages: PageView[] }) {
                   >
                     {pathOf(page.url)}
                   </a>
-                </td>
-                <td className={TABLE.td}>
+                </Table.Cell>
+                <Table.Cell>
                   <Badge
                     variant={statusVariant(page.status)}
                     title={page.error ?? undefined}
@@ -246,25 +245,27 @@ function PageTable({ pages }: { pages: PageView[] }) {
                   >
                     {page.status ?? t.projects.noStatus}
                   </Badge>
-                </td>
-                <td className={`${TABLE.td} max-w-64`}>
+                </Table.Cell>
+                <Table.Cell className="max-w-64">
                   {page.title ? (
                     <span className="line-clamp-2">{page.title}</span>
                   ) : (
                     <span className="text-muted-foreground">{t.projects.untitled}</span>
                   )}
-                </td>
-                <td className={`${TABLE.td} max-w-80 text-[13px] text-foreground/80`}>
+                </Table.Cell>
+                <Table.Cell className="max-w-80 text-[13px] text-foreground/80">
                   <span className="line-clamp-2">{page.description}</span>
-                </td>
-                <td className={TABLE.number}>{page.headingCount}</td>
-                <td className={`${TABLE.td} whitespace-nowrap text-xs text-muted-foreground`}>
+                </Table.Cell>
+                <Table.Cell align="right" numeric>
+                  {page.headingCount}
+                </Table.Cell>
+                <Table.Cell className="whitespace-nowrap text-xs text-muted-foreground">
                   {dateTime(page.lastCrawledAt, language)}
-                </td>
-              </tr>
+                </Table.Cell>
+              </Table.Row>
             ))}
-          </tbody>
-        </table>
+          </Table.Body>
+        </Table>
       )}
     </Surface>
   )

@@ -42,7 +42,7 @@ const TEMPLATES = [
     id: 'lens',
     name: 'Lens',
     role: 'Watches your competitors',
-    look: { shape: 'scout' as const, color: 'sky' as const },
+    look: { shape: 'round' as const, color: 'sky' as const },
   },
 ]
 
@@ -581,17 +581,17 @@ describe('the bots page', () => {
     mount()
     fireEvent.click(await screen.findByRole('button', { name: t.newBot }))
     const sheet = await screen.findByRole('dialog', { name: t.newBot })
-    fireEvent.click(within(sheet).getByRole('button', { name: /Lens/ }))
+    fireEvent.click(within(sheet).getByRole('radio', { name: /Lens/ }))
     fireEvent.change(within(sheet).getByRole('textbox', { name: t.name }), {
       target: { value: 'Rivals' },
     })
-    fireEvent.click(within(sheet).getByRole('button', { name: t.addToTeam('Rivals') }))
+    fireEvent.click(within(sheet).getByRole('button', { name: t.addToTeam }))
     await screen.findByRole('log', { name: t.conversation('Rivals') })
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(sentBody(fetch, '/api/projects/p1/bots', 'POST')).toEqual({
       template: 'lens',
       name: 'Rivals',
-      look: { shape: 'scout', color: 'sky' },
+      look: { shape: 'round', color: 'sky' },
     })
   })
 
@@ -601,11 +601,11 @@ describe('the bots page', () => {
     mount()
     fireEvent.click(await screen.findByRole('button', { name: t.newBot }))
     const sheet = await screen.findByRole('dialog', { name: t.newBot })
-    fireEvent.click(within(sheet).getByRole('button', { name: /Lens/ }))
+    fireEvent.click(within(sheet).getByRole('radio', { name: /Lens/ }))
     fireEvent.change(within(sheet).getByRole('textbox', { name: t.name }), {
       target: { value: 'Rivals' },
     })
-    fireEvent.click(within(sheet).getByRole('button', { name: t.addToTeam('Rivals') }))
+    fireEvent.click(within(sheet).getByRole('button', { name: t.addToTeam }))
     const log = await screen.findByRole('log', { name: t.conversation('Rivals') })
     expect(await within(log).findByText('Hi, I am rivals. What should I watch first?')).toBeTruthy()
     expect(await screen.findByRole('group', { name: t.answers('Rivals') })).toBeTruthy()
@@ -634,8 +634,8 @@ describe('the bots page', () => {
       target: { value: 'Sage' },
     })
     expect(add()).toHaveProperty('disabled', true)
-    fireEvent.click(within(sheet).getByRole('radio', { name: t.shapeOf('Gauge') }))
-    fireEvent.click(within(sheet).getByRole('radio', { name: t.colorNames.sky }))
+    fireEvent.click(within(sheet).getByRole('radio', { name: 'Dome' }))
+    fireEvent.click(within(sheet).getByRole('radio', { name: 'Sky' }))
     fireEvent.change(within(sheet).getByRole('textbox', { name: t.whatItDoes }), {
       target: { value: 'Someone who answers developer questions on Reddit' },
     })
@@ -644,7 +644,7 @@ describe('the bots page', () => {
     expect(sentBody(fetch, '/api/projects/p1/bots', 'POST')).toEqual({
       description: 'Someone who answers developer questions on Reddit',
       name: 'Sage',
-      look: { shape: 'gauge', color: 'sky' },
+      look: { shape: 'dome', color: 'sky' },
     })
   })
 
@@ -669,7 +669,7 @@ describe('the bots page', () => {
     fireEvent.change(screen.getByRole('textbox', { name: t.role }), {
       target: { value: 'Finds the news' },
     })
-    fireEvent.click(screen.getByRole('radio', { name: t.colorNames.pink }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Pink' }))
     fireEvent.click(screen.getByRole('button', { name: t.save }))
     await screen.findByText(t.saved)
     expect(sentBody(fetch, '/api/projects/p1/bots/scout', 'PATCH')).toEqual({
@@ -677,7 +677,8 @@ describe('the bots page', () => {
       role: 'Finds the news',
       voice: 'Curious.',
       instructions: 'Read the news.',
-      look: { shape: 'scout', color: 'pink' },
+      look: { shape: 'round', color: 'pink' },
+      enabled: true,
       tasks: [],
     })
   })
@@ -692,7 +693,7 @@ describe('the bots page', () => {
     await screen.findByRole('log', { name: t.conversation('Quill') })
     fireEvent.click(screen.getByRole('tab', { name: t.profile }))
     const task = await screen.findByRole('checkbox', { name: 'linkedin-posts' })
-    expect(task).toHaveProperty('checked', true)
+    expect(task.getAttribute('aria-checked')).toBe('true')
     fireEvent.click(task)
     fireEvent.click(screen.getByRole('button', { name: t.save }))
     await screen.findByText(t.saved)

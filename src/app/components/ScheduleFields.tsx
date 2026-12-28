@@ -1,3 +1,4 @@
+import { NativeSelect } from 'loopzero-ui/native-select'
 import { Input } from '@getloopscale/ui'
 
 import { useCopy } from '../lib/copy'
@@ -39,39 +40,32 @@ export function ScheduleFields({
   }
 
   const field = 'block space-y-1 text-sm'
-  const select =
-    'h-9 w-full rounded-md border border-border bg-background px-2 text-sm text-foreground'
   return (
     <>
       <div className="grid gap-3 sm:grid-cols-3">
         <label className={field}>
           <span className="text-muted-foreground">{a.when}</span>
-          <select
-            value={preset.kind}
-            onChange={(e) => choose(e.target.value as PresetKind)}
-            className={select}
-          >
+          <NativeSelect value={preset.kind} onChange={(e) => choose(e.target.value as PresetKind)}>
             {kinds.map((kind) => (
               <option key={kind} value={kind}>
                 {a.presets[kind]}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </label>
         {preset.kind === 'weekly' ? (
           <label className={field}>
             <span className="text-muted-foreground">{a.day}</span>
-            <select
+            <NativeSelect
               value={preset.day}
               onChange={(e) => onPreset({ ...preset, day: Number(e.target.value) })}
-              className={select}
             >
               {[1, 2, 3, 4, 5, 6, 0].map((day) => (
                 <option key={day} value={day}>
                   {weekdayName(day, language)}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </label>
         ) : null}
         {preset.kind === 'daily' || preset.kind === 'weekdays' || preset.kind === 'weekly' ? (

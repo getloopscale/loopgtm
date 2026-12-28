@@ -1,4 +1,6 @@
-import { Badge } from '@getloopscale/ui'
+import { NativeSelect } from 'loopzero-ui/native-select'
+import { Badge, Table } from '@getloopscale/ui'
+import { BotFace } from 'loopzero-ui/bot-face'
 import { Megaphone } from 'lucide-react'
 import { useState } from 'react'
 
@@ -8,9 +10,9 @@ import type {
   PublishingAccount,
   PublishingAccountsView,
 } from '../../shared/panel'
-import { Mascot } from '../bots/Mascot'
+import { botFace } from '../../shared/bot-look'
 import { PlatformMark } from '../components/ui/PlatformMark'
-import { Quiet, Surface, TABLE } from '../components/ui/Surface'
+import { Quiet, Surface } from '../components/ui/Surface'
 import { patch } from '../lib/api'
 import { useCopy } from '../lib/copy'
 import { dateTime } from '../lib/format'
@@ -25,9 +27,6 @@ const TONE = {
 } as const
 
 const LINK = 'underline underline-offset-2'
-const SELECT =
-  'h-8 rounded-md border border-border bg-background px-2 text-sm text-foreground disabled:opacity-50'
-
 /** Every account a project posts from, who uses it, and whether its sign-in still works. */
 export function PublishingAccounts({ project }: { project: ProjectView }) {
   const { t, language } = useCopy()
@@ -43,7 +42,9 @@ export function PublishingAccounts({ project }: { project: ProjectView }) {
   /** The face of a bot, once the team is read; its name is always written beside it. */
   const faceOf = (name: string) => {
     const bot = team.data?.bots.find((b) => b.name === name)
-    return bot ? <Mascot bot={bot} size={24} still className="shrink-0" /> : null
+    return bot ? (
+      <BotFace look={botFace(bot)} seed={bot.handle} size={24} still className="shrink-0" />
+    ) : null
   }
 
   const nameOf = (a: PublishingAccount) => {
@@ -71,32 +72,31 @@ export function PublishingAccounts({ project }: { project: ProjectView }) {
       {view.error ? <Quiet>{view.error}</Quiet> : null}
       {view.data ? (
         <div className="overflow-x-auto">
-          <table aria-label={c.heading(project.name)} className={TABLE.table}>
-            <thead className={TABLE.head}>
-              <tr>
-                <th className={TABLE.th}>{c.place}</th>
-                <th className={TABLE.th}>{c.account}</th>
-                <th className={TABLE.th}>{c.bots}</th>
-                <th className={TABLE.th}>{c.state}</th>
-                <th className={TABLE.th}>{c.lastPost}</th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table aria-label={c.heading(project.name)}>
+            <Table.Header>
+              <Table.Row>
+                <Table.HeaderCell>{c.place}</Table.HeaderCell>
+                <Table.HeaderCell>{c.account}</Table.HeaderCell>
+                <Table.HeaderCell>{c.bots}</Table.HeaderCell>
+                <Table.HeaderCell>{c.state}</Table.HeaderCell>
+                <Table.HeaderCell>{c.lastPost}</Table.HeaderCell>
+              </Table.Row>
+            </Table.Header>
+            <Table.Body>
               {view.data.accounts.map((a) => {
                 const name = nameOf(a)
                 return (
-                  <tr
+                  <Table.Row
                     key={`${a.platform}:${a.via}:${a.profile ?? ''}`}
                     aria-label={`${c.platforms[a.platform]} ${name}`}
-                    className={TABLE.row}
                   >
-                    <td className={TABLE.td}>
+                    <Table.Cell>
                       <span className="flex items-center gap-3">
                         <PlatformMark platform={a.platform} />
                         <span className="font-medium">{c.platforms[a.platform]}</span>
                       </span>
-                    </td>
-                    <td className={TABLE.td}>
+                    </Table.Cell>
+                    <Table.Cell>
                       {a.url ? (
                         <a href={a.url} target="_blank" rel="noreferrer" className={LINK}>
                           {name}
@@ -107,8 +107,8 @@ export function PublishingAccounts({ project }: { project: ProjectView }) {
                       <span className="block text-xs text-muted-foreground">
                         {a.via === 'browser' ? c.via.browser(a.profile ?? '') : c.via[a.via]}
                       </span>
-                    </td>
-                    <td className={TABLE.td}>
+                    </Table.Cell>
+                    <Table.Cell>
                       {a.bots.length > 0
                         ? a.bots.map((b) => (
                             <span key={b.name} className="flex items-center gap-2 py-0.5">
@@ -120,8 +120,8 @@ export function PublishingAccounts({ project }: { project: ProjectView }) {
                             </span>
                           ))
                         : c.nobody}
-                    </td>
-                    <td className={TABLE.td}>
+                    </Table.Cell>
+                    <Table.Cell>
                       <Badge variant={TONE[a.status]} className="whitespace-nowrap">
                         {c.status[a.status]}
                       </Badge>
@@ -133,8 +133,8 @@ export function PublishingAccounts({ project }: { project: ProjectView }) {
                           {a.status === 'not_connected' ? c.connect : c.fix}
                         </a>
                       ) : null}
-                    </td>
-                    <td className={TABLE.td}>
+                    </Table.Cell>
+                    <Table.Cell>
                       {a.lastPost ? (
                         a.lastPost.url ? (
                           <a
@@ -151,30 +151,30 @@ export function PublishingAccounts({ project }: { project: ProjectView }) {
                       ) : (
                         c.never
                       )}
-                    </td>
-                  </tr>
+                    </Table.Cell>
+                  </Table.Row>
                 )
               })}
-            </tbody>
-          </table>
+            </Table.Body>
+          </Table>
         </div>
       ) : null}
       {view.data?.choices.map((choice) => (
         <label key={choice.handle} className="flex flex-wrap items-center gap-2 text-sm">
           {faceOf(choice.name)}
           <span>{c.postsAs(choice.name)}</span>
-          <select
+          <NativeSelect
             aria-label={c.postsAs(choice.name)}
             value={choice.withConnection ? 'connection' : 'browser'}
             disabled={busy}
             onChange={(e) => void postAs(choice.handle, e.target.value === 'connection')}
-            className={SELECT}
+            className="w-auto"
           >
             <option value="connection">
               {view.data?.xConnection ? `@${view.data.xConnection}` : c.connectedAccount}
             </option>
             <option value="browser">{`@${choice.browserAccount}`}</option>
-          </select>
+          </NativeSelect>
         </label>
       ))}
       {message ? <p className="text-sm text-destructive">{message}</p> : null}

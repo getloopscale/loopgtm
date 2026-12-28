@@ -1,3 +1,4 @@
+import { NativeSelect } from 'loopzero-ui/native-select'
 import { Alert } from '@getloopscale/ui'
 import { useEffect, type ReactNode } from 'react'
 import { Link } from 'react-router'
@@ -25,17 +26,18 @@ export function ProjectChoice({
   return (
     <label className="flex items-center gap-2">
       <span className="sr-only">{t.projects.choose}</span>
-      <select
+      <NativeSelect
+        size="sm"
         value={selected.id}
         onChange={(e) => onSelect(e.target.value)}
-        className="h-7 max-w-40 rounded-md border border-border bg-background px-2 text-xs text-foreground"
+        className="max-w-40"
       >
         {projects.map((p) => (
           <option key={p.id} value={p.id}>
             {p.name}
           </option>
         ))}
-      </select>
+      </NativeSelect>
     </label>
   )
 }

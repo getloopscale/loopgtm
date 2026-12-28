@@ -50,7 +50,7 @@ describe('GitHub repositories on the analytics page', () => {
     const fetch = serve([repo()])
     mount()
     const box = await screen.findByRole('checkbox', { name: 'Release posts getloopscale/loopgtm' })
-    expect((box as HTMLInputElement).checked).toBe(true)
+    expect(box.getAttribute('aria-checked')).toBe('true')
     fireEvent.click(box)
     await vi.waitFor(() =>
       expect(fetch).toHaveBeenCalledWith(

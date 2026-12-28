@@ -1,8 +1,10 @@
 import { Alert, Button } from '@getloopscale/ui'
+import { BotFace, type BotFaceMood } from 'loopzero-ui/bot-face'
 import { ArrowUpRight, Check, LoaderCircle, Play, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 
+import { botFace } from '../../shared/bot-look'
 import type { BotsView, BotView } from '../../shared/panel'
 import {
   isWeekActive,
@@ -12,7 +14,6 @@ import {
   type WeekStep,
   type WeekSummary,
 } from '../../shared/week'
-import { Mascot, type MascotMood } from '../bots/Mascot'
 import { useWeek } from '../hooks/use-week'
 import { useCopy } from '../lib/copy'
 import type { Copy } from '../lib/copy/en'
@@ -42,7 +43,7 @@ function faceOf(handle: string, team: BotView[] | undefined): Face {
   }
 }
 
-const MOOD: Record<WeekStep['state'], MascotMood> = {
+const MOOD: Record<WeekStep['state'], BotFaceMood> = {
   waiting: 'idle',
   running: 'thinking',
   done: 'happy',
@@ -56,7 +57,7 @@ function TeamFaces({ team }: { team: BotView[] | undefined }) {
     <div aria-hidden className="flex -space-x-2">
       {handles.map((handle) => (
         <span key={handle} className="rounded-full bg-card p-0.5 ring-2 ring-card">
-          <Mascot bot={faceOf(handle, team)} size={34} />
+          <BotFace look={botFace(faceOf(handle, team))} seed={handle} size={34} />
         </span>
       ))}
     </div>
@@ -109,7 +110,13 @@ function Timeline({ run, team, w }: { run: WeekRun; team: BotView[] | undefined;
                 : ''
             } ${step.state === 'waiting' ? 'opacity-55' : ''}`}
           >
-            <Mascot bot={face} size={36} mood={MOOD[step.state]} className="mt-0.5 shrink-0" />
+            <BotFace
+              look={botFace(face)}
+              seed={face.handle}
+              size={36}
+              mood={MOOD[step.state]}
+              className="mt-0.5 shrink-0"
+            />
             <div className="min-w-0 flex-1">
               <p className="text-sm">
                 <span className="font-semibold">{face.name}</span>{' '}

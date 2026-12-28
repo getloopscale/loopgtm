@@ -1,4 +1,4 @@
-import { Alert, Badge, Button } from '@getloopscale/ui'
+import { Alert, Badge, Button, Checkbox } from '@getloopscale/ui'
 import { MetaLine } from 'loopzero-ui/meta-line'
 import { History, Workflow } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
@@ -135,12 +135,7 @@ function ScheduleForm({
         onTimezone={setTimezone}
       />
       <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={enabled}
-          onChange={(e) => setEnabled(e.target.checked)}
-          className="size-4 accent-primary"
-        />
+        <Checkbox checked={enabled} onCheckedChange={(on) => setEnabled(on === true)} />
         {a.enabled}
       </label>
       {hasChannel ? (

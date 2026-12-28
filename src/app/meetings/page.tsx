@@ -1,4 +1,4 @@
-import { Button, Input, Textarea } from '@getloopscale/ui'
+import { Button, Input, RadioGroup, Textarea } from '@getloopscale/ui'
 import { X } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
@@ -102,27 +102,27 @@ function CallDialog({
           <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
             <fieldset className="space-y-2">
               <legend className="mb-1 text-sm font-medium">{c.agenda}</legend>
-              {MEETING_AGENDAS.map((key) => (
-                <label
-                  key={key}
-                  className="flex cursor-pointer items-start gap-2 rounded-lg border border-border p-3 has-[:checked]:border-primary"
-                >
-                  <input
-                    type="radio"
-                    name="agenda"
-                    value={key}
-                    checked={agenda === key}
-                    onChange={() => setAgenda(key)}
-                    className="mt-1"
-                  />
-                  <span>
-                    <span className="block text-sm font-medium">{c.agendas[key]}</span>
-                    <span className="block text-xs text-muted-foreground">
-                      {c.agendaLedes[key]}
+              <RadioGroup
+                value={agenda}
+                onValueChange={(key) => setAgenda(key as MeetingAgenda)}
+                aria-label={c.agenda}
+                className="gap-2"
+              >
+                {MEETING_AGENDAS.map((key) => (
+                  <label
+                    key={key}
+                    className="flex cursor-pointer items-start gap-2 rounded-lg border border-border p-3 has-[[data-state=checked]]:border-primary"
+                  >
+                    <RadioGroup.Item value={key} className="mt-1 shrink-0" />
+                    <span>
+                      <span className="block text-sm font-medium">{c.agendas[key]}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {c.agendaLedes[key]}
+                      </span>
                     </span>
-                  </span>
-                </label>
-              ))}
+                  </label>
+                ))}
+              </RadioGroup>
             </fieldset>
             <label className="text-sm">
               <span className="block">{launch ? c.contextLaunch : c.context}</span>

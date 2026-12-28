@@ -1,7 +1,8 @@
+import { Table } from '@getloopscale/ui'
 import { Coins } from 'lucide-react'
 
 import type { UsageMonthView } from '../../shared/panel'
-import { Quiet, Surface, TABLE } from '../components/ui/Surface'
+import { Quiet, Surface } from '../components/ui/Surface'
 import { useCopy } from '../lib/copy'
 import { useResource } from '../lib/live'
 
@@ -27,39 +28,45 @@ export function UsageMonth({ month }: { month: string }) {
     { calls: 0, inputTokens: 0, outputTokens: 0, costUsd: 0, unpriced: 0 },
   )
   const row = (name: string, a: Totals) => (
-    <tr key={name} aria-label={name} className={TABLE.row}>
-      <td className={TABLE.td}>{name}</td>
-      <td className={TABLE.number}>{count(a.calls)}</td>
-      <td className={TABLE.number}>{count(a.inputTokens)}</td>
-      <td className={TABLE.number}>{count(a.outputTokens)}</td>
-      <td className={TABLE.number}>
+    <Table.Row key={name} aria-label={name}>
+      <Table.Cell>{name}</Table.Cell>
+      <Table.Cell align="right" numeric>
+        {count(a.calls)}
+      </Table.Cell>
+      <Table.Cell align="right" numeric>
+        {count(a.inputTokens)}
+      </Table.Cell>
+      <Table.Cell align="right" numeric>
+        {count(a.outputTokens)}
+      </Table.Cell>
+      <Table.Cell align="right" numeric>
         {usd(a.costUsd)}
         {a.unpriced > 0 ? (
           <span className="block text-[11px] text-muted-foreground">{u.unpriced(a.unpriced)}</span>
         ) : null}
-      </td>
-    </tr>
+      </Table.Cell>
+    </Table.Row>
   )
   return (
     <Surface title={u.heading} icon={Coins} lede={u.lede}>
       {view.error ? <Quiet>{view.error}</Quiet> : null}
       {view.data && agents.length === 0 ? <Quiet>{u.empty}</Quiet> : null}
       {agents.length > 0 ? (
-        <table aria-label={u.table(month)} className={TABLE.table}>
-          <thead className={TABLE.head}>
-            <tr>
-              <th className={TABLE.th}>{u.agent}</th>
-              <th className={`${TABLE.th} text-right`}>{u.calls}</th>
-              <th className={`${TABLE.th} text-right`}>{u.inputTokens}</th>
-              <th className={`${TABLE.th} text-right`}>{u.outputTokens}</th>
-              <th className={`${TABLE.th} text-right`}>{u.cost}</th>
-            </tr>
-          </thead>
-          <tbody>
+        <Table aria-label={u.table(month)}>
+          <Table.Header>
+            <Table.Row>
+              <Table.HeaderCell>{u.agent}</Table.HeaderCell>
+              <Table.HeaderCell align="right">{u.calls}</Table.HeaderCell>
+              <Table.HeaderCell align="right">{u.inputTokens}</Table.HeaderCell>
+              <Table.HeaderCell align="right">{u.outputTokens}</Table.HeaderCell>
+              <Table.HeaderCell align="right">{u.cost}</Table.HeaderCell>
+            </Table.Row>
+          </Table.Header>
+          <Table.Body>
             {agents.map((a) => row(a.agent, a))}
             {row(u.total, total)}
-          </tbody>
-        </table>
+          </Table.Body>
+        </Table>
       ) : null}
     </Surface>
   )

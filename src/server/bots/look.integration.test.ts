@@ -53,7 +53,7 @@ describe.skipIf(!url)('the face and the starting job the owner picks for a new b
     expect(bot).toMatchObject({
       handle: 'tally',
       name: 'Tally',
-      look: { shape: 'gauge', color: 'green' },
+      look: { shape: 'dome', color: 'green' },
     })
   })
 

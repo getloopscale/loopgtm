@@ -1,8 +1,8 @@
-import { Alert, Badge, Button } from '@getloopscale/ui'
+import { Alert, Badge, Button, Table } from '@getloopscale/ui'
 
 import type { GoogleStatus } from '../../shared/panel'
 import { PlatformMark } from '../components/ui/PlatformMark'
-import { Quiet, Surface, TABLE } from '../components/ui/Surface'
+import { Quiet, Surface } from '../components/ui/Surface'
 import { useCopy } from '../lib/copy'
 import { useResource } from '../lib/live'
 
@@ -52,28 +52,28 @@ export function GoogleConnection() {
         />
       ) : null}
       {data?.state === 'connected' ? (
-        <table aria-label={g.heading} className={TABLE.table}>
-          <tbody>
+        <Table aria-label={g.heading}>
+          <Table.Body>
             {PERMISSIONS.map((p) => (
-              <tr key={p} aria-label={g.permissions[p]} className={TABLE.row}>
-                <td className={TABLE.td}>
+              <Table.Row key={p} aria-label={g.permissions[p]}>
+                <Table.Cell>
                   <span className="flex items-center gap-3">
                     <PlatformMark platform={p} />
                     {g.permissions[p]}
                   </span>
-                </td>
-                <td className={`${TABLE.td} text-right`}>
+                </Table.Cell>
+                <Table.Cell align="right">
                   <Badge
                     variant={data.permissions[p] ? 'success' : 'destructive'}
                     className="whitespace-nowrap"
                   >
                     {data.permissions[p] ? g.granted : g.missing}
                   </Badge>
-                </td>
-              </tr>
+                </Table.Cell>
+              </Table.Row>
             ))}
-          </tbody>
-        </table>
+          </Table.Body>
+        </Table>
       ) : null}
     </Surface>
   )

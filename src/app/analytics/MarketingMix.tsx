@@ -1,10 +1,10 @@
-import { Alert, Badge, Button, Input } from '@getloopscale/ui'
+import { Alert, Badge, Button, Input, Table } from '@getloopscale/ui'
 import { Sigma } from 'lucide-react'
 import { useState } from 'react'
 
 import { simulate } from '../../shared/mmm'
 import type { MmmResultView, MmmView } from '../../shared/panel'
-import { Quiet, Stats, Surface, TABLE } from '../components/ui/Surface'
+import { Quiet, Stats, Surface } from '../components/ui/Surface'
 import { post } from '../lib/api'
 import { useCopy } from '../lib/copy'
 import { useResource } from '../lib/live'
@@ -120,39 +120,45 @@ function Result({ view, result }: { view: MmmView; result: MmmResultView }) {
         ]}
       />
       <div className="overflow-x-auto border-t border-border">
-        <table className={TABLE.table} aria-label={m.table}>
-          <thead className={TABLE.head}>
-            <tr>
-              <th className={TABLE.th}>{m.channelHead}</th>
-              <th className={`${TABLE.th} text-right`}>{m.contribution}</th>
-              <th className={`${TABLE.th} text-right`}>{m.range}</th>
-              <th className={`${TABLE.th} text-right`}>{m.share}</th>
-              <th className={`${TABLE.th} text-right`}>{m.carry}</th>
-              <th className={`${TABLE.th} text-right`}>{m.marginal}</th>
-            </tr>
-          </thead>
-          <tbody>
+        <Table aria-label={m.table}>
+          <Table.Header>
+            <Table.Row>
+              <Table.HeaderCell>{m.channelHead}</Table.HeaderCell>
+              <Table.HeaderCell align="right">{m.contribution}</Table.HeaderCell>
+              <Table.HeaderCell align="right">{m.range}</Table.HeaderCell>
+              <Table.HeaderCell align="right">{m.share}</Table.HeaderCell>
+              <Table.HeaderCell align="right">{m.carry}</Table.HeaderCell>
+              <Table.HeaderCell align="right">{m.marginal}</Table.HeaderCell>
+            </Table.Row>
+          </Table.Header>
+          <Table.Body>
             {result.channels.map((c) => (
-              <tr key={c.channel} className={TABLE.row}>
-                <td className={`${TABLE.td} min-w-48`}>
+              <Table.Row key={c.channel}>
+                <Table.Cell className="min-w-48">
                   <span className="font-medium">{c.channel}</span>
                   {c.neverPaused ? (
                     <span className="mt-0.5 block text-xs text-warning">{m.neverPaused}</span>
                   ) : null}
-                </td>
-                <td className={TABLE.number}>{one(c.contribution)}</td>
-                <td className={`${TABLE.number} whitespace-nowrap`}>
+                </Table.Cell>
+                <Table.Cell align="right" numeric>
+                  {one(c.contribution)}
+                </Table.Cell>
+                <Table.Cell align="right" numeric className="whitespace-nowrap">
                   {one(c.contributionLow)} – {one(c.contributionHigh)}
-                </td>
-                <td className={TABLE.number}>{percent(c.share)}</td>
-                <td className={TABLE.number}>{percent(c.decay)}</td>
-                <td className={`${TABLE.number} whitespace-nowrap`}>
+                </Table.Cell>
+                <Table.Cell align="right" numeric>
+                  {percent(c.share)}
+                </Table.Cell>
+                <Table.Cell align="right" numeric>
+                  {percent(c.decay)}
+                </Table.Cell>
+                <Table.Cell align="right" numeric className="whitespace-nowrap">
                   {m.perWeek(one(c.marginal))}
-                </td>
-              </tr>
+                </Table.Cell>
+              </Table.Row>
             ))}
-          </tbody>
-        </table>
+          </Table.Body>
+        </Table>
       </div>
       <Plan result={result} />
       <div className="border-t border-border">

@@ -3,7 +3,8 @@
  * own messages, the composer, and a rail with the numbers cited, the actions taking shape and the
  * cost. The page polls the meeting every few seconds while it runs.
  */
-import { Alert, Button, Textarea } from '@getloopscale/ui'
+import { Avatar, Alert, Button, Table, Textarea } from '@getloopscale/ui'
+import { BotFace } from 'loopzero-ui/bot-face'
 import { MetaLine } from 'loopzero-ui/meta-line'
 import { Check, ThumbsDown, ThumbsUp } from 'lucide-react'
 import {
@@ -27,9 +28,9 @@ import {
   type ThreadIdea,
   type ThreadItem,
 } from '../../shared/meetings'
-import { Mascot } from '../bots/Mascot'
+import { botFace } from '../../shared/bot-look'
 import { AnalyzedAnswerView, type CitedText } from '../components/AnalyzedAnswer'
-import { Quiet, Surface, TABLE } from '../components/ui/Surface'
+import { Quiet, Surface } from '../components/ui/Surface'
 import { post } from '../lib/api'
 import { useCopy } from '../lib/copy'
 import { dateTime } from '../lib/format'
@@ -198,22 +199,22 @@ function ActionsTable({
   const c = t.meetings
   return (
     <div className="overflow-x-auto">
-      <table aria-label={c.actions} className={TABLE.table}>
-        <thead className={TABLE.head}>
-          <tr>
-            <th className={TABLE.th}>{c.action}</th>
-            <th className={TABLE.th}>{c.owner}</th>
-            <th className={TABLE.th}>{c.measureHead}</th>
-            <th className={`${TABLE.th} text-right`}>{c.deadline}</th>
-            <th className={`${TABLE.th} text-right`}>{c.ice}</th>
-            <th className={`${TABLE.th} ${WIDE_ONLY}`}>{c.status}</th>
-            <th className={`${TABLE.th} ${WIDE_ONLY}`}>{c.tracked}</th>
-          </tr>
-        </thead>
-        <tbody>
+      <Table aria-label={c.actions}>
+        <Table.Header>
+          <Table.Row>
+            <Table.HeaderCell>{c.action}</Table.HeaderCell>
+            <Table.HeaderCell>{c.owner}</Table.HeaderCell>
+            <Table.HeaderCell>{c.measureHead}</Table.HeaderCell>
+            <Table.HeaderCell align="right">{c.deadline}</Table.HeaderCell>
+            <Table.HeaderCell align="right">{c.ice}</Table.HeaderCell>
+            <Table.HeaderCell className={WIDE_ONLY}>{c.status}</Table.HeaderCell>
+            <Table.HeaderCell className={WIDE_ONLY}>{c.tracked}</Table.HeaderCell>
+          </Table.Row>
+        </Table.Header>
+        <Table.Body>
           {actions.map((a) => (
-            <tr key={a.id} id={`action-${a.id}`} className={`${TABLE.row} align-top`}>
-              <td className={`${TABLE.td} min-w-56`}>
+            <Table.Row key={a.id} id={`action-${a.id}`} className="align-top">
+              <Table.Cell className="min-w-56">
                 <span className="block font-medium">{a.title}</span>
                 <span className="block text-xs text-muted-foreground">{a.metricLabel}</span>
                 {/* On a phone the last columns are off the screen, so the row says it here. */}
@@ -221,23 +222,27 @@ function ActionsTable({
                   <Status action={a} actionPath={actionPath} onFiled={onFiled} />
                   <Tracked action={a} />
                 </div>
-              </td>
-              <td className={`${TABLE.td} font-mono text-xs`}>@{a.owner}</td>
-              <td className={`${TABLE.td} whitespace-nowrap font-mono tabular-nums`}>
+              </Table.Cell>
+              <Table.Cell className="font-mono text-xs">@{a.owner}</Table.Cell>
+              <Table.Cell numeric className="whitespace-nowrap">
                 {c.measure(a.baselineText, a.targetText)}
-              </td>
-              <td className={TABLE.number}>{a.deadlineDays}</td>
-              <td className={TABLE.number}>{a.ice.toFixed(1)}</td>
-              <td className={`${TABLE.td} ${WIDE_ONLY}`}>
+              </Table.Cell>
+              <Table.Cell align="right" numeric>
+                {a.deadlineDays}
+              </Table.Cell>
+              <Table.Cell align="right" numeric>
+                {a.ice.toFixed(1)}
+              </Table.Cell>
+              <Table.Cell className={WIDE_ONLY}>
                 <Status action={a} actionPath={actionPath} onFiled={onFiled} />
-              </td>
-              <td className={`${TABLE.td} min-w-36 ${WIDE_ONLY}`}>
+              </Table.Cell>
+              <Table.Cell className={`min-w-36 ${WIDE_ONLY}`}>
                 <Tracked action={a} />
-              </td>
-            </tr>
+              </Table.Cell>
+            </Table.Row>
           ))}
-        </tbody>
-      </table>
+        </Table.Body>
+      </Table>
     </div>
   )
 }
@@ -247,33 +252,35 @@ function PackTable({ view }: { view: MeetingView }) {
   const c = t.meetings
   return (
     <div className="overflow-x-auto">
-      <table aria-label={c.pack} className={TABLE.table}>
-        <thead className={TABLE.head}>
-          <tr>
-            <th className={TABLE.th}>{c.fact}</th>
-            <th className={`${TABLE.th} text-right`}>{c.value}</th>
-            <th className={TABLE.th}>{c.period}</th>
-            <th className={TABLE.th}>{c.source}</th>
-          </tr>
-        </thead>
-        <tbody>
+      <Table aria-label={c.pack}>
+        <Table.Header>
+          <Table.Row>
+            <Table.HeaderCell>{c.fact}</Table.HeaderCell>
+            <Table.HeaderCell align="right">{c.value}</Table.HeaderCell>
+            <Table.HeaderCell>{c.period}</Table.HeaderCell>
+            <Table.HeaderCell>{c.source}</Table.HeaderCell>
+          </Table.Row>
+        </Table.Header>
+        <Table.Body>
           {view.pack.facts.map((f) => (
-            <tr key={f.id} className={TABLE.row}>
-              <td className={TABLE.td}>
+            <Table.Row key={f.id}>
+              <Table.Cell>
                 <span className="block">{f.label}</span>
                 <span className="block font-mono text-[11px] text-muted-foreground">
                   <MetaLine items={[f.id, f.trackable && c.trackable, f.stale && c.stale]} />
                 </span>
-              </td>
-              <td className={TABLE.number}>{f.text}</td>
-              <td className={`${TABLE.td} whitespace-nowrap font-mono text-xs`}>
+              </Table.Cell>
+              <Table.Cell align="right" numeric>
+                {f.text}
+              </Table.Cell>
+              <Table.Cell className="whitespace-nowrap font-mono text-xs">
                 {f.periodFrom === f.periodTo ? f.periodTo : `${f.periodFrom} – ${f.periodTo}`}
-              </td>
-              <td className={`${TABLE.td} text-xs`}>{f.source}</td>
-            </tr>
+              </Table.Cell>
+              <Table.Cell className="text-xs">{f.source}</Table.Cell>
+            </Table.Row>
           ))}
-        </tbody>
-      </table>
+        </Table.Body>
+      </Table>
     </div>
   )
 }
@@ -329,20 +336,25 @@ function Cited({ text, view }: { text: CitedView; view: MeetingView }) {
   )
 }
 
-const FACES = ['bg-[#2c5e99]', 'bg-[#556b00]', 'bg-[#c2602b]', 'bg-[#7a4fb0]']
-
 function Face({ handle, view, small }: { handle: string; view: MeetingView; small?: boolean }) {
   const seat = view.participants.findIndex((p) => p.handle === handle)
   const name = view.participants[seat]?.name ?? handle
   const face = view.participants[seat]?.face
-  if (face) return <Mascot bot={face} size={small ? 20 : 32} still className="shrink-0" />
+  if (face)
+    return (
+      <BotFace
+        look={botFace(face)}
+        seed={face.handle}
+        size={small ? 20 : 32}
+        still
+        className="shrink-0"
+      />
+    )
+  // The bot is gone, so its face is too: its first letter stands for it.
   return (
-    <span
-      aria-hidden
-      className={`grid shrink-0 place-items-center rounded-full font-bold text-white ${FACES[seat % FACES.length] ?? FACES[0]} ${small ? 'size-5 text-[10px]' : 'size-8 text-xs'}`}
-    >
-      {name.slice(0, 1).toUpperCase()}
-    </span>
+    <Avatar aria-hidden className={small ? 'size-5 text-[10px]' : 'size-8 text-xs'}>
+      <Avatar.Fallback delayMs={undefined}>{name.slice(0, 1).toUpperCase()}</Avatar.Fallback>
+    </Avatar>
   )
 }
 
@@ -781,29 +793,31 @@ function Composer({
       <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         {live.questionsLeft > 0
           ? view.participants.map((p) => (
-              <button
+              <Button
+                variant="secondary"
+                size="sm"
                 key={p.handle}
                 type="button"
                 onClick={() =>
                   setText((now) => `${now}${now && !now.endsWith(' ') ? ' ' : ''}@${p.handle} `)
                 }
-                className="rounded-full border border-dashed border-border px-2 py-0.5 hover:border-primary"
               >
                 {c.askChip(p.handle)}
-              </button>
+              </Button>
             ))
           : null}
         {live.endRequested ? (
           <span>{c.endRequested}</span>
         ) : (
-          <button
+          <Button
+            variant="secondary"
+            size="sm"
             type="button"
             disabled={busy !== null}
             onClick={() => act('end', `${base}/end`)}
-            className="rounded-full border border-dashed border-border px-2 py-0.5 hover:border-destructive"
           >
             {busy === 'end' ? c.ending : c.endNow}
-          </button>
+          </Button>
         )}
         <span role="status">
           {blocked ? c.noQuestionsLeft : c.questionsLeft(live.questionsLeft, live.questionsMax)}

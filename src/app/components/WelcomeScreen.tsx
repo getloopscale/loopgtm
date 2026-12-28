@@ -1,3 +1,4 @@
+import { Button } from '@getloopscale/ui'
 import { type ReactNode } from 'react'
 
 import { STARTERS, WELCOME_HEADLINE } from '../lib/constants'
@@ -23,10 +24,11 @@ export function WelcomeScreen({
       <ul className="grid gap-2 sm:grid-cols-2">
         {STARTERS.map(({ id, title, prompt, icon: Icon }) => (
           <li key={id}>
-            <button
+            <Button
               type="button"
+              variant="secondary"
               onClick={() => onStarter(prompt)}
-              className="flex h-full min-h-11 w-full items-start gap-3 rounded-xl border border-border/60 px-4 py-3 text-left transition-colors hover:border-border hover:bg-muted/50"
+              className="h-full min-h-11 w-full items-start justify-start gap-3 px-4 py-3 text-left whitespace-normal"
             >
               <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
               <span className="flex min-w-0 flex-col gap-0.5">
@@ -35,7 +37,7 @@ export function WelcomeScreen({
                   {prompt}
                 </span>
               </span>
-            </button>
+            </Button>
           </li>
         ))}
       </ul>

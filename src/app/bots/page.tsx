@@ -1,4 +1,5 @@
-import { Alert, Badge, Button } from '@getloopscale/ui'
+import { Alert, Badge, Button, Textarea } from '@getloopscale/ui'
+import { BotFace, type BotFaceMood } from 'loopzero-ui/bot-face'
 import { MetaLine } from 'loopzero-ui/meta-line'
 import {
   CalendarClock,
@@ -24,6 +25,7 @@ import type {
   ProjectView,
 } from '../../shared/panel'
 import { isAnalyst } from '../../shared/analysis'
+import { botFace } from '../../shared/bot-look'
 import { splitChoices } from '../../shared/choices'
 import { WEEKLY_REPORT_SCHEDULE } from '../../shared/report'
 import { addressedBot } from '../../shared/handles'
@@ -43,10 +45,8 @@ import {
   type Preset,
   type PresetKind,
 } from '../lib/schedule'
-import { BotComputer, ComputerControls, ComputerScreen, screenOn, useComputer } from './BotComputer'
+import { BotComputer, BotScreen, screenOn, useComputer } from './BotComputer'
 import { BotProfile } from './BotProfile'
-import { Mascot, type MascotMood } from './Mascot'
-import { mascotLook } from './mascot-look'
 import { NewBotDialog } from './NewBotDialog'
 import { TeamRulesDialog } from './TeamRulesDialog'
 
@@ -93,7 +93,7 @@ export function TeamMember({
   const preview = last
     ? `${last.role === 'owner' ? `${c.you}: ` : ''}${previewOf(last.text)}`
     : bot.role
-  const mood: MascotMood = !bot.enabled ? 'asleep' : working ? 'thinking' : 'idle'
+  const mood: BotFaceMood = !bot.enabled ? 'asleep' : working ? 'thinking' : 'idle'
   return (
     <li>
       <button
@@ -102,7 +102,7 @@ export function TeamMember({
         aria-current={open ? 'true' : undefined}
         className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left ${open ? 'bg-muted' : 'hover:bg-muted/60'}`}
       >
-        <Mascot bot={bot} size={44} mood={mood} className="shrink-0" />
+        <BotFace look={botFace(bot)} seed={bot.handle} size={44} mood={mood} className="shrink-0" />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex items-center gap-1.5">
             <span className="font-medium">{bot.name}</span>
@@ -414,7 +414,7 @@ function Conversation({
           : m,
       )
     : shown
-  const mood: MascotMood = !bot.enabled
+  const mood: BotFaceMood = !bot.enabled
     ? 'asleep'
     : busy || working
       ? 'thinking'
@@ -426,8 +426,6 @@ function Conversation({
             ? 'listening'
             : 'idle'
   const teammate = (handle: string) => team.find((b) => b.handle === handle)
-  const ink = mascotLook(bot).color
-  const ownBubble = { background: ink, color: '#0E0E10' }
   // The answers the newest message offers, once it is written out and while nobody is waiting.
   const newest = visible.at(-1)
   const offered =
@@ -455,18 +453,24 @@ function Conversation({
                 {m.fromHandle ? (
                   <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                     {teammate(m.fromHandle) ? (
-                      <Mascot bot={teammate(m.fromHandle)!} size={18} still />
+                      <BotFace look={botFace(teammate(m.fromHandle)!)} size={18} still />
                     ) : null}
                     {c.from(m.fromHandle)}
                   </span>
                 ) : null}
-                <div className="rounded-2xl px-3.5 py-2 whitespace-pre-wrap" style={ownBubble}>
+                <div className="rounded-2xl bg-foreground px-3.5 py-2 whitespace-pre-wrap text-background">
                   {m.text}
                 </div>
               </div>
             ) : (
               <div key={m.id} className="flex max-w-[92%] items-start gap-2.5">
-                <Mascot bot={bot} size={28} still className="mt-0.5 shrink-0" />
+                <BotFace
+                  look={botFace(bot)}
+                  seed={bot.handle}
+                  size={28}
+                  still
+                  className="mt-0.5 shrink-0"
+                />
                 <div className="min-w-0 flex-1">
                   {m.analyzed ? (
                     <AnalyzedAnswer
@@ -488,49 +492,59 @@ function Conversation({
               className="flex flex-col items-start gap-1.5 pl-[2.375rem]"
             >
               {offered.map((choice, i) => (
-                <button
+                <Button
                   key={choice}
                   type="button"
+                  variant="secondary"
                   onClick={() => answer(choice)}
-                  className="flex max-w-full items-start gap-2 rounded-xl border border-border bg-background px-3 py-1.5 text-left text-sm hover:bg-muted"
+                  className="h-auto max-w-full items-start justify-start py-1.5 text-left whitespace-normal"
                 >
                   <span
                     aria-hidden
-                    className="font-mono text-xs leading-5 font-semibold"
-                    style={{ color: ink }}
+                    className="font-mono text-xs leading-5 font-semibold text-primary"
                   >
                     {String.fromCharCode(65 + i)}
                   </span>
                   <span>{choice}</span>
-                </button>
+                </Button>
               ))}
-              <button
+              <Button
                 type="button"
+                variant="ghost"
                 onClick={() => composer.current?.focus()}
-                className="rounded-xl px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted"
+                className="text-muted-foreground"
               >
                 {c.somethingElse}
-              </button>
+              </Button>
             </div>
           ) : null}
           {greeting ? (
             <div className="flex items-center gap-2.5">
-              <Mascot bot={bot} size={28} mood="thinking" className="shrink-0" />
+              <BotFace
+                look={botFace(bot)}
+                seed={bot.handle}
+                size={28}
+                mood="thinking"
+                className="shrink-0"
+              />
               <Quiet role="status">{c.thinking(bot.name)}</Quiet>
             </div>
           ) : null}
           {pending ? (
             <>
               {messages.length > pendingAt ? null : (
-                <div
-                  className="max-w-[80%] self-end rounded-2xl px-3.5 py-2 whitespace-pre-wrap"
-                  style={ownBubble}
-                >
+                <div className="max-w-[80%] self-end rounded-2xl bg-foreground px-3.5 py-2 whitespace-pre-wrap text-background">
                   {pending}
                 </div>
               )}
               <div className="flex items-center gap-2.5">
-                <Mascot bot={bot} size={28} mood="thinking" className="shrink-0" />
+                <BotFace
+                  look={botFace(bot)}
+                  seed={bot.handle}
+                  size={28}
+                  mood="thinking"
+                  className="shrink-0"
+                />
                 <Quiet role="status">{c.thinking(bot.name)}</Quiet>
               </div>
             </>
@@ -548,11 +562,8 @@ function Conversation({
             {c.connectionDropped}
           </p>
         ) : null}
-        <form
-          onSubmit={send}
-          className="flex items-end gap-2 rounded-2xl border border-border bg-background p-1.5 pl-3"
-        >
-          <textarea
+        <form onSubmit={send} className="flex items-end gap-2">
+          <Textarea
             ref={composer}
             aria-label={c.message(bot.name)}
             placeholder={c.composer(bot.name)}
@@ -563,15 +574,9 @@ function Conversation({
             }}
             rows={2}
             disabled={!bot.enabled}
-            className="min-h-10 flex-1 resize-none bg-transparent py-1.5 text-sm outline-none"
+            className="min-h-10 min-w-0 flex-1 resize-none"
           />
-          <Button
-            type="submit"
-            size="sm"
-            disabled={busy || !bot.enabled}
-            aria-label={c.send}
-            className="rounded-full"
-          >
+          <Button type="submit" size="icon" disabled={busy || !bot.enabled} aria-label={c.send}>
             <Send aria-hidden className="size-4" />
           </Button>
         </form>
@@ -611,14 +616,11 @@ function Conversation({
       className="fixed inset-0 z-[100] flex flex-col bg-background text-foreground"
     >
       <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-border px-4 py-2">
-        <Mascot bot={bot} size={36} mood={mood} className="shrink-0" />
-        <p className="flex items-baseline gap-2">
+        <BotFace look={botFace(bot)} seed={bot.handle} size={36} mood={mood} className="shrink-0" />
+        <p className="mr-auto flex items-baseline gap-2">
           <span className="font-semibold">{bot.name}</span>
           <span className="font-mono text-xs text-muted-foreground">@{bot.handle}</span>
         </p>
-        <div className="min-w-0 flex-1">
-          <ComputerControls computer={computer} bot={bot} onReleased={continueAfterRelease} />
-        </div>
         <Button
           size="icon"
           variant="ghost"
@@ -634,7 +636,12 @@ function Conversation({
           {computer.resource.signedOut ? (
             <Quiet>{c.computerOwnerOnly}</Quiet>
           ) : (
-            <ComputerScreen view={computer.resource.data} bot={bot} className="h-full flex-1" />
+            <BotScreen
+              computer={computer}
+              bot={bot}
+              whenOff={c.computerScreenOff(bot.name)}
+              onReleased={continueAfterRelease}
+            />
           )}
         </div>
         <div className="flex min-h-0 flex-1 flex-col border-t border-border lg:order-1 lg:w-[26rem] lg:flex-none lg:border-t-0 lg:border-r">
@@ -659,8 +666,9 @@ function Conversation({
               <ChevronLeft aria-hidden className="size-4" />
             </Button>
           ) : null}
-          <Mascot
-            bot={bot}
+          <BotFace
+            look={botFace(bot)}
+            seed={bot.handle}
             size={onBack ? 44 : 60}
             mood={mood}
             followPointer
@@ -908,13 +916,12 @@ function Routines({ base, bot }: { base: string; bot: BotView }) {
         ) : null}
         <label className="block space-y-1 text-sm">
           <span className="text-muted-foreground">{c.instruction}</span>
-          <textarea
+          <Textarea
             value={instruction}
             onChange={(e) => setInstruction(e.target.value)}
             rows={2}
             maxLength={2000}
             aria-describedby={`${id}-hint`}
-            className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
           />
         </label>
         <p id={`${id}-hint`} className="text-xs text-muted-foreground">

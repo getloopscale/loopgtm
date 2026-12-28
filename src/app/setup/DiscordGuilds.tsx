@@ -1,9 +1,9 @@
-import { Button } from '@getloopscale/ui'
+import { Button, Table } from '@getloopscale/ui'
 import { useEffect, useRef, useState } from 'react'
 
 import type { DiscordGuildsView, ProjectView } from '../../shared/panel'
 import { PlatformMark } from '../components/ui/PlatformMark'
-import { Quiet, Surface, TABLE } from '../components/ui/Surface'
+import { Quiet, Surface } from '../components/ui/Surface'
 import { del, patch } from '../lib/api'
 import { useCopy } from '../lib/copy'
 import { dateTime } from '../lib/format'
@@ -87,22 +87,22 @@ export function DiscordGuilds({ project }: { project: ProjectView }) {
         {data && !data.configured ? <Quiet>{c.notConfigured}</Quiet> : null}
         {data?.configured && data.guilds.length === 0 ? <Quiet>{c.empty}</Quiet> : null}
         {data && data.guilds.length > 0 ? (
-          <table aria-label={c.table} className={TABLE.table}>
-            <thead className={TABLE.head}>
-              <tr>
-                <th className={TABLE.th}>{c.server}</th>
-                <th className={TABLE.th}>{c.answersIn}</th>
-                <th className={TABLE.th}>{c.connected}</th>
-                <th className={TABLE.th}>
+          <Table aria-label={c.table}>
+            <Table.Header>
+              <Table.Row>
+                <Table.HeaderCell>{c.server}</Table.HeaderCell>
+                <Table.HeaderCell>{c.answersIn}</Table.HeaderCell>
+                <Table.HeaderCell>{c.connected}</Table.HeaderCell>
+                <Table.HeaderCell>
                   <span className="sr-only">{c.actions}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
+                </Table.HeaderCell>
+              </Table.Row>
+            </Table.Header>
+            <Table.Body>
               {data.guilds.map((g) => (
-                <tr key={g.guildId} aria-label={g.name} className={TABLE.row}>
-                  <td className={TABLE.td}>{g.name}</td>
-                  <td className={TABLE.td}>
+                <Table.Row key={g.guildId} aria-label={g.name}>
+                  <Table.Cell>{g.name}</Table.Cell>
+                  <Table.Cell>
                     <AnswerChannel
                       value={g.answerChannelId}
                       place={g.name}
@@ -113,9 +113,9 @@ export function DiscordGuilds({ project }: { project: ProjectView }) {
                         await view.reload()
                       }}
                     />
-                  </td>
-                  <td className={TABLE.td}>{dateTime(g.installedAt, language)}</td>
-                  <td className={`${TABLE.td} text-right`}>
+                  </Table.Cell>
+                  <Table.Cell>{dateTime(g.installedAt, language)}</Table.Cell>
+                  <Table.Cell align="right">
                     {asking === g.guildId ? (
                       <span
                         role="group"
@@ -151,11 +151,11 @@ export function DiscordGuilds({ project }: { project: ProjectView }) {
                         {c.disconnect}
                       </Button>
                     )}
-                  </td>
-                </tr>
+                  </Table.Cell>
+                </Table.Row>
               ))}
-            </tbody>
-          </table>
+            </Table.Body>
+          </Table>
         ) : null}
         {data?.configured ? (
           <div className="space-y-3">

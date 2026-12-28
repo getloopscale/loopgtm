@@ -1,3 +1,4 @@
+import { NativeSelect } from 'loopzero-ui/native-select'
 import { Button, Input } from '@getloopscale/ui'
 import { useState, type FormEvent } from 'react'
 
@@ -16,9 +17,6 @@ type ReachableView = {
   truncated: boolean
   repos: { owner: string; name: string; defaultBranch: string; private: boolean }[]
 }
-
-const SELECT =
-  'h-8 rounded-md border border-border bg-background px-2 text-sm text-foreground disabled:opacity-50'
 
 /**
  * The GitHub repository a project's articles and code fixes go to as pull requests, reached through
@@ -98,12 +96,12 @@ export function SiteRepository({ project }: { project: ProjectView }) {
       {reachable.data && !reachable.data.configured ? <Quiet>{c.noApp}</Quiet> : null}
       {reachable.data?.configured ? (
         <form onSubmit={submit} className="flex flex-wrap items-center gap-2">
-          <select
+          <NativeSelect
             aria-label={c.pick}
             value={picked}
             disabled={busy}
             onChange={(e) => pick(e.target.value)}
-            className={SELECT}
+            className="w-auto"
           >
             <option value="">{repos.length ? c.choose : c.noneReachable}</option>
             {repos.map((r) => (
@@ -111,7 +109,7 @@ export function SiteRepository({ project }: { project: ProjectView }) {
                 {`${r.owner}/${r.name}`}
               </option>
             ))}
-          </select>
+          </NativeSelect>
           <Input
             aria-label={c.base}
             placeholder={c.base}

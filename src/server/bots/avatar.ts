@@ -3,74 +3,58 @@
  * message (Slack's `icon_url`). The address names the face, not the bot, so it reveals nothing and
  * never changes: a new face is a new address, which also makes Slack drop its cached copy.
  */
+import { botFaceSvg, type BotFaceLook } from 'loopzero-ui/bot-face'
 import sharp from 'sharp'
 
-import {
-  BOT_COLOR_NAMES,
-  BOT_COLORS,
-  BOT_SHAPES,
-  mascotLook,
-  type BotColor,
-  type BotLook,
-  type BotShape,
-} from '../../shared/bot-look'
-import { MASCOT_SHAPES } from '../../shared/mascot-shapes'
-
-/** The parts of a face the picture needs. */
-export type AvatarFace = { shape: BotShape; color: BotColor; accessory: boolean }
+import { botFace, botLookSchema, type BotLook } from '../../shared/bot-look'
 
 /** The background behind the face: Slack crops the picture to a rounded square. */
 const BACKGROUND = '#F4F4F6'
-const EYE = '#141416'
 const SIZE = 256
 
-/** The path of a bot's face, such as `/api/avatars/quill-violet-1.png`. */
+/** The parts of a face that its address names only when the face has them, in this order. */
+const EXTRAS = ['eyes', 'hair', 'hairColor', 'headwear', 'item', 'finish'] as const
+
+/** The path of a bot's face, such as `/api/avatars/drop-violet-1.png` or `...-1-hair.wave.png`. */
 export function avatarPath(bot: {
   handle: string
   stage: string
   preset: boolean
   look?: BotLook | null
 }): string {
-  const look = mascotLook(bot)
-  return `/api/avatars/${look.shape}-${look.colorName}-${look.accessory ? 1 : 0}.png`
+  const look = botFace(bot)
+  const extras = EXTRAS.flatMap((part) => (look[part] ? [`-${part}.${look[part]}`] : []))
+  return `/api/avatars/${look.shape}-${look.color}-${look.accessory === false ? 0 : 1}${extras.join('')}.png`
 }
 
-const isShape = (name: string): name is BotShape => BOT_SHAPES.some((s) => s === name)
-const isColor = (name: string): name is BotColor => BOT_COLOR_NAMES.some((c) => c === name)
-
-/** Reads the file name of {@link avatarPath}; null for anything else. */
-export function readAvatarFile(file: string): AvatarFace | null {
-  const match = /^([a-z]+)-([a-z]+)-([01])\.png$/.exec(file)
+/**
+ * Reads the file name of {@link avatarPath}; null for anything else. Messages already in Slack ask
+ * for a face by the old name of its shape, such as `quill-violet-1.png`.
+ */
+export function readAvatarFile(file: string): BotFaceLook | null {
+  const match = /^([a-z]+)-([a-z]+)-([01])((?:-[a-zA-Z]+\.[a-zA-Z]+)*)\.png$/.exec(file)
   if (!match) return null
-  const [, shape = '', color = '', accessory] = match
-  if (!isShape(shape) || !isColor(color)) return null
-  return { shape, color, accessory: accessory === '1' }
+  const [, shape, color, accessory, extras = ''] = match
+  const parts = extras
+    .split('-')
+    .filter(Boolean)
+    .map((part) => part.split('.'))
+  if (parts.some(([part]) => !EXTRAS.some((known) => known === part))) return null
+  const look = botLookSchema.safeParse({
+    ...Object.fromEntries(parts),
+    shape,
+    color,
+    accessory: accessory === '1',
+  })
+  return look.success ? look.data : null
 }
 
-/** The face as the app draws it at rest (`<Mascot still />`), on its background. */
-export function avatarSvg(face: AvatarFace): string {
-  const shape = MASCOT_SHAPES[face.shape]
-  const { color, line } = BOT_COLORS[face.color]
-  const y = shape.eyeY
-  const eye = (x: number) => `M${x - 3.8} ${y}a3.8 4.8 0 1 0 7.6 0a3.8 4.8 0 1 0 -7.6 0Z`
-  const shine = (x: number) => `M${x - 0.4} ${y - 2}a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0Z`
-  const parts = [
-    `<rect x="-4" y="-8" width="72" height="72" fill="${BACKGROUND}"/>`,
-    `<path d="${shape.body}" fill="${color}" stroke="${color}" stroke-width="4" stroke-linejoin="round"/>`,
-    face.accessory && shape.crest
-      ? `<path d="${shape.crest}" fill="${color}" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>`
-      : '',
-    face.accessory && shape.accent
-      ? `<path d="${shape.accent}" fill="none" stroke="${line}" stroke-width="3" stroke-linecap="round"/>`
-      : '',
-    `<path d="${eye(25)} ${eye(39)}" fill="${EYE}"/>`,
-    `<path d="${shine(25.6)} ${shine(39.6)}" fill="#FFFFFF"/>`,
-    `<path d="M28.5 ${y + 7}q3.5 3 7 0" fill="none" stroke="${EYE}" stroke-width="2.4" stroke-linecap="round"/>`,
-  ]
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -8 72 72" width="${SIZE}" height="${SIZE}">${parts.join('')}</svg>`
+/** The face at rest, on its background. */
+export function avatarSvg(face: BotFaceLook): string {
+  return botFaceSvg(face, { size: SIZE, background: BACKGROUND })
 }
 
-export async function avatarPng(face: AvatarFace): Promise<Uint8Array> {
+export async function avatarPng(face: BotFaceLook): Promise<Uint8Array> {
   return new Uint8Array(
     await sharp(Buffer.from(avatarSvg(face)))
       .png()
