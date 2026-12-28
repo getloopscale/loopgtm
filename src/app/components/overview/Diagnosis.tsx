@@ -1,6 +1,12 @@
 import { Button } from '@getloopscale/ui'
 import { MetaLine } from 'loopzero-ui/meta-line'
-import { CircleAlert, CircleCheck, LoaderCircle, OctagonAlert, type LucideIcon } from 'lucide-react'
+import {
+  CircleCheck,
+  LoaderCircle,
+  type LucideIcon,
+  OctagonAlert,
+  TriangleAlert,
+} from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 
@@ -100,7 +106,7 @@ const SOCIAL_NAMES: Record<SocialPlatform, string> = {
 
 const LEVEL: Record<OverviewDiagnosis['level'], { icon: LucideIcon; className: string }> = {
   good: { icon: CircleCheck, className: 'bg-success/10 text-success' },
-  attention: { icon: CircleAlert, className: 'bg-warning/10 text-warning' },
+  attention: { icon: TriangleAlert, className: 'bg-warning/10 text-warning' },
   critical: { icon: OctagonAlert, className: 'bg-destructive/10 text-destructive' },
 }
 
