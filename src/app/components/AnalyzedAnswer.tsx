@@ -1,4 +1,4 @@
-import { Alert, Button, Table } from '@getloopscale/ui'
+import { Alert, Badge, Button, Table } from '@getloopscale/ui'
 import { MetaLine } from 'loopzero-ui/meta-line'
 import { Download, X } from 'lucide-react'
 import { useTheme } from 'loopzero-ui'
@@ -365,12 +365,9 @@ export function AnalyzedAnswerView({ answer }: { answer: CitedText }) {
     <div className="flex min-w-0 flex-col gap-3">
       {sample ? (
         // Stated by the panel, not left to the bot's wording: a demo must never pass for a reading.
-        <p
-          title={t.answer.sampleHint}
-          className="w-fit rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300"
-        >
+        <Badge variant="warning" title={t.answer.sampleHint} className="self-start">
           {t.answer.sample}
-        </p>
+        </Badge>
       ) : null}
       {answer.parts.map((part, i) =>
         part.kind === 'text' ? (

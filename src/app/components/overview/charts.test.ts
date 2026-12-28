@@ -69,4 +69,14 @@ describe('the publications chart', () => {
       ['LinkedIn', [zero, zero], 'published', SERIES.dark[2]],
     ])
   })
+
+  it('keeps the bar of a channel past the three while the pointer is over it', () => {
+    const option = publicationsOption({
+      weeks: [{ week: '2026-11-30', counts: { reddit: 2 } }],
+      channels: [{ key: 'reddit', name: 'Reddit' }],
+      text,
+    })
+    const [reddit] = option.series
+    expect(reddit!.emphasis.itemStyle.color).toBe(reddit!.itemStyle.color)
+  })
 })
