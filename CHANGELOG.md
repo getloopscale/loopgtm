@@ -8,6 +8,8 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.85.0] - 2026-12-28
+
 ### Changed
 
 - The screens use `loopzero-ui` 0.17 and `@getloopscale/ui` 0.41: panels, fields and buttons share one outline color, one corner per role and one inner spacing, and cards have no shadow.
