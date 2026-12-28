@@ -1,4 +1,5 @@
-import { codexFetch, CODEX_BASE_URL } from '../models/codex-fetch'
+import { CHATGPT_CODEX_BASE_URL, codexFetch } from 'loopzero-sdk/auth'
+
 import type { EngineAnswer } from './analyze'
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>
@@ -31,14 +32,19 @@ async function failed(engine: string, res: Response): Promise<never> {
 
 /** ChatGPT with web search, on the owner's subscription. */
 export function chatgptEngine(opts: { model: string; fetch?: Fetch }): AnswerEngine {
-  const fetch = opts.fetch ?? ((url, init) => codexFetch(url, init))
+  const fetch = opts.fetch ?? codexFetch()
   return {
     name: 'chatgpt',
     label: 'ChatGPT',
     async ask(prompt, signal) {
-      const res = await fetch(`${CODEX_BASE_URL}/responses`, {
+      const res = await fetch(`${CHATGPT_CODEX_BASE_URL}/responses`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'text/event-stream' },
+        headers: {
+          'content-type': 'application/json',
+          accept: 'text/event-stream',
+          // `codexFetch` signs the request; the client's name is the caller's to send.
+          originator: 'loopzero',
+        },
         body: JSON.stringify({
           model: opts.model,
           instructions: 'Answer the question. Search the web and cite your sources.',

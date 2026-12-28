@@ -17,6 +17,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 - LoopGTM runs on LoopZero 0.22 and needs Node 22.19 or newer. It was 22.12.
 - An answer of the CMO chat that a crash or a deploy cuts off is continued when the app starts again.
 
+### Fixed
+
+- GEO tracking renews the ChatGPT sign-in when OpenAI refuses it before it expires, and asks again.
+
 ## [0.85.1] - 2026-12-28
 
 ### Changed
