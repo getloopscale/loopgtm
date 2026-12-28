@@ -1,3 +1,4 @@
+import { NativeSelect } from 'loopzero-ui/native-select'
 import { Alert, Badge, Button, Input } from '@getloopscale/ui'
 import { MetaLine } from 'loopzero-ui/meta-line'
 import {
@@ -64,9 +65,6 @@ const BADGE: Record<
 }
 
 const FORMAT = { woff2: 'woff2', ttf: 'truetype', otf: 'opentype' } as const
-
-const SELECT =
-  'h-8 rounded-md border border-border bg-background px-2 text-sm text-foreground disabled:opacity-50'
 
 const LICENCES: Font['licence'][] = ['OFL-1.1', 'Apache-2.0', 'owner-confirmed', 'unknown']
 
@@ -195,30 +193,30 @@ function FontUpload({ kit, target }: { kit: BrandKit; target: UploadTarget }) {
       </label>
       <label className="text-sm">
         <span className="block">{t.brand.fontStyle}</span>
-        <select
+        <NativeSelect
           aria-label={t.brand.fontStyle}
           value={style}
           onChange={(e) => setStyle(e.target.value === 'italic' ? 'italic' : 'normal')}
-          className={`${SELECT} mt-1`}
+          className="mt-1"
         >
           <option value="normal">{t.brand.fontStyles.normal}</option>
           <option value="italic">{t.brand.fontStyles.italic}</option>
-        </select>
+        </NativeSelect>
       </label>
       <label className="text-sm">
         <span className="block">{t.brand.licence}</span>
-        <select
+        <NativeSelect
           aria-label={t.brand.licence}
           value={licence}
           onChange={(e) => setLicence(LICENCES.find((l) => l === e.target.value) ?? 'unknown')}
-          className={`${SELECT} mt-1`}
+          className="mt-1"
         >
           {LICENCES.map((l) => (
             <option key={l} value={l}>
               {t.brand.licences[l]}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </label>
       <UploadFooter busy={upload.busy} error={upload.error} help={t.brand.fontUploadHelp} />
     </form>
@@ -255,15 +253,15 @@ function LogoUpload({ target }: { target: UploadTarget }) {
       <FileField key={inputKey} accept=".svg,.png,.webp" onFile={setFile} />
       <label className="text-sm">
         <span className="block">{t.brand.logoMode}</span>
-        <select
+        <NativeSelect
           aria-label={t.brand.logoMode}
           value={mode}
           onChange={(e) => setMode(e.target.value === 'onDark' ? 'onDark' : 'onLight')}
-          className={`${SELECT} mt-1`}
+          className="mt-1"
         >
           <option value="onLight">{t.brand.logoModes.onLight}</option>
           <option value="onDark">{t.brand.logoModes.onDark}</option>
-        </select>
+        </NativeSelect>
       </label>
       <UploadFooter busy={upload.busy} error={upload.error} help={t.brand.logoUploadHelp} />
     </form>

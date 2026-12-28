@@ -1,4 +1,5 @@
-import { Button, Input } from '@getloopscale/ui'
+import { NativeSelect } from 'loopzero-ui/native-select'
+import { Button, Checkbox, Input } from '@getloopscale/ui'
 import { Download, Film, Image as ImageIcon, Mic, MonitorSmartphone } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 
@@ -201,9 +202,6 @@ function AppToFilm({ base }: { base: string }) {
   )
 }
 
-const SELECT =
-  'h-8 rounded-md border border-border bg-background px-2 text-sm text-foreground disabled:opacity-50'
-
 type VideoVoiceState = {
   voice: VideoVoice
   voices: { id: string; name: string; note: string }[]
@@ -262,26 +260,21 @@ function Narration({ base }: { base: string }) {
       <form onSubmit={save} className="flex flex-wrap items-end gap-3">
         <label className="text-sm">
           <span className="block">{c.voicePick}</span>
-          <select
+          <NativeSelect
             aria-label={c.voicePick}
             value={chosen}
             onChange={(e) => setVoiceId(e.target.value)}
-            className={`${SELECT} mt-1`}
+            className="mt-1"
           >
             {voices.map((v) => (
               <option key={v.id} value={v.id}>
                 {v.name} ({v.note})
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </label>
         <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={withMusic}
-            onChange={(e) => setMusic(e.target.checked)}
-            className="size-4 accent-primary"
-          />
+          <Checkbox checked={withMusic} onCheckedChange={(on) => setMusic(on === true)} />
           {c.voiceMusic}
         </label>
         <Button type="submit" size="sm" disabled={busy}>
@@ -515,11 +508,11 @@ function FilmScreens({ base }: { base: string }) {
         </label>
         <label className="text-sm">
           <span className="block">{c.screenLanguage}</span>
-          <select
+          <NativeSelect
             aria-label={c.screenLanguage}
             value={language}
             onChange={(e) => setLanguage(e.target.value)}
-            className="mt-1 h-9 rounded-md border border-input bg-background px-2 text-sm"
+            className="mt-1"
           >
             <option value="">{c.anyLanguage}</option>
             {SCREEN_LANGUAGES.map((l) => (
@@ -527,7 +520,7 @@ function FilmScreens({ base }: { base: string }) {
                 {c.languages[l]}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </label>
         <Button type="submit" size="sm" disabled={!file}>
           {c.addScreen}

@@ -2,7 +2,7 @@
 import 'loopzero-ui/styles.css'
 import './globals.css'
 
-import { ThemeProvider, loopscale } from 'loopzero-ui'
+import { I18nProvider, ThemeProvider, loopscale } from 'loopzero-ui'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router'
 
@@ -124,7 +124,7 @@ const NOTHING = () => {}
 const NO_KEYS: Record<string, string> = {}
 
 function Shell() {
-  const { t } = useCopy()
+  const { t, language } = useCopy()
   const location = useLocation()
   const navigate = useNavigate()
   const onLogin = location.pathname === '/login'
@@ -202,64 +202,66 @@ function Shell() {
   return (
     <WidthContext.Provider value={width}>
       <ThemeProvider themes={[loopscale]} defaultTheme={loopscale.name} defaultMode="dark">
-        <ConversationsProvider>
-          <WeekProvider enabled={signedIn}>
-            <div
-              data-width={width}
-              className="flex h-screen overflow-x-hidden bg-background text-foreground"
-            >
-              {signedIn ? (
-                <Docked
-                  width={width}
-                  hidden={menuHidden}
-                  menu={menu}
-                  rail={
-                    <Rail
-                      onExpand={(search = false) => {
-                        setSearchOnOpen(search)
-                        if (width === 'medium') setOverlay(true)
-                        else setMenuHidden(false)
-                      }}
-                      name={name}
-                      onSignOut={signOut}
-                      setup={setup}
-                    />
-                  }
-                />
-              ) : null}
-              {signedIn && width !== 'expanded' && overlay ? (
-                <div className="fixed inset-0 z-50 flex">
-                  <div className="relative z-10 h-full w-[min(338px,100vw)] [&>aside]:w-full [&>aside]:max-w-none">
-                    {menu}
-                  </div>
-                  <button
-                    type="button"
-                    aria-label={t.topBar.closeMenu}
-                    onClick={closeOverlay}
-                    className="flex-1 bg-background/80"
-                  />
-                </div>
-              ) : null}
-              <div className="flex min-w-0 flex-1 flex-col">
+        <I18nProvider locale={language}>
+          <ConversationsProvider>
+            <WeekProvider enabled={signedIn}>
+              <div
+                data-width={width}
+                className="flex h-screen overflow-x-hidden bg-background text-foreground"
+              >
                 {signedIn ? (
-                  <TopBar onMenu={() => setOverlay(true)} onSearch={openPalette} />
-                ) : null}
-                <main data-loopzero-scroll="main" className="min-h-0 flex-1 overflow-y-auto">
-                  <Page
-                    signedIn={signedIn}
-                    onLogin={onLogin}
-                    compact={compact}
-                    pathname={location.pathname}
+                  <Docked
+                    width={width}
+                    hidden={menuHidden}
+                    menu={menu}
+                    rail={
+                      <Rail
+                        onExpand={(search = false) => {
+                          setSearchOnOpen(search)
+                          if (width === 'medium') setOverlay(true)
+                          else setMenuHidden(false)
+                        }}
+                        name={name}
+                        onSignOut={signOut}
+                        setup={setup}
+                      />
+                    }
                   />
-                </main>
-                {signedIn && !compact ? (
-                  <StatusBar waiting={waiting} projects={setupNow.projects?.length} />
                 ) : null}
+                {signedIn && width !== 'expanded' && overlay ? (
+                  <div className="fixed inset-0 z-50 flex">
+                    <div className="relative z-10 h-full w-[min(338px,100vw)] [&>aside]:w-full [&>aside]:max-w-none">
+                      {menu}
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={t.topBar.closeMenu}
+                      onClick={closeOverlay}
+                      className="flex-1 bg-background/80"
+                    />
+                  </div>
+                ) : null}
+                <div className="flex min-w-0 flex-1 flex-col">
+                  {signedIn ? (
+                    <TopBar onMenu={() => setOverlay(true)} onSearch={openPalette} />
+                  ) : null}
+                  <main data-loopzero-scroll="main" className="min-h-0 flex-1 overflow-y-auto">
+                    <Page
+                      signedIn={signedIn}
+                      onLogin={onLogin}
+                      compact={compact}
+                      pathname={location.pathname}
+                    />
+                  </main>
+                  {signedIn && !compact ? (
+                    <StatusBar waiting={waiting} projects={setupNow.projects?.length} />
+                  ) : null}
+                </div>
+                {signedIn ? <Palette open={palette} onOpenChange={setPalette} /> : null}
               </div>
-              {signedIn ? <Palette open={palette} onOpenChange={setPalette} /> : null}
-            </div>
-          </WeekProvider>
-        </ConversationsProvider>
+            </WeekProvider>
+          </ConversationsProvider>
+        </I18nProvider>
       </ThemeProvider>
     </WidthContext.Provider>
   )

@@ -1,4 +1,4 @@
-import { Alert, Badge, Button } from '@getloopscale/ui'
+import { Alert, Badge, Button, Table } from '@getloopscale/ui'
 import {
   CircleCheck,
   ClipboardCopy,
@@ -21,7 +21,7 @@ import {
 import { CodeFixAttempts, FixPullRequest, useCodeFixAttempts } from '../components/FixPullRequest'
 import { ProjectScope } from '../components/ProjectScope'
 import { Rankings } from './Rankings'
-import { PageHeader, Quiet, READABLE, STACK, Stats, Surface, TABLE } from '../components/ui/Surface'
+import { PageHeader, Quiet, READABLE, STACK, Stats, Surface } from '../components/ui/Surface'
 import { post } from '../lib/api'
 import { useCopy } from '../lib/copy'
 import { dateTime, pathOf } from '../lib/format'
@@ -201,46 +201,58 @@ function Speed({ note, speed }: { note: string | null; speed: PageSpeedView[] })
   return (
     <Surface title={t.seo.speed} icon={Gauge} count={speed.length}>
       <div className="overflow-x-auto">
-        <table className={TABLE.table}>
-          <thead className={TABLE.head}>
-            <tr>
-              <th className={TABLE.th}>{t.seo.page}</th>
-              <th className={`${TABLE.th} text-right`}>{t.seo.performance}</th>
-              <th className={`${TABLE.th} text-right`}>{t.seo.accessibility}</th>
-              <th className={`${TABLE.th} text-right`}>{t.seo.bestPractices}</th>
-              <th className={`${TABLE.th} text-right`}>{t.seo.seoScore}</th>
-              <th className={`${TABLE.th} text-right`}>{t.seo.lcp}</th>
-              <th className={`${TABLE.th} text-right`}>{t.seo.cls}</th>
-              <th className={`${TABLE.th} text-right`}>{t.seo.tbt}</th>
-            </tr>
-          </thead>
-          <tbody>
+        <Table>
+          <Table.Header>
+            <Table.Row>
+              <Table.HeaderCell>{t.seo.page}</Table.HeaderCell>
+              <Table.HeaderCell align="right">{t.seo.performance}</Table.HeaderCell>
+              <Table.HeaderCell align="right">{t.seo.accessibility}</Table.HeaderCell>
+              <Table.HeaderCell align="right">{t.seo.bestPractices}</Table.HeaderCell>
+              <Table.HeaderCell align="right">{t.seo.seoScore}</Table.HeaderCell>
+              <Table.HeaderCell align="right">{t.seo.lcp}</Table.HeaderCell>
+              <Table.HeaderCell align="right">{t.seo.cls}</Table.HeaderCell>
+              <Table.HeaderCell align="right">{t.seo.tbt}</Table.HeaderCell>
+            </Table.Row>
+          </Table.Header>
+          <Table.Body>
             {speed.map((row) => (
-              <tr key={row.id} className={TABLE.row}>
-                <td className={`${TABLE.td} max-w-60 truncate font-mono text-xs`}>
+              <Table.Row key={row.id}>
+                <Table.Cell className="max-w-60 truncate font-mono text-xs">
                   {pathOf(row.url)}
-                </td>
+                </Table.Cell>
                 {row.error ? (
-                  <td colSpan={7} className={`${TABLE.td} text-muted-foreground`}>
+                  <Table.Cell colSpan={7} className="text-muted-foreground">
                     {t.seo.speedError}: {row.error}
-                  </td>
+                  </Table.Cell>
                 ) : (
                   <>
-                    <td className={TABLE.number}>{score(row.performance)}</td>
-                    <td className={TABLE.number}>{score(row.accessibility)}</td>
-                    <td className={TABLE.number}>{score(row.bestPractices)}</td>
-                    <td className={TABLE.number}>{score(row.seo)}</td>
-                    <td className={TABLE.number}>
+                    <Table.Cell align="right" numeric>
+                      {score(row.performance)}
+                    </Table.Cell>
+                    <Table.Cell align="right" numeric>
+                      {score(row.accessibility)}
+                    </Table.Cell>
+                    <Table.Cell align="right" numeric>
+                      {score(row.bestPractices)}
+                    </Table.Cell>
+                    <Table.Cell align="right" numeric>
+                      {score(row.seo)}
+                    </Table.Cell>
+                    <Table.Cell align="right" numeric>
                       {row.lcpMs === null ? '–' : `${(row.lcpMs / 1000).toFixed(1)} s`}
-                    </td>
-                    <td className={TABLE.number}>{row.cls === null ? '–' : row.cls.toFixed(2)}</td>
-                    <td className={TABLE.number}>{row.tbtMs === null ? '–' : `${row.tbtMs} ms`}</td>
+                    </Table.Cell>
+                    <Table.Cell align="right" numeric>
+                      {row.cls === null ? '–' : row.cls.toFixed(2)}
+                    </Table.Cell>
+                    <Table.Cell align="right" numeric>
+                      {row.tbtMs === null ? '–' : `${row.tbtMs} ms`}
+                    </Table.Cell>
                   </>
                 )}
-              </tr>
+              </Table.Row>
             ))}
-          </tbody>
-        </table>
+          </Table.Body>
+        </Table>
       </div>
     </Surface>
   )

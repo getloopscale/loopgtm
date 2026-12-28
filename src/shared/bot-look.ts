@@ -1,53 +1,59 @@
+import {
+  BOT_FACE_COLORS,
+  BOT_FACE_EYES,
+  BOT_FACE_FINISHES,
+  BOT_FACE_HAIRS,
+  BOT_FACE_HEADWEAR,
+  BOT_FACE_ITEMS,
+  BOT_FACE_SHAPES,
+  type BotFaceColor,
+  type BotFaceLook,
+  type BotFaceShape,
+} from 'loopzero-ui/bot-face'
 import { z } from 'zod'
 
-/** The shapes a bot's face can take, named after the preset bot that first had each one. */
-export const BOT_SHAPES = ['scout', 'atlas', 'compass', 'quill', 'pixel', 'relay', 'gauge'] as const
+/**
+ * The shape of each preset bot. A face stored before LoopGTM drew its bots with `loopzero-ui` names
+ * its shape after one of them, so these names are still read, and never written.
+ */
+const PRESET_SHAPES = {
+  scout: 'round',
+  atlas: 'square',
+  compass: 'diamond',
+  quill: 'drop',
+  pixel: 'pixel',
+  relay: 'hexagon',
+  gauge: 'dome',
+} as const satisfies Record<string, BotFaceShape>
 
-/** The colors a bot's face can take. */
-export const BOT_COLOR_NAMES = [
-  'blue',
-  'teal',
-  'amber',
-  'violet',
-  'pink',
-  'orange',
-  'green',
-  'yellow',
-  'sky',
-  'plum',
-] as const
+type PresetShape = keyof typeof PRESET_SHAPES
 
-export type BotShape = (typeof BOT_SHAPES)[number]
-export type BotColor = (typeof BOT_COLOR_NAMES)[number]
+const isPreset = (name: string): name is PresetShape => Object.hasOwn(PRESET_SHAPES, name)
 
-/** Each color, with the darker line drawn on it. */
-export const BOT_COLORS: Record<BotColor, { color: string; line: string }> = {
-  blue: { color: '#4C8DFF', line: '#2F5FBF' },
-  teal: { color: '#2BB8A6', line: '#17786C' },
-  amber: { color: '#F2A93B', line: '#A96F17' },
-  violet: { color: '#9B7BFF', line: '#6447C9' },
-  pink: { color: '#FF6FA8', line: '#B83A6D' },
-  orange: { color: '#FF8A3D', line: '#B5551A' },
-  green: { color: '#59C36A', line: '#2F8A3E' },
-  yellow: { color: '#E5C640', line: '#9C8418' },
-  sky: { color: '#5BC8E8', line: '#2A8AA6' },
-  plum: { color: '#C77DDB', line: '#8A4A9C' },
-}
+/** The name `loopzero-ui` has for a shape, whichever of the two names it was stored under. */
+const shapeOf = (name: BotFaceShape | PresetShape): BotFaceShape =>
+  isPreset(name) ? PRESET_SHAPES[name] : name
 
 /** The face the owner picked for a bot. */
 export const botLookSchema = z.object({
-  shape: z.enum(BOT_SHAPES),
-  color: z.enum(BOT_COLOR_NAMES),
+  shape: z
+    .enum([...BOT_FACE_SHAPES, ...(Object.keys(PRESET_SHAPES) as PresetShape[])])
+    .transform(shapeOf),
+  color: z.enum(BOT_FACE_COLORS),
+  accessory: z.boolean().optional(),
+  eyes: z.enum(BOT_FACE_EYES).optional(),
+  hair: z.enum(BOT_FACE_HAIRS).optional(),
+  hairColor: z.enum(BOT_FACE_COLORS).optional(),
+  headwear: z.enum(BOT_FACE_HEADWEAR).optional(),
+  item: z.enum(BOT_FACE_ITEMS).optional(),
+  finish: z.enum(BOT_FACE_FINISHES).optional(),
 })
 
-export type BotLook = z.infer<typeof botLookSchema>
-
-function isBotShape(name: string): name is BotShape {
-  return BOT_SHAPES.some((shape) => shape === name)
-}
+/** A picked face as the database holds it, under the old or the new name of its shape. */
+export type BotLook = Omit<BotFaceLook, 'shape'> & { shape: BotFaceShape | PresetShape }
 
 /** The color of each stage. */
-const STAGE_COLORS: Record<string, BotColor> = {
+const STAGE_COLORS: Record<string, BotFaceColor> = {
   trends: 'blue',
   research: 'teal',
   strategy: 'amber',
@@ -58,7 +64,10 @@ const STAGE_COLORS: Record<string, BotColor> = {
 }
 
 /** For a bot with a stage outside the seven: picked from its handle. */
-const SPARE_COLORS: readonly BotColor[] = ['yellow', 'sky', 'plum']
+const SPARE_COLORS: readonly BotFaceColor[] = ['yellow', 'sky', 'plum']
+
+/** The shapes a bot without a picked face can get. A bot keeps its face only while their order holds. */
+const DEALT_SHAPES = Object.values(PRESET_SHAPES)
 
 function hash(text: string) {
   let h = 0
@@ -66,34 +75,21 @@ function hash(text: string) {
   return h
 }
 
-export type MascotLook = {
-  shape: BotShape
-  /** The name of the color, as a picked face stores it. */
-  colorName: BotColor
-  color: string
-  line: string
-  /** Whether the crest and accent of the shape are drawn: only the preset bot owns them. */
-  accessory: boolean
-}
-
 /**
  * How a bot looks: the face the owner picked, else its own shape when it is a preset bot, else one
- * picked from its handle, in the color of its stage.
+ * picked from its handle, in the color of its stage. Only a preset bot and a picked face have the
+ * crest of the shape.
  */
-export function mascotLook(bot: {
+export function botFace(bot: {
   handle: string
   stage: string
   preset: boolean
   look?: BotLook | null
-}): MascotLook {
-  if (bot.look) {
-    const { shape, color } = bot.look
-    return { shape, colorName: color, ...BOT_COLORS[color], accessory: true }
-  }
+}): BotFaceLook {
+  if (bot.look) return { ...bot.look, shape: shapeOf(bot.look.shape) }
   const h = hash(bot.handle)
-  const ownShape = bot.preset && isBotShape(bot.handle) ? bot.handle : null
-  const own = ownShape !== null
-  const shape = ownShape ?? BOT_SHAPES[h % BOT_SHAPES.length]!
   const color = STAGE_COLORS[bot.stage] ?? SPARE_COLORS[(h >>> 8) % SPARE_COLORS.length]!
-  return { shape, colorName: color, ...BOT_COLORS[color], accessory: own }
+  return bot.preset && isPreset(bot.handle)
+    ? { shape: PRESET_SHAPES[bot.handle], color }
+    : { shape: DEALT_SHAPES[h % DEALT_SHAPES.length]!, color, accessory: false }
 }

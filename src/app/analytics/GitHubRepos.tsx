@@ -1,9 +1,9 @@
-import { Alert, Button, Textarea } from '@getloopscale/ui'
+import { Alert, Button, Checkbox, Table, Textarea } from '@getloopscale/ui'
 import { GitFork, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 
 import type { GitHubRepoView } from '../../shared/panel'
-import { Quiet, Surface, TABLE } from '../components/ui/Surface'
+import { Quiet, Surface } from '../components/ui/Surface'
 import { del, patch, post } from '../lib/api'
 import { useCopy } from '../lib/copy'
 import { useResource } from '../lib/live'
@@ -63,26 +63,26 @@ export function GitHubRepos({ projectId }: { projectId: string }) {
         ) : null}
         {repos.length > 0 ? (
           <div className="overflow-x-auto">
-            <table aria-label={g.table} className={TABLE.table}>
-              <thead>
-                <tr>
-                  <th className={TABLE.th}>{g.repo}</th>
-                  <th className={`${TABLE.th} text-right`}>{g.stars}</th>
-                  <th className={`${TABLE.th} text-right`}>{g.starsWeek}</th>
-                  <th className={`${TABLE.th} text-right`}>{g.views}</th>
-                  <th className={`${TABLE.th} text-right`}>{g.viewers}</th>
-                  <th className={`${TABLE.th} text-right`}>{g.clones}</th>
-                  <th className={TABLE.th}>{g.referrers}</th>
-                  <th className={TABLE.th}>{g.releasePosts}</th>
-                  <th className={TABLE.th}>
+            <Table aria-label={g.table}>
+              <Table.Header>
+                <Table.Row>
+                  <Table.HeaderCell>{g.repo}</Table.HeaderCell>
+                  <Table.HeaderCell align="right">{g.stars}</Table.HeaderCell>
+                  <Table.HeaderCell align="right">{g.starsWeek}</Table.HeaderCell>
+                  <Table.HeaderCell align="right">{g.views}</Table.HeaderCell>
+                  <Table.HeaderCell align="right">{g.viewers}</Table.HeaderCell>
+                  <Table.HeaderCell align="right">{g.clones}</Table.HeaderCell>
+                  <Table.HeaderCell>{g.referrers}</Table.HeaderCell>
+                  <Table.HeaderCell>{g.releasePosts}</Table.HeaderCell>
+                  <Table.HeaderCell>
                     <span className="sr-only">{g.remove}</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
+                  </Table.HeaderCell>
+                </Table.Row>
+              </Table.Header>
+              <Table.Body>
                 {repos.map((repo) => (
-                  <tr key={repo.id} aria-label={repo.fullName} className={TABLE.row}>
-                    <td className={TABLE.td}>
+                  <Table.Row key={repo.id} aria-label={repo.fullName}>
+                    <Table.Cell>
                       <a
                         href={`https://github.com/${repo.fullName}`}
                         target="_blank"
@@ -91,31 +91,30 @@ export function GitHubRepos({ projectId }: { projectId: string }) {
                       >
                         {repo.fullName}
                       </a>
-                    </td>
-                    <td className={`${TABLE.td} text-right`}>{repo.stars ?? g.notYet}</td>
-                    <td className={`${TABLE.td} text-right`}>{repo.starsWeek ?? g.notYet}</td>
-                    <td className={`${TABLE.td} text-right`}>{number(repo.views, repo)}</td>
-                    <td className={`${TABLE.td} text-right`}>{number(repo.viewers, repo)}</td>
-                    <td className={`${TABLE.td} text-right`}>{number(repo.clones, repo)}</td>
-                    <td className={TABLE.td}>
+                    </Table.Cell>
+                    <Table.Cell align="right">{repo.stars ?? g.notYet}</Table.Cell>
+                    <Table.Cell align="right">{repo.starsWeek ?? g.notYet}</Table.Cell>
+                    <Table.Cell align="right">{number(repo.views, repo)}</Table.Cell>
+                    <Table.Cell align="right">{number(repo.viewers, repo)}</Table.Cell>
+                    <Table.Cell align="right">{number(repo.clones, repo)}</Table.Cell>
+                    <Table.Cell>
                       {repo.referrers
                         .slice(0, 3)
                         .map((r) => `${r.referrer} (${r.views})`)
                         .join(', ')}
-                    </td>
-                    <td className={TABLE.td}>
-                      <input
-                        type="checkbox"
+                    </Table.Cell>
+                    <Table.Cell>
+                      <Checkbox
                         aria-label={`${g.releasePosts} ${repo.fullName}`}
                         checked={repo.releasePosts}
                         disabled={busy}
-                        onChange={(e) => {
-                          const releasePosts = e.target.checked
+                        onCheckedChange={(on) => {
+                          const releasePosts = on === true
                           void act(() => patch(`${path}/${repo.id}`, { releasePosts }))
                         }}
                       />
-                    </td>
-                    <td className={TABLE.td}>
+                    </Table.Cell>
+                    <Table.Cell>
                       <Button
                         size="sm"
                         variant="ghost"
@@ -125,11 +124,11 @@ export function GitHubRepos({ projectId }: { projectId: string }) {
                       >
                         <Trash2 aria-hidden className="size-4" />
                       </Button>
-                    </td>
-                  </tr>
+                    </Table.Cell>
+                  </Table.Row>
                 ))}
-              </tbody>
-            </table>
+              </Table.Body>
+            </Table>
           </div>
         ) : null}
         {repos.some((r) => r.trafficError) ? (

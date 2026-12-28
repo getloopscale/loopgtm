@@ -1,3 +1,4 @@
+import { Table } from '@getloopscale/ui'
 import { useTheme } from 'loopzero-ui'
 import { CircleCheck, CircleHelp, CircleX, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { useMemo } from 'react'
@@ -5,7 +6,6 @@ import { Link } from 'react-router'
 
 import type { OverviewStatus } from '../../../shared/panel'
 import { useCopy } from '../../lib/copy'
-import { TABLE } from '../ui/Surface'
 import type { ChartText } from './charts'
 
 /** The assistants by the names their makers use. */
@@ -79,39 +79,35 @@ export function DataTable({
         {t.overview.table.show}
       </summary>
       <div className="max-h-72 overflow-auto">
-        <table className={TABLE.table}>
+        <Table>
           <caption className="sr-only">{caption}</caption>
-          <thead className={TABLE.head}>
-            <tr>
+          <Table.Header>
+            <Table.Row>
               {columns.map((column, i) => (
-                <th
-                  key={column}
-                  scope="col"
-                  className={i === 0 ? TABLE.th : `${TABLE.th} text-right`}
-                >
+                <Table.HeaderCell key={column} align={i === 0 ? 'left' : 'right'}>
                   {column}
-                </th>
+                </Table.HeaderCell>
               ))}
-            </tr>
-          </thead>
-          <tbody>
+            </Table.Row>
+          </Table.Header>
+          <Table.Body>
             {rows.map((row, r) => (
-              <tr key={r} className={TABLE.row}>
+              <Table.Row key={r}>
                 {row.map((cell, i) =>
                   i === 0 ? (
-                    <th key={i} scope="row" className={`${TABLE.td} font-normal`}>
+                    <Table.HeaderCell key={i} scope="row">
                       {cell}
-                    </th>
+                    </Table.HeaderCell>
                   ) : (
-                    <td key={i} className={TABLE.number}>
+                    <Table.Cell key={i} align="right" numeric>
                       {cell}
-                    </td>
+                    </Table.Cell>
                   ),
                 )}
-              </tr>
+              </Table.Row>
             ))}
-          </tbody>
-        </table>
+          </Table.Body>
+        </Table>
       </div>
     </details>
   )

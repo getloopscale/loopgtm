@@ -34,7 +34,7 @@ export const BOT_TEMPLATES: readonly BotTemplate[] = [
       'Read the competitors strategy document to know who the rivals are. Follow their news with read_news and what they post on X with search_x, and report changes in pricing, product and messaging. Link the source of every change. Start the news task when read_news has nothing from the last day. Say so when nothing changed.',
     tools: [...ALWAYS, 'read_document', 'read_news', 'search_x', 'start_task'],
     tasks: ['news'],
-    look: { shape: 'scout', color: 'sky' },
+    look: { shape: 'round', color: 'sky' },
   },
   {
     id: 'echo',
@@ -46,7 +46,7 @@ export const BOT_TEMPLATES: readonly BotTemplate[] = [
       'Find Reddit threads where people ask about the project topics and start the reddit-replies task to draft answers. Each reply answers the question first and mentions the product only when it fits. Replies wait in the approval queue; say how many were queued.',
     tools: [...ALWAYS, 'read_document', 'read_news', 'pending_cards', 'start_task'],
     tasks: ['reddit-replies', 'news'],
-    look: { shape: 'relay', color: 'yellow' },
+    look: { shape: 'hexagon', color: 'yellow' },
   },
   {
     id: 'herald',
@@ -78,7 +78,7 @@ export const BOT_TEMPLATES: readonly BotTemplate[] = [
       'fix_with_pull_request',
     ],
     tasks: ['seo-audit', 'track-ranks', 'geo'],
-    look: { shape: 'atlas', color: 'teal' },
+    look: { shape: 'square', color: 'teal' },
   },
   {
     id: 'tally',
@@ -90,7 +90,7 @@ export const BOT_TEMPLATES: readonly BotTemplate[] = [
       'Report visits, sign ups by source and the metrics of the recent posts, compared with the week before. Start the post-metrics task when the metrics are old. Never present a guess as a measured number.',
     tools: [...ALWAYS, 'analytics', 'rankings', 'start_task'],
     tasks: ['post-metrics'],
-    look: { shape: 'gauge', color: 'green' },
+    look: { shape: 'dome', color: 'green' },
   },
   {
     id: 'scope',
@@ -102,7 +102,7 @@ export const BOT_TEMPLATES: readonly BotTemplate[] = [
       'Read the personas in the marketing strategy and start the find-creators task. List the creators who fit, with their audience and a link to a post that shows why. Never contact anyone; the owner decides.',
     tools: [...ALWAYS, 'read_document', 'start_task'],
     tasks: ['find-creators'],
-    look: { shape: 'compass', color: 'plum' },
+    look: { shape: 'diamond', color: 'plum' },
   },
   {
     id: 'talon',
@@ -125,7 +125,7 @@ export const BOT_TEMPLATES: readonly BotTemplate[] = [
       'queue_x_post',
     ],
     tasks: ['post-metrics'],
-    look: { shape: 'quill', color: 'blue' },
+    look: { shape: 'drop', color: 'blue' },
   },
   {
     id: 'ledger',
@@ -148,7 +148,7 @@ export const BOT_TEMPLATES: readonly BotTemplate[] = [
       'queue_linkedin_post',
     ],
     tasks: ['linkedin-posts', 'post-metrics'],
-    look: { shape: 'quill', color: 'amber' },
+    look: { shape: 'drop', color: 'amber' },
   },
 ]
 

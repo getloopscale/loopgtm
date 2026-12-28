@@ -1,6 +1,7 @@
-import { Alert, Button } from '@getloopscale/ui'
+import { Alert, Button, Checkbox } from '@getloopscale/ui'
+import { BotComputerPanel, type BotComputerState } from 'loopzero-ui/bot-computer-panel'
 import { Maximize2 } from 'lucide-react'
-import { useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 
 import type { BotView, ComputerView } from '../../shared/panel'
 import { Quiet } from '../components/ui/Surface'
@@ -51,107 +52,94 @@ export function screenOn(view: ComputerView | undefined): boolean {
   return view?.state === 'watching' || view?.state === 'owner'
 }
 
-/** The line that says who holds the browser, and the buttons that change it. */
-export function ComputerControls({
+const STATE = {
+  off: 'off',
+  watching: 'watching',
+  owner: 'person',
+  busy: 'busy',
+  unavailable: 'unavailable',
+} as const satisfies Record<ComputerView['state'], BotComputerState>
+
+/** The live screen of the bot's Chrome, who holds it, and the buttons that change that. */
+export function BotScreen({
   computer,
   bot,
+  whenOff,
   onReleased,
-  children,
+  actions,
 }: {
   computer: Computer
   bot: BotView
+  /** What the panel says while the browser is off. */
+  whenOff: string
   /** Called after the owner gave the browser back. */
   onReleased?: () => void
-  /** More buttons, after these. */
-  children?: React.ReactNode
+  /** More buttons, after the ones of the panel. */
+  actions?: ReactNode
 }) {
   const { t } = useCopy()
   const c = t.bots
   const view = computer.resource.data
-  if (!view || view.state === 'unavailable') return null
-  const { busy, act } = computer
-  const status =
-    view.state === 'off'
-      ? c.computerOff(bot.name)
-      : view.state === 'watching'
-        ? c.computerWatching(bot.name)
-        : view.state === 'owner'
-          ? c.computerOwner(bot.name)
-          : c.computerBusy(view.botName ?? (view.botHandle ? `@${view.botHandle}` : '?'))
+  if (!view) return null
+  const { act } = computer
+  const holder =
+    view.state === 'busy'
+      ? (view.botName ?? (view.botHandle ? `@${view.botHandle}` : '?'))
+      : undefined
+  const viewerUrl = view.state === 'watching' || view.state === 'owner' ? view.viewerUrl : undefined
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <p role="status" className="mr-auto text-sm">
-          {status}
-        </p>
-        {view.state === 'off' ? (
-          <Button size="sm" variant="secondary" disabled={busy} onClick={() => void act('watch')}>
-            {c.computerWatch}
-          </Button>
-        ) : null}
-        {view.state === 'off' || view.state === 'watching' ? (
-          <Button size="sm" disabled={busy} onClick={() => void act('take')}>
-            {c.computerTake}
-          </Button>
-        ) : null}
-        {view.state === 'owner' ? (
-          <Button
-            size="sm"
-            disabled={busy}
-            onClick={async () => {
-              if ((await act('release')) && onReleased) onReleased()
-            }}
-          >
-            {c.computerRelease(bot.name)}
-          </Button>
-        ) : null}
-        {screenOn(view) ? (
-          <Button size="sm" variant="ghost" disabled={busy} onClick={() => void act('stop')}>
-            {c.computerStop}
-          </Button>
-        ) : null}
-        {children}
-      </div>
-      {computer.error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {c.computerError}: {computer.error}
-        </p>
-      ) : null}
-    </div>
-  )
-}
-
-/** The live screen of the bot's Chrome, framed by who holds it. */
-export function ComputerScreen({
-  view,
-  bot,
-  className = '',
-}: {
-  view: ComputerView | undefined
-  bot: BotView
-  className?: string
-}) {
-  const { t } = useCopy()
-  const c = t.bots
-  if (view?.state !== 'watching' && view?.state !== 'owner') {
-    return (
-      <div
-        className={`flex items-center justify-center rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground ${className}`}
-      >
-        {view?.state === 'busy'
-          ? c.computerBusy(view.botName ?? (view.botHandle ? `@${view.botHandle}` : '?'))
-          : c.computerScreenOff(bot.name)}
-      </div>
-    )
-  }
-  return (
-    // A new address per mode: the screen reconnects view only or with input.
-    <iframe
-      key={view.viewerUrl}
-      src={view.viewerUrl}
-      title={c.computerScreen(bot.name)}
-      className={`w-full rounded-lg border bg-black ${view.state === 'owner' ? 'border-primary ring-2 ring-primary' : 'border-border'} ${className}`}
-    />
+    <BotComputerPanel
+      size="fill"
+      className="flex-1"
+      botName={bot.name}
+      state={STATE[view.state]}
+      holder={holder}
+      pending={computer.busy}
+      error={computer.error && `${c.computerError}: ${computer.error}`}
+      onWatch={async () => void (await act('watch'))}
+      onTakeOver={async () => void (await act('take'))}
+      onGiveBack={async () => {
+        if (await act('release')) onReleased?.()
+      }}
+      onStop={async () => void (await act('stop'))}
+      actions={
+        <>
+          {view.state === 'off' ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={computer.busy}
+              onClick={() => void act('take')}
+            >
+              {c.computerTake}
+            </Button>
+          ) : null}
+          {actions}
+        </>
+      }
+      labels={{
+        states: {
+          off: () => whenOff,
+          starting: () => c.computerLoading,
+          watching: c.computerWatching,
+          person: c.computerOwner,
+          busy: (_name, other) => c.computerBusy(other ?? '?'),
+          unavailable: () => c.computerUnavailable,
+        },
+        watch: c.computerWatch,
+        takeOver: c.computerTake,
+        giveBack: c.computerRelease(bot.name),
+        stop: c.computerStop,
+      }}
+    >
+      {/* A new address per mode: the screen reconnects view only or with input. */}
+      <iframe
+        key={viewerUrl}
+        src={viewerUrl}
+        title={c.computerScreen(bot.name)}
+        className="size-full"
+      />
+    </BotComputerPanel>
   )
 }
 
@@ -175,6 +163,7 @@ export function BotComputer({
 }) {
   const { t } = useCopy()
   const c = t.bots
+  const allowId = useId()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string>()
   const allowed = bot.tools.includes('browser')
@@ -210,19 +199,24 @@ export function BotComputer({
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
       <p className="text-sm text-muted-foreground">{c.computerLede(bot.name)}</p>
-      <label className="flex items-start gap-2 text-sm">
-        <input
-          type="checkbox"
+      <div className="flex items-start gap-2 text-sm">
+        <Checkbox
+          id={allowId}
           checked={allowed}
           disabled={saving}
-          onChange={(e) => void allow(e.target.checked)}
+          onCheckedChange={(on) => void allow(on === true)}
+          aria-describedby={`${allowId}-hint`}
           className="mt-0.5"
         />
-        <span>
-          <span className="font-medium">{c.computerAllow(bot.name)}</span>
-          <span className="block text-xs text-muted-foreground">{c.computerAllowHint}</span>
-        </span>
-      </label>
+        <div>
+          <label htmlFor={allowId} className="font-medium">
+            {c.computerAllow(bot.name)}
+          </label>
+          <p id={`${allowId}-hint`} className="text-xs text-muted-foreground">
+            {c.computerAllowHint}
+          </p>
+        </div>
+      </div>
       {allowed ? (
         <BrowserProfileField
           key={bot.browserProfile ?? ''}
@@ -237,13 +231,17 @@ export function BotComputer({
           {c.computerError}: {error}
         </p>
       ) : null}
-      <ComputerControls computer={computer} bot={bot}>
-        <Button size="sm" variant="ghost" onClick={onExpand}>
-          <Maximize2 aria-hidden className="size-4" />
-          {c.computerExpand}
-        </Button>
-      </ComputerControls>
-      {screenOn(view) ? <ComputerScreen view={view} bot={bot} className="min-h-64 flex-1" /> : null}
+      <BotScreen
+        computer={computer}
+        bot={bot}
+        whenOff={c.computerOff(bot.name)}
+        actions={
+          <Button size="sm" variant="ghost" onClick={onExpand}>
+            <Maximize2 aria-hidden className="size-4" />
+            {c.computerExpand}
+          </Button>
+        }
+      />
     </div>
   )
 }

@@ -1,9 +1,9 @@
-import { Button } from '@getloopscale/ui'
+import { Button, Table } from '@getloopscale/ui'
 import { useEffect, useRef, useState } from 'react'
 
 import type { ProjectView, TelegramGroupsView, TelegramInviteView } from '../../shared/panel'
 import { PlatformMark } from '../components/ui/PlatformMark'
-import { Quiet, Surface, TABLE } from '../components/ui/Surface'
+import { Quiet, Surface } from '../components/ui/Surface'
 import { del, post } from '../lib/api'
 import { useCopy } from '../lib/copy'
 import { dateTime, timeOfDay } from '../lib/format'
@@ -80,22 +80,22 @@ export function TelegramGroups({ project }: { project: ProjectView }) {
         {data && !data.configured ? <Quiet>{c.notConfigured}</Quiet> : null}
         {data?.configured && data.groups.length === 0 ? <Quiet>{c.empty}</Quiet> : null}
         {data && data.groups.length > 0 ? (
-          <table aria-label={c.table} className={TABLE.table}>
-            <thead className={TABLE.head}>
-              <tr>
-                <th className={TABLE.th}>{c.group}</th>
-                <th className={TABLE.th}>{c.linked}</th>
-                <th className={TABLE.th}>
+          <Table aria-label={c.table}>
+            <Table.Header>
+              <Table.Row>
+                <Table.HeaderCell>{c.group}</Table.HeaderCell>
+                <Table.HeaderCell>{c.linked}</Table.HeaderCell>
+                <Table.HeaderCell>
                   <span className="sr-only">{c.actions}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
+                </Table.HeaderCell>
+              </Table.Row>
+            </Table.Header>
+            <Table.Body>
               {data.groups.map((g) => (
-                <tr key={g.chatId} aria-label={g.title} className={TABLE.row}>
-                  <td className={TABLE.td}>{g.title}</td>
-                  <td className={TABLE.td}>{dateTime(g.linkedAt, language)}</td>
-                  <td className={`${TABLE.td} text-right`}>
+                <Table.Row key={g.chatId} aria-label={g.title}>
+                  <Table.Cell>{g.title}</Table.Cell>
+                  <Table.Cell>{dateTime(g.linkedAt, language)}</Table.Cell>
+                  <Table.Cell align="right">
                     {asking === g.chatId ? (
                       <span
                         role="group"
@@ -131,11 +131,11 @@ export function TelegramGroups({ project }: { project: ProjectView }) {
                         {c.unlink}
                       </Button>
                     )}
-                  </td>
-                </tr>
+                  </Table.Cell>
+                </Table.Row>
               ))}
-            </tbody>
-          </table>
+            </Table.Body>
+          </Table>
         ) : null}
         {data?.configured ? (
           <div className="space-y-3">

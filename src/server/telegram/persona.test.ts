@@ -1,6 +1,6 @@
+import { BOT_FACE_COLORS } from 'loopzero-ui/bot-face'
 import { describe, expect, it } from 'vitest'
 
-import { BOT_COLOR_NAMES } from '../../shared/bot-look'
 import { COLOR_EMOJI, inPersona, personaHeader } from './persona'
 
 describe("a bot's header in a group", () => {
@@ -21,8 +21,8 @@ describe("a bot's header in a group", () => {
   })
 
   it('gives every face color its own emoji', () => {
-    const emojis = BOT_COLOR_NAMES.map((c) => COLOR_EMOJI[c])
-    expect(new Set(emojis).size).toBe(BOT_COLOR_NAMES.length)
+    const emojis = BOT_FACE_COLORS.map((c) => COLOR_EMOJI[c])
+    expect(new Set(emojis).size).toBe(BOT_FACE_COLORS.length)
   })
 
   it('goes above the answer, which reaches Telegram without Markdown markers', () => {

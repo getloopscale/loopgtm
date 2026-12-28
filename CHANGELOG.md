@@ -8,6 +8,17 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- A bot's look has more choices: hair, hats, glasses and other parts, next to the shape and the color. A bot that already exists keeps its face and color.
+
+### Changed
+
+- The bots, their profile, the New bot window, the team rules, the autopilot switch and the bot's computer are drawn by `loopzero-ui` 0.16.
+- Tables, selects, checkboxes, radios and text boxes on every page come from the LoopScale kits, with one focus ring, one height and one set of colors in both themes.
+- Going back to the default team rules now takes effect on Save, so it can still be undone.
+- Your own message to a bot is neutral, as it already was in a meeting.
+
 ## [0.83.4] - 2026-12-27
 
 ### Changed

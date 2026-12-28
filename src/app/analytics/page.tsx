@@ -1,11 +1,11 @@
-import { Alert } from '@getloopscale/ui'
+import { Alert, Table } from '@getloopscale/ui'
 import { MetaLine } from 'loopzero-ui/meta-line'
 import { ChartLine, Link2, Search } from 'lucide-react'
 import { Link } from 'react-router'
 
 import type { AnalyticsView, AnalyticsWeekView, PublishedWeekView } from '../../shared/panel'
 import { ProjectScope } from '../components/ProjectScope'
-import { PageHeader, Quiet, STACK, Surface, TABLE } from '../components/ui/Surface'
+import { PageHeader, Quiet, STACK, Surface } from '../components/ui/Surface'
 import { useCopy } from '../lib/copy'
 import { useResource } from '../lib/live'
 
@@ -33,19 +33,25 @@ function WeekRow({ week, published }: { week: AnalyticsWeekView; published: Publ
     .filter((p) => p.week === week.week)
     .map((p) => `${p.agent} on ${p.channel}: ${p.published}`)
   return (
-    <tr className={TABLE.row}>
-      <td className={`${TABLE.td} font-mono`}>{week.week}</td>
-      <td className={TABLE.number}>{week.visits ?? t.analytics.notKept}</td>
-      <td className={TABLE.number}>{week.pageViews ?? t.analytics.notKept}</td>
-      <td className={TABLE.number}>{week.signups ?? t.analytics.notConnected}</td>
-      <td className={TABLE.number}>{percent(week.conversion)}</td>
-      <td className={TABLE.td}>
+    <Table.Row>
+      <Table.Cell className="font-mono">{week.week}</Table.Cell>
+      <Table.Cell align="right" numeric>
+        {week.visits ?? t.analytics.notKept}
+      </Table.Cell>
+      <Table.Cell align="right" numeric>
+        {week.pageViews ?? t.analytics.notKept}
+      </Table.Cell>
+      <Table.Cell align="right" numeric>
+        {week.signups ?? t.analytics.notConnected}
+      </Table.Cell>
+      <Table.Cell align="right" numeric>
+        {percent(week.conversion)}
+      </Table.Cell>
+      <Table.Cell>
         <MetaLine items={sources(week.bySource)} />
-      </td>
-      <td className={TABLE.td}>
-        {out.length > 0 ? <MetaLine items={out} /> : t.analytics.nothing}
-      </td>
-    </tr>
+      </Table.Cell>
+      <Table.Cell>{out.length > 0 ? <MetaLine items={out} /> : t.analytics.nothing}</Table.Cell>
+    </Table.Row>
   )
 }
 
@@ -89,24 +95,24 @@ function Traffic({ view }: { view: AnalyticsView }) {
               </Link>
             </Quiet>
           )}
-          <table className={TABLE.table} aria-label={t.analytics.traffic}>
-            <thead className={TABLE.head}>
-              <tr>
-                <th className={TABLE.th}>{t.analytics.week}</th>
-                <th className={`${TABLE.th} text-right`}>{t.analytics.visits}</th>
-                <th className={`${TABLE.th} text-right`}>{t.analytics.pageViews}</th>
-                <th className={`${TABLE.th} text-right`}>{t.analytics.signups}</th>
-                <th className={`${TABLE.th} text-right`}>{t.analytics.conversion}</th>
-                <th className={TABLE.th}>{t.analytics.sources}</th>
-                <th className={TABLE.th}>{t.analytics.published}</th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table aria-label={t.analytics.traffic}>
+            <Table.Header>
+              <Table.Row>
+                <Table.HeaderCell>{t.analytics.week}</Table.HeaderCell>
+                <Table.HeaderCell align="right">{t.analytics.visits}</Table.HeaderCell>
+                <Table.HeaderCell align="right">{t.analytics.pageViews}</Table.HeaderCell>
+                <Table.HeaderCell align="right">{t.analytics.signups}</Table.HeaderCell>
+                <Table.HeaderCell align="right">{t.analytics.conversion}</Table.HeaderCell>
+                <Table.HeaderCell>{t.analytics.sources}</Table.HeaderCell>
+                <Table.HeaderCell>{t.analytics.published}</Table.HeaderCell>
+              </Table.Row>
+            </Table.Header>
+            <Table.Body>
               {weeks.map((week) => (
                 <WeekRow key={week.week} week={week} published={view.published} />
               ))}
-            </tbody>
-          </table>
+            </Table.Body>
+          </Table>
         </div>
       )}
     </Surface>
@@ -130,28 +136,30 @@ function ShortLinks({ state }: { state: AnalyticsView['shortLinks'] }) {
         <Quiet>{c.none}</Quiet>
       ) : (
         <div className="overflow-x-auto">
-          <table className={TABLE.table} aria-label={c.heading}>
-            <thead className={TABLE.head}>
-              <tr>
-                <th className={TABLE.th}>{t.analytics.week}</th>
-                <th className={TABLE.th}>{c.channel}</th>
-                <th className={TABLE.th}>{c.post}</th>
-                <th className={TABLE.th}>{c.page}</th>
-                <th className={`${TABLE.th} text-right`}>{c.clicks}</th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table aria-label={c.heading}>
+            <Table.Header>
+              <Table.Row>
+                <Table.HeaderCell>{t.analytics.week}</Table.HeaderCell>
+                <Table.HeaderCell>{c.channel}</Table.HeaderCell>
+                <Table.HeaderCell>{c.post}</Table.HeaderCell>
+                <Table.HeaderCell>{c.page}</Table.HeaderCell>
+                <Table.HeaderCell align="right">{c.clicks}</Table.HeaderCell>
+              </Table.Row>
+            </Table.Header>
+            <Table.Body>
               {weeks.map((w) => (
-                <tr key={`${w.week} ${w.channel} ${w.page} ${w.piece}`} className={TABLE.row}>
-                  <td className={`${TABLE.td} font-mono`}>{w.week}</td>
-                  <td className={TABLE.td}>{w.channel}</td>
-                  <td className={TABLE.td}>{w.piece}</td>
-                  <td className={`${TABLE.td} font-mono`}>/{w.page}/</td>
-                  <td className={TABLE.number}>{w.clicks}</td>
-                </tr>
+                <Table.Row key={`${w.week} ${w.channel} ${w.page} ${w.piece}`}>
+                  <Table.Cell className="font-mono">{w.week}</Table.Cell>
+                  <Table.Cell>{w.channel}</Table.Cell>
+                  <Table.Cell>{w.piece}</Table.Cell>
+                  <Table.Cell className="font-mono">/{w.page}/</Table.Cell>
+                  <Table.Cell align="right" numeric>
+                    {w.clicks}
+                  </Table.Cell>
+                </Table.Row>
               ))}
-            </tbody>
-          </table>
+            </Table.Body>
+          </Table>
         </div>
       )}
     </Surface>
@@ -195,26 +203,32 @@ function GoogleSearch({ state }: { state: AnalyticsView['searchConsole'] }) {
         <Quiet>{t.analytics.noWeeks}</Quiet>
       ) : (
         <div className="overflow-x-auto">
-          <table className={TABLE.table} aria-label={g.heading}>
-            <thead className={TABLE.head}>
-              <tr>
-                <th className={TABLE.th}>{t.analytics.week}</th>
-                <th className={`${TABLE.th} text-right`}>{g.clicks}</th>
-                <th className={`${TABLE.th} text-right`}>{g.impressions}</th>
-                <th className={`${TABLE.th} text-right`}>{g.position}</th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table aria-label={g.heading}>
+            <Table.Header>
+              <Table.Row>
+                <Table.HeaderCell>{t.analytics.week}</Table.HeaderCell>
+                <Table.HeaderCell align="right">{g.clicks}</Table.HeaderCell>
+                <Table.HeaderCell align="right">{g.impressions}</Table.HeaderCell>
+                <Table.HeaderCell align="right">{g.position}</Table.HeaderCell>
+              </Table.Row>
+            </Table.Header>
+            <Table.Body>
               {weeks.map((w) => (
-                <tr key={w.week} className={TABLE.row}>
-                  <td className={`${TABLE.td} font-mono`}>{w.week}</td>
-                  <td className={TABLE.number}>{w.clicks}</td>
-                  <td className={TABLE.number}>{w.impressions}</td>
-                  <td className={TABLE.number}>{w.position ?? ''}</td>
-                </tr>
+                <Table.Row key={w.week}>
+                  <Table.Cell className="font-mono">{w.week}</Table.Cell>
+                  <Table.Cell align="right" numeric>
+                    {w.clicks}
+                  </Table.Cell>
+                  <Table.Cell align="right" numeric>
+                    {w.impressions}
+                  </Table.Cell>
+                  <Table.Cell align="right" numeric>
+                    {w.position ?? ''}
+                  </Table.Cell>
+                </Table.Row>
               ))}
-            </tbody>
-          </table>
+            </Table.Body>
+          </Table>
         </div>
       )}
     </Surface>
