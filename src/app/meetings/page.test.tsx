@@ -723,7 +723,7 @@ describe('the meetings page', () => {
     expect(started.getAllByText('63')).toHaveLength(2)
     expect(started.getAllByRole('img', { name: t.trend('latest visits') })).toHaveLength(2)
     expect(started.getAllByText(t.outcomes.hit)).toHaveLength(2)
-    expect(t.outcomes.hit).toBe('the metric reached the target')
+    expect(t.outcomes.hit).toBe('The metric reached the target')
   })
 
   it('says why the outcome is unknown, and waits before the deadline', async () => {

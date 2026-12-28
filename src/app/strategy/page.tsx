@@ -2,7 +2,7 @@
 import { Alert, Badge, Button, Textarea } from '@getloopscale/ui'
 import { MetaLine } from 'loopzero-ui/meta-line'
 import { Markdown } from 'loopzero-ui/markdown'
-import { BookOpenText, FileText, Link2, PenLine, RefreshCw } from 'lucide-react'
+import { BookOpenText, FileText, Link2, PenLine, RotateCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 
@@ -249,7 +249,7 @@ function DocumentDetail({
       ) : null}
       {!editing ? (
         <Button size="sm" variant="secondary" disabled={busy} onClick={write}>
-          <RefreshCw aria-hidden className="size-3.5" />
+          <RotateCw aria-hidden className="size-3.5" />
           {row ? t.strategy.rewrite : t.strategy.write}
         </Button>
       ) : null}
@@ -450,7 +450,7 @@ function ProjectDocuments({
                 disabled={!documents.data || anyBusy}
                 onClick={() => void writeAll()}
               >
-                <RefreshCw aria-hidden className="size-3.5" />
+                <RotateCw aria-hidden className="size-3.5" />
                 {t.strategy.writeAll}
               </Button>
             </div>

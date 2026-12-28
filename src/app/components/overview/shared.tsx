@@ -1,4 +1,4 @@
-import { Table } from '@getloopscale/ui'
+import { Badge, Table } from '@getloopscale/ui'
 import { useTheme } from 'loopzero-ui'
 import { CircleCheck, CircleHelp, CircleX, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { useMemo } from 'react'
@@ -41,24 +41,21 @@ export function useOverviewFormat() {
   }, [language, mode])
 }
 
-const STATUS: Record<OverviewStatus, { icon: LucideIcon; className: string }> = {
-  good: { icon: CircleCheck, className: 'bg-success/10 text-success' },
-  warn: { icon: TriangleAlert, className: 'bg-warning/10 text-warning' },
-  bad: { icon: CircleX, className: 'bg-destructive/10 text-destructive' },
-  unknown: { icon: CircleHelp, className: 'bg-muted text-muted-foreground' },
-}
+const STATUS = {
+  good: { icon: CircleCheck, variant: 'success' },
+  warn: { icon: TriangleAlert, variant: 'warning' },
+  bad: { icon: CircleX, variant: 'destructive' },
+  unknown: { icon: CircleHelp, variant: 'default' },
+} as const satisfies Record<OverviewStatus, { icon: LucideIcon; variant: string }>
 
-/** A status as an icon and a word on a tint, so it never rests on colour alone. */
+/** A status as an icon and a word, so it never rests on colour alone. */
 export function StatusBadge({ status, label }: { status: OverviewStatus; label: string }) {
-  const { icon: Icon, className } = STATUS[status]
+  const { icon: Icon, variant } = STATUS[status]
   return (
-    <span
-      data-status={status}
-      className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${className}`}
-    >
+    <Badge data-status={status} variant={variant} className="shrink-0">
       <Icon aria-hidden className="size-3" />
       {label}
-    </span>
+    </Badge>
   )
 }
 

@@ -1,6 +1,6 @@
 import { Alert, Button, Input } from '@getloopscale/ui'
 import { MetaLine } from 'loopzero-ui/meta-line'
-import { Newspaper, RefreshCw, X } from 'lucide-react'
+import { Newspaper, RotateCw, X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 
 import type { NewsView } from '../../shared/panel'
@@ -61,7 +61,7 @@ export function News({ projectId }: { projectId: string }) {
           disabled={busy || !data?.strategyReady}
           onClick={() => void act(() => post(`${path}/read`), n.started)}
         >
-          <RefreshCw aria-hidden className="size-4" />
+          <RotateCw aria-hidden className="size-4" />
           {n.read}
         </Button>
       }

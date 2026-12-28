@@ -1,7 +1,7 @@
 // Adapted from getloopscale/aifactory (Apache-2.0), src/app/agents/page.tsx. See NOTICE.
 import { Alert, Badge, Button, Input, Table } from '@getloopscale/ui'
 import { MetaLine } from 'loopzero-ui/meta-line'
-import { FileText, FolderKanban, Plus, RefreshCw } from 'lucide-react'
+import { FileText, FolderKanban, Plus, RotateCw } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 
 import type { CrawlRunView, PageView, ProjectPagesView, ProjectView } from '../../shared/panel'
@@ -160,7 +160,7 @@ function LastRun({ run }: { run: CrawlRunView | null }) {
   const { t, language } = useCopy()
   if (!run) {
     return (
-      <Surface title={t.projects.lastRun} icon={RefreshCw}>
+      <Surface title={t.projects.lastRun} icon={RotateCw}>
         <Quiet>{t.projects.noRun}</Quiet>
       </Surface>
     )
@@ -168,7 +168,7 @@ function LastRun({ run }: { run: CrawlRunView | null }) {
   return (
     <Surface
       title={t.projects.lastRun}
-      icon={RefreshCw}
+      icon={RotateCw}
       tone={RUN_TONE[run.state]}
       action={
         <Badge variant={RUN_TONE[run.state]} className="whitespace-nowrap">

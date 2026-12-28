@@ -65,8 +65,9 @@ describe('the setup page', () => {
   it('says it is ready, and offers no fix, when ChatGPT is connected and a project exists', async () => {
     serve(true, [PROJECT])
     mount()
-    await waitFor(() => expect(screen.getByText(en.setup.readyTitle)).toBeDefined())
-    expect(screen.getAllByText(en.setup.status.ok)).toHaveLength(2)
+    await waitFor(() => expect(screen.getByText(en.setup.readyDescription)).toBeDefined())
+    // The notice and the two items say the same word.
+    expect(screen.getAllByText(en.setup.readyTitle)).toHaveLength(3)
     expect(screen.queryByRole('button', { name: en.chatgpt.connect })).toBeNull()
     expect(screen.queryByRole('link', { name: en.setup.items.project.link })).toBeNull()
   })
