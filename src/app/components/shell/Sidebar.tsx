@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/app/components/shell/Sidebar.tsx. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/app/components/shell/Sidebar.tsx. See NOTICE.
 import { Avatar, Button, DropdownMenu, Input, ScrollArea } from '@getloopscale/ui'
 import {
   ChevronsUpDown,

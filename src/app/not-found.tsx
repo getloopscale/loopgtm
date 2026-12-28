@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/app/not-found.tsx. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/app/not-found.tsx. See NOTICE.
 import { useCopy } from './lib/copy'
 
 export default function NotFound() {

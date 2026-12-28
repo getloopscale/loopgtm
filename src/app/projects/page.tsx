@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/app/agents/page.tsx. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/app/agents/page.tsx. See NOTICE.
 import { Alert, Badge, Button, Input, Table } from '@getloopscale/ui'
 import { MetaLine } from 'loopzero-ui/meta-line'
 import { FileText, FolderKanban, Plus, RotateCw } from 'lucide-react'

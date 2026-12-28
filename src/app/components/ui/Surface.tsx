@@ -1,11 +1,11 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/app/components/ui/Surface.tsx. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/app/components/ui/Surface.tsx. See NOTICE.
 import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, type To } from 'react-router'
 import { useWidth } from '../../lib/media'
 
 /**
- * The one look every block of LoopGTM has, taken from aifactory's panel: a bordered sheet as
+ * The one look every block of LoopGTM has, taken from loopfactory's panel: a bordered sheet as
  * wide as the page, a heading strip, and rows parted by a hairline. A page is a `PageHeader` and a stack of
  * `Surface`s; a list is `Rows` of `Row`; numbers are `Stats`. Nothing here knows about projects.
  */

@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/server/factory/job-backend.ts. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/server/factory/job-backend.ts. See NOTICE.
 import { PostgresJobBackend } from 'loopzero/server/jobs'
 import { getStorageManager } from 'loopzero/server/storage'
 

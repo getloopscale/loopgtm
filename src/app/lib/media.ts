@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/app/lib/media.ts. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/app/lib/media.ts. See NOTICE.
 import { createContext, useContext, useEffect, useState } from 'react'
 
 /** How much room the screen gives: a phone, a tablet or a desk. */

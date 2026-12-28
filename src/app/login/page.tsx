@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/app/login/page.tsx. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/app/login/page.tsx. See NOTICE.
 import { GitHubIcon } from '@getloopscale/ui'
 import { MetaLine } from 'loopzero-ui/meta-line'
 import { Check } from 'lucide-react'

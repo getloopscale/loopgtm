@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/server/db/index.ts. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/server/db/index.ts. See NOTICE.
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres'
 import pg from 'pg'
 import { getStorageManager, type PostgresFactory } from 'loopzero/server/storage'

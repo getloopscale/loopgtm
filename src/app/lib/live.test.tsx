@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/app/lib/live.test.tsx. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/app/lib/live.test.tsx. See NOTICE.
 // @vitest-environment jsdom
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'

@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/app/components/shell/SetupCount.test.ts. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/app/components/shell/SetupCount.test.ts. See NOTICE.
 import { describe, expect, it } from 'vitest'
 
 import type { SetupItem } from '../../../shared/panel'

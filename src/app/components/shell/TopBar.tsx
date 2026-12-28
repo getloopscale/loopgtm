@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/app/components/shell/TopBar.tsx. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/app/components/shell/TopBar.tsx. See NOTICE.
 import { Button } from '@getloopscale/ui'
 import { useTheme } from 'loopzero-ui'
 import { ChevronRight, Languages, Menu, Moon, Search, Sun } from 'lucide-react'

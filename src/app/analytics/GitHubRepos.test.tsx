@@ -83,7 +83,7 @@ describe('GitHub repositories on the analytics page', () => {
     mount()
     await screen.findByText(/No repository is followed yet/)
     fireEvent.change(screen.getByRole('textbox'), {
-      target: { value: 'getloopscale/loopzero\nhttps://github.com/getloopscale/aifactory' },
+      target: { value: 'getloopscale/loopzero\nhttps://github.com/getloopscale/loopfactory' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Follow' }))
     await vi.waitFor(() =>
@@ -92,7 +92,7 @@ describe('GitHub repositories on the analytics page', () => {
         expect.objectContaining({
           method: 'POST',
           body: JSON.stringify({
-            repos: ['getloopscale/loopzero', 'https://github.com/getloopscale/aifactory'],
+            repos: ['getloopscale/loopzero', 'https://github.com/getloopscale/loopfactory'],
           }),
         }),
       ),

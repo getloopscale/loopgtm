@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/app/lib/copy/en.ts. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/app/lib/copy/en.ts. See NOTICE.
 import type {
   ActionOutcome,
   ActionState,

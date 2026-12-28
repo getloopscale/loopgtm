@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/server/panel/policy.ts. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/server/panel/policy.ts. See NOTICE.
 import type { RoutePolicyInput } from 'loopzero/server/define'
 
 import { getDb } from '../db'

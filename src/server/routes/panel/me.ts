@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/server/routes/panel/me.ts. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/server/routes/panel/me.ts. See NOTICE.
 import { route } from 'loopzero/server/define'
 
 import { memberLogin } from '../../panel/policy'
