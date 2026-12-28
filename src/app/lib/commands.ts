@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/app/lib/commands.ts. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/app/lib/commands.ts. See NOTICE.
 import type { Copy } from './copy/en'
 
 /** The key that follows `G` to go to each place, as a person reads a keyboard: `G` then `P` is Projects. */

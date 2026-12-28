@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/app/layout.test.tsx. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/app/layout.test.tsx. See NOTICE.
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'

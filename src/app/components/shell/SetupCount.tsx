@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/app/components/shell/SetupCount.tsx. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/app/components/shell/SetupCount.tsx. See NOTICE.
 import type { SetupReport } from '../../../shared/panel'
 
 /** How many setup items are not ok. Every one of them is needed, so the tone is always the destructive one. */

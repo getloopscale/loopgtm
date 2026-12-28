@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/server/factory/chatgpt-login.test.ts. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/server/factory/chatgpt-login.test.ts. See NOTICE.
 import { afterEach, describe, expect, it } from 'vitest'
 
 import {

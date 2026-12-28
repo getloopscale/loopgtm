@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/app/components/shell/active.ts. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/app/components/shell/active.ts. See NOTICE.
 import { useLocation } from 'react-router'
 
 import { useConversations } from '../../hooks/use-conversations'

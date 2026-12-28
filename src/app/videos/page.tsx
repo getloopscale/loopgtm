@@ -45,7 +45,7 @@ function VideoCard({ video, base }: { video: VideoView; base: string }) {
             src={fileUrl(base, video.id, video.ratios[0] ?? '9:16')}
             controls
             preload="metadata"
-            className="max-h-[480px] rounded-md bg-black"
+            className="max-h-[480px] rounded-md bg-muted"
           />
           <span className="flex flex-wrap gap-2">
             {video.ratios.map((ratio) => (

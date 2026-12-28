@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/app/layout.tsx. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/app/layout.tsx. See NOTICE.
 import 'loopzero-ui/styles.css'
 import './globals.css'
 

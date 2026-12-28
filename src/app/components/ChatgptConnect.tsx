@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/app/components/chat/ChatgptConnect.tsx. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/app/components/chat/ChatgptConnect.tsx. See NOTICE.
 import { Button } from '@getloopscale/ui'
 import { useEffect, useState } from 'react'
 

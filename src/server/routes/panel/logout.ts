@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/server/routes/panel/logout.ts. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/server/routes/panel/logout.ts. See NOTICE.
 import { route } from 'loopzero/server/define'
 
 import { logoutHeaders } from '../../panel/session'

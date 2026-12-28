@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/server/panel/session.ts. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/server/panel/session.ts. See NOTICE.
 import { createHash, timingSafeEqual } from 'node:crypto'
 
 import { createSessionManager, createSessionManagerWeb } from 'loopzero/server/auth'

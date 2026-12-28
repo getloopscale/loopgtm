@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/app/components/shell/crumbs.ts. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/app/components/shell/crumbs.ts. See NOTICE.
 import type { Copy } from '../../lib/copy/en'
 import { CHAT_PATH } from '../../lib/paths'
 

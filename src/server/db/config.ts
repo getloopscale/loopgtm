@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/server/db/config.ts. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/server/db/config.ts. See NOTICE.
 import type { StorageConfig } from 'loopzero/server/storage'
 import { z } from 'zod'
 

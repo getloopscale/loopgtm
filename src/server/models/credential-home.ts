@@ -7,7 +7,7 @@ export const CREDENTIAL_DIR = '.loopgtm'
 /**
  * Points LoopZero's credential store at LoopGTM's own directory. The framework's `openai-chatgpt`
  * provider and its device login read `LOOPZERO_AUTH_HOME`, and without it both use `~/.loopzero`,
- * the directory aifactory logs in to. A refresh token rotates on every refresh, so two apps on one
+ * the directory loopfactory logs in to. A refresh token rotates on every refresh, so two apps on one
  * login would sign each other out. A value already set (a deploy's volume) is kept.
  */
 export function useOwnCredentialHome(

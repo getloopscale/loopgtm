@@ -1,4 +1,4 @@
-// Adapted from getloopscale/aifactory (Apache-2.0), src/app/lib/keys.ts. See NOTICE.
+// Adapted from getloopscale/loopfactory (Apache-2.0), src/app/lib/keys.ts. See NOTICE.
 import { useEffect } from 'react'
 
 /** Runs `onEscape` when Escape is pressed, unless the key was meant for something the page opened. */
