@@ -54,9 +54,9 @@ function Tile({
       role="group"
       aria-label={name}
       data-area={area}
-      className={`min-w-0 bg-card px-4 pt-3 pb-2 ${SPAN[area]}`}
+      className={`min-w-0 bg-card px-3 pt-3 pb-2 sm:px-4 ${SPAN[area]}`}
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <span className="truncate text-xs text-muted-foreground">{name}</span>
         <StatusBadge status={status} label={badge} />
       </div>
