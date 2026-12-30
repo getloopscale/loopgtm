@@ -29,6 +29,7 @@ import { recordModelRun, type Ledger } from '../models/run'
 import { NO_MEMORY, type RememberedNotes } from '../memory/bot-memory'
 import { botMemory } from '../memory/default'
 import { GATED_TOOLS } from './approvals'
+import { startDoing } from './doing'
 import { TURN_BUILT_TOOLS } from './presets'
 import { browserDeps, browserTools, type BrowserToolDeps } from './browser-tools'
 import { runOnRuntime, type DeferredCall, type ToolDecision } from './runtime-turn'
@@ -382,14 +383,7 @@ export const BOT_SESSIONS_DIR = join('.data', 'agent-sessions', 'bots')
 /** What a bot says when it stopped at a call the owner has to approve and wrote nothing itself. */
 export const WAITING_FOR_APPROVAL = 'I asked for your approval before starting it.'
 
-/**
- * One turn of a bot's conversation, with its prompt, its tools and the task guard, on LoopZero's
- * agent runtime. When the main model hits a usage limit before the bot called any tool, the turn
- * runs again on the reserve model, and the usage ledger books the model that answered. Given
- * `approvals`, a gated tool such as `start_task` does not run: the turn stops, `onDefer` asks the
- * owner, and a later turn with `resume` runs it or not, as the owner answered.
- */
-export async function runBotTurn(input: {
+type BotTurnInput = {
   bot: Bot
   project: BotProject
   teammates: readonly string[]
@@ -419,7 +413,28 @@ export async function runBotTurn(input: {
   approvals?: { onDefer: (call: DeferredCall & { sessionId: string }) => Promise<void> }
   /** Resumes a turn that stopped at gated calls, with the owner's answer to each. */
   resume?: { sessionId: string; decisions: readonly ToolDecision[] }
-}): Promise<BotAnswer> {
+}
+
+/**
+ * One turn of a bot's conversation, with its prompt, its tools and the task guard, on LoopZero's
+ * agent runtime. When the main model hits a usage limit before the bot called any tool, the turn
+ * runs again on the reserve model, and the usage ledger books the model that answered. Given
+ * `approvals`, a gated tool such as `start_task` does not run: the turn stops, `onDefer` asks the
+ * owner, and a later turn with `resume` runs it or not, as the owner answered.
+ */
+export async function runBotTurn(input: BotTurnInput): Promise<BotAnswer> {
+  const doing = startDoing(input.project.id, input.bot.handle)
+  try {
+    return await answerTurn(input, doing)
+  } finally {
+    doing.finished()
+  }
+}
+
+async function answerTurn(
+  input: BotTurnInput,
+  doing: ReturnType<typeof startDoing>,
+): Promise<BotAnswer> {
   const guard = botTaskGuard(input.bot)
   const choices = input.choices ?? modelChoices()
   const analyst = isAnalyst(input.bot)
@@ -471,9 +486,13 @@ export async function runBotTurn(input: {
         ...toolAuditHooks,
         pre_tool_call: async (ctx) => {
           toolCalls++
-          return (await guard(ctx)) ?? toolAuditHooks.pre_tool_call?.(ctx)
+          const refused = await guard(ctx)
+          if (refused) return refused
+          doing.toolStarted(ctx.name)
+          return toolAuditHooks.pre_tool_call?.(ctx)
         },
         post_tool_call: (ctx) => {
+          doing.toolEnded(ctx.name)
           // What another tool answered is a source too: a number copied from it is not invented.
           if (analyst && !(ANALYSIS_TOOL_NAMES as readonly string[]).includes(ctx.name)) {
             bench.toolOutputs.push(ctx.result.stdout)

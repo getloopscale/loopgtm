@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { BotMessageView, BotRoutineView, BotView, ComputerView } from '../../shared/panel'
+import type { TeamDoing } from '../../shared/bot-doing'
 import { CopyProvider, LANGUAGE_KEY } from '../lib/copy'
 import { en } from '../lib/copy/en'
 
@@ -359,6 +360,37 @@ describe('the bots page', () => {
       ).toBe(true),
     )
     expect(await screen.findByText('scout says hi')).toBeTruthy()
+  })
+
+  it('says what the bot is doing while it answers, in the list and in the conversation', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const fetch = serve()
+      const base = fetch.getMockImplementation()!
+      let doing: TeamDoing = { scout: 'searching', quill: 'writing' }
+      fetch.mockImplementation(async (url: string, init?: RequestInit) => {
+        if (url === '/api/projects/p1/doing') return Response.json({ doing })
+        if (url === '/api/projects/p1/bots/scout/messages' && init?.method === 'POST')
+          return new Promise<Response>(() => undefined)
+        return base(url, init)
+      })
+      mount()
+      const box = await screen.findByRole('textbox', { name: t.message('Scout') })
+      expect(fetch.mock.calls.some(([url]) => url.endsWith('/doing'))).toBe(false)
+
+      fireEvent.change(box, { target: { value: 'What is new?' } })
+      fireEvent.click(screen.getByRole('button', { name: t.send }))
+
+      // In the team list and under the message. Quill answers nobody here, so it stays as it was.
+      expect(await screen.findAllByText(t.doing.searching('Scout'))).toHaveLength(2)
+      expect(screen.queryByText(t.doing.writing('Quill'))).toBeNull()
+
+      doing = {}
+      await vi.advanceTimersByTimeAsync(2_000)
+      await waitFor(() => expect(screen.getAllByText(t.thinking('Scout'))).toHaveLength(2))
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('writes a new answer out letter by letter when the owner allows motion', async () => {

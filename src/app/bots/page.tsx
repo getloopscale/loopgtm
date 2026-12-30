@@ -25,6 +25,7 @@ import type {
   ProjectView,
 } from '../../shared/panel'
 import { isAnalyst } from '../../shared/analysis'
+import { type BotDoing, DOING_FACE, type TeamDoing } from '../../shared/bot-doing'
 import { botFace } from '../../shared/bot-look'
 import { splitChoices } from '../../shared/choices'
 import { WEEKLY_REPORT_SCHEDULE } from '../../shared/report'
@@ -75,16 +76,24 @@ function whenOf(iso: string, language: string, now = new Date()) {
   return date.toLocaleDateString(language, { day: 'numeric', month: 'short' })
 }
 
+/** The sentence of a bot at work: what it is doing when that is known. */
+function busyWith(c: ReturnType<typeof useCopy>['t']['bots'], name: string, doing?: BotDoing) {
+  return doing ? c.doing[doing](name) : c.thinking(name)
+}
+
 /** One bot in the team list: its face, name, newest message and the replies not read yet. */
 export function TeamMember({
   bot,
   open,
   working,
+  doing,
   onOpen,
 }: {
   bot: BotView
   open: boolean
   working: boolean
+  /** What it is doing, while it works and the server knows. */
+  doing?: BotDoing | undefined
   onOpen: () => void
 }) {
   const { t, language } = useCopy()
@@ -102,7 +111,14 @@ export function TeamMember({
         aria-current={open ? 'true' : undefined}
         className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left ${open ? 'bg-muted' : 'hover:bg-muted/60'}`}
       >
-        <BotFace look={botFace(bot)} seed={bot.handle} size={44} mood={mood} className="shrink-0" />
+        <BotFace
+          look={botFace(bot)}
+          seed={bot.handle}
+          size={44}
+          mood={mood}
+          activity={working && doing ? DOING_FACE[doing] : undefined}
+          className="shrink-0"
+        />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex items-center gap-1.5">
             <span className="font-medium">{bot.name}</span>
@@ -116,7 +132,7 @@ export function TeamMember({
           </span>
           <span className="flex items-center gap-2">
             <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
-              {working ? c.thinking(bot.name) : preview}
+              {working ? busyWith(c, bot.name, doing) : preview}
             </span>
             {bot.unread > 0 && !open ? (
               <span
@@ -138,6 +154,9 @@ function revealMs(length: number) {
   return Math.min(1800, Math.max(500, length * 6))
 }
 const HAPPY_MS = 1400
+
+/** How often the page asks what the bots are doing, only while one of them is answering. */
+const DOING_MS = 1_500
 const prefersStill = () =>
   typeof window !== 'undefined' &&
   window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
@@ -156,6 +175,7 @@ function Conversation({
   bot,
   team,
   working,
+  doing,
   onWorking,
   firstMessage,
   welcome,
@@ -171,6 +191,7 @@ function Conversation({
   bot: BotView
   team: BotView[]
   working: boolean
+  doing?: BotDoing | undefined
   onWorking: (handle: string, working: boolean) => void
   /** A message for this bot typed in another bot's box (`@scout ...`), sent when it opens. */
   firstMessage?: string
@@ -425,6 +446,8 @@ function Conversation({
           : text.trim()
             ? 'listening'
             : 'idle'
+  // Acted out in the header; the face beside the message is too small to draw it.
+  const acting = mood === 'thinking' && doing ? DOING_FACE[doing] : undefined
   const teammate = (handle: string) => team.find((b) => b.handle === handle)
   // The answers the newest message offers, once it is written out and while nobody is waiting.
   const newest = visible.at(-1)
@@ -527,7 +550,7 @@ function Conversation({
                 mood="thinking"
                 className="shrink-0"
               />
-              <Quiet role="status">{c.thinking(bot.name)}</Quiet>
+              <Quiet role="status">{busyWith(c, bot.name, doing)}</Quiet>
             </div>
           ) : null}
           {pending ? (
@@ -545,7 +568,7 @@ function Conversation({
                   mood="thinking"
                   className="shrink-0"
                 />
-                <Quiet role="status">{c.thinking(bot.name)}</Quiet>
+                <Quiet role="status">{busyWith(c, bot.name, doing)}</Quiet>
               </div>
             </>
           ) : null}
@@ -616,7 +639,14 @@ function Conversation({
       className="fixed inset-0 z-[100] flex flex-col bg-background text-foreground"
     >
       <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-border px-4 py-2">
-        <BotFace look={botFace(bot)} seed={bot.handle} size={36} mood={mood} className="shrink-0" />
+        <BotFace
+          look={botFace(bot)}
+          seed={bot.handle}
+          size={36}
+          mood={mood}
+          activity={acting}
+          className="shrink-0"
+        />
         <p className="mr-auto flex items-baseline gap-2">
           <span className="font-semibold">{bot.name}</span>
           <span className="font-mono text-xs text-muted-foreground">@{bot.handle}</span>
@@ -671,6 +701,7 @@ function Conversation({
             seed={bot.handle}
             size={onBack ? 44 : 60}
             mood={mood}
+            activity={acting}
             followPointer
             className="shrink-0"
           />
@@ -963,6 +994,12 @@ function ProjectBots({ projectId }: { projectId: string }) {
   const [created, setCreated] = useState<string>()
   // The bots working on an answer now, so the team list shows them thinking.
   const [working, setWorking] = useState<Record<string, boolean>>({})
+  const waiting = Object.values(working).some(Boolean)
+  const doing = useResource<{ doing: TeamDoing }>(`${base}/doing`, {
+    everyMs: DOING_MS,
+    enabled: waiting,
+  }).data?.doing
+  const doingNow = (handle: string) => (working[handle] ? doing?.[handle] : undefined)
   // A message typed in one bot's box for another (`@quill ...`), sent when that bot opens.
   const [handed, setHanded] = useState<{ handle: string; text: string; id: number }>()
 
@@ -1019,6 +1056,7 @@ function ProjectBots({ projectId }: { projectId: string }) {
             bot={b}
             open={b.handle === current?.handle}
             working={!!working[b.handle]}
+            doing={doingNow(b.handle)}
             onOpen={() => setOpen(b.handle)}
           />
         ))}
@@ -1032,6 +1070,7 @@ function ProjectBots({ projectId }: { projectId: string }) {
       bot={current}
       team={bots}
       working={!!working[current.handle]}
+      doing={doingNow(current.handle)}
       onWorking={(handle, busy) => setWorking((w) => ({ ...w, [handle]: busy }))}
       firstMessage={handed?.handle === current.handle ? handed.text : undefined}
       welcome={created === current.handle}
