@@ -23,6 +23,14 @@ describe("a teammate's face address", () => {
     expect(readAvatarFile(path.replace('/api/avatars/', ''))).toEqual({ ...look, accessory: true })
   })
 
+  it('names the minimal style, so Slack shows the face the owner picked', () => {
+    const look = { shape: 'round', color: 'blue', style: 'minimal' } as const
+    const path = avatarPath({ handle: 'nova', stage: 'content', preset: false, look })
+
+    expect(path).toBe('/api/avatars/round-blue-1-style.minimal.png')
+    expect(readAvatarFile(path.replace('/api/avatars/', ''))).toEqual({ ...look, accessory: true })
+  })
+
   it('reads the address of a message sent before the shapes had new names, and nothing else', () => {
     expect(readAvatarFile('quill-violet-1.png')).toEqual({
       shape: 'drop',

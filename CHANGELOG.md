@@ -8,6 +8,10 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+### Added
+
+- A bot can have a minimal face, with only its shape and two eyes. The choice is in the bot's profile, and Slack shows the same face.
+
 ## [0.86.1] - 2026-12-29
 
 ### Changed

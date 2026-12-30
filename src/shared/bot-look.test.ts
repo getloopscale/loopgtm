@@ -1,4 +1,4 @@
-import { BOT_FACE_SHAPES } from 'loopzero-ui/bot-face'
+import { BOT_FACE_SHAPES, type BotFaceLook } from 'loopzero-ui/bot-face'
 import { describe, expect, it } from 'vitest'
 
 import { botFace, botLookSchema } from './bot-look'
@@ -63,6 +63,22 @@ describe('the look of a bot', () => {
       color: 'sky',
     })
     expect(botLookSchema.parse(look)).toEqual({ shape, color: 'sky' })
+  })
+
+  it('keeps every choice the picker offers when a face is saved', () => {
+    const look = {
+      shape: 'cat',
+      color: 'sky',
+      accessory: false,
+      eyes: 'bar',
+      hair: 'wave',
+      hairColor: 'pink',
+      headwear: 'cap',
+      item: 'pen',
+      finish: 'flat',
+      style: 'minimal',
+    } as const satisfies Required<BotFaceLook>
+    expect(botLookSchema.parse(look)).toEqual(look)
   })
 
   it('keeps the face of a bot that never had one picked', () => {
