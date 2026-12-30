@@ -26,9 +26,10 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        # The Docker Library mirror on ECR: the same official image, pulled without the Docker Hub
-        # login that the runners failed on 2026-12-16 ("incorrect username or password").
-        image: public.ecr.aws/docker/library/postgres:17-alpine
+        # Google's mirror of Docker Hub: the same official image. The runners failed the Docker Hub
+        # login on 2026-12-16 ("incorrect username or password"), and ECR Public's anonymous
+        # download limit failed three runs on 2026-12-30 (#408).
+        image: mirror.gcr.io/library/postgres:17-alpine
         env:
           POSTGRES_USER: loopgtm
           POSTGRES_PASSWORD: loopgtm
