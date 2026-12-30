@@ -6,6 +6,7 @@ import {
   BOT_FACE_HEADWEAR,
   BOT_FACE_ITEMS,
   BOT_FACE_SHAPES,
+  BOT_FACE_STYLES,
   type BotFaceColor,
   type BotFaceLook,
   type BotFaceShape,
@@ -47,6 +48,7 @@ export const botLookSchema = z.object({
   headwear: z.enum(BOT_FACE_HEADWEAR).optional(),
   item: z.enum(BOT_FACE_ITEMS).optional(),
   finish: z.enum(BOT_FACE_FINISHES).optional(),
+  style: z.enum(BOT_FACE_STYLES).optional(),
 })
 
 /** A picked face as the database holds it, under the old or the new name of its shape. */

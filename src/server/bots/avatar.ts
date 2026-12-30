@@ -13,7 +13,7 @@ const BACKGROUND = '#F4F4F6'
 const SIZE = 256
 
 /** The parts of a face that its address names only when the face has them, in this order. */
-const EXTRAS = ['eyes', 'hair', 'hairColor', 'headwear', 'item', 'finish'] as const
+const EXTRAS = ['eyes', 'hair', 'hairColor', 'headwear', 'item', 'finish', 'style'] as const
 
 /** The path of a bot's face, such as `/api/avatars/drop-violet-1.png` or `...-1-hair.wave.png`. */
 export function avatarPath(bot: {
