@@ -8,6 +8,12 @@ in those versions are merge requests of `gitlab.com/loopscale/loopgtm`.
 
 ## [Unreleased]
 
+## [0.88.0] - 2026-12-30
+
+### Added
+
+- While a bot answers, its face and the line beside it show what it is doing: searching, reading, writing, using the browser and more. It goes back to thinking when no tool is running.
+
 ## [0.87.0] - 2026-12-30
 
 ### Added

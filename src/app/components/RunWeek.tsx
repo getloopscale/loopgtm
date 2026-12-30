@@ -4,6 +4,7 @@ import { ArrowUpRight, Check, LoaderCircle, Play, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 
+import { type BotDoing, DOING_FACE } from '../../shared/bot-doing'
 import { botFace } from '../../shared/bot-look'
 import type { BotsView, BotView } from '../../shared/panel'
 import {
@@ -48,6 +49,19 @@ const MOOD: Record<WeekStep['state'], BotFaceMood> = {
   running: 'thinking',
   done: 'happy',
   failed: 'idle',
+}
+
+/** What each step has its bot act out while it runs. */
+const STEP_DOING: Record<WeekStep['key'], BotDoing> = {
+  crawler: 'reading',
+  strategy: 'writing',
+  news: 'searching',
+  'seo-audit': 'reading',
+  geo: 'numbers',
+  x: 'writing',
+  linkedin: 'writing',
+  writer: 'writing',
+  meeting: 'meeting',
 }
 
 /** The faces of the team that works a week, side by side, before the first press. */
@@ -115,6 +129,7 @@ function Timeline({ run, team, w }: { run: WeekRun; team: BotView[] | undefined;
               seed={face.handle}
               size={36}
               mood={MOOD[step.state]}
+              activity={running ? DOING_FACE[STEP_DOING[step.key]] : undefined}
               className="mt-0.5 shrink-0"
             />
             <div className="min-w-0 flex-1">
